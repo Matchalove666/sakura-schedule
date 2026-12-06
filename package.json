@@ -1,0 +1,60 @@
+{
+  "name": "sakura-schedule",
+  "productName": "樱花课程表",
+  "version": "1.5.3",
+  "private": true,
+  "description": "樱花课程表 —— 本地优先的大学课表（网页 / PWA / Android / 桌面壳）",
+  "main": "main.js",
+  "author": "Matchalove666",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Matchalove666/sakura-schedule.git"
+  },
+  "homepage": "https://github.com/Matchalove666/sakura-schedule",
+  "bugs": {
+    "url": "https://github.com/Matchalove666/sakura-schedule/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "test": "node tests/domain.test.js",
+    "test:ui": "EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs",
+    "build": "node build.js",
+    "serve": "node serve.js"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "cn.sakura.schedule",
+    "electronDist": "node_modules/electron/dist",
+    "productName": "樱花课程表",
+    "artifactName": "樱花课程表-${version}-${arch}.${ext}",
+    "directories": { "output": "release" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "manifest.webmanifest",
+      "sw.js",
+      "assets/**/*",
+      "icons/**/*"
+    ],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "樱花课程表-${version}-便携版.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

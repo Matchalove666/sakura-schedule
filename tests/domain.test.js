@@ -1,0 +1,183 @@
+/* domain.test.js — 用 node 直接跑：node tests/domain.test.js */
+const D = require('../assets/js/domain.js');
+const assert = require('node:assert/strict');
+
+let pass = 0, fail = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('  ✓ ' + name); }
+  catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + e.message); }
+}
+
+console.log('\n周次表达式');
+t('1-16 → 16 周', () => assert.deepEqual(D.parseWeeks('1-16', 18), Array.from({length:16},(_,i)=>i+1)));
+t('单周 → 1,3,5', () => assert.deepEqual(D.parseWeeks('1-5 单周', 18), [1,3,5]));
+t('双周中文括号', () => assert.deepEqual(D.parseWeeks('第2-8周（双）', 18), [2,4,6,8]));
+t('离散 + 顿号', () => assert.deepEqual(D.parseWeeks('1、3, 5；12', 18), [1,3,5,12]));
+t('超界裁剪', () => assert.deepEqual(D.parseWeeks('1-30', 18), Array.from({length:18},(_,i)=>i+1)));
+t('全学期', () => assert.deepEqual(D.parseWeeks('全学期', 18).length, 18));
+t('空值', () => assert.deepEqual(D.parseWeeks('', 18), []));
+t('摘要单双', () => assert.equal(D.summarizeWeeks('1-15单', 18), '1–15 周 · 单周'));
+t('摘要范围', () => assert.equal(D.summarizeWeeks('1-16', 18), '1–16 周'));
+t('摘要离散', () => assert.equal(D.summarizeWeeks('1,2,4,7', 18), '1、2、4、7 周'));
+
+console.log('\n学期与周');
+const sem = { name: '测试', startDate: '2026-09-07', totalWeeks: 18 };
+t('开学日 = 第1周', () => assert.equal(D.weekOf(sem, new Date(2026, 8, 7)), 1));
+t('周二同周', () => assert.equal(D.weekOf(sem, new Date(2026, 10, 17)), 11));
+t('周一/周日对齐', () => {
+  const ds = D.weekDates(sem, 11);
+  assert.equal(D.ymd(ds[0]), '2026-11-16');
+  assert.equal(D.ymd(ds[6]), '2026-11-22');
+});
+t('开学日不在周一也能归一', () => {
+  const s2 = { startDate: '2026-09-09', totalWeeks: 18 };
+  assert.equal(D.weekOf(s2, new Date(2026, 8, 7)), 1);
+});
+t('进度 0~1', () => {
+  const p = D.semesterProgress(sem, new Date(2026, 10, 17));
+  assert.ok(p > 0.5 && p < 1);
+});
+
+console.log('\n冲突与布局');
+const sections = D.DEFAULT_SECTIONS;
+const courses = [
+  { id: 'a', name: 'A', sessions: [{ id: 's1', weeks: [1,2,3], day: 1, start: 1, end: 2 }] },
+  { id: 'b', name: 'B', sessions: [{ id: 's2', weeks: [2,4], day: 1, start: 2, end: 3 }] },
+  { id: 'c', name: 'C', sessions: [{ id: 's3', weeks: [5], day: 1, start: 1, end: 4 }] }
+];
+t('重叠且同周 → 冲突', () => {
+  const set = D.findConflicts(courses);
+  assert.deepEqual([...set].sort(), ['a','b']);
+});
+t('相邻不冲突', () => {
+  const set = D.findConflicts([
+    { id: 'x', sessions: [{ weeks: [1], day: 2, start: 1, end: 2 }] },
+    { id: 'y', sessions: [{ weeks: [1], day: 2, start: 3, end: 4 }] }
+  ]);
+  assert.equal(set.size, 0);
+});
+t('非本周置灰但不丢', () => {
+  const blocks = D.weekBlocks(courses, 4, { includeAll: true });
+  const b = blocks.find(x => x.courseId === 'a');
+  assert.equal(b.dim, true);
+});
+t('车道分配：三门叠在一起 → 3 道', () => {
+  const blocks = D.weekBlocks([
+    { id: 'p', sessions: [{ weeks: [1], day: 3, start: 1, end: 2 }] },
+    { id: 'q', sessions: [{ weeks: [1], day: 3, start: 1, end: 3 }] },
+    { id: 'r', sessions: [{ weeks: [1], day: 3, start: 2, end: 4 }] }
+  ], 1, { includeAll: false });
+  assert.equal(Math.max(...blocks.map(b => b.lanes)), 3);
+});
+
+console.log('\n今日状态');
+const today = new Date(2026, 10, 17, 10, 20); // 周二 10:20
+const sems = { startDate: '2026-09-07', totalWeeks: 18, sections };
+const cs = [
+  { id: 'm', name: '高数', sessions: [{ id: 's1', weeks: [11], day: 2, start: 1, end: 2 }] },
+  { id: 'n', name: '英语', sessions: [{ id: 's2', weeks: [11], day: 2, start: 3, end: 4 }] }
+];
+t('课间识别下一节', () => {
+  const st = D.nowState(cs, sections, sems, new Date(2026, 10, 17, 9, 50));
+  assert.equal(st.kind, 'before');
+  assert.equal(st.next.course.name, '英语');
+});
+t('上课中进度', () => {
+  const st = D.nowState(cs, sections, sems, new Date(2026, 10, 17, 10, 20));
+  assert.equal(st.kind, 'class');
+  assert.equal(st.current.course.name, '英语');
+  assert.ok(st.progress > 0 && st.progress < 1);
+  assert.equal(st.next, null);
+});
+
+console.log('\n临时单次调整');
+const oSem = { startDate: '2026-09-07', totalWeeks: 18, sections };
+const oCourse = {
+  id: 'oc', name: '临时课',
+  sessions: [{ id: 'os1', weeks: [11, 12], day: 4, start: 5, end: 6, location: 'B-201' }]
+};
+const oMove = [{ sessionId: 'os1', date: '2026-11-19', kind: 'move', start: '19:00', end: '20:40', location: 'B-203' }];
+const oWeek = D.weekOccurrences(oSem, [oCourse], 11, oMove, { includeAll: false });
+t('改时间：映射到 19:00 的节次坐标', () => {
+  assert.equal(oWeek.list.length, 1);
+  assert.equal(oWeek.list[0].posStart, 8);
+  assert.equal(oWeek.list[0].posEnd, 10);
+  assert.equal(oWeek.list[0].location, 'B-203');
+  assert.equal(oWeek.list[0].moved, true);
+});
+t('取消：当天只进 cancelled', () => {
+  const o = D.weekOccurrences(oSem, [oCourse], 11, [{ sessionId: 'os1', date: '2026-11-19', kind: 'cancel' }], { includeAll: false });
+  assert.equal(o.list.length, 0);
+  assert.equal(o.cancelled.length, 1);
+});
+t('别的周不受影响', () => {
+  const o = D.weekOccurrences(oSem, [oCourse], 12, oMove, { includeAll: false });
+  assert.equal(o.list.length, 1);
+  assert.equal(o.list[0].moved, false);
+  assert.equal(o.list[0].start, '14:00');
+});
+t('改时间后今日状态认新时间', () => {
+  const st = D.stateFromList(oWeek.list, new Date(2026, 10, 19, 19, 10), 11, 18);
+  assert.equal(st.kind, 'class');
+  assert.equal(st.current.start, '19:00');
+});
+t('日期不同不会串', () => {
+  const d = D.dayOccurrences(oSem, [oCourse], new Date(2026, 10, 20), oMove);
+  assert.equal(d.list.length, 0);
+});
+
+console.log('\nCSV');
+const csv = [
+  '课程,教师,教室,星期,开始节次,结束节次,周次,备注',
+  '数据结构,张明,教A302,周一,1,2,1-16,',
+  '数据结构,张明,教A302,周三,3,4,1-16,',
+  '高等数学,李慧,教B101,周二,1,2,"1-16,单周",带教材'
+].join('\n');
+const parsed = D.csvToCourses(csv, 18);
+t('按课程名合并多时段', () => {
+  assert.equal(parsed.courses.length, 2);
+  assert.equal(parsed.courses[0].sessions.length, 2);
+  assert.equal(parsed.courses[0].sessions[0].day, 1);
+});
+t('带引号字段与单周', () => {
+  const c = parsed.courses.find(x => x.name === '高等数学');
+  assert.deepEqual(c.sessions[0].weeks, [1,3,5,7,9,11,13,15]);
+  assert.equal(c.note, '带教材');
+});
+t('导出再导入一致', () => {
+  const out = D.coursesToCSV(parsed.courses);
+  const back = D.csvToCourses(out, 18);
+  assert.equal(back.courses.length, 2);
+  assert.equal(back.courses.reduce((n, c) => n + c.sessions.length, 0), 3);
+});
+t('缺表头报警', () => {
+  const r = D.csvToCourses('a,b,c\n1,2,3', 18);
+  assert.equal(r.courses.length, 0);
+  assert.ok(r.warnings.length);
+});
+
+console.log('\n分享码 / ICS');
+const schedule = { name: '2026 秋', startDate: '2026-09-07', totalWeeks: 18, courses: parsed.courses };
+const code = D.encodeShare(schedule);
+t('编码是可粘贴的短码', () => {
+  assert.ok(code.startsWith('TIDE1-'));
+  assert.ok(code.length < 2000);
+});
+t('解码还原课程与周次', () => {
+  const back = D.decodeShare(code, 18);
+  assert.equal(back.courses.length, 2);
+  const gaoshu = back.courses.find(c => c.name === '高等数学');
+  assert.deepEqual(gaoshu.sessions[0].weeks, [1,3,5,7,9,11,13,15]);
+});
+t('坏码给明确错误', () => {
+  assert.throws(() => D.decodeShare('TIDE1-@@@', 18));
+});
+t('ICS 含事件且转义', () => {
+  const ics = D.toICS({ ...sems, name: '秋' }, [{ id:'z', name:'A, B; C', sessions:[{weeks:[1,2],day:1,start:1,end:2}] }]);
+  assert.ok(ics.includes('BEGIN:VCALENDAR'));
+  assert.ok(ics.includes('SUMMARY:A\\, B\\; C'));
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
+});
+
+console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
+process.exit(fail ? 1 : 0);

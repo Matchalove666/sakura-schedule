@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潮汐课表 · 图标示意</title>
+<style>
+  :root{
+    --paper:#F4F1E9; --teal:#2E8C93; --ink:#17272E; --ink2:#536872; --line:rgba(23,39,46,.12);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:40px 32px 72px;
+    background:var(--paper); color:var(--ink);
+    font-family:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",-apple-system,"Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font-size:22px;font-weight:500;margin:0 0 6px}
+  .sub{font-size:13px;color:var(--ink2);margin:0 0 36px;line-height:1.7}
+  h2{font-size:12px;font-weight:500;letter-spacing:.12em;color:var(--ink2);margin:40px 0 16px;text-transform:none}
+  .hero{display:flex;align-items:flex-end;gap:28px;flex-wrap:wrap}
+  .hero img{width:180px;height:180px;border-radius:40px;display:block}
+  .hero .meta{font-size:13px;color:var(--ink2);line-height:2}
+  .hero .meta b{color:var(--ink);font-weight:500}
+  .row{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+  .cell{text-align:center}
+  .cell img{display:block;margin:0 auto 8px;border-radius:8px}
+  .cell span{font-size:11px;color:var(--ink2)}
+  .masks{display:flex;gap:20px;flex-wrap:wrap}
+  .masks div{text-align:center;font-size:11px;color:var(--ink2)}
+  .masks img{width:96px;height:96px;display:block;margin-bottom:8px}
+  .bg-row{display:flex;gap:0;border-radius:16px;overflow:hidden;border:.5px solid var(--line)}
+  .bg-row div{flex:1;padding:28px 0;text-align:center}
+  .bg-row img{width:64px;height:64px;border-radius:15px}
+  .bg-row span{display:block;font-size:11px;margin-top:10px;opacity:.6}
+  .dock{display:flex;gap:26px;align-items:flex-start;padding:22px 26px;border-radius:18px;background:#EFEAE0;border:.5px solid var(--line);flex-wrap:wrap}
+  .dock .app{text-align:center;width:64px}
+  .dock .app img{width:60px;height:60px;border-radius:14px;display:block;margin:0 auto 7px}
+  .dock .app span{font-size:10.5px;color:var(--ink2);white-space:nowrap}
+  .dock .app.ghost i{display:block;width:60px;height:60px;border-radius:14px;background:#DDD6C9;margin:0 auto 7px}
+  table{border-collapse:collapse;font-size:13px;width:100%}
+  th,td{text-align:left;padding:9px 12px;border-bottom:.5px solid var(--line);vertical-align:top}
+  th{font-weight:500;color:var(--ink2);font-size:12px}
+  code{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:12px;background:rgba(23,39,46,.06);padding:2px 6px;border-radius:5px}
+  .sw{display:flex;gap:14px;flex-wrap:wrap}
+  .sw div{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--ink2)}
+  .sw i{width:34px;height:34px;border-radius:9px;display:block;border:.5px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>潮汐课表 · 图标示意</h1>
+  <p class="sub">一朵浪压在海面上。背景取 App「涨潮」主题的 <code>--accent-2</code>,浪用晨雾的纸色,和界面是同一套颜色。</p>
+
+  <div class="hero">
+    <img src="pwa/icon-512.png" alt="潮汐课表 图标">
+    <div class="meta">
+      背景 <b>#2E8C93</b><br>
+      浪花 <b>#F4F1E9</b><br>
+      对比 <b>3.52 : 1</b><br>
+      形状 卷起的浪 + 一道海面 + 两点水花
+    </div>
+  </div>
+
+  <h2>尺寸阶梯</h2>
+  <div class="row">
+    <div class="cell"><img src="pwa/icon-512.png" width="192" height="192" alt=""><span>192 px</span></div>
+    <div class="cell"><img src="android/mipmap-xxhdpi/ic_launcher.png" width="144" height="144" alt=""><span>144 px</span></div>
+    <div class="cell"><img src="android/mipmap-xhdpi/ic_launcher.png" width="96" height="96" alt=""><span>96 px</span></div>
+    <div class="cell"><img src="android/mipmap-hdpi/ic_launcher.png" width="72" height="72" alt=""><span>72 px</span></div>
+    <div class="cell"><img src="android/mipmap-mdpi/ic_launcher.png" width="48" height="48" alt=""><span>48 px</span></div>
+    <div class="cell"><img src="android/mipmap-mdpi/ic_launcher.png" width="32" height="32" alt=""><span>32 px</span></div>
+    <div class="cell"><img src="android/mipmap-mdpi/ic_launcher.png" width="24" height="24" alt=""><span>24 px</span></div>
+  </div>
+
+  <h2>遮罩</h2>
+  <div class="masks">
+    <div><img src="android/mipmap-xxxhdpi/ic_launcher.png" alt="" style="border-radius:22px"><br>圆角方</div>
+    <div><img src="android/mipmap-xxxhdpi/ic_launcher_round.png" alt=""><br>圆形</div>
+    <div><img src="pwa/icon-maskable-512.png" alt="" style="border-radius:50%"><br>安全区裁圆</div>
+  </div>
+
+  <h2>放在浅色与深色上</h2>
+  <div class="bg-row">
+    <div style="background:#F4F1E9"><img src="pwa/icon-192.png" alt=""><span>晨雾</span></div>
+    <div style="background:#E2ECE9"><img src="pwa/icon-192.png" alt=""><span>涨潮</span></div>
+    <div style="background:#141C21"><img src="pwa/icon-192.png" alt=""><span>夜航</span></div>
+    <div style="background:#B4763E"><img src="pwa/icon-192.png" alt=""><span>暖砂</span></div>
+  </div>
+
+  <h2>放进桌面</h2>
+  <div class="dock">
+    <div class="app ghost"><i></i><span>课表</span></div>
+    <div class="app"><img src="pwa/icon-192.png" alt=""><span>潮汐课表</span></div>
+    <div class="app ghost"><i></i><span>日历</span></div>
+    <div class="app ghost"><i></i><span>时钟</span></div>
+    <div class="app ghost"><i></i><span>笔记</span></div>
+  </div>
+
+  <h2>色值</h2>
+  <div class="sw">
+    <div><i style="background:#2E8C93"></i>#2E8C93 · 背景</div>
+    <div><i style="background:#F4F1E9"></i>#F4F1E9 · 浪</div>
+  </div>
+
+  <h2>文件</h2>
+  <table>
+    <tr><th>路径</th><th>用途</th></tr>
+    <tr><td><code>android/mipmap-*dpi/ic_launcher.png</code></td><td>五档密度 48 / 72 / 96 / 144 / 192</td></tr>
+    <tr><td><code>android/mipmap-*dpi/ic_launcher_round.png</code></td><td>圆形启动图标</td></tr>
+    <tr><td><code>android/ic_launcher_foreground.png</code> + <code>values/ic_launcher_background.xml</code></td><td>自适应图标 108dp / 432px</td></tr>
+    <tr><td><code>android/mipmap-anydpi-v26/ic_launcher.xml</code></td><td>自适应图标声明</td></tr>
+    <tr><td><code>pwa/icon-192 / 512 / maskable-512 / icon.svg</code></td><td>网页与 PWA</td></tr>
+    <tr><td><code>src/*.svg</code></td><td>矢量源,改色只改一个值</td></tr>
+  </table>
+
+  <h2>用法约定</h2>
+  <table>
+    <tr><th>项</th><th>值</th></tr>
+    <tr><td>留白</td><td>浪顶到画布上沿不小于 96 / 512(约 19%)</td></tr>
+    <tr><td>最小尺寸</td><td>24 px;再小就只留浪、去掉水花点</td></tr>
+    <tr><td>允许的底</td><td>纯色。纸、涨潮、夜航、暖砂都试过</td></tr>
+    <tr><td>不要</td><td>加描边、加投影、旋转、镜像、改浪的相位、把水花点挪到浪左侧</td></tr>
+  </table>
+</div>
+</body>
+</html>

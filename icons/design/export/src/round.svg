@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <title>潮汐课表</title>
+  <defs><clipPath id="c"><circle cx="256" cy="256" r="256"/></clipPath></defs><g clip-path="url(#c)"><rect width="512" height="512" fill="#2E8C93"/><path fill="#F4F1E9" d="M0 412 C 44 392 96 390 140 408 C 184 426 232 428 276 412 C 320 396 368 396 408 412 C 440 425 484 426 512 416 L512 512 L0 512 Z"/><path fill="none" stroke="#F4F1E9" stroke-width="52" stroke-linecap="round" d="M156 338 C 156 248 204 180 276 166 C 324 156 354 178 350 210 C 347 232 336 242 326 246"/><g fill="#F4F1E9"><circle cx="368" cy="112" r="18"/><circle cx="402" cy="148" r="11"/></g></g>
+  <path fill="#F4F1E9" d="M0 412 C 44 392 96 390 140 408 C 184 426 232 428 276 412 C 320 396 368 396 408 412 C 440 425 484 426 512 416 L512 512 L0 512 Z"/>
+  <path fill="none" stroke="#F4F1E9" stroke-width="52" stroke-linecap="round" d="M156 338 C 156 248 204 180 276 166 C 324 156 354 178 350 210 C 347 232 336 242 326 246"/>
+  <g fill="#F4F1E9"><circle cx="368" cy="112" r="18"/><circle cx="402" cy="148" r="11"/></g>
+</svg>

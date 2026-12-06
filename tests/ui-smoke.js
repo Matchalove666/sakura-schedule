@@ -1,0 +1,150 @@
+(async () => {
+  const U = window.TideUI, S = window.TideStore, D = window.TideDomain;
+  const results = [];
+  const ok = (name, cond, extra) => results.push({ name, pass: !!cond, extra: extra === undefined ? '' : extra });
+  const click = sel => { const el = document.querySelector(sel); if (!el) throw new Error('找不到 ' + sel); el.click(); return el; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // 1. 点空格子预填
+  U.state.view = 'week'; U.state.week = 11; U.render();
+  click('.slot[data-day="3"][data-sec="5"]');
+  ok('空格子预填星期/节次', U.state.draft && U.state.draft.sessions[0].day === 3 && U.state.draft.sessions[0].start === 5,
+    U.state.draft && JSON.stringify(U.state.draft.sessions[0]));
+
+  // 2. 保存新课程
+  const before = S.coursesOf(S.activeSchedule().id).length;
+  U.state.draft.name = '冒烟测试课';
+  U.state.draft.sessions[0].weeks = [1, 2, 3];
+  U.saveCourse();
+  const after = S.coursesOf(S.activeSchedule().id).length;
+  ok('保存课程 +1', after === before + 1, before + '→' + after);
+  ok('弹层已关闭', !U.state.modal);
+
+  // 3. 编辑
+  const created = S.coursesOf(S.activeSchedule().id).find(c => c.name === '冒烟测试课');
+  U.openCourse(created.id);
+  ok('编辑时回填', U.state.draft && U.state.draft.name === '冒烟测试课');
+  U.state.draft.name = '冒烟测试课·改';
+  U.saveCourse();
+  ok('改名生效', S.course(created.id).name === '冒烟测试课·改');
+
+  // 4. 调课
+  const weeksBefore = S.course(created.id).sessions[0].weeks.join(',');
+  U.action('shift-course', { dataset: { id: created.id, delta: '1' } });
+  const weeksAfter = S.course(created.id).sessions[0].weeks.join(',');
+  ok('整体推后一周', weeksBefore !== weeksAfter && weeksAfter.startsWith('2'), weeksBefore + ' → ' + weeksAfter);
+
+  // 5. 删除确认流程
+  U.openDetail(created.id);
+  click('[data-act="del-course"]');
+  ok('删除前有确认', U.state.modal && U.state.modal.type === 'confirm');
+  click('[data-act="confirm-action"]');
+  ok('确认后删除', !S.course(created.id));
+
+  // 6. 周次边界
+  U.state.week = 1; U.state.view = 'week'; U.render();
+  ok('第 1 周禁用上一周', document.querySelector('[data-act="week-prev"]').disabled === true);
+  U.state.week = S.activeSchedule().totalWeeks; U.render();
+  ok('最后一周禁用下一周', document.querySelector('[data-act="week-next"]').disabled === true);
+  U.shiftWeek(-1);
+  ok('键盘/箭头不会越界', U.state.week === S.activeSchedule().totalWeeks - 1);
+
+  // 7. 新建课表并复制课程
+  const schedCount = S.schedules.length;
+  U.state.week = 11; U.render();
+  click('[data-act="open-schedules"]');
+  click('[data-act="open-schedule-new"]');
+  const form = document.querySelector('[data-form="schedule"]');
+  form.querySelector('[data-nf="name"]').value = '测试学期';
+  form.querySelector('[data-nf="copy"]').checked = true;
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  ok('新建课表', S.schedules.length === schedCount + 1 && S.activeSchedule().name === '测试学期');
+  ok('复制了课程', S.coursesOf(S.activeSchedule().id).length > 0, String(S.coursesOf(S.activeSchedule().id).length));
+
+  // 8. 新课程 block 渲染
+  ok('周视图渲染出格子', document.querySelectorAll('.block').length > 0, String(document.querySelectorAll('.block').length));
+
+  // 9. 主题
+  U.state.view = 'settings'; U.state.settingsPage = 'look'; U.render();
+  click('[data-act="set-theme"][data-theme="sakura"]');
+  ok('主题切到樱花', document.documentElement.getAttribute('data-theme') === 'sakura');
+  click('[data-act="set-theme"][data-theme="dusk"]');
+  ok('主题切回暮砂', document.documentElement.getAttribute('data-theme') === 'dusk');
+
+  // 10. CSV 坏数据提示
+  U.state.view = 'transfer'; U.render();
+  U.state.transfer.csv = 'a,b,c\n1,2,3';
+  U.action('parse-csv', {});
+  ok('坏表头不写入', !U.state.transfer.pending.courses.length && U.state.transfer.warn === true);
+
+  // 11. JSON 导出 / 恢复
+  const json = S.exportJSON();
+  const snap = JSON.stringify(S.db);
+  S.importJSON(json, false);
+  ok('JSON 往返不丢数据', JSON.stringify(S.db) === snap);
+
+  // 12. 分享码往返
+  const sem = S.activeSchedule();
+  const code = D.encodeShare({ ...sem, courses: S.coursesOf(sem.id) });
+  ok('分享码可解码', D.decodeShare(code, 30).courses.length === S.coursesOf(sem.id).length);
+
+  // 13. 临时只改一次
+  const demoBefore = S.schedules.find(x => x.isDemo);
+  if (demoBefore) S.setActive(demoBefore.id);
+  U.state.view = 'week';
+  U.state.week = 11;
+  U.state.modal = null;
+  U.render();
+  const lab = S.coursesOf(S.activeSchedule().id).find(c => c.name === '数据结构实验');
+  U.openOverride(lab.id);
+  const slot = { ...U.state.overrideDraft };
+  const occWeek = D.weekOf(S.activeSchedule(), D.parseYMD(slot.date));
+  U.state.overrideDraft.kind = 'cancel';
+  U.saveOverride();
+  U.state.week = occWeek; U.render();
+  ok('临时取消这一天', S.overrideFor(slot.sessionId, slot.date) && S.overrideFor(slot.sessionId, slot.date).kind === 'cancel');
+  ok('取消后没有临时块', ![...document.querySelectorAll('.block.is-temp')].some(b => b.dataset.session === slot.sessionId));
+  U.openOverride(lab.id);
+  U.state.overrideDraft.kind = 'move';
+  U.state.overrideDraft.start = '19:00';
+  U.state.overrideDraft.end = '20:40';
+  U.saveOverride();
+  U.state.week = occWeek; U.render();
+  ok('再改回一次', S.overrideFor(slot.sessionId, slot.date).kind === 'move' && S.overrideFor(slot.sessionId, slot.date).start === '19:00');
+  ok('临时块重新出现', [...document.querySelectorAll('.block.is-temp')].some(b => b.dataset.session === slot.sessionId));
+
+  // 14. 回到示例课表
+  const demo = S.schedules.find(s => s.isDemo);
+  S.setActive(demo.id);
+  U.state.week = 11; U.state.view = 'week'; U.render();
+
+  // 15. 自定义显示范围
+  const styleSnap = JSON.parse(JSON.stringify(S.activeSchedule().style));
+  S.updateStyle({ dayFrom: 2, dayTo: 6, sectionFrom: 2, sectionTo: 8 });
+  U.state.view = 'week'; U.state.week = 11; U.render();
+  ok('自定义星期范围', document.querySelectorAll('.head-cell').length === 5);
+  ok('自定义节次范围', document.querySelector('.days-wrap').style.getPropertyValue('--rows') === '7');
+  S.updateStyle(styleSnap);
+  U.render();
+
+  // 16. 功能开关
+  S.updateSettings({ features: { today: false } });
+  U.state.view = 'today'; U.render();
+  ok('关闭今日页后回落到周视图', U.state.view === 'week' && !document.querySelector('[data-view="today"]'));
+  S.updateSettings({ features: { today: true } });
+  U.state.view = 'week'; U.render();
+
+  // 17. 语言与时间格式
+  S.updateSettings({ lang: 'en' });
+  TideI18n.setLang(); U.render();
+  ok('英文界面', document.body.innerText.indexOf('Timetable') >= 0);
+  S.updateSettings({ timeFormat: '12' });
+  U.render();
+  ok('12 小时制', /AM|PM/.test(document.body.innerText));
+  S.updateSettings({ lang: 'zh', timeFormat: '24' });
+  TideI18n.setLang(); U.render();
+  ok('切回中文', document.body.innerText.indexOf('课表') >= 0);
+
+  const failed = results.filter(r => !r.pass);
+  return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
+})()

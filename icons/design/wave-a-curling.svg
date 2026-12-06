@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <title>潮汐课表 · 浪花</title>
+  <rect width="512" height="512" rx="112" fill="#1D6573"/>
+  <path fill="none" stroke="#F4F1E9" stroke-width="52" stroke-linecap="round" d="M182 352 C 182 264 230 198 302 184 C 352 174 382 200 378 232 C 375 256 364 266 354 270"/>
+  <path fill="none" stroke="#F4F1E9" stroke-width="32" stroke-linecap="round" d="M96 404 C 140 382 184 382 226 402 C 268 422 312 422 352 402 C 386 386 412 388 428 398"/>
+</svg>

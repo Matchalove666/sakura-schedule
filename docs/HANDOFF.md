@@ -1,0 +1,178 @@
+# Handoff · 给下一个 AI / 开发者
+
+> 快照：**v1.5.3，2026-12-06**。这是一个 WIP，不是完整版。
+> 先读 `README.md` 的「当前状态」，再按下面的顺序看。
+
+## 0. TL;DR
+
+- 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
+- 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
+- 数据：`localStorage`，无账号/云/后端。
+- 测试：`npm test` 34 项；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`）。
+- 当前最大缺口：品牌命名不统一、默认樱花配色偏艳、AI 助手未硬化、没有真机验证、PWA/Electron/iOS 打包不完整、APK 仅 debug 签名。
+
+## 1. 先读什么
+
+1. `README.md` — 能力、运行、构建、边界。
+2. `docs/DEVLOG.md` — 两轮迭代的时间线和设计取舍。
+3. `docs/ARCHITECTURE.md` — 分层、occurrence、存储、Android 壳、线程规则。
+4. `docs/REA-NOTES.md` — 原 APK 6.2.10 的字段/文案与采用/未采用清单。
+5. 本文件 — 现状、优先级、不要碰的东西。
+
+## 2. 源码地图
+
+```text
+index.html                 入口；scripts 顺序：domain → store → native → i18n → ai → ui → main
+assets/js/domain.js        纯逻辑：周次、冲突、occurrence、CSV/ICS/分享码
+assets/js/store.js         localStorage 仓储；每张课表的 style/范围；默认设置含 ai
+assets/js/native.js        Android 桥：闹钟/日历/文件；不包含 AI（AI 在 ai.js）
+assets/js/i18n.js          中文/English 后处理；data-no-i18n 保护用户数据
+assets/js/ai.js            AI 助手：配置、请求、解析、preview/apply/undo
+assets/js/ui.js            渲染/事件/设置列表/AI 面板
+assets/js/main.js          启动、Web 通知、原生同步
+assets/css/tokens.css     设计 token/主题
+assets/css/day-font.css    Parisienne 子集（OFL）
+assets/css/app.css         组件与布局
+main.js / preload.js       Electron 壳：窗口 + 保存文件桥
+build.js                   单文件 HTML（dist/潮汐课表.html）
+serve.js                   本地静态服务器（PWA/通知/UI 测试）
+sw.js                      Service Worker
+android/                   Java WebView 壳；build.sh 同步根目录 assets
+```
+
+`android/app/src/main/assets/www` 是 `build.sh` 生成的，不提交。
+`dist/`、`release/`、`node_modules/`、`.shots/`、`preview/` 都不提交。
+
+## 3. 跑与测
+
+```bash
+# 网页
+node serve.js                 # http://127.0.0.1:5188
+
+# 逻辑
+npm test                      # 34
+
+# UI（Windows + Edge；先起 serve.js）
+npm run test:ui               # 29
+```
+
+`npm test` 不需要 `npm install`。桌面壳需要：
+
+```bash
+npm ci
+npm start
+```
+
+## 4. 构建
+
+### 单文件网页
+
+```bash
+npm run build                 # dist/潮汐课表.html
+```
+
+### Android APK
+
+需要 JDK 17、Android SDK build-tools 34.0.0、platform android-35、`zip`。
+
+```bash
+cd android
+bash build.sh
+# android/tide-schedule.apk
+# dist/潮汐课表.apk
+```
+
+- `build.sh` 会从根目录同步 `index.html`、`assets`、`icons`、`manifest.webmanifest` 到
+  `android/app/src/main/assets/www`。
+- `android/debug.keystore` 本地生成，不提交；当前 APK 是 debug 签名。
+- 显示名「樱花课程表」，包名/输出文件名仍是 `fun.tide.schedule` / `潮汐课表`。
+
+### Electron
+
+```bash
+npm ci
+npm start
+npm run dist                  # Windows portable；输出 release/，忽略
+```
+
+当前 `main.js` 只提供保存文件桥；AI 在桌面端没有主进程桥，受 CORS 影响。
+
+### PWA
+
+根目录 `index.html` + `manifest.webmanifest` + `sw.js` + `icons/` 用 HTTP 打开即可。
+`dist/pwa` 是之前生成的打包副本，不是唯一源；没有一键 PWA 构建脚本。
+
+### iOS
+
+`dist/ios`、`icons/design`、`tools/_sakura*.svg` 是图标/启动图；**没有 Xcode 工程**。
+不要把它当成可安装 iOS App。
+
+## 5. AI 助手（实验）
+
+入口：设置 → 其他 → AI 助手。
+
+- 服务地址：OpenAI 兼容接口；默认 DeepSeek。
+- 模型默认 `deepseek-chat`。
+- Key 存 `localStorage`；Android 通过 `AndroidTide.aiRequest` 从 Java 发请求绕 CORS；
+  网页/桌面用 `fetch`。
+- 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
+  支持撤销。
+- **没有自动化测试**；模型输出必须按「提案」看待。
+- **已知安全缺口**：
+  - Key 明文存储；
+  - JSON 备份包含 settings，可能带出 Key；
+  - 桌面端没有 AI 桥；
+  - 没有请求超时/重试/错误分类的完整测试。
+
+## 6. 当前已知问题 / 优先级
+
+### P0（接手先处理）
+
+1. **品牌统一**：UI/标题「樱花课程表」、包名 `fun.tide.schedule`、构建产物「潮汐课表」、
+   日历名「潮汐课表」混用。先定一个名字，再改 manifest/strings/build.sh/docs。
+2. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项。
+3. **AI Key**：从导出 JSON 中剥离 `settings.ai.apiKey`；加密/系统钥匙串可作为后续。
+4. **AI 测试**：至少覆盖 JSON 解析、变更应用/撤销、无 Key/网络错误；桌面桥待定。
+
+### P1
+
+5. PWA/Electron 一键构建；不要依赖手工 `dist/pwa`、`release/`。
+6. Android 真机跑一遍：通知、精确闹钟、日历、文件、AI 桥；补 `adb logcat` 记录。
+7. APK release 签名与版本流程；当前只有 debug keystore。
+8. UI 测试纳入 CI 的可行方案（Windows runner / Playwright）或明确不在 CI。
+
+### P2
+
+9. 周日开头/任意周起始日；背景图片；桌面小组件；节假日调休；动态取色/防烧屏。
+10. 设置页/README 与代码继续对齐（快速迭代期容易落后）。
+
+## 7. 不要提交 / 不要做
+
+- 不提交 API Key、`.env`、导出的备份、`android/debug.keystore`、`*.jks`。
+- 不提交原 WakeUp APK、反编译代码/资源、`.rea-tmp`、`.android-build`。
+- 不把 `dist/`、`release/`、`node_modules/`、`.shots/`、`preview/` 加进 git。
+- 不在没有确认清单的情况下让 AI 自动改 store；保持 preview/confirm。
+- 不把 debug APK 当正式发行版；不声称已在真机验证。
+
+## 8. 发布清单
+
+1. 更新 `package.json` / `android/AndroidManifest.xml` / `CHANGELOG.md` 版本。
+2. `npm test`、`npm run build`。
+3. `cd android && bash build.sh`，检查 APK 签名/资源/桥接参数。
+4. 更新 `docs/screenshots/`（当前截图是 v1.5.3 的 WIP 状态）。
+5. 提交；打 tag `vX.Y.Z`；GitHub Release 上传 APK/单文件 HTML（如需要）。
+6. Release notes 明确：debug 签名、未真机验证、AI 实验、已知缺口。
+
+## 9. 当前测试基线
+
+- `node tests/domain.test.js` → 34 通过。
+- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
+- CI 只跑语法、domain、build；不含 UI/Android/Electron。
+
+## 10. 需要产品决策的问题
+
+- 最终产品名：樱花课程表 / Sakura Schedule / Tide Schedule？
+- 包名和 bundle id 是否改成 `cn.sakura.schedule`？（Electron 已是这个 appId）
+- 默认配色走柔和樱花还是高饱和？
+- AI 是否作为正式功能？如果是，Key 存哪里、是否支持代理/自定义 headers？
+- 是否公开发布 APK？debug 签名只适合朋友安装。

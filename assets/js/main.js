@@ -1,0 +1,106 @@
+/* ============================================================================
+ * main.js — 启动、提醒排程、PWA
+ * ==========================================================================*/
+(function () {
+  'use strict';
+
+  const UI = window.TideUI;
+  const S = window.TideStore;
+  const D = window.TideDomain;
+
+  const notified = new Set();
+
+  function sendNotification(title, body, tag) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: body, tag: tag, silent: false, requireInteraction: false });
+        return;
+      } catch (e) { /* 有些浏览器要求 SW 才能弹 */ }
+    }
+    UI.toast(title + ' · ' + body);
+  }
+
+  function checkReminder() {
+    if (window.TideNative && window.TideNative.available) return;
+    if (!S.settings.reminder) return;
+    const sem = S.activeSchedule();
+    const courses = S.coursesOf(sem.id);
+    const now = new Date();
+    const week = D.weekOf(sem, now);
+    const list = D.sessionsOnDate(courses, sem.sections, week, now);
+    const mins = D.nowMinutes(now);
+    const lead = Math.max(0, Number(S.settings.leadMinutes) || 0);
+
+    list.forEach(item => {
+      if (item.startMin == null) return;
+      const key = D.ymd(now) + '|' + item.course.id + '|' + item.session.id;
+      const inWindow = mins >= item.startMin - lead && mins <= item.startMin;
+      if (inWindow && !notified.has('s|' + key)) {
+        notified.add('s|' + key);
+        const left = Math.max(0, item.startMin - mins);
+        sendNotification(left > 0 ? '还有 ' + left + ' 分钟上课' : '上课了',
+          item.course.name + ' · ' + item.start + ' · ' + (item.location || '地点未填'), 'tide-start-' + key);
+      }
+      const endKey = 'e|' + key;
+      if (mins >= item.endMin && mins <= item.endMin + 1 && !notified.has(endKey)) {
+        notified.add(endKey);
+        sendNotification('下课了', item.course.name + ' · ' + item.end, 'tide-end-' + key);
+      }
+    });
+
+    // 每天清理一次旧的提醒记录，避免长时间挂页后 set 变小
+    if (notified.size > 400) notified.clear();
+  }
+
+  function registerSW() {
+    if (window.TideNative && window.TideNative.available) return;
+    if (!('serviceWorker' in navigator)) return;
+    if (!/^https?:$/.test(location.protocol)) return;
+    navigator.serviceWorker.register('sw.js').catch(() => { /* 离线缓存失败不影响使用 */ });
+  }
+
+  function boot() {
+    try {
+      UI.boot();
+    } catch (err) {
+      console.error('[tide] 启动失败', err);
+      const app = document.getElementById('app');
+      if (app) {
+        app.innerHTML = '<div style="padding:60px 24px;text-align:center;font-family:system-ui">' +
+          '<div style="font-size:15px;margin-bottom:8px">课表没排出来</div>' +
+          '<div style="font-size:12px;color:#8B9BA3;line-height:1.7">' + String(err && err.message || err) + '</div>' +
+          '<div style="font-size:12px;color:#8B9BA3;margin-top:12px">刷新一下试试；如果一直这样，把这段信息告诉开发者。</div></div>';
+      }
+      return;
+    }
+
+    setInterval(() => UI.tick(), 1000);
+    setInterval(checkReminder, 20000);
+    setTimeout(checkReminder, 1500);
+    registerSW();
+
+    if (window.TideNative && window.TideNative.available) {
+      const native = window.TideNative;
+      if (!S.settings.reminderInitialized) {
+        S.updateSettings({ reminder: true, reminderInitialized: true });
+      }
+      if (!S.settings.notifyAsked) {
+        S.updateSettings({ notifyAsked: true });
+        setTimeout(() => native.requestNotifications(), 900);
+      }
+      native.syncAlarms();
+      let syncTimer = null;
+      window.addEventListener('tide:store', () => {
+        if (window.TideI18n) window.TideI18n.setLang();
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => native.syncAlarms(), 500);
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();

@@ -1,0 +1,303 @@
+package fun.tide.schedule;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlarmManager;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.View;
+import android.view.Window;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/** 页面与原生之间的桥：状态、权限、闹钟、日历 */
+public class TideBridge {
+
+    private final Activity activity;
+    private final WebView web;
+    private static final int REQ_NOTIFICATION = 3001;
+    private static final int REQ_CALENDAR = 3002;
+
+    TideBridge(Activity activity, WebView web) {
+        this.activity = activity;
+        this.web = web;
+    }
+
+    @JavascriptInterface
+    public String status() {
+        boolean notifications = true;
+        if (Build.VERSION.SDK_INT >= 33) {
+            notifications = activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        boolean exact = true;
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager am = (AlarmManager) activity.getSystemService(Activity.ALARM_SERVICE);
+            exact = am != null && am.canScheduleExactAlarms();
+        }
+        boolean calendar = activity.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                && activity.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("native", true);
+            o.put("notifications", notifications);
+            o.put("exact", exact);
+            o.put("calendar", calendar);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"native\":true}";
+        }
+    }
+
+    @JavascriptInterface
+    public void requestNotifications() {
+        activity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                    activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
+            } else {
+                callback("notification", true);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void requestCalendar() {
+        activity.runOnUiThread(() -> {
+            if (activity.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                    && activity.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
+                callback("calendar", true);
+                return;
+            }
+            activity.requestPermissions(new String[]{
+                    Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR
+            }, REQ_CALENDAR);
+        });
+    }
+
+    @JavascriptInterface
+    public void syncAlarms(String json) {
+        AlarmScheduler.sync(activity, json);
+    }
+
+    @JavascriptInterface
+    public void syncCalendar(String json) {
+        CalendarSync.sync(activity, json, result -> web.post(() ->
+                web.evaluateJavascript(
+                        "window.tideNative&&tideNative.onCalendarResult(" + JSONObject.quote(result) + ")",
+                        null)));
+    }
+
+    @JavascriptInterface
+    public void openExactAlarmSettings() {
+        activity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT < 31) {
+                toast("这个系统不需要单独开精确闹钟");
+                return;
+            }
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                i.setData(Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+            } catch (Exception e) {
+                toast("找不到系统设置，手动在「应用信息 → 闹钟和提醒」里打开");
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void openCalendarApp() {
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_MAIN);
+                i.addCategory(Intent.CATEGORY_APP_CALENDAR);
+                i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(i);
+            } catch (Exception e) {
+                toast("这台机器上没有日历应用");
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void openNotificationSettings() {
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(Settings.EXTRA_APP_PACKAGE, activity.getPackageName());
+                } else {
+                    i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.parse("package:" + activity.getPackageName()));
+                }
+                activity.startActivity(i);
+            } catch (Exception e) {
+                toast("去系统设置 → 应用 → 潮汐课表 → 通知");
+            }
+        });
+    }
+
+    /** 主题切换时同步状态栏 / 导航栏底色，lightIcons=true 表示用深色图标 */
+    @JavascriptInterface
+    public void setBars(final String bg, final boolean lightIcons) {
+        activity.runOnUiThread(() -> {
+            try {
+                Window w = activity.getWindow();
+                int c = Color.parseColor(bg);
+                w.setStatusBarColor(c);
+                w.setNavigationBarColor(c);
+                int flags = lightIcons ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
+                if (Build.VERSION.SDK_INT >= 26 && lightIcons) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+                w.getDecorView().setSystemUiVisibility(flags);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    /** 按键的轻微震动反馈 */
+    @JavascriptInterface
+    public void tap() {
+        tapLevel(2);
+    }
+
+    /** 分档震动：1 轻 / 2 中 / 3 强 */
+    @JavascriptInterface
+    public void tapLevel(int level) {
+        final long ms = level >= 3 ? 16 : level >= 2 ? 10 : 6;
+        final int amp = level >= 3 ? 170 : level >= 2 ? 90 : 40;
+        activity.runOnUiThread(() -> {
+            try {
+                Vibrator v = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, amp));
+                } else {
+                    v.vibrate(ms);
+                }
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    /** 透传 AI 聊天请求：后台线程发 POST，结果回灌给 window.TideAI.onResult(id, json) */
+    @JavascriptInterface
+    public void aiRequest(final String id, final String url, final String body, final String authHeader) {
+        new Thread(() -> {
+            String result;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setRequestMethod("POST");
+                c.setConnectTimeout(30000);
+                c.setReadTimeout(120000);
+                c.setRequestProperty("Content-Type", "application/json");
+                if (authHeader != null && authHeader.length() > 0) c.setRequestProperty("Authorization", authHeader);
+                c.setDoOutput(true);
+                byte[] payload = body.getBytes("UTF-8");
+                c.getOutputStream().write(payload);
+                int code = c.getResponseCode();
+                InputStream is = (code >= 400) ? c.getErrorStream() : c.getInputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while (is != null && (n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                String raw = new String(bos.toByteArray(), "UTF-8");
+                result = "{\"ok\":true,\"status\":" + code + ",\"body\":" + JSONObject.quote(raw) + "}";
+            } catch (Throwable e) {
+                result = "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+            }
+            final String r = result;
+            activity.runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript("window.TideAI&&window.TideAI.onResult(" + JSONObject.quote(id) + "," + r + ");", null);
+                }
+            });
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void toast(String msg) {
+        activity.runOnUiThread(() -> Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show());
+    }
+
+    /** 浏览器里是 a[download]；到了 WebView 里改由原生写进下载目录 */
+    @JavascriptInterface
+    public void saveFile(String filename, String mime, String text) {
+        new Thread(() -> {
+            try {
+                String where;
+                byte[] bytes = (text == null ? "" : text).getBytes(StandardCharsets.UTF_8);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+                    cv.put(MediaStore.Downloads.MIME_TYPE, mime == null || mime.length() == 0 ? "text/plain" : mime);
+                    cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/潮汐课表");
+                    Uri uri = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) throw new Exception("系统没有返回文件位置");
+                    OutputStream out = activity.getContentResolver().openOutputStream(uri);
+                    if (out == null) throw new Exception("无法写入");
+                    out.write(bytes);
+                    out.close();
+                    where = "已保存到「下载 / 潮汐课表 / " + filename + "」";
+                } else {
+                    File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "潮汐课表");
+                    if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建目录");
+                    File file = new File(dir, filename);
+                    FileOutputStream out = new FileOutputStream(file);
+                    out.write(bytes);
+                    out.close();
+                    where = "已保存到 " + file.getAbsolutePath();
+                }
+                final String message = where;
+                activity.runOnUiThread(() -> Toast.makeText(activity, message, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> Toast.makeText(activity,
+                        "保存失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()),
+                        Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
+    void onHostResume() {
+        web.post(() -> web.evaluateJavascript("window.tideNative&&tideNative.onResume()", null));
+    }
+
+    void onPermissionResult(int requestCode, int[] results) {
+        boolean granted = results.length > 0;
+        for (int r : results) {
+            if (r != PackageManager.PERMISSION_GRANTED) granted = false;
+        }
+        if (requestCode == REQ_NOTIFICATION) callback("notification", granted);
+        else if (requestCode == REQ_CALENDAR) callback("calendar", granted);
+    }
+
+    private void callback(String name, boolean granted) {
+        web.post(() -> web.evaluateJavascript(
+                "window.tideNative&&tideNative.onPermission(" + JSONObject.quote(name) + "," + granted + ")",
+                null));
+    }
+}

@@ -1,0 +1,481 @@
+# 潮汐课表 · 架构说明
+
+这份文档给「要继续改它的人」看：数据怎么流、周次怎么算、格子怎么排、为什么这么分层，以及如果要搬到 Android 该怎么映射。
+
+---
+
+## 1. 分层与依赖方向
+
+```
+ui.js ──▶ store.js ──▶ localStorage
+  │            │
+  └──────────▶ domain.js（纯函数，无 DOM、无存储）
+```
+
+- `domain.js`：只接受数据、返回数据。可以在 Node 里直接 `require` 测试（`tests/domain.test.js`）。
+- `store.js`：唯一知道 `localStorage` 的模块；负责规范化、迁移、示例数据、备份。
+- `ui.js`：字符串模板渲染 + 事件委托；不计算日期、不读写存储。
+- `main.js`：启动顺序、定时器（时钟/提醒）、Service Worker。
+
+为什么不用框架：交付物要能双击打开、零依赖、离线可用。整个应用约 3.5k 行，视图数量有限，字符串模板 + 事件委托足够，且没有构建步骤。
+
+---
+
+## 2. 数据模型
+
+```js
+db = {
+  version: 1,
+  activeScheduleId: 'sch-...',
+  schedules: [{
+    id, name, startDate: 'YYYY-MM-DD', totalWeeks: 18, weekOverride: 0,
+    sections: [{ no, start: '08:00', end: '08:45' }],   // 1..n
+    style: {
+      itemHeight, itemAlpha, itemTextSize, headerTextSize, radius,
+      textColor, courseTextColor, strokeColor,
+      courseTextCompose, strokeCompose,
+      showTime, showLocation, showTeacher, showRemark, showTimeBar,
+      centerH, centerV, showGrid, dotted,
+      showOtherWeek, otherWeekAlpha, showRoomPrefix,
+      background, darkCover, blankArea,
+      weekFrom, weekTo, sectionFrom, sectionTo, dayFrom, dayTo
+    },
+    isDemo?: true,
+    createdAt, updatedAt
+  }],
+  courses: [{
+    id, scheduleId, name, teacher, location, color, note,
+    sessions: [{
+      id, day: 1..7, start: 1..n, end: 1..n,
+      weeks: [1, 2, 3, ...],                            // 已展开的整数数组
+      location, teacher
+    }]
+  }],
+  overrides: [{
+    id, scheduleId, courseId, sessionId,
+    date: 'YYYY-MM-DD',                                 // 只影响这一天
+    kind: 'move' | 'cancel',
+    start: '19:00', end: '20:40', location, note
+  }],
+  settings: {
+    theme: 'mist|tide|dusk|night',
+    lang: 'auto|zh|en', timeFormat: '24|12',
+    reminder: false, leadMinutes: 10,
+    endReminder: false, endLeadMinutes: 0,
+    notifyPersistent: false, notifyVibrate: true,
+    features: { today: true, clock: true, tempOverride: true, /* ...30+ */ },
+    rowHeight: 92, showWeekend: true, dimOtherWeeks: true, // 旧字段，仅迁移
+    onboarded?: true
+  }
+}
+```
+
+对应规格书 5.4 的 DDL：
+
+| 规格书表 | 这里 |
+|---|---|
+| `schedule` | `schedules[]` |
+| `course` | `courses[]` |
+| `course_detail` | `course.sessions[]` |
+| `time_section` | `schedule.sections[]` |
+| `manual_event` | 未实现（明确不做） |
+| —— | `overrides[]`：某个具体日期的临时调整（规格书没有，新增） |
+| —— | `schedule.style`：每张课表的外观 + 显示范围（对齐原 APK `TableConfig`） |
+| —— | `settings.features`：30 多项功能开关；`lang` / `timeFormat` 全局 |
+
+`weeks` 在存储里始终是**展开后的整数数组**，文本表达式只在导入/编辑时出现。这样渲染和冲突判断都不需要反复解析字符串。
+
+---
+
+## 3. 领域算法
+
+### 3.1 学期与周次
+
+- 第 1 周从「开学日期所在周的周一」开始；开学日期填了周三也不会错位。
+- `weekOf(date) = floor((mondayOf(date) − mondayOf(start)) / 7) + 1`。
+- 界面上 `clamp(1..totalWeeks)`；早于开学显示第 1 周，晚于学期末尾显示最后一周。
+- 周视图日期：`weekDates(week)` 返回该周一到周日的 7 个 `Date`。
+
+### 3.2 周次表达式
+
+支持：`1-16`、`1~16`、`1-16单`、`1-16,单周`、`2-8（双）`、`1,3,5,12`、`全学期`、`第1-16周`。
+
+解析规则：
+
+1. 去掉 `第 / 周 / 空白 / 各种括号`。
+2. 按 `,，、;；/` 分段。
+3. 只有奇偶限定、没有数字的段（如 `单周`）作为**整句的全局奇偶**。
+4. 每段支持 `a-b` 范围与单个数字；奇偶过滤在展开时进行。
+5. 最后去重、升序、裁剪到 `1..max`。
+
+反向：`summarizeWeeks()` 输出「1–16 周」「1–15 周 · 单周」「1、2、4、7 周」。
+
+### 3.3 冲突
+
+两段课冲突的充要条件：
+
+```
+同一天 && 节次区间相交 && 周次集合相交
+```
+
+`a.start <= b.end && b.start <= a.end` 且 `weeks` 有交集。复杂度 O(n²)，几十门课无压力。
+
+周视图顶部的「X 门冲突」只统计**当前周**的冲突：先把课程裁剪到本周，再跑一遍。
+
+### 3.4 格子与车道
+
+同一格里可能有两门课重叠。做法：
+
+1. 按天分组，按 `start` 排序。
+2. 用「区间分割」把互相重叠的块聚成簇；簇内贪心分配车道：一块能放进某条车道的条件是该车道最后一块的 `end < 当前.start`（注意是严格小于，因为节次是闭区间）。
+3. 每块记录 `lane / lanes`，渲染时：
+
+```css
+left: calc(var(--lane) * 100% / var(--lanes) + 3px);
+width: calc(100% / var(--lanes) - 6px);
+```
+
+4. 非本课程周的块仍然参与车道计算（`includeAll: true`），否则打开「淡化非本周」时会突然挤在一起。
+
+### 3.5 今日状态
+
+`nowState(courses, sections, sem, now)` 返回五种状态之一：
+
+| kind | 含义 | 用途 |
+|---|---|---|
+| `class` | 正在上 | 今日卡片进度条、时钟环 |
+| `before` | 今天还有课，下一节在几点 | 倒计时 |
+| `done` | 今天所有课已结束 | 「今天收工」 |
+| `empty` | 工作日但没课 | 空状态 |
+| `weekend` | 周末且没课 | 空状态 |
+
+节次时间是「第 n 节的开始/结束」，一门跨节的课取首节开始、末节结束。
+
+### 3.6 实时时间线
+
+今天的列里有一条细线，位置按「节次序号 + 节内比例」映射：
+
+- 在某节内：`(i + (now - start) / (end - start)) / n`
+- 在课间：`(i + 1) / n`
+- 全天之外：0 或 1
+
+不用分钟数除以全天，否则课间的空白会把线推歪。
+
+### 3.7 「某一天的发生」与临时调整
+
+`session` 描述的是「哪几周、星期几、第几节」，还不是某一天的具体课。所有视图、闹钟、日历都先经过一层 **occurrence**：
+
+```js
+weekOccurrences(sem, courses, week, overrides, { includeAll })
+// → { list: [occurrence...], cancelled: [...], dates }
+```
+
+一个 occurrence 包含：
+
+```js
+{
+  course, session, date, dateStr, day,
+  start: '19:00', end: '20:40',      // 可能是 override 改过的时间
+  startMin, endMin,
+  posStart, posEnd,                  // 节次坐标（0 = 第 1 节开始，n = 最后一节结束）
+  location, teacher,
+  moved: true, override                  // 是否本次临时改过
+}
+```
+
+**临时调整的查找**：`overrides` 以 `sessionId + date` 为键。
+
+- `kind: 'move'` → 用 override 的 `start / end / location`；`posStart/posEnd` 由 `timeToPos()` 把钟表时间映射成浮点节次坐标，所以 19:10–20:20 这种「不对齐节次」的时间也能画在格子上。
+- `kind: 'cancel'` → 当天从 `list` 移入 `cancelled`；周视图顶部列一条「本次取消」。
+- 没有 override → 用 session 的节次与 `section` 时间表。
+
+`timeToPos(sections, minutes)`：
+
+- 在某节内：`i + (minutes - start) / (end - start)`
+- 课间：`i + 1`
+- 全天之外：0 / n
+
+车道布局 `layoutOccurrences` 用 `posStart/posEnd` 做区间分割；冲突检测 `occurrenceConflicts` 也用它，所以临时改时间造成的冲突会被发现。
+
+**下游统一消费 occurrence**：
+
+- 周视图 / 今日 / 时钟 / 侧栏；
+- `native.js` 的 `alarmList()`（未来 60 天，最多 200 条）；
+- `calendarList()`（未来 8 周）。
+
+因此「界面上改了、提醒没改」这种不一致不会发生。
+
+**显示范围**（`schedule.style`）：
+
+- `weekFrom/weekTo`：翻周、选择器、`state.week` 都被限制在这一段；当前周不在范围内时不画今天。
+- `sectionFrom/sectionTo`：只渲染这一段节次；块坐标减掉 `sectionFrom-1`，超出范围的块被裁掉，裁完重新做车道布局；当前时间线按「全局比例 → 可见段比例」换算。
+- `dayFrom/dayTo`：列只渲染这一段星期；周末是否出现由范围决定，不再单独存 `showSat/showSun`。
+- 范围只影响显示，不删课程、不改提醒；放宽范围就回来。
+
+**每张课表的外观**：
+
+- 渲染时把 `style` 写成 `.board` 上的 CSS 变量（`--row-h`、`--block-radius`、`--block-alpha`、`--block-text`、`--head-text`、`--other-alpha`、`--line-col`、`--grid-ink`、`--board-bg`）。
+- 块级再写 `--block-ink` / `--stroke`（颜色叠加、课程色描边）。
+- 深色主题且 `darkCover` 为真时，忽略自定义颜色，保证夜间可读。
+
+---
+
+## 4. 渲染与交互
+
+- 整个应用是「状态 → HTML 字符串 → `innerHTML`」。重渲染前记录 `scrollY`，之后恢复。
+- 所有交互走 `data-act` 事件委托，避免给成百上千个格子单独绑事件。
+- 表单用「草稿对象」`state.draft`：输入时只更新草稿，不重渲染（否则丢焦点）；结构变化（加/删时间段）才重渲染弹层。
+- 周次开关直接改草稿并切换按钮 class，不重渲染。
+- 弹层分两种：居中的 `modal` 和右侧的 `drawer`；Esc / 点遮罩关闭。
+- 设置页分 8 个分区（学期 / 外观 / 范围 / 提醒 / 功能 / 语言 / 数据 / 手机），`state.settingsTab` 记住当前分区；外观与范围直接改当前课表的 `style`。
+- 功能开关在 `settings.features`，渲染前用 `feat(key)` 判断；导航、顶栏、侧栏、格子、统计、导入导出卡片都会按开关隐藏，数据不删。
+- 中英切换是「先渲染中文，再后处理」：`i18n.js` 遍历文本节点与 `placeholder/title/aria-label`，用词典 + 句式替换；课程名、教室、备注这些用户内容带 `data-no-i18n`，不翻译。
+- 12 小时制在 `applyI18n` 的文本节点阶段做，输入框仍存 24 小时；中英两种语言都生效。
+- 键盘：`← →` 翻周、`T` 回本周、`Ctrl/⌘+K` 搜索、`Esc` 关弹层；`keyboard` 关闭后全部失效。
+
+---
+
+## 5. 存储与迁移
+
+- 单键 `tide.db.v1`，整体 JSON。
+- `normalize()` 在每次 `init()` 时跑一遍：补默认设置、裁剪周数、重排节次编号、修正非法星期/节次、保证至少一张课表。
+- 版本升级时在 `normalize()` 里按 `version` 分支即可；所有读取都经过它，旧备份也能进。
+- 写入失败（配额/隐私模式）只 `console.warn`，不阻塞 UI。
+
+---
+
+## 6. 导入 / 导出
+
+| 格式 | 读 | 写 | 备注 |
+|---|---|---|---|
+| CSV | ✅ | ✅ | 表头映射、引号转义、同课合并 |
+| JSON 备份 | ✅ 覆盖 | ✅ | 含全部课表与设置 |
+| ICS | ❌ | ✅ | 每个周次一个 VEVENT，浮点时间 |
+| 分享码 | ✅ | ✅ | `TIDE1-` + base64url(JSON) |
+| HTML / Excel / 教务抓取 | ❌ | ❌ | 二期 |
+
+CSV 解析是手写状态机（支持双引号转义与字段内逗号），因为一个正则很难正确处理跨行引号。
+
+---
+
+## 7. 测试
+
+- `tests/domain.test.js`：34 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
+- `tests/ui-smoke.js`：29 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。
+- `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidTide`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
+- `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
+
+```bash
+node serve.js &
+node tests/domain.test.js
+EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs
+INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
+```
+
+---
+
+## 8. Android 壳（已交付）
+
+这不是 Compose 原生移植，而是一个极薄的 Java 壳 + WebView。
+
+原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳只负责网页做不到的四件事——精确闹钟、高优先级通知、系统日历、文件导入导出。整套 Java 代码 6 个类，没有 AndroidX / Gradle 依赖。
+
+### 8.1 结构
+
+| 文件 | 职责 |
+|---|---|
+| `MainActivity` | WebView、本地资源服务器、文件选择器、状态栏 |
+| `TideBridge` | `@JavascriptInterface`：状态/权限/闹钟/日历/保存文件 |
+| `AlarmScheduler` | 取消上一批、排新一批、开机恢复 |
+| `ReminderReceiver` | 到点发通知 |
+| `BootReceiver` | `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 重排 |
+| `CalendarSync` | 建本地日历、删旧事件、写新事件 + 10 分钟提醒 |
+| `Notifications` | 高优先级通知渠道 |
+
+### 8.2 本地资源服务器
+
+不直接用 `file://`（localStorage 的 origin 不稳定），而是：
+
+```java
+webView.loadUrl("https://tide.local/index.html");
+// WebViewClient.shouldInterceptRequest:
+//   host == tide.local → getAssets().open("www" + path) → WebResourceResponse
+```
+
+这样 `localStorage` 有稳定的 `https://tide.local` origin，页面里所有相对路径都照常工作，也不需要外网。
+
+### 8.3 线程规则（踩过就会崩）
+
+- JS 桥方法运行在 WebView 的私有线程：
+  - `requestPermissions`、`startActivity` 必须 `activity.runOnUiThread(...)`；
+  - `webView.evaluateJavascript` 必须 `webView.post(...)`；
+  - `Toast` 必须回主线程。
+- 闹钟与 SharedPreferences 是线程安全的，可以直接在桥线程调用。
+- 日历写入放到后台 Thread，完成后 `web.post` 回 JS。
+- 文件导出同样后台线程，Toast 回主线程。
+
+### 8.4 闹钟数据
+
+JS 每次保存课表都会生成未来 60 天的 `occurrence`，映射成：
+
+```json
+{ "id": "ses-...|2026-11-19", "at": 1794913200000, "lead": 10,
+  "head": "还有 10 分钟上课",
+  "title": "数据结构", "body": "19:00 · 机房 B-203 · 临时调整",
+  "location": "机房 B-203", "vibrate": true, "persistent": false }
+```
+
+- 开启下课提醒时，同一节课再多一条 `id|end`：`at = 下课时间 + endLead*60000`，`lead: 0`，`head: 下课了`。
+- Java 侧：
+  - `trigger = at - lead * 60000`；
+  - 有精确闹钟权限 → `setExactAndAllowWhileIdle`；没有 → `setAndAllowWhileIdle` 并提示去系统设置；
+  - 上一批按 `id` 取消，新的 JSON 写进 SharedPreferences；
+  - 开机 / 包更新后从 SharedPreferences 重排（已经过去的跳过）。
+
+固定 request code 用 `id.hashCode()`；`PendingIntent` 匹配忽略 extras，所以取消可以只带 component。
+
+### 8.5 通知
+
+- 渠道 `tide_class`，`IMPORTANCE_HIGH`，震动、锁屏可见；
+- Android 13+ 先检查 `POST_NOTIFICATIONS`；
+- `Notification.CATEGORY_ALARM`、`PRIORITY_MAX`、`BigTextStyle`；
+- `head` 由 JS 按当前语言生成（中文 / English），Java 只做兜底；
+- `persistent` → `setOngoing(true)` + `setAutoCancel(false)`；`vibrate` → `setVibrate`（Android 8 以下还会设默认铃声/震动）；
+- 点击回到 `MainActivity`。
+
+### 8.6 日历
+
+- 首次同步时找 `ACCOUNT_TYPE_LOCAL` + `NAME=潮汐课表` 的本地日历；没有就建一个，颜色 `#1D6573`；
+- 建不出来时退回主日历，并给每条事件加 `[tide]` 前缀；
+- 同步前删除自己生成的事件：自有日历按 `CALENDAR_ID` 删；退回主日历时按 `DESCRIPTION LIKE '[tide]%'` 删；
+- 每条事件 `HAS_ALARM=1`，并插入 `Reminders` 10 分钟提醒；
+- **单向**：只写不读，不碰用户原有日程。
+
+### 8.7 文件
+
+- 导出：`saveFile(name, mime, text)`
+  - Android 10+：`MediaStore.Downloads` 写入 `下载/潮汐课表/`；
+  - 24–28：App 专属外部下载目录。
+- 导入：`WebChromeClient.onShowFileChooser` + `onActivityResult`，让 `<input type=file>` 能打开系统文件选择器。
+
+### 8.8 无 Gradle 构建
+
+```
+aapt2 compile --dir res -o res.zip
+aapt2 link --manifest ... --java gen ... res.zip
+zip -r app-unsigned.apk assets          # 关键：用 zip 加 assets，保证正斜杠
+javac --release 11 -classpath android.jar ...
+d8 --lib android.jar --min-api 24 --output dex ...
+zip -j app.apk classes.dex
+zipalign -f 4
+apksigner sign --ks debug.keystore
+```
+
+一个坑：Windows 上 `aapt2 link -A assets` 会把资源路径写成反斜杠（`assets/www\index.html`），Android AssetManager 只认正斜杠。所以 assets 用 `zip` 单独加，构建脚本里有一步 `zip -q -r ../app-unsigned.apk assets`。
+
+### 8.9 如果以后要原生化
+
+| 现在 | 原生方案 |
+|---|---|
+| `domain.js` | 纯 Kotlin 工具（WeekMath / WeekParser / Occurrence） |
+| `store.js` | Room：`ScheduleEntity` / `CourseEntity` / `CourseDetailEntity` / `OverrideEntity` |
+| `ui.js` 周视图 | Compose `BoxWithConstraints` + 绝对定位，按 `posStart/posEnd` 画 |
+| 闹钟 | 现有 `AlarmScheduler` 可以原样保留 |
+| 日历 | 现有 `CalendarSync` 可以原样保留 |
+| 小组件 | `GlanceAppWidget` 读 Room |
+| 分享码 | 同一套 `TIDE1-` + Base64 |
+
+迁移顺序：周视图与编辑 → 今日/时钟 → 闹钟与小组件 → 导入导出。现在这套壳的好处是数据和交互已经验证过，原生化时只需要替换 UI 层。
+
+---
+
+## 9. 已知取舍
+
+- APK 使用 debug 签名，适合自己与朋友；正式分发要换 keystore 和包名。
+- 构建环境没有可用真机/硬件加速模拟器，APK 做了签名、清单、Dex、资源与桥接参数校验，但没有真机运行记录。
+- 日历是单向写入；不读回系统日程。
+- 提醒窗口 60 天；超过窗口且一直没打开 App，不会自动排新的。
+- 网页版的通知只在页面开着时有效；这是浏览器的限制。
+- 周日开头 / 任意周起始日没有实现，仍以周一为一周开始；背景只支持纯色，不支持图片。
+- 节假日调休、桌面小组件、动态取色、防烧屏/AOD 没有搬。
+- 中英切换是渲染后替换：用户自己写的课程名/教室/备注不翻译；未覆盖的界面文案会保留中文，发现后补词典即可。
+- 没有原生小组件；用「今日」与「时钟」页替代。
+- 分享码不画二维码（避免引入编码库）；2 KB 的文本适合粘贴。
+- 没有云同步；多人分享靠分享码/备份文件。
+- 示例课表固定以 2026 秋季学期为背景，改开学日期即可变成自己的学期。
+
+---
+
+## 10. 2026-12 增量（AI / 樱花 / 桌面 / PWA）
+
+这一节记录 v1.5.3 工作树新增的部分；上面的 1–9 节仍是 v1.1 的主干。
+
+### 10.1 AI 助手（`assets/js/ai.js`）
+
+```
+用户输入
+  → 组装 system prompt + 当前课表快照
+  → POST {baseUrl}/chat/completions（OpenAI 兼容，JSON object）
+  → 解析 {reply, actions[]}
+  → UI 展示变更清单（preview）
+  → 用户确认 → 应用到 TideStore
+  → 可 undo（lastSnapshot）
+```
+
+- 配置在 `settings.ai`：`baseUrl`、`apiKey`、`model`；默认模型 `deepseek-chat`。
+- Key 只存本机 `localStorage`，请求时作为 `Authorization: Bearer` 发给用户配置的端点。
+- Android：`AndroidTide.aiRequest(id, url, body, auth)` 在 Java 后台线程发 POST，结果回
+  `window.TideAI.onResult`；避免 WebView CORS。
+- Web/Electron：`fetch` 直发；很多厂商 CORS 会拒绝，属于已知限制。
+- 改动不自动落库；必须先 preview + confirm。AI 没有自动化测试。
+
+### 10.2 樱花外观
+
+`schedule.style` 在 v1.1 字段上增加：
+
+- `dayLabel`：`cn` / `en` 花体星期标签
+- `colorHue`：主色色相（`null` = 不覆盖）
+- `colorFollow`：0–100，课程色跟随主色的比例
+- `colorSat`：课程饱和度（100 = 原色）
+- `blockFill`：色块浓度
+
+全局 `settings.themeBoost` 控制主题强度，`settings.haptics` 控制按键震动。
+默认主题为 `sakura`；当前配色仍偏艳，属于待调项。
+
+### 10.3 设置页
+
+v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
+
+- `个人` 页有设置搜索框，条目分「课表 / 外观 / 提醒与功能 / 其他」。
+- `state.settingsPage` 记录当前二级页；`settingsPage=null` 是列表。
+- 页面：`term`、`look`、`range`、`remind`、`features`、`lang`、`data`、`phone`、`ai`。
+- 列表页有搜索索引 `KW`，按页面名/关键词过滤。
+
+### 10.4 Electron 桌面壳
+
+- `main.js`：`BrowserWindow` + `contextIsolation: true`、`nodeIntegration: false`；
+  只暴露保存文件 `ipcMain.handle('save-file')`。
+- `preload.js`：`contextBridge.exposeInMainWorld('electronSave', ...)`。
+- `npm start` 开发运行；`npm run dist` 用 electron-builder 打 Windows portable。
+- **没有 AI 主进程桥**，桌面端 AI 受 CORS；没有自动更新/通知原生集成。
+- `release/` 是构建产物，不提交。
+
+### 10.5 PWA / iOS
+
+- PWA：根目录 `index.html` + `manifest.webmanifest` + `sw.js` + `icons/`；用 HTTP 打开
+  后可安装。`dist/pwa` 是生成副本，不是源。
+- iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
+
+### 10.6 当前测试
+
+- `node tests/domain.test.js`：34 通过。
+- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js）。
+- CI 只跑语法、domain、单文件构建；UI/Android/Electron 不在 CI。
+
+### 10.7 当前已知缺口
+
+- 品牌：产品「樱花课程表」、包名 `fun.tide.schedule`、构建产物「潮汐课表」、日历名
+  「潮汐课表」混用。
+- AI：Key 明文、备份可能带出、无测试、桌面无桥。
+- 打包：PWA/Electron/iOS 没有一键脚本；APK 仅 debug 签名；没有真机验证。
+- 功能：周日开头、背景图片、小组件、节假日、动态取色、防烧屏未做。

@@ -1,0 +1,79 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
+[Semantic Versioning](https://semver.org/) loosely while the project is WIP.
+
+## [Unreleased]
+
+### Planned
+- Branding cleanup: 樱花课程表 / `sakura-schedule` vs legacy `tide-schedule`,
+  `fun.tide.schedule`, `潮汐课表`.
+- Calmer default sakura palette; finish palette/saturation tuning.
+- AI hardening: strip key from exports, add request/response tests, consider a
+  desktop main-process request bridge.
+- Reproducible PWA and Electron packaging scripts.
+- Real-device Android testing; release signing.
+- Sunday-first week option, background image support, widget/holiday research.
+
+## [1.5.3] - 2026-12-06
+
+### Added
+- Sakura theme and “樱花课程表” product branding.
+- Per-schedule primary hue palette with follow ratio, course saturation and
+  block fill controls.
+- Embedded Latin day-label font (Parisienne subset, OFL-1.1).
+- Experimental AI assistant: OpenAI-compatible endpoint, model/key settings,
+  natural-language timetable edits, preview → confirm → apply, undo.
+- Android `aiRequest` bridge that sends the request from Java to avoid CORS.
+- PWA and iOS icon/splash assets; Electron desktop shell with a save-file
+  preload bridge.
+- Haptics setting; settings list/search pages.
+- Current screenshots in `docs/screenshots/`.
+
+### Changed
+- Settings became a searchable list with detail pages rather than a single long
+  panel.
+- UI smoke test for one-off overrides now selects the occurrence's actual week
+  instead of assuming week 11, so it no longer fails as the demo date moves.
+
+### Known issues
+- Branding is inconsistent across UI, package name and build output names.
+- AI key is plaintext in `localStorage` and may appear in JSON backups.
+- AI has no automated tests; desktop AI lacks a bridge.
+- PWA/Electron/iOS packaging is not one-command reproducible.
+- No real-device APK run.
+
+## [1.1.0] - 2026-11-17
+
+### Added
+- Per-schedule appearance aligned with `TableConfig` / `ScheduleStyleConfig`:
+  height, radius, opacity, text/header sizes, text/course/line colors, color
+  composition, alignment, grid, dotted lines, show time/location/teacher/remark,
+  room prefix, other-week opacity, detail time bar, bottom space, dark override.
+- Per-schedule display ranges: weeks, sections, weekdays.
+- 30+ feature switches; English UI and 12/24-hour display.
+- End-of-class reminder, persistent notification, vibration, Android `head`
+  text and notification extras.
+- REA / apktool / JADX reverse-engineering notes and evidence.
+
+### Changed
+- Week grid clips to the configured section/day ranges and re-lays out lanes.
+- Demo override test made independent of the calendar date.
+
+## [1.0.0] - 2026-11-17
+
+### Added
+- Vanilla web timetable: week/today/clock, courses, sessions, weeks, conflicts,
+  occurrence layout, CSV/ICS/JSON/share code import-export.
+- Single-file HTML build.
+- Android WebView shell: local asset server, exact alarms, high-priority
+  notifications, local calendar sync, boot rescheduling, file chooser/export.
+- Manual `aapt2 → javac → d8 → zip → zipalign → apksigner` build.
+- One-off temporary overrides (`move`/`cancel`) keyed by session + date.
+- Domain and browser smoke tests.
+
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.5.3
+[1.1.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.1.0
+[1.0.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.0.0

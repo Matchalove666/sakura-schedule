@@ -1,0 +1,772 @@
+/* ============================================================================
+ * 樱花课程表 · Sakura Schedule
+ * domain.js — 纯逻辑层（不碰 DOM、不碰存储）
+ *
+ * 对齐《WakeUp课程表 复现规格书》第 5 / 7 / 9 节：
+ *   - 周次模型：开学日期 + 总周数 → 当前第几周
+ *   - 周次表达式：1-16 / 单周 / 双周 / 1,3,5,12
+ *   - 课程 1—N 周次明细（sessions），同一门课可多段不同时间/地点
+ *   - 冲突判定、今日状态、CSV / ICS / 分享码编解码
+ * ==========================================================================*/
+(function (global) {
+  'use strict';
+
+  const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  const WEEKDAYS_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
+
+  // 与设计系统同一套色卡（低饱和学术色，纸上不刺眼）
+  const PALETTE = [
+    '#3F7DA3', '#2F8A7C', '#B5762F', '#A45B67',
+    '#6B6FA8', '#77883E', '#B05C46', '#2F7E8C',
+    '#8A6A9E', '#C08A3E', '#5B7C5B', '#9A5C7A'
+  ];
+
+  const DEFAULT_SECTIONS = [
+    ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+    ['14:00', '14:45'], ['14:55', '15:40'], ['16:00', '16:45'], ['16:55', '17:40'],
+    ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'], ['21:45', '22:30']
+  ].map((t, i) => ({ no: i + 1, start: t[0], end: t[1] }));
+
+  const pad = n => String(n).padStart(2, '0');
+
+  function ymd(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function parseYMD(s) {
+    const m = String(s || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function dateOnly(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function addDays(d, n) {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() + n);
+    return x;
+  }
+  function mondayOf(d) {
+    const x = dateOnly(d);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  }
+  function daysBetween(a, b) {
+    return Math.round((mondayOf(b) - mondayOf(a)) / 86400000);
+  }
+  function fmtMD(d) { return (d.getMonth() + 1) + '/' + d.getDate(); }
+  function fmtCn(d) { return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function fmtMDLong(d) { return pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
+  function weekdayOf(d) { return (d.getDay() + 6) % 7 + 1; } // 1=周一 … 7=周日
+
+  /* ---------------- 学期与周 ---------------- */
+
+  function clampWeek(sem, w) {
+    const total = Math.max(1, Number(sem && sem.totalWeeks) || 18);
+    return Math.min(total, Math.max(1, Math.round(w)));
+  }
+
+  function weekOf(sem, date) {
+    const start = parseYMD(sem && sem.startDate) || mondayOf(date || new Date());
+    const base = mondayOf(start);
+    const diff = Math.floor((mondayOf(date || new Date()) - base) / 86400000);
+    return Math.floor(diff / 7) + 1;
+  }
+
+  function weekDates(sem, week) {
+    const start = mondayOf(parseYMD(sem.startDate) || new Date());
+    const monday = addDays(start, (clampWeek(sem, week) - 1) * 7);
+    return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  }
+
+  function semesterProgress(sem, date) {
+    const total = Math.max(1, Number(sem.totalWeeks) || 18);
+    const w = weekOf(sem, date);
+    const dow = weekdayOf(date || new Date());
+    const passed = (Math.min(Math.max(w, 0), total) - 1) * 7 + dow;
+    return Math.max(0, Math.min(1, passed / (total * 7)));
+  }
+
+  /* ---------------- 周次表达式 ---------------- */
+
+  function parseWeeks(input, max) {
+    max = Math.max(1, Number(max) || 30);
+    if (Array.isArray(input)) {
+      return [...new Set(input.map(Number).filter(n => n >= 1 && n <= max))].sort((a, b) => a - b);
+    }
+    if (typeof input === 'number') return input >= 1 && input <= max ? [input] : [];
+
+    let s = String(input == null ? '' : input).trim();
+    s = s.replace(/第/g, '').replace(/周/g, '').replace(/[（）()【】\[\]]/g, '').replace(/\s+/g, '');
+    if (!s) return [];
+    if (s === '全' || s === '全部' || s === '全学期') return Array.from({ length: max }, (_, i) => i + 1);
+
+    const tokens = s.split(/[,，、;；/]/).filter(Boolean);
+    // 形如「1-16,单周」：把只带单双的片段当作整句的奇偶限定
+    let globalParity = 0;
+    tokens.forEach(tok => {
+      const p = tok.indexOf('单') >= 0 ? 1 : tok.indexOf('双') >= 0 ? 2 : 0;
+      if (p && !tok.replace(/[单双]/g, '')) globalParity = p;
+    });
+
+    const out = new Set();
+    tokens.forEach(tok => {
+      let parity = 0;
+      if (tok.indexOf('单') >= 0) parity = 1;
+      else if (tok.indexOf('双') >= 0) parity = 2;
+      let part = tok.replace(/[单双]/g, '');
+      if (!part) return;
+      if (!parity) parity = globalParity;
+
+      const range = part.match(/^(\d+)[-~—–至到](\d+)$/);
+      if (range) {
+        let a = +range[1], b = +range[2];
+        if (a > b) { const t = a; a = b; b = t; }
+        for (let n = Math.max(1, a); n <= Math.min(max, b); n++) {
+          if (parity === 1 && n % 2 === 0) continue;
+          if (parity === 2 && n % 2 === 1) continue;
+          out.add(n);
+        }
+      } else if (/^\d+$/.test(part)) {
+        const n = +part;
+        if (n < 1 || n > max) return;
+        if (parity === 1 && n % 2 === 0) return;
+        if (parity === 2 && n % 2 === 1) return;
+        out.add(n);
+      } else if (!part && parity) {
+        for (let n = 1; n <= max; n++) {
+          if (parity === 1 && n % 2 === 0) continue;
+          if (parity === 2 && n % 2 === 1) continue;
+          out.add(n);
+        }
+      }
+    });
+    return [...out].sort((a, b) => a - b);
+  }
+
+  function weeksToRanges(weeks) {
+    const arr = [...new Set(weeks)].sort((a, b) => a - b);
+    const runs = [];
+    arr.forEach(n => {
+      const last = runs[runs.length - 1];
+      if (last && n === last[1] + 1) last[1] = n;
+      else runs.push([n, n]);
+    });
+    return runs;
+  }
+
+  function summarizeWeeks(weeksInput, max) {
+    max = Math.max(1, Number(max) || 30);
+    const weeks = parseWeeks(weeksInput, max);
+    if (!weeks.length) return '未设置周次';
+    if (weeks.length === max) return '全学期';
+
+    const stepOk = step => weeks.every((n, i) => i === 0 || n - weeks[i - 1] === step);
+    const odd = weeks.length > 2 && weeks.every(n => n % 2 === 1) && stepOk(2);
+    const even = weeks.length > 2 && weeks.every(n => n % 2 === 0) && stepOk(2);
+    if (odd) return weeks[0] + '–' + weeks[weeks.length - 1] + ' 周 · 单周';
+    if (even) return weeks[0] + '–' + weeks[weeks.length - 1] + ' 周 · 双周';
+
+    const runs = weeksToRanges(weeks);
+    const text = runs.map(([a, b]) => {
+      if (a === b) return String(a);
+      return b - a >= 2 ? a + '–' + b : a + '、' + b;
+    }).join('、');
+    return text + ' 周';
+  }
+
+  /* ---------------- 节次 / 时间 ---------------- */
+
+  function hmToMin(hm) {
+    const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
+    return m ? (+m[1]) * 60 + (+m[2]) : null;
+  }
+  function minToHM(min) {
+    const x = ((Math.round(min) % 1440) + 1440) % 1440;
+    return pad(Math.floor(x / 60)) + ':' + pad(x % 60);
+  }
+  function nowMinutes(d) { return d.getHours() * 60 + d.getMinutes(); }
+
+  function sectionTime(sections, no) {
+    const s = (sections || []).find(x => Number(x.no) === Number(no));
+    return s ? { start: s.start, end: s.end, startMin: hmToMin(s.start), endMin: hmToMin(s.end) } : null;
+  }
+
+  function sessionSpan(sections, session) {
+    const a = sectionTime(sections, session.start);
+    const b = sectionTime(sections, session.end);
+    if (!a || !b) return { start: '', end: '', startMin: null, endMin: null };
+    return { start: a.start, end: b.end, startMin: a.startMin, endMin: b.endMin };
+  }
+
+  /* ---------------- 冲突 ---------------- */
+
+  function sessionsOverlap(a, b) {
+    if (Number(a.day) !== Number(b.day)) return false;
+    if (Number(a.start) > Number(b.end) || Number(b.start) > Number(a.end)) return false;
+    const wa = a.weeks || [], wb = b.weeks || [];
+    return wa.some(w => wb.indexOf(w) >= 0);
+  }
+
+  function findConflicts(courses) {
+    const ids = new Set();
+    for (let i = 0; i < courses.length; i++) {
+      for (let k = i + 1; k < courses.length; k++) {
+        const A = courses[i], B = courses[k];
+        if (A.id === B.id) continue;
+        const hit = (A.sessions || []).some(sa => (B.sessions || []).some(sb => sessionsOverlap(sa, sb)));
+        if (hit) { ids.add(A.id); ids.add(B.id); }
+      }
+    }
+    return ids;
+  }
+
+  /* ---------------- 周视图布局 ---------------- */
+
+  /**
+   * 把课程摊平成某一周的格子，并计算重叠车道。
+   * @returns {Array<{courseId, sessionId, day, start, end, lane, lanes, dim, ...}>}
+   */
+  function weekBlocks(courses, week, opts) {
+    opts = opts || {};
+    const includeAll = opts.includeAll !== false;
+    const raw = [];
+    (courses || []).forEach(course => {
+      (course.sessions || []).forEach(session => {
+        const inWeek = (session.weeks || []).indexOf(week) >= 0;
+        if (!inWeek && !includeAll) return;
+        raw.push({
+          courseId: course.id,
+          sessionId: session.id,
+          course: course,
+          session,
+          day: Number(session.day),
+          start: Number(session.start),
+          end: Number(session.end),
+          location: session.location || course.location || '',
+          teacher: session.teacher || course.teacher || '',
+          dim: !inWeek
+        });
+      });
+    });
+
+    const byDay = {};
+    raw.forEach(b => { (byDay[b.day] = byDay[b.day] || []).push(b); });
+
+    Object.keys(byDay).forEach(day => {
+      layoutLanes(byDay[day]);
+    });
+
+    return raw;
+  }
+
+  function layoutLanes(items) {
+    const sorted = items.slice().sort((a, b) => a.start - b.start || a.end - b.end);
+    let lanes = [];
+    let clusterEnd = -Infinity;
+
+    const flush = () => {
+      const count = lanes.length;
+      lanes.forEach(list => list.forEach(it => { it.lane = list.index; it.lanes = count; }));
+      lanes = [];
+    };
+
+    sorted.forEach(it => {
+      if (it.start >= clusterEnd) {
+        flush();
+        clusterEnd = it.end;
+      } else {
+        clusterEnd = Math.max(clusterEnd, it.end);
+      }
+      let lane = lanes.find(list => list[list.length - 1].end < it.start);
+      if (!lane) { lane = []; lane.index = lanes.length; lanes.push(lane); }
+      lane.push(it);
+    });
+    flush();
+
+    items.forEach(it => {
+      if (it.lane == null) { it.lane = 0; it.lanes = 1; }
+    });
+  }
+
+  /* ---------------- 今日 / 现在 ---------------- */
+
+  function todaySessions(courses, sections, week, date) {
+    const day = weekdayOf(date);
+    const list = [];
+    (courses || []).forEach(course => {
+      (course.sessions || []).forEach(session => {
+        if (Number(session.day) !== day) return;
+        if ((session.weeks || []).indexOf(week) < 0) return;
+        const span = sessionSpan(sections, session);
+        list.push({
+          course, session, start: span.start, end: span.end,
+          startMin: span.startMin, endMin: span.endMin,
+          location: session.location || course.location || '',
+          teacher: session.teacher || course.teacher || ''
+        });
+      });
+    });
+    return list.sort((a, b) => (a.startMin || 0) - (b.startMin || 0));
+  }
+
+  function sessionsOnDate(courses, sections, week, date) {
+    const day = weekdayOf(date);
+    const list = [];
+    (courses || []).forEach(course => {
+      (course.sessions || []).forEach(session => {
+        if (Number(session.day) !== day) return;
+        if ((session.weeks || []).indexOf(week) < 0) return;
+        const span = sessionSpan(sections, session);
+        list.push({
+          course, session, start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
+          location: session.location || course.location || '',
+          teacher: session.teacher || course.teacher || ''
+        });
+      });
+    });
+    return list.sort((a, b) => (a.startMin || 0) - (b.startMin || 0));
+  }
+
+  /**
+   * 现在的状态：在上课 / 课间 / 今天结束 / 还没上课 / 休息日
+   */
+  function stateFromList(list, now, week, totalWeeks) {
+    now = now || new Date();
+    totalWeeks = Math.max(1, Number(totalWeeks) || 18);
+    const inSemester = week >= 1 && week <= totalWeeks;
+    const mins = nowMinutes(now);
+    let current = null, next = null;
+
+    for (const item of list) {
+      if (item.startMin == null || item.endMin == null) continue;
+      if (mins >= item.startMin && mins < item.endMin) current = item;
+      if (mins < item.startMin && !next) next = item;
+    }
+    if (current) {
+      return {
+        kind: 'class', week, inSemester, current, next, list,
+        progress: (mins - current.startMin) / Math.max(1, current.endMin - current.startMin),
+        minutesLeft: current.endMin - mins
+      };
+    }
+    if (next) {
+      return { kind: 'before', week, inSemester, current: null, next, list, minutesToNext: next.startMin - mins };
+    }
+    if (list.length && mins >= (list[list.length - 1].endMin || 0)) {
+      return { kind: 'done', week, inSemester, list, minutesSince: mins - list[list.length - 1].endMin };
+    }
+    if (!list.length) {
+      return { kind: now.getDay() === 0 || now.getDay() === 6 ? 'weekend' : 'empty', week, inSemester, list };
+    }
+    return { kind: 'before', week, inSemester, next: list[0], list };
+  }
+
+  function nowState(courses, sections, sem, now) {
+    now = now || new Date();
+    const week = weekOf(sem, now);
+    const list = sessionsOnDate(courses, sections, week, now);
+    return stateFromList(list, now, week, Number(sem.totalWeeks) || 18);
+  }
+
+  /* ---------------- 临时单次调整（overrides） ---------------- */
+
+  function dateOfWeek(sem, week, day) {
+    const start = mondayOf(parseYMD(sem.startDate) || new Date());
+    const w = Math.max(1, Math.min(Number(sem.totalWeeks) || 18, Number(week) || 1));
+    return addDays(start, (w - 1) * 7 + (Number(day) - 1));
+  }
+
+  /** 把钟表时间映射成「节次坐标」：0 = 第 1 节开始，n = 最后一节结束 */
+  function timeToPos(sections, minutes) {
+    const n = (sections || []).length;
+    if (!n) return 0;
+    const first = hmToMin(sections[0].start);
+    const last = hmToMin(sections[n - 1].end);
+    if (minutes <= first) return 0;
+    if (minutes >= last) return n;
+    for (let i = 0; i < n; i++) {
+      const s = hmToMin(sections[i].start);
+      const e = hmToMin(sections[i].end);
+      if (minutes >= s && minutes <= e) return i + (minutes - s) / Math.max(1, e - s);
+      const next = i + 1 < n ? hmToMin(sections[i + 1].start) : e;
+      if (minutes > e && minutes < next) return i + 1;
+    }
+    return n;
+  }
+
+  function findOverride(overrides, sessionId, dateStr) {
+    return (overrides || []).find(o => o && o.sessionId === sessionId && o.date === dateStr) || null;
+  }
+
+  /**
+   * 某一周的所有「发生」——已套用临时调整。
+   * 返回 { list, cancelled, week, dates }
+   */
+  function weekOccurrences(sem, courses, week, overrides, opts) {
+    opts = opts || {};
+    const includeAll = opts.includeAll !== false;
+    const dates = weekDates(sem, week);
+    const list = [];
+    const cancelled = [];
+
+    (courses || []).forEach(course => {
+      (course.sessions || []).forEach(session => {
+        const weeks = session.weeks || [];
+        const inWeek = weeks.indexOf(week) >= 0;
+        if (!inWeek) {
+          if (!includeAll) return;
+          /* 非本周：之后还要上的淡化显示，已经上完的直接不显示 */
+          if (!weeks.some(w => w > week)) return;
+        }
+        const date = dates[Number(session.day) - 1];
+        if (!date) return;
+        const dateStr = ymd(date);
+        const ov = findOverride(overrides, session.id, dateStr);
+        const span = sessionSpan(sem.sections, session);
+        const base = {
+          course, session, week, date, dateStr, day: Number(session.day),
+          start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
+          location: session.location || course.location || '',
+          teacher: session.teacher || course.teacher || '',
+          moved: false, override: null, dim: !inWeek
+        };
+        if (ov && ov.kind === 'cancel') {
+          cancelled.push(Object.assign({}, base, { override: ov, posStart: Number(session.start) - 1, posEnd: Number(session.end) }));
+          return;
+        }
+        if (ov && ov.kind === 'move') {
+          const sMin = hmToMin(ov.start);
+          const eMin = hmToMin(ov.end);
+          if (sMin != null && eMin != null && eMin > sMin) {
+            base.startMin = sMin;
+            base.endMin = eMin;
+            base.start = ov.start;
+            base.end = ov.end;
+            if (ov.location) base.location = ov.location;
+            base.moved = true;
+            base.override = ov;
+          }
+        }
+        base.posStart = base.moved
+          ? timeToPos(sem.sections, base.startMin)
+          : Number(session.start) - 1;
+        base.posEnd = base.moved
+          ? timeToPos(sem.sections, base.endMin)
+          : Number(session.end);
+        if (!(base.posEnd > base.posStart)) base.posEnd = base.posStart + 1;
+        list.push(base);
+      });
+    });
+
+    list.sort((a, b) => a.day - b.day || a.startMin - b.startMin);
+    cancelled.sort((a, b) => a.day - b.day || a.startMin - b.startMin);
+    return { list, cancelled, week, dates };
+  }
+
+  /** 按「节次坐标」排车道，支持浮动时间 */
+  function layoutOccurrences(blocks) {
+    const byDay = {};
+    blocks.forEach(b => { (byDay[b.day] = byDay[b.day] || []).push(b); });
+    Object.keys(byDay).forEach(day => {
+      const items = byDay[day].slice().sort((a, b) => a.posStart - b.posStart || a.posEnd - b.posEnd);
+      let lanes = [];
+      let clusterEnd = -Infinity;
+      const flush = () => {
+        const count = lanes.length;
+        lanes.forEach(list => list.forEach(it => { it.lane = list.index; it.lanes = count; }));
+        lanes = [];
+      };
+      items.forEach(it => {
+        if (it.posStart >= clusterEnd) { flush(); clusterEnd = it.posEnd; }
+        else clusterEnd = Math.max(clusterEnd, it.posEnd);
+        let lane = lanes.find(l => l[l.length - 1].posEnd <= it.posStart);
+        if (!lane) { lane = []; lane.index = lanes.length; lanes.push(lane); }
+        lane.push(it);
+      });
+      flush();
+      items.forEach(it => { if (it.lane == null) { it.lane = 0; it.lanes = 1; } });
+    });
+    return blocks;
+  }
+
+  function occurrenceConflicts(blocks) {
+    const ids = new Set();
+    for (let i = 0; i < blocks.length; i++) {
+      for (let k = i + 1; k < blocks.length; k++) {
+        const a = blocks[i], b = blocks[k];
+        if (a.dim || b.dim || a.day !== b.day) continue;
+        if (a.posStart < b.posEnd && b.posStart < a.posEnd) {
+          ids.add(a.course.id);
+          ids.add(b.course.id);
+        }
+      }
+    }
+    return ids;
+  }
+
+  function occurrencesBetween(sem, courses, fromDate, toDate, overrides) {
+    const total = Math.max(1, Number(sem.totalWeeks) || 18);
+    const startWeek = Math.max(1, weekOf(sem, fromDate));
+    const endWeek = Math.min(total, Math.max(1, weekOf(sem, toDate)));
+    const out = [];
+    for (let w = startWeek; w <= endWeek; w++) {
+      const occ = weekOccurrences(sem, courses, w, overrides, { includeAll: false });
+      occ.list.forEach(item => {
+        if (item.date < fromDate || item.date > toDate) return;
+        out.push(item);
+      });
+    }
+    out.sort((a, b) => a.date - b.date || a.startMin - b.startMin);
+    return out;
+  }
+
+  function dayOccurrences(sem, courses, date, overrides) {
+    const week = weekOf(sem, date);
+    if (week < 1 || week > (Number(sem.totalWeeks) || 18)) return { list: [], cancelled: [] };
+    const occ = weekOccurrences(sem, courses, week, overrides, { includeAll: false });
+    const key = ymd(date);
+    return {
+      list: occ.list.filter(x => x.dateStr === key),
+      cancelled: occ.cancelled.filter(x => x.dateStr === key)
+    };
+  }
+
+  /* ---------------- CSV ---------------- */
+
+  const CSV_HEADER = ['课程', '教师', '教室', '星期', '开始节次', '结束节次', '周次', '备注'];
+
+  function csvCell(v) {
+    const s = v == null ? '' : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function coursesToCSV(courses) {
+    const lines = [CSV_HEADER.map(csvCell).join(',')];
+    (courses || []).forEach(course => {
+      (course.sessions || []).forEach(s => {
+        lines.push([
+          course.name, s.teacher || course.teacher || '', s.location || course.location || '',
+          WEEKDAYS[Number(s.day) - 1] || '', s.start, s.end,
+          (s.weeks || []).join(','), course.note || ''
+        ].map(csvCell).join(','));
+      });
+    });
+    return '\ufeff' + lines.join('\r\n');
+  }
+
+  function parseCSVText(text) {
+    const src = String(text || '').replace(/^\ufeff/, '');
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (src[i + 1] === '"') { cell += '"'; i++; }
+          else quoted = false;
+        } else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (ch === '\r') { /* skip */ }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(c => String(c).trim() !== ''));
+  }
+
+  const DAY_ALIASES = {
+    '周一': 1, '星期一': 1, '礼拜一': 1, '一': 1, '1': 1, 'mon': 1, 'monday': 1,
+    '周二': 2, '星期二': 2, '礼拜二': 2, '二': 2, '2': 2, 'tue': 2, 'tuesday': 2,
+    '周三': 3, '星期三': 3, '礼拜三': 3, '三': 3, '3': 3, 'wed': 3, 'wednesday': 3,
+    '周四': 4, '星期四': 4, '礼拜四': 4, '四': 4, '4': 4, 'thu': 4, 'thursday': 4,
+    '周五': 5, '星期五': 5, '礼拜五': 5, '五': 5, '5': 5, 'fri': 5, 'friday': 5,
+    '周六': 6, '星期六': 6, '礼拜六': 6, '六': 6, '6': 6, 'sat': 6, 'saturday': 6,
+    '周日': 7, '周天': 7, '星期日': 7, '星期天': 7, '礼拜日': 7, '日': 7, '天': 7, '7': 7, 'sun': 7, 'sunday': 7
+  };
+
+  function parseWeekday(v) {
+    const key = String(v == null ? '' : v).trim().toLowerCase();
+    return DAY_ALIASES[key] || null;
+  }
+
+  function csvToCourses(text, maxWeeks) {
+    const rows = parseCSVText(text);
+    if (!rows.length) return { courses: [], warnings: ['文件是空的。'] };
+    const header = rows[0].map(h => String(h).trim());
+    const find = names => {
+      for (const n of names) {
+        const i = header.findIndex(h => h === n);
+        if (i >= 0) return i;
+      }
+      for (const n of names) {
+        const i = header.findIndex(h => h.indexOf(n) >= 0);
+        if (i >= 0) return i;
+      }
+      return -1;
+    };
+    const idx = {
+      name: find(['课程', '课程名', '名称']),
+      teacher: find(['教师', '老师']),
+      location: find(['教室', '地点', '上课地点']),
+      day: find(['星期', '周几']),
+      start: find(['开始节次', '起始节', '开始节']),
+      end: find(['结束节次', '结束节']),
+      weeks: find(['周次', '上课周']),
+      note: find(['备注', '说明'])
+    };
+    if (idx.name < 0 || idx.day < 0 || idx.start < 0) {
+      return { courses: [], warnings: ['缺少必要表头：课程 / 星期 / 开始节次。'] };
+    }
+    const warnings = [];
+    const map = new Map();
+
+    rows.slice(1).forEach((r, n) => {
+      const name = String(r[idx.name] || '').trim();
+      if (!name) return;
+      const day = parseWeekday(r[idx.day]);
+      const start = parseInt(r[idx.start], 10);
+      let end = idx.end >= 0 ? parseInt(r[idx.end], 10) : NaN;
+      if (!day) { warnings.push('第 ' + (n + 2) + ' 行：星期看不懂，已跳过。'); return; }
+      if (!(start > 0)) { warnings.push('第 ' + (n + 2) + ' 行：开始节次不是数字，已跳过。'); return; }
+      if (!(end >= start)) end = start;
+      const weeks = idx.weeks >= 0 ? parseWeeks(r[idx.weeks], maxWeeks || 30) : parseWeeks('1-' + (maxWeeks || 18), maxWeeks || 18);
+      if (!weeks.length) { warnings.push('第 ' + (n + 2) + ' 行：周次为空，已跳过。'); return; }
+
+      const teacher = idx.teacher >= 0 ? String(r[idx.teacher] || '').trim() : '';
+      const location = idx.location >= 0 ? String(r[idx.location] || '').trim() : '';
+      const note = idx.note >= 0 ? String(r[idx.note] || '').trim() : '';
+      const key = name + '|' + teacher + '|' + note;
+      let course = map.get(key);
+      if (!course) {
+        course = {
+          name, teacher, note, location,
+          color: PALETTE[map.size % PALETTE.length],
+          sessions: []
+        };
+        map.set(key, course);
+      }
+      course.sessions.push({ weeks, day, start, end, location, teacher });
+    });
+
+    return { courses: [...map.values()], warnings };
+  }
+
+  /* ---------------- 分享码 ---------------- */
+
+  function b64urlEncode(bytes) {
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(str) {
+    const s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    const pad2 = s + '==='.slice((s.length + 3) % 4);
+    const bin = atob(pad2);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function encodeShare(schedule) {
+    const payload = {
+      v: 1,
+      n: schedule.name,
+      s: schedule.startDate,
+      w: schedule.totalWeeks,
+      c: (schedule.courses || []).map(c => [
+        c.name, c.teacher || '', c.color || '', c.note || '',
+        (c.sessions || []).map(s => [weeksToRanges(s.weeks || []).map(r => r[0] === r[1] ? String(r[0]) : r[0] + '-' + r[1]).join(','), s.day, s.start, s.end, s.location || '', s.teacher || ''])
+      ])
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    return 'TIDE1-' + b64urlEncode(bytes);
+  }
+
+  function decodeShare(code, maxWeeks) {
+    let raw = String(code || '').trim();
+    if (!raw) throw new Error('分享码是空的');
+    raw = raw.replace(/\s+/g, '');
+    const idx = raw.indexOf('TIDE1-');
+    if (idx >= 0) raw = raw.slice(idx + 6);
+    const text = new TextDecoder().decode(b64urlDecode(raw));
+    const data = JSON.parse(text);
+    if (!data || !Array.isArray(data.c)) throw new Error('分享码内容不完整');
+    const total = Math.max(1, Number(data.w) || 18);
+    const courses = data.c.map((c, i) => ({
+      id: 'share-' + i + '-' + Math.random().toString(36).slice(2, 7),
+      name: c[0] || '未命名课程',
+      teacher: c[1] || '',
+      color: c[2] || PALETTE[i % PALETTE.length],
+      note: c[3] || '',
+      sessions: (c[4] || []).map((s, k) => ({
+        id: 'share-s-' + i + '-' + k,
+        weeks: parseWeeks(s[0], Math.max(total, maxWeeks || total)),
+        day: Math.min(7, Math.max(1, Number(s[1]) || 1)),
+        start: Math.max(1, Number(s[2]) || 1),
+        end: Math.max(Number(s[2]) || 1, Number(s[3]) || 1),
+        location: s[4] || '',
+        teacher: s[5] || ''
+      }))
+    }));
+    return { name: data.n || '导入的课表', startDate: data.s || ymd(mondayOf(new Date())), totalWeeks: total, courses };
+  }
+
+  /* ---------------- ICS ---------------- */
+
+  function icsEscape(s) {
+    return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+  function icsTime(dateStr, hm) {
+    return dateStr.replace(/-/g, '') + 'T' + String(hm || '00:00').replace(':', '') + '00';
+  }
+  function toICS(sem, courses, now) {
+    const stamp = (now || new Date()).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0',
+      'PRODID:-//Tide Schedule//ZH-CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'X-WR-CALNAME:' + icsEscape(sem.name || '樱花课程表')
+    ];
+    (courses || []).forEach(course => {
+      (course.sessions || []).forEach((s, si) => {
+        (s.weeks || []).forEach(w => {
+          const d = addDays(mondayOf(parseYMD(sem.startDate) || new Date()), (w - 1) * 7 + (Number(s.day) - 1));
+          const startSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.start) || { start: '08:00' };
+          const endSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.end) || { end: '08:45' };
+          lines.push(
+            'BEGIN:VEVENT',
+            'UID:tide-' + w + '-' + String(course.id).replace(/[^a-zA-Z0-9]/g, '') + '-' + si + '@local',
+            'DTSTAMP:' + stamp,
+            'DTSTART:' + icsTime(ymd(d), startSec.start),
+            'DTEND:' + icsTime(ymd(d), endSec.end),
+            'SUMMARY:' + icsEscape(course.name),
+            'LOCATION:' + icsEscape(s.location || course.location || ''),
+            'DESCRIPTION:' + icsEscape([s.teacher || course.teacher, course.note].filter(Boolean).join(' · ')),
+            'END:VEVENT'
+          );
+        });
+      });
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n');
+  }
+
+  const API = {
+    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, DEFAULT_SECTIONS, CSV_HEADER,
+    pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
+    fmtMD, fmtCn, fmtMDLong, weekdayOf,
+    clampWeek, weekOf, weekDates, semesterProgress,
+    parseWeeks, weeksToRanges, summarizeWeeks,
+    hmToMin, minToHM, nowMinutes, sectionTime, sessionSpan,
+    sessionsOverlap, findConflicts, weekBlocks, layoutLanes,
+    todaySessions, sessionsOnDate, nowState, stateFromList,
+    dateOfWeek, timeToPos, findOverride, weekOccurrences, layoutOccurrences,
+    occurrenceConflicts, occurrencesBetween, dayOccurrences,
+    coursesToCSV, parseCSVText, csvToCourses, parseWeekday,
+    encodeShare, decodeShare, toICS
+  };
+
+  global.TideDomain = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);

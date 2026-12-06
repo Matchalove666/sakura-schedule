@@ -1,0 +1,2898 @@
+/* ============================================================================
+ * ui.js — 渲染层 + 交互（视图、表单、弹层）
+ * ==========================================================================*/
+(function (global) {
+  'use strict';
+
+  const D = global.TideDomain;
+  const S = global.TideStore;
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+  const safeColor = c => (/^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : '#3F7DA3');
+  const contrastInk = hex => {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return '#17272E';
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#17272E' : '#FFFFFF';
+  };
+  const pad2 = n => String(n).padStart(2, '0');
+
+  /* ---- 颜色换算：供「主色色盘 + 饱和度」这类整体调色使用 ---- */
+  function rgbOf(hex) {
+    const h = String(hex || '').replace('#', '');
+    return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
+  }
+  function toHsl(hex) {
+    const [r0, g0, b0] = rgbOf(hex).map(v => v / 255);
+    const max = Math.max(r0, g0, b0), min = Math.min(r0, g0, b0);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l * 100];
+    const d = max - min;
+    const sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h;
+    if (max === r0) h = ((g0 - b0) / d + (g0 < b0 ? 6 : 0)) * 60;
+    else if (max === g0) h = ((b0 - r0) / d + 2) * 60;
+    else h = ((r0 - g0) / d + 4) * 60;
+    return [h, sat * 100, l * 100];
+  }
+  function toHex(h, sat, l) {
+    h = ((h % 360) + 360) % 360;
+    sat = Math.max(0, Math.min(100, sat)) / 100;
+    l = Math.max(0, Math.min(100, l)) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * sat;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const seg = Math.floor(h / 60) % 6;
+    const r1 = [c, x, 0, 0, x, c][seg];
+    const g1 = [x, c, c, x, 0, 0][seg];
+    const b1 = [0, 0, x, c, c, x][seg];
+    const to = v => pad2(Math.round((v + m) * 255).toString(16));
+    return '#' + to(r1) + to(g1) + to(b1);
+  }
+
+  const SETTINGS_PAGES = {
+    term: '学期与课表',
+    look: '外观与配色',
+    range: '显示范围',
+    remind: '提醒与通知',
+    features: '功能开关',
+    lang: '语言与时间',
+    data: '数据与备份',
+    phone: '手机与系统',
+    ai: 'AI 助手'
+  };
+
+  const THEMES = [
+    { id: 'dusk', name: '暮砂', note: '傍晚 · 琥珀' },
+    { id: 'sakura', name: '樱花', note: '春日 · 樱粉' }
+  ];
+  const META_COLOR = { dusk: '#F7F0E6', sakura: '#FBE9F2' };
+
+  /* 主题浓度调节：以各主题强调色/晕染为基准，整体缩放饱和度、明度与晕染透明度 */
+  const THEME_BOOST = {
+    dusk: { accent: '#A45E3F', accent2: '#C07B54', wash: [[226, 172, 122, .32], [196, 132, 122, .18], [255, 255, 255, .34]] },
+    sakura: { accent: '#E15A95', accent2: '#F79AB8', wash: [[255, 178, 204, .58], [246, 140, 182, .38], [255, 240, 246, .48]] }
+  };
+  function applyThemeBoost(root, theme, boost) {
+    const b = THEME_BOOST[theme] || THEME_BOOST.sakura;
+    const v = Math.max(0, Math.min(100, Number(boost) || 0));
+    const k = 0.7 + (v / 50) * 0.4;          /* 饱和度 0.7 → 1.5，50 为原色 */
+    const lf = 1 + ((v - 50) / 50) * 0.09;    /* 明度 0.91 → 1.09，往上更亮 */
+    const adj = hex => {
+      const hsv = toHsl(hex);
+      const s2 = Math.min(100, hsv[1] * k);
+      const l2 = Math.min(94, Math.max(10, hsv[2] * lf));
+      return 'hsl(' + hsv[0].toFixed(1) + ' ' + s2.toFixed(1) + '% ' + l2.toFixed(1) + '%)';
+    };
+    const wa = 1 + ((v - 50) / 50) * 0.6;     /* 晕染透明度 0.4 → 1.6 */
+    root.style.setProperty('--accent', adj(b.accent));
+    root.style.setProperty('--accent-2', adj(b.accent2));
+    b.wash.forEach((w, i) => {
+      root.style.setProperty('--wash-' + (i + 1),
+        'rgba(' + w[0] + ',' + w[1] + ',' + w[2] + ',' + Math.min(1, w[3] * wa) + ')');
+    });
+  }
+
+  const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  const ICON = {
+    week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    transfer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V5M7 20l-3-3M7 20l3-3M17 4v15M17 4l-3 3M17 4l3 3"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.2"/><path d="M5.6 19.2c.9-3.3 3.4-5.1 6.4-5.1s5.5 1.8 6.4 5.1"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+    right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="M14.5 5.5l4 4"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M12 15l-4-4M12 15l4-4M5 19h14"/></svg>',
+    upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M12 5L8 9M12 5l4 4M5 19h14"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M12 4L8 8M12 4l4 4"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg>',
+    palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.7 1.8-1.6 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5h1.6c2 0 3.4-1.4 3.4-3.4A7.9 7.9 0 0 0 12 3.5z"/><circle cx="8" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="9" r="1.1" fill="currentColor" stroke="none"/></svg>',
+    ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.9L19 9.5l-5.2 1.6L12 16l-1.8-4.9L5 9.5l5.2-1.6L12 3z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/><path d="M5.5 15l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6.6-1.5z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.4"/><path d="M20 5v6h-6"/></svg>'
+  };
+
+  function waveMark() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
+      '<path d="M3 9.5c2.6 0 2.6-2.6 5.2-2.6s2.6 2.6 5.2 2.6S16 6.9 18.6 6.9c1 0 1.6.3 2.2.8"/>' +
+      '<path d="M3 15.5c2.6 0 2.6-2.6 5.2-2.6s2.6 2.6 5.2 2.6 2.6-2.6 5.2-2.6c1 0 1.6.3 2.2.8"/></svg>';
+  }
+
+  /* ------------------------------- 工具函数 ------------------------------- */
+
+  function fmtGap(min) {
+    min = Math.max(0, Math.round(min));
+    if (min < 60) return min + ' 分钟';
+    const h = Math.floor(min / 60), m = min % 60;
+    return h + ' 小时' + (m ? ' ' + pad2(m) + ' 分' : '');
+  }
+  function fmtCountdown(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(total / 60), s = total % 60;
+    return pad2(m) + ':' + pad2(s);
+  }
+  function fmtMMDD(d) { return pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()); }
+  function fmtTime(mins) { return pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60); }
+  function cnWeekday(d) { return '星期' + '一二三四五六日'[D.weekdayOf(d) - 1]; }
+
+  /* 手机竖屏：课表按屏幕宽度铺满，不再横向拖动 */
+  function isPhone() {
+    return global.matchMedia
+      ? global.matchMedia('(max-width: 760px)').matches
+      : (global.innerWidth <= 760);
+  }
+
+  function currentWeek(sem) {
+    const manual = Number(sem.weekOverride) || 0;
+    if (manual > 0) return Math.max(1, Math.min(Number(sem.totalWeeks) || 18, manual));
+    const w = D.weekOf(sem, new Date());
+    return Math.max(1, Math.min(Number(sem.totalWeeks) || 18, w));
+  }
+
+  function nowLineRatio(sem, now) {
+    const mins = D.nowMinutes(now);
+    const secs = sem.sections;
+    if (!secs || !secs.length) return 0;
+    const first = D.hmToMin(secs[0].start), last = D.hmToMin(secs[secs.length - 1].end);
+    if (mins <= first) return 0;
+    if (mins >= last) return 1;
+    for (let i = 0; i < secs.length; i++) {
+      const s = D.hmToMin(secs[i].start), e = D.hmToMin(secs[i].end);
+      if (mins >= s && mins <= e) return (i + (mins - s) / Math.max(1, e - s)) / secs.length;
+      const nextStart = secs[i + 1] ? D.hmToMin(secs[i + 1].start) : e;
+      if (mins > e && mins < nextStart) return (i + 1) / secs.length;
+    }
+    return 0;
+  }
+
+  function download(filename, text, type) {
+    if (window.electronSave && window.electronSave.saveFile) {
+      window.electronSave.saveFile(filename, text);
+      return;
+    }
+    if (window.TideNative && window.TideNative.available) {
+      window.TideNative.saveFile(filename, type || 'text/plain', text);
+      return;
+    }
+    const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      return ok;
+    }
+  }
+
+  /* ------------------------------- 主对象 ------------------------------- */
+
+  const UI = {
+    state: {
+      view: 'week',
+      week: 1,
+      modal: null,
+      draft: null,
+      search: '',
+      settingsTab: 'look',
+      settingsPage: null,
+      setQuery: '',
+      flashId: null,
+      transfer: { csv: '', code: '', pending: null, message: null, warn: false }
+    },
+
+    /* 生命周期 */
+    boot() {
+      S.init();
+      const sem = S.activeSchedule();
+      this.state.week = currentWeek(sem);
+      if (global.TideI18n) global.TideI18n.setLang();
+      this.applyTheme(S.settings.theme);
+      this.render();
+      this.bind();
+      this.tick();
+    },
+
+    applyTheme(theme) {
+      if (!THEMES.some(t => t.id === theme)) theme = 'sakura';
+      document.documentElement.setAttribute('data-theme', theme);
+      const meta = $('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', META_COLOR[theme] || META_COLOR.sakura);
+      /* 手机状态栏 / 底部导航条跟着主题一起换，别留一条别的颜色 */
+      const bg = META_COLOR[theme] || META_COLOR.sakura;
+      applyThemeBoost(document.documentElement, theme, Number((S.settings && S.settings.themeBoost) != null ? S.settings.themeBoost : 50));
+      if (global.AndroidTide && global.AndroidTide.setBars) {
+        try { global.AndroidTide.setBars(bg, theme !== 'night'); } catch (e) { /* 网页版忽略 */ }
+      }
+    },
+
+    /* 按键震动：原生优先，网页版退回 Vibration API */
+    hapticsOn() {
+      return !(S.settings && S.settings.haptics === false);
+    },
+
+    tapFeedback(level) {
+      if (!this.hapticsOn()) return;
+      const now = Date.now();
+      if (now - (this._lastTap || 0) < 45) return;
+      this._lastTap = now;
+      const lvl = level || 2;
+      /* 1 轻（列表行/切换）、2 中（普通按钮）、3 强（主按钮/危险操作） */
+      const ms = lvl === 3 ? 16 : lvl === 2 ? 10 : 6;
+      if (global.AndroidTide && global.AndroidTide.tapLevel) {
+        try { global.AndroidTide.tapLevel(lvl); return; } catch (e) { /* 落到下面 */ }
+      } else if (global.AndroidTide && global.AndroidTide.tap) {
+        try { global.AndroidTide.tap(); return; } catch (e) { /* 落到下面 */ }
+      }
+      if (navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch (e) { /* 没有就算了 */ }
+      }
+    },
+
+    /* 按当前课表的「主色 / 跟随 / 饱和度」重算一门课的颜色 */
+    paintColor(raw, style) {
+      const hex = safeColor(raw);
+      const st = style || ((S.activeSchedule() || {}).style || {});
+      const base = st.colorHue == null ? null : Number(st.colorHue);
+      const follow = Math.max(0, Math.min(100, Number(st.colorFollow) || 0)) / 100;
+      const sat = st.colorSat == null ? 100 : Number(st.colorSat);
+      if (sat === 100 && (base == null || !follow)) return hex;
+      let [h0, s0, l0] = toHsl(hex);
+      let h = h0;
+      if (base != null && follow > 0) {
+        const diff = ((base - h0 + 540) % 360) - 180;
+        h = (h0 + diff * follow + 360) % 360;
+      }
+      const k = sat / 100;
+      const s2 = Math.max(6, Math.min(100, s0 * k));
+      /* 色度到 100% 就封顶，越往后越用“提亮”表达更鲜明，而不是压暗 */
+      let l2 = l0;
+      if (k > 1) l2 = Math.min(88, l0 + (100 - l0) * Math.min(0.40, (k - 1) * 0.34));
+      return toHex(h, s2, l2);
+    },
+
+    /* 拖动色盘时的即时重绘：只改每个课程块的 --c，不重建整页 */
+    repaintBlocks(huePatch) {
+      const sem = S.activeSchedule();
+      if (!sem) return;
+      const style = huePatch ? Object.assign({}, sem.style, huePatch) : sem.style;
+      $$('.board .block').forEach(el => {
+        const raw = el.getAttribute('data-c');
+        if (raw) el.style.setProperty('--c', this.paintColor(raw, style));
+      });
+    },
+
+    previewStyle(key, raw) {
+      const board = $('.board');
+      if (!board) return;
+      const v = Number(raw);
+      if (key === 'colorSat' || key === 'colorFollow') {
+        this.repaintBlocks({ [key]: v });
+        return;
+      }
+      const map = {
+        itemHeight: [['--row-h', v + 'px']],
+        radius: [['--block-radius', v + 'px']],
+        itemAlpha: [['--block-alpha', v / 100]],
+        itemTextSize: [['--block-text', v + 'px']],
+        headerTextSize: [['--head-text', v + 'px']],
+        otherWeekAlpha: [['--other-alpha', v / 100]],
+        blockFill: [
+          ['--fill', v + '%'],
+          ['--fill-low', (v * 0.75).toFixed(1) + '%'],
+          ['--fill-ring', (v * 0.76).toFixed(1) + '%'],
+          ['--fill-ring2', (v * 1.05).toFixed(1) + '%'],
+          ['--fill-hatch', (v * 0.29).toFixed(1) + '%']
+        ]
+      };
+      if (map[key]) map[key].forEach(pair => board.style.setProperty(pair[0], pair[1]));
+      if (key === 'blankArea') {
+        const sc = board.closest('.board-scroll');
+        if (sc) sc.style.paddingBottom = v + 'px';
+      }
+    },
+
+    toast(msg, warn) {
+      const root = $('#toast-root');
+      const el = document.createElement('div');
+      el.className = 'toast' + (warn ? ' is-warn' : '');
+      el.textContent = global.TideI18n ? global.TideI18n.translate(msg) : msg;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.transition = 'opacity .3s, transform .3s';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 320);
+      }, 2600);
+    },
+
+    /* ----------------------------- 渲染入口 ----------------------------- */
+
+    feat(key) {
+      const f = S.settings.features || {};
+      return f[key] !== false;
+    },
+
+    render(keepScroll) {
+      const y = window.scrollY;
+      const sem = S.activeSchedule();
+      if (['today', 'clock', 'transfer'].includes(this.state.view) && !this.feat(this.state.view)) {
+        this.state.view = 'week';
+      }
+      document.documentElement.classList.toggle('no-anim', !this.feat('animations'));
+      /* 手机课表页固定一屏，禁止整页滚动（其它页照常滚） */
+      const weekLock = this.state.view === 'week' && isPhone();
+      document.documentElement.classList.toggle('week-lock', weekLock);
+      const aiFab = (this.state.view === 'week' && this.feat('ai') && global.TideAI && global.TideAI.configured())
+        ? '<button class="ai-fab" data-act="open-ai" aria-label="AI 助手">' + ICON.ai + '</button>'
+        : '';
+      $('#app').innerHTML = '<div class="app">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab;
+      if (keepScroll) window.scrollTo(0, y);
+      if (this.state.flashId) {
+        const el = $('.block[data-id="' + this.state.flashId + '"]');
+        if (el) {
+          el.classList.add('is-flash');
+          setTimeout(() => el.classList.remove('is-flash'), 1600);
+        }
+        this.state.flashId = null;
+      }
+      if (global.TideI18n) global.TideI18n.apply($('#app'));
+      if (this.state.view === 'transfer') this.pruneTransfer();
+    },
+
+    pruneTransfer() {
+      const grid = $('.tool-grid');
+      if (!grid) return;
+      ['csv', 'share', 'backup'].forEach(key => {
+        if (!this.feat(key)) {
+          const el = grid.querySelector('[data-feature-card="' + key + '"]');
+          if (el) el.remove();
+        }
+      });
+      const exp = grid.querySelector('[data-feature-card="export"]');
+      if (exp) {
+        ['csv', 'ics', 'backup'].forEach(key => {
+          if (!this.feat(key)) {
+            const b = exp.querySelector('[data-feature-btn="' + key + '"]');
+            if (b) b.remove();
+          }
+        });
+        if (!exp.querySelector('[data-feature-btn]')) exp.remove();
+      }
+      if (!grid.children.length) {
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><b>导入导出都关掉了</b>' +
+          '<span>去 个人 → 功能 里重新打开。</span></div>';
+      }
+      if (global.TideI18n) global.TideI18n.apply(grid);
+    },
+
+    renderView() {
+      this.render(true);
+    },
+
+    /* ----------------------------- 侧边栏 ----------------------------- */
+
+    sidebar(sem) {
+      const settings = S.settings;
+      const week = currentWeek(sem);
+      const total = Number(sem.totalWeeks) || 18;
+      const pct = Math.round(D.semesterProgress(sem, new Date()) * 100);
+      const courses = S.coursesOf(sem.id);
+      const leftWeeks = Math.max(0, total - week);
+      const next = this.nextInfo(sem, courses);
+
+      const navDefs = [
+        ['week', '课表', ICON.week],
+        ['today', '今日', ICON.today],
+        ['clock', '时钟', ICON.clock],
+        ['transfer', '导入导出', ICON.transfer],
+        ['settings', '个人', ICON.user]
+      ];
+      const items = navDefs
+        .filter(([id]) => id === 'week' || id === 'settings' || this.feat(id))
+        .map(([id, label, icon]) =>
+          '<button class="nav-item' + (this.state.view === id ? ' is-active' : '') + '" data-act="nav" data-view="' + id + '">' +
+          icon + '<span>' + label + '</span></button>'
+        ).join('');
+
+      const scheds = S.schedules.map(s => {
+        const n = S.coursesOf(s.id).length;
+        const firstCourse = S.coursesOf(s.id)[0];
+        return '<button class="sched-item' + (s.id === sem.id ? ' is-active' : '') + '" data-act="switch-schedule" data-id="' + s.id + '">' +
+          '<i class="dot" style="--c:' + (firstCourse ? this.paintColor(firstCourse.color) : 'var(--accent)') + '"></i>' +
+          '<span data-no-i18n>' + esc(s.name) + '</span>' +
+          (s.isDemo ? '<em class="tag-demo">示例</em>' : '<em>' + n + '</em>') +
+          '</button>';
+      }).join('');
+
+      const curWeek = currentWeek(sem);
+      const wb = D.weekOccurrences(sem, courses, curWeek, S.overridesOf(sem.id), { includeAll: false }).list;
+      const perDay = Array.from({ length: 7 }, (_, i) => wb.filter(b => b.day === i + 1));
+      const maxDay = Math.max(1, ...perDay.map(d => d.length));
+      const todayDow = D.weekdayOf(new Date());
+      const weekCount = wb.reduce((n, b) => n + Math.max(1, b.session.end - b.session.start + 1), 0);
+      const glance = perDay.map((d, i) =>
+        '<div class="gd' + (i + 1 === todayDow ? ' is-today' : '') + '" title="' + D.WEEKDAYS[i] + ' ' + d.length + ' 段课">' +
+        '<b style="height:' + (4 + Math.round(d.length / maxDay * 36)) + 'px"></b>' +
+        '<span>' + D.WEEKDAYS_SHORT[i] + '</span></div>'
+      ).join('');
+
+      return '<aside class="sidebar">' +
+        '<div class="brand"><div class="brand-mark">' + waveMark() + '</div>' +
+        '<div><div class="brand-name">樱花课程表</div><div class="brand-sub">SAKURA SCHEDULE</div></div></div>' +
+        '<nav class="nav">' + items + '</nav>' +
+        (this.feat('sidebarProgress') ? '<div class="sem-card">' +
+          '<div class="sem-top"><span class="sem-name" data-no-i18n>' + esc(sem.name) + '</span><span class="sem-week">第 ' + week + ' 周</span></div>' +
+          '<div class="sem-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="sem-foot"><span>共 ' + total + ' 周</span><span>' + (leftWeeks > 0 ? '还剩 ' + leftWeeks + ' 周' : '学期已结束') + '</span></div>' +
+        '</div>' : '') +
+        '<div class="side-head">我的课表<button data-act="open-schedules" title="课表管理" aria-label="课表管理">+</button></div>' +
+        '<div class="sched-list">' + scheds + '</div>' +
+        (this.feat('sidebarGlance') ? '<div class="glance"><div class="glance-head"><span>本周节奏</span><span>' + weekCount + ' 节</span></div>' +
+          '<div class="glance-days">' + glance + '</div></div>' : '') +
+        (this.feat('sidebarNext') ? '<div class="next-card">' +
+          '<div class="next-label"><i class="live-dot"></i>' + next.label + '</div>' +
+          '<div class="next-time">' + next.time + '</div>' +
+          '<div class="next-name" data-no-i18n>' + esc(next.name) + '</div>' +
+          '<div class="next-meta">' + esc(next.meta) + '</div>' +
+        '</div>' : '') +
+        '<div class="side-foot">本地保存 · 无账号 · 无广告</div>' +
+        '</aside>';
+    },
+
+    nextInfo(sem, courses) {
+      const now = new Date();
+      const overrides = S.overridesOf(sem.id);
+      const today = D.dayOccurrences(sem, courses, now, overrides).list;
+      const st = D.stateFromList(today, now, D.weekOf(sem, now), sem.totalWeeks);
+      if (st.kind === 'class') {
+        return {
+          label: '正在上', time: st.current.end,
+          name: st.current.course.name,
+          meta: (st.current.location || '') + (st.current.location ? ' · ' : '') + '还有 ' + st.minutesLeft + ' 分钟'
+        };
+      }
+      if (st.kind === 'before') {
+        return {
+          label: '接下来', time: st.next.start,
+          name: st.next.course.name,
+          meta: (st.next.location || '') + (st.next.location ? ' · ' : '') + fmtGap(st.minutesToNext) + '后'
+        };
+      }
+      if (st.kind === 'done') {
+        const nextDay = this.tomorrowInfo(sem, courses);
+        return { label: '今天收工', time: st.list[st.list.length - 1].end, name: '今天的课上完了', meta: nextDay };
+      }
+      const nextDay = this.tomorrowInfo(sem, courses);
+      return { label: '今天', time: '—', name: st.kind === 'weekend' ? '周末没有课' : '今天没有课', meta: nextDay };
+    },
+
+    tomorrowInfo(sem, courses) {
+      const tomorrow = D.addDays(new Date(), 1);
+      const list = D.dayOccurrences(sem, courses, tomorrow, S.overridesOf(sem.id)).list;
+      if (!list.length) return '明天也没有课，好好休息';
+      const sections = list.reduce((n, x) => n + Math.max(1, Math.round(x.posEnd - x.posStart)), 0);
+      return '明天 ' + sections + ' 节 · 第一节 ' + list[0].start;
+    },
+
+    /* ----------------------------- 顶栏 ----------------------------- */
+
+    main(sem) {
+      return '<div class="main">' +
+        '<header class="topbar"><div id="topbar-slot">' + this.topbarLeft(sem) + '</div>' +
+        '<div class="topbar-spacer"></div>' +
+        '<div class="top-actions">' +
+          '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
+          (this.feat('search') ? '<button class="icon-btn" data-act="open-search" aria-label="搜索课程">' + ICON.search + '</button>' : '') +
+          (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
+          (this.feat('addCourse') ? '<button class="btn btn-primary" data-act="open-add"><span style="display:flex;width:15px">' + ICON.plus + '</span><span class="lbl">添加课程</span></button>' : '') +
+        '</div></header>' +
+        '<main class="view" id="view">' + this.viewBody(sem) + '</main>' +
+        '</div>';
+    },
+
+    topbarLeft(sem) {
+      const week = this.state.week;
+      if (this.state.view === 'week') {
+        const style = sem.style || {};
+        const wf = Math.max(1, Math.min(sem.totalWeeks, Number(style.weekFrom) || 1));
+        const wt = Math.max(wf, Math.min(sem.totalWeeks, Number(style.weekTo) || sem.totalWeeks));
+        const realCur = currentWeek(sem);
+        const cur = Math.max(wf, Math.min(wt, realCur));
+        const df = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
+        const dt = Math.max(df, Math.min(7, Number(style.dayTo) || 7));
+        const dates = D.weekDates(sem, week);
+        return '<div class="weeknav">' +
+          '<button class="arrow" data-act="week-prev" aria-label="上一周"' + (week <= wf ? ' disabled' : '') + '>' + ICON.left + '</button>' +
+          '<button class="weeknav-center" data-act="week-pick" title="选择周次"><b>第 ' + week + ' 周</b><i>' + fmtMMDD(dates[df - 1]) + ' – ' + fmtMMDD(dates[dt - 1]) + '</i></button>' +
+          '<button class="arrow" data-act="week-next" aria-label="下一周"' + (week >= wt ? ' disabled' : '') + '>' + ICON.right + '</button>' +
+          '</div>' +
+          (week !== cur && realCur >= wf && realCur <= wt ? '<button class="btn btn-sm btn-ghost" data-act="week-today">回到本周</button>' : '');
+      }
+      if (this.state.view === 'settings' && SETTINGS_PAGES[this.state.settingsPage]) {
+        return '<div class="page-title is-sub">' +
+          '<button class="icon-btn" data-act="settings-back" aria-label="返回">' + ICON.left + '</button>' +
+          '<h1>' + SETTINGS_PAGES[this.state.settingsPage] + '</h1>' +
+          '</div>';
+      }
+      const meta = {
+        today: cnWeekday(new Date()) + ' · 第 ' + currentWeek(sem) + ' 周',
+        clock: '看着时间走',
+        transfer: '',
+        settings: esc(sem.name)
+      }[this.state.view] || '';
+      const title = { today: '今日', clock: '时钟', transfer: '导入导出', settings: '个人' }[this.state.view] || '';
+      return '<div class="page-title"><h1>' + title + '</h1><span>' + meta + '</span></div>';
+    },
+
+    tabbar() {
+      const items = [
+        ['week', '课表', ICON.week],
+        ['today', '今日', ICON.today],
+        ['clock', '时钟', ICON.clock],
+        ['transfer', '导入', ICON.transfer],
+        ['settings', '个人', ICON.user]
+      ]
+        .filter(([id]) => id === 'week' || id === 'settings' || this.feat(id))
+        .map(([id, label, icon]) =>
+          '<button class="tab' + (this.state.view === id ? ' is-active' : '') + '" data-act="nav" data-view="' + id + '">' +
+          icon + '<span>' + label + '</span></button>'
+        ).join('');
+      return '<nav class="tabbar">' + items + '</nav>';
+    },
+
+    /* ----------------------------- 视图分发 ----------------------------- */
+
+    viewBody(sem) {
+      switch (this.state.view) {
+        case 'today': return this.todayView(sem);
+        case 'clock': return this.clockView(sem);
+        case 'transfer': return this.transferView(sem);
+        case 'settings': return this.settingsView(sem);
+        default: return this.weekView(sem);
+      }
+    },
+
+    /* ----------------------------- 周视图 ----------------------------- */
+
+    weekView(sem) {
+      const settings = S.settings;
+      const style = sem.style || {};
+      const feat = key => (settings.features ? settings.features[key] !== false : true);
+      const courses = S.coursesOf(sem.id);
+      const totalWeeks = Math.max(1, Number(sem.totalWeeks) || 18);
+      const weekFrom = Math.max(1, Math.min(totalWeeks, Number(style.weekFrom) || 1));
+      const weekTo = Math.max(weekFrom, Math.min(totalWeeks, Number(style.weekTo) || totalWeeks));
+      const realCur = currentWeek(sem);
+      const curWeek = Math.max(weekFrom, Math.min(weekTo, realCur));
+      if (this.state.week < weekFrom || this.state.week > weekTo) this.state.week = curWeek;
+      const week = this.state.week;
+      const dates = D.weekDates(sem, week);
+      const today = new Date();
+      const isCurrent = week === realCur;
+      const overrides = S.overridesOf(sem.id);
+      const dim = style.showOtherWeek !== false;
+      const occ = D.weekOccurrences(sem, courses, week, overrides, { includeAll: dim });
+      const sections = sem.sections;
+      const secFrom = Math.max(1, Math.min(sections.length, Number(style.sectionFrom) || 1));
+      const secTo = Math.max(secFrom, Math.min(sections.length, Number(style.sectionTo) || sections.length));
+      const offset = secFrom - 1;
+      const visibleSections = sections.slice(offset, secTo);
+      const rows = visibleSections.length;
+      const phone = isPhone();
+      /* 手机竖屏：顶栏/底栏/表头之外的高度均分给每一节，尽量让一整天不滚动就看完 */
+      let rowH = Number(style.itemHeight) || 92;
+      if (phone) {
+        const vh = Number(global.innerHeight) || 800;
+        const chrome = 64 + 76 + 24 + 46 + 6; /* 顶栏 + 底栏(含手势区) + 视图留白 + 表头 + 余量 */
+        rowH = Math.max(40, Math.min(rowH, Math.floor((vh - chrome) / Math.max(1, rows))));
+      }
+      const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
+      const dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
+      const days = [];
+      for (let d = dayFrom; d <= dayTo; d++) days.push(d);
+      const night = settings.theme === 'night' && style.darkCover !== false;
+
+      const blocks = [];
+      occ.list.forEach(b => {
+        if (days.indexOf(b.day) < 0) return;
+        const a = Math.max(b.posStart, offset);
+        const z = Math.min(b.posEnd, offset + rows);
+        if (z <= a) return;
+        blocks.push({ ...b, posStart: a, posEnd: z, viewTop: a - offset, viewSpan: z - a });
+      });
+      D.layoutOccurrences(blocks);
+      const inWeek = blocks.filter(b => !b.dim);
+      const conflicts = feat('conflict') ? D.occurrenceConflicts(blocks) : new Set();
+      const todayList = D.dayOccurrences(sem, courses, today, overrides).list;
+      const todayDow = D.weekdayOf(today);
+
+      const dayEn = style.dayLabel === 'en';
+      /* 表头：默认中文数字，外观里可切英文花体缩写；左侧时间栏保留 */
+      let head = '<div class="head-gutter">节次</div>';
+      days.forEach(d => {
+        const isToday = isCurrent && d === todayDow;
+        head += '<div class="head-cell' + (isToday ? ' is-today' : '') + (d >= 6 ? ' is-weekend' : '') + '">' +
+          '<span class="wd' + (dayEn ? ' is-en' : '') + '">' + (dayEn ? DAY_SHORT[d - 1] : '一二三四五六日'[d - 1]) + '</span>' +
+          '<span class="dd">' + dates[d - 1].getDate() + '</span></div>';
+      });
+
+      let rail = '';
+      const minsNow = D.nowMinutes(today);
+      visibleSections.forEach((s, i) => {
+        const no = offset + i + 1;
+        const isNow = isCurrent && todayDow >= dayFrom && todayDow <= dayTo &&
+          minsNow >= (D.hmToMin(s.start) || 0) && minsNow < (D.hmToMin(s.end) || 0);
+        rail += '<div class="time-cell' + (isNow ? ' is-now' : '') + '">' +
+          '<b>' + no + '</b><span>' + s.start + '</span><i>' + s.end + '</i></div>';
+      });
+
+      let dayCols = '';
+      days.forEach(d => {
+        const isToday = isCurrent && d === todayDow;
+        let slots = '';
+        if (feat('addCourse') && feat('emptySlot')) {
+          visibleSections.forEach((s, i) => {
+            const no = offset + i + 1;
+            slots += '<button class="slot" data-act="add-at" data-day="' + d + '" data-sec="' + no + '"' +
+              ' title="' + D.WEEKDAYS[d - 1] + ' · ' + no + '" aria-label="add"><span>+</span></button>';
+          });
+        }
+        const dayBlocks = blocks.filter(b => b.day === d)
+          .map(b => this.blockHTML(b, sem, conflicts, style, feat, night, phone)).join('');
+        dayCols += '<div class="day-col' + (d >= 6 ? ' is-weekend' : '') + (isToday ? ' is-today' : '') + '">' +
+          slots + dayBlocks + '</div>';
+      });
+
+      const weekSections = inWeek.reduce((n, b) => n + Math.max(1, b.session.end - b.session.start + 1), 0);
+      const todaySections = todayList.reduce((n, x) => n + Math.max(1, x.session.end - x.session.start + 1), 0);
+      const statConflict = feat('conflict') && conflicts.size
+        ? '<span class="stat is-warn"><b>' + conflicts.size + '</b> 门冲突</span>'
+        : (feat('conflict') && inWeek.length ? '<span class="stat">无冲突</span>' : '');
+
+      const changeItems = [];
+      if (feat('weekChanges')) {
+        occ.cancelled.forEach(c => {
+          if (days.indexOf(c.day) < 0) return;
+          changeItems.push({
+            type: 'cancel', day: c.day, startMin: c.startMin, course: c.course,
+            text: '本次取消' + (c.override && c.override.note ? ' · ' + c.override.note : '')
+          });
+        });
+        blocks.filter(b => b.moved).forEach(b => {
+          changeItems.push({
+            type: 'move', day: b.day, startMin: b.startMin, course: b.course,
+            text: '改到 ' + b.start + ' · ' + (b.location || '地点未填')
+          });
+        });
+        changeItems.sort((a, b) => a.day - b.day || a.startMin - b.startMin);
+      }
+      const changeStrip = changeItems.length
+        ? '<div class="week-changes"><span class="wc-label">临时变动</span>' +
+          changeItems.map(c =>
+            '<button class="wc-item' + (c.type === 'cancel' ? ' is-cancel' : '') + '" data-act="open-detail" data-id="' + c.course.id + '">' +
+            '<b>' + D.WEEKDAYS[c.day - 1] + ' · ' + esc(c.course.name) + '</b>' +
+            '<span>' + esc(c.text) + '</span></button>'
+          ).join('') + '</div>'
+        : '';
+
+      const statsHTML = feat('weeklyStats')
+        ? '<div class="stat-row">' +
+          '<span class="stat"><b>' + weekSections + '</b> 节课</span>' +
+          '<span class="stat"><b>' + new Set(inWeek.map(b => b.course.id)).size + '</b> 门</span>' +
+          (feat('todayStats') && isCurrent && todayList.length ? '<span class="stat"><b>' + todaySections + '</b> 节在今天</span>' : '') +
+          (changeItems.length ? '<span class="stat is-accent"><b>' + changeItems.length + '</b> 处临时调整</span>' : '') +
+          statConflict +
+          '</div>'
+        : '';
+
+      const emptyHint = !courses.length
+        ? '<div class="empty">' +
+            '<svg viewBox="0 0 120 60" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">' +
+            '<path d="M8 34c14 0 14-9 28-9s14 9 28 9 14-9 28-9 14 9 28 9"/><path d="M8 46c14 0 14-9 28-9s14 9 28 9 14-9 28-9 14 9 28 9" opacity=".5"/></svg>' +
+            '<b>这一张还是空的</b><span>点格子里的「+」，或者从 CSV / 分享码里搬一张现成的进来。</span>' +
+            (feat('addCourse') ? '<button class="btn btn-sm" data-act="open-add" style="margin-top:6px">' + ICON.plus + ' 添加第一门课</button>' : '') +
+          '</div>'
+        : '';
+
+      const px = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d) + 'px';
+      const blockText = Number(style.itemTextSize) || 12.5;
+      const headText = Number(style.headerTextSize) || 11;
+      const fill = Math.max(8, Math.min(92, style.blockFill == null ? 55 : Number(style.blockFill)));
+      const vars = [
+        '--row-h:' + rowH + 'px',
+        '--fill:' + fill + '%',
+        '--fill-low:' + (fill * 0.75).toFixed(1) + '%',
+        '--fill-ring:' + (fill * 0.76).toFixed(1) + '%',
+        '--fill-ring2:' + (fill * 1.05).toFixed(1) + '%',
+        '--fill-hatch:' + (fill * 0.29).toFixed(1) + '%',
+        '--block-radius:' + px(style.radius, 9),
+        '--block-alpha:' + ((style.itemAlpha == null ? 88 : Number(style.itemAlpha)) / 100),
+        '--block-text:' + (phone ? Math.min(blockText, 10.5) : blockText) + 'px',
+        '--head-text:' + (phone ? Math.min(headText, 9) : headText) + 'px',
+        '--other-alpha:' + ((style.otherWeekAlpha == null ? 42 : Number(style.otherWeekAlpha)) / 100),
+        '--line-col:' + (!night && style.strokeColor ? style.strokeColor : 'var(--line-2)'),
+        '--grid-ink:' + (!night && style.textColor ? style.textColor : 'var(--ink-3)'),
+        '--board-bg:' + (!night && style.background ? style.background : 'var(--surface)')
+      ].join(';');
+      const cols = 'var(--gutter-w) repeat(' + days.length + ', minmax(0,1fr))';
+      const boardCls = 'board no-grid' + (phone ? ' is-compact' : '');
+
+      return '<div class="week-page">' +
+        '<div class="week-lead">' +
+          '<div><p class="eyebrow">' + esc(sem.name) + ' · 第 ' + week + ' 周 / 共 ' + totalWeeks + ' 周</p>' +
+          '<h1 class="page-h1">' + fmtMMDD(dates[dayFrom - 1]) + ' <span>—</span> ' + fmtMMDD(dates[dayTo - 1]) +
+          '<em>' + (isCurrent ? '本周' : (week < realCur ? '回看' : '未来')) + '</em></h1></div>' +
+          statsHTML +
+        '</div>' +
+        (feat('tips') && sem.isDemo && !settings.onboarded
+          ? '<div class="tip-bar"><i class="live-dot"></i><span><b>这是示例课表</b>，课程都是假的，随便改。' +
+            '<span class="tip-more">也可以直接新建一张自己的。</span></span>' +
+            '<div class="tip-actions"><button class="btn btn-sm btn-ghost" data-act="tip-dismiss">先看看</button>' +
+            '<button class="btn btn-sm" data-act="open-schedule-new">新建我的</button></div></div>'
+          : '') +
+        changeStrip +
+        emptyHint +
+        '<div class="board-scroll" style="padding-bottom:' + (Number(style.blankArea) || 0) + 'px">' +
+          '<div class="' + boardCls + '" style="' + vars + '">' +
+            '<div class="board-head" style="grid-template-columns:' + cols + '">' + head + '</div>' +
+            '<div class="board-body" style="grid-template-columns:' + cols + '">' +
+              '<div class="time-rail">' + rail + '</div>' +
+              '<div class="days-wrap" style="--rows:' + rows + ';grid-template-columns:repeat(' + days.length + ',minmax(0,1fr));grid-column:2/-1">' + dayCols + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        (isCurrent ? '' : '<p style="margin:16px 2px 0;font-size:11px;color:var(--ink-3)">' +
+          (realCur >= weekFrom && realCur <= weekTo
+            ? (week < realCur ? '这是已经过去的一周，可以翻回本周。' : '还没有到这一周，先看看也好。') +
+              ' <button class="btn btn-sm btn-ghost" data-act="week-today">回到本周</button>'
+            : '当前周不在你设置的显示范围内，去个人页把周次范围放宽。') +
+          '</p>') +
+        '</div>';
+    },
+
+    blockHTML(b, sem, conflicts, style, feat, night, phone) {
+      const span = Math.max(0.5, b.viewSpan || 0.5);
+      const course = b.course;
+      const color = safeColor(course.color);
+      const paint = this.paintColor(color);
+      const loc = b.location || course.location || '';
+      const teacher = b.teacher || course.teacher || '';
+      const parts = [];
+      /* 手机窄列只放地点（没有地点时放老师），避免地点和老师挤成一行省略号 */
+      if (phone) {
+        if (style.showLocation !== false && loc) parts.push((style.showRoomPrefix ? '@' : '') + loc);
+        else if (style.showTeacher !== false && teacher) parts.push(teacher);
+      } else {
+        if (style.showLocation !== false && loc) parts.push((style.showRoomPrefix ? '@' : '') + loc);
+        if (style.showTeacher !== false && teacher) parts.push(teacher);
+        if (style.showRemark !== false && course.note) parts.push(course.note);
+      }
+      const meta = parts.join(' · ');
+      const timeText = style.showTime && b.start && b.end ? b.start + '–' + b.end : '';
+      const isConflict = feat('conflict') && conflicts.has(course.id);
+      const customInk = !night ? (style.courseTextCompose ? contrastInk(paint) : (style.courseTextColor || '')) : '';
+      const stroke = !night ? (style.strokeCompose ? paint : (style.strokeColor || '')) : '';
+      const cls = 'block' + (b.dim ? ' is-dim' : '') + (b.moved ? ' is-temp has-temp' : '') +
+        (style.centerH ? ' is-center-h' : '') + (style.centerV ? ' is-center-v' : '');
+      const title = course.name + (loc ? ' · ' + loc : '') + (teacher ? ' · ' + teacher : '') +
+        (b.moved ? '（临时调整 ' + b.start + '–' + b.end + '）' : '');
+      return '<button class="' + cls + '" data-c="' + color + '" ' +
+        'style="--c:' + paint + ';--lane:' + b.lane + ';--lanes:' + b.lanes + ';--top:' + b.viewTop + ';--span:' + span +
+        (customInk ? ';--block-ink:' + customInk : '') + (stroke ? ';--stroke:' + stroke : '') + '" ' +
+        'data-act="open-detail" data-id="' + course.id + '" data-session="' + b.session.id + '" ' +
+        'title="' + esc(title) + '">' +
+        (isConflict ? '<i class="warn-dot" title="冲突"></i>' : '') +
+        (b.moved ? '<i class="temp-tag">临时</i>' : '') +
+        '<span class="block-name" data-no-i18n>' + esc(course.name) + '</span>' +
+        (timeText ? '<span class="block-sub">' + timeText + '</span>' : '') +
+        (meta ? '<span class="block-meta" data-no-i18n>' + esc(meta) + '</span>' : '') +
+        '</button>';
+    },
+
+    /* ----------------------------- 今日 ----------------------------- */
+
+    todayView(sem) {
+      const now = new Date();
+      const week = D.weekOf(sem, now);
+      const courses = S.coursesOf(sem.id);
+      const overrides = S.overridesOf(sem.id);
+      const occ = D.dayOccurrences(sem, courses, now, overrides);
+      const list = occ.list;
+      const cancelled = occ.cancelled;
+      const st = D.stateFromList(list, now, week, sem.totalWeeks);
+      const mins = D.nowMinutes(now);
+      const tomorrow = D.addDays(now, 1);
+      const tomorrowList = D.dayOccurrences(sem, courses, tomorrow, overrides).list;
+      const inSem = week >= 1 && week <= sem.totalWeeks;
+      const todaySections = list.reduce((n, x) => n + Math.max(1, x.session.end - x.session.start + 1), 0);
+
+      let card = '';
+      if (st.kind === 'class') {
+        card = '<div class="status-card is-live">' +
+          '<div class="k"><i class="live-dot"></i>正在上</div>' +
+          '<div class="t">' + st.minutesLeft + '<small> 分钟后下课</small></div>' +
+          '<div class="n">' + esc(st.current.course.name) + '</div>' +
+          '<div class="m">' + esc([st.current.location, st.current.end + ' 下课'].filter(Boolean).join(' · ')) + '</div>' +
+          '<div class="progress"><i style="width:' + Math.round(st.progress * 100) + '%"></i></div>' +
+          '</div>';
+      } else if (st.kind === 'before') {
+        card = '<div class="status-card">' +
+          '<div class="k">下一节 · ' + st.next.start + '</div>' +
+          '<div class="t">' + fmtGap(st.minutesToNext) + '<small> 后</small></div>' +
+          '<div class="n">' + esc(st.next.course.name) + '</div>' +
+          '<div class="m">' + esc([st.next.location, st.next.start + '–' + st.next.end].filter(Boolean).join(' · ')) + '</div>' +
+          '</div>';
+      } else if (st.kind === 'done') {
+        card = '<div class="status-card">' +
+          '<div class="k">今天收工</div>' +
+          '<div class="t">' + st.list[st.list.length - 1].end + '</div>' +
+          '<div class="n">' + (tomorrowList.length ? '明天 ' + tomorrowList.length + ' 段课' : '明天没有课') + '</div>' +
+          '<div class="m">' + (tomorrowList.length ? '第一节 ' + tomorrowList[0].start + ' · ' + esc(tomorrowList[0].course.name) : '去散个步吧') + '</div>' +
+          '</div>';
+      } else {
+        card = '<div class="status-card">' +
+          '<div class="k">今天</div>' +
+          '<div class="t">—</div>' +
+          '<div class="n">' + (st.kind === 'weekend' ? '周末，没有课' : '今天没有课') + '</div>' +
+          '<div class="m">' + (tomorrowList.length ? '明天 ' + tomorrowList.length + ' 段课' : '明天也是空的') + '</div>' +
+          '</div>';
+      }
+
+      let first = null, last = null;
+      if (list.length) { first = list[0].start; last = list[list.length - 1].end; }
+
+      const allRows = list.map(item => ({ item, cancelled: false }))
+        .concat(cancelled.map(item => ({ item, cancelled: true })))
+        .sort((a, b) => (a.item.startMin || 0) - (b.item.startMin || 0));
+
+      const rows = allRows.map(({ item, cancelled: isCancelled }) => {
+        const isLive = !isCancelled && mins >= item.startMin && mins < item.endMin;
+        const isPast = isCancelled || mins >= item.endMin;
+        const nextIdx = list.findIndex(x => mins < x.startMin);
+        const isNext = !isCancelled && !isLive && !isPast && list.indexOf(item) === nextIdx;
+        const cls = (isCancelled ? ' is-cancelled' : '') + (isLive ? ' is-live' : (isPast ? ' is-done' : ''));
+        const chip = isCancelled ? '<span class="chip is-cancel">已取消</span>'
+          : isLive ? '<span class="chip is-live">进行中</span>'
+          : isPast ? '<span class="chip is-done">已结束</span>'
+          : isNext ? '<span class="chip is-next">下一节</span>'
+          : '<span class="chip">待上课</span>';
+        const where = [item.location || item.course.location, item.teacher || item.course.teacher,
+          isCancelled ? '原定 ' + item.start + '–' + item.end
+            : (item.moved ? '原定 ' + (D.sectionTime(sem.sections, item.session.start) || {}).start + '–' + (D.sectionTime(sem.sections, item.session.end) || {}).end
+              : '第 ' + item.session.start + '–' + item.session.end + ' 节')].filter(Boolean).join(' · ');
+        return '<button class="day-row' + cls + '" style="--c:' + this.paintColor(item.course.color) + '" data-act="open-detail" data-id="' + item.course.id + '">' +
+          '<div class="when"><b>' + item.start + '</b><span>' + (isCancelled ? '已取消' : item.end + ' 下课') + '</span></div>' +
+          '<i class="rail"></i>' +
+          '<div class="what"><b><span data-no-i18n>' + esc(item.course.name) + '</span>' +
+            (item.moved ? ' <span class="tag-temp">临时</span>' : '') + '</b><span data-no-i18n>' + esc(where) + '</span></div>' + chip + '</button>';
+      }).join('');
+
+      const mini = tomorrowList.map(item =>
+        '<div class="mini-card" style="--c:' + this.paintColor(item.course.color) + '">' +
+        '<i></i><div><b data-no-i18n>' + esc(item.course.name) + '</b><br><span>' + item.start + ' · <span data-no-i18n>' + esc(item.location || '') + '</span></span></div></div>'
+      ).join('');
+
+      return '<div class="hero">' +
+        '<div>' +
+          '<p class="eyebrow">' + esc(sem.name) + ' · 第 ' + (inSem ? week : sem.totalWeeks) + ' 周</p>' +
+          '<div class="hero-date"><span class="num">' + (now.getMonth() + 1) + '.' + now.getDate() + '</span><span class="unit">' + cnWeekday(now) + '</span></div>' +
+          '<div class="hero-meta">' +
+            '<span>' + (list.length ? '今天 ' + list.length + ' 门 · ' + todaySections + ' 节'
+              : (cancelled.length ? '今天的课都取消了' : '今天没有课')) + '</span>' +
+            (first ? '<span class="sep">·</span><span>第一节 ' + first + '</span><span class="sep">·</span><span>最后一节 ' + last + ' 下课</span>' : '') +
+            (cancelled.length ? '<span class="sep">·</span><span>' + cancelled.length + ' 节临时取消</span>' : '') +
+          '</div>' +
+        '</div>' + card +
+      '</div>' +
+      '<div class="section-head"><h2>今日课表</h2><span>' + (list.length ? todaySections + ' 节' : (cancelled.length ? '已取消' : '空')) + '</span></div>' +
+      (rows ? '<div class="day-list">' + rows + '</div>' :
+        '<div class="empty"><b>今天没有课</b><span>空白也是课表的一部分。要不要提前看看这周？</span>' +
+        '<button class="btn btn-sm" data-act="nav" data-view="week" style="margin-top:6px">去看周视图</button></div>') +
+      (this.feat('tomorrow') && tomorrowList.length ? '<div class="section-head"><h2>明日预告</h2><span>' + cnWeekday(tomorrow) + '</span></div><div class="mini-strip">' + mini + '</div>' : '');
+    },
+
+    /* ----------------------------- 时钟 ----------------------------- */
+
+    clockView(sem) {
+      const now = new Date();
+      const week = D.weekOf(sem, now);
+      const courses = S.coursesOf(sem.id);
+      const overrides = S.overridesOf(sem.id);
+      const occ = D.dayOccurrences(sem, courses, now, overrides);
+      const list = occ.list;
+      const st = D.stateFromList(list, now, week, sem.totalWeeks);
+      const mins = D.nowMinutes(now);
+      const tomorrow = D.addDays(now, 1);
+      const tomorrowList = D.dayOccurrences(sem, courses, tomorrow, overrides).list;
+      const sectionCount = x => Math.max(1, x.session.end - x.session.start + 1);
+      const todaySections = list.reduce((n, x) => n + sectionCount(x), 0);
+      const upcoming = list.filter(x => (x.startMin || 0) > mins);
+      const later = upcoming.length ? upcoming : tomorrowList;
+      const laterLabel = upcoming.length ? '稍后' : '明天';
+
+      const dayStart = list.length ? list[0].startMin : null;
+      const dayEnd = list.length ? list[list.length - 1].endMin : null;
+      const dayPct = dayStart != null && dayEnd != null
+        ? Math.max(0, Math.min(1, (mins - dayStart) / Math.max(1, dayEnd - dayStart)))
+        : 0;
+
+      let pct = 0, label = '今天', value = '—', name = '没有课', sub = '';
+      if (st.kind === 'class') {
+        pct = Math.max(0, Math.min(1, st.progress));
+        label = '距离下课';
+        value = st.minutesLeft + ' 分';
+        name = st.current.course.name;
+        sub = [st.current.end + ' 下课', st.current.location].filter(Boolean).join(' · ');
+      } else if (st.kind === 'before') {
+        pct = dayPct;
+        label = '今天已过';
+        value = Math.round(dayPct * 100) + '%';
+        name = st.next.course.name;
+        sub = [fmtGap(st.minutesToNext) + '后', st.next.start].filter(Boolean).join(' · ');
+      } else if (st.kind === 'done') {
+        pct = 1;
+        label = '今天已过';
+        value = '100%';
+        name = '今天的课上完了';
+        sub = tomorrowList.length ? '明天 ' + tomorrowList.length + ' 段课' : '明天没有课';
+      } else {
+        pct = dayPct;
+        label = list.length ? '今天已过' : '今天';
+        value = list.length ? Math.round(dayPct * 100) + '%' : '空闲';
+        name = list.length ? '课间' : (st.kind === 'weekend' ? '周末，没有课' : '今天没有课');
+        sub = tomorrowList.length ? '明天 ' + tomorrowList.length + ' 段课' : '好好休息';
+      }
+
+      const remainSections = upcoming.reduce((n, x) => n + sectionCount(x), 0);
+      const doneSections = todaySections - remainSections;
+      const R = 78, C = 2 * Math.PI * R;
+
+      const mini = later.slice(0, 4).map(item =>
+        '<div class="mini-card" style="--c:' + this.paintColor(item.course.color) + '">' +
+        '<i></i><div><b data-no-i18n>' + esc(item.course.name) + '</b><br><span>' + item.start + ' · <span data-no-i18n>' + esc(item.location || '地点未填') + '</span></span></div></div>'
+      ).join('');
+
+      return '<div class="focus"><div class="focus-grid">' +
+        '<div>' +
+          '<div class="focus-eyebrow"><i class="live-dot"></i>' + esc(sem.name) + ' · 第 ' + Math.max(1, Math.min(sem.totalWeeks, week)) + ' 周</div>' +
+          '<div class="focus-time" data-clock>' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '<small>' + pad2(now.getSeconds()) + '</small></div>' +
+          '<div class="focus-date">' + now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + cnWeekday(now) + '</div>' +
+        '</div>' +
+        '<div class="focus-ring">' +
+          '<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="ring-track" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="6"/>' +
+          '<circle class="ring-bar" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="6" stroke-linecap="round" ' +
+            'stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' +
+          '<div class="ring-center"><span class="k">' + label + '</span><span class="v">' + value + '</span><span class="n">' + esc(name) + '</span><span class="k">' + esc(sub) + '</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="focus-foot">' +
+        '<div class="focus-item"><span class="lbl">接下来</span>' +
+          (st.kind === 'before'
+            ? '<span class="it"><i style="--c:' + this.paintColor(st.next.course.color) + '"></i>' + st.next.start + ' ' + esc(st.next.course.name) + '</span>'
+            : '<span class="it">' + (upcoming.length ? '还有 ' + remainSections + ' 节' : '今天没有更多课了') + '</span>') +
+        '</div>' +
+        '<div class="focus-item"><span class="lbl">今日</span><span class="it">' + todaySections + ' 节 · 已上 ' + doneSections + ' 节</span></div>' +
+        '<div class="focus-item"><span class="lbl">学期</span><span class="it">第 ' + Math.max(1, Math.min(sem.totalWeeks, week)) + ' / ' + sem.totalWeeks + ' 周</span></div>' +
+      '</div>' +
+      '<div class="focus-actions">' +
+        (this.feat('today') ? '<button class="btn btn-sm" data-act="nav" data-view="today">看今日</button>' : '') +
+        '<button class="btn btn-sm" data-act="nav" data-view="week">回到课表</button>' +
+      '</div>' +
+      '</div>' +
+      (this.feat('clockLater') && later.length
+        ? '<div class="section-head"><h2>' + laterLabel + '</h2><span>' + (upcoming.length ? '今天还剩 ' + remainSections + ' 节' : cnWeekday(tomorrow)) + '</span></div>' +
+          '<div class="mini-strip">' + mini + '</div>'
+        : '');
+    },
+
+    /* ----------------------------- 导入导出 ----------------------------- */
+
+    transferView(sem) {
+      const t = this.state.transfer;
+      const courses = S.coursesOf(sem.id);
+      const pending = t.pending;
+      const note = t.message
+        ? '<div class="result-note' + (t.warn ? ' is-warn' : '') + '">' + esc(t.message) + '</div>' : '';
+      const pendingNote = pending
+        ? '<div class="result-note">解析到 <b>' + pending.courses.length + '</b> 门课、' +
+          pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' +
+          (pending.warnings.length ? '<br>' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') : '') +
+          '<div style="margin-top:9px;display:flex;gap:7px"><button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="cancel-csv">算了</button></div></div>'
+        : '';
+
+      return '<div class="stat-row" style="margin:0 2px 14px"><span class="stat"><b>' + courses.length + '</b> 门课</span>' +
+        '<span class="stat"><b>' + courses.reduce((n, c) => n + c.sessions.length, 0) + '</b> 个时间段</span></div>' +
+
+        '<div class="tool-grid">' +
+          '<section class="tool" data-feature-card="csv">' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>从 CSV 导入</h3>' +
+            '<p>表头：课程, 教师, 教室, 星期, 开始节次, 结束节次, 周次, 备注。周次支持 1-16、单周、1,3,5。</p></div></div>' +
+            '<textarea class="textarea" data-tr="csv" placeholder="课程,教师,教室,星期,开始节次,结束节次,周次,备注&#10;数据结构,张明,教A302,周一,1,2,1-16,">' + esc(t.csv) + '</textarea>' +
+            '<div class="drop" data-act="pick-file" data-target="csv"><b>或者把 CSV 文件拖到这</b>支持 UTF-8 编码的表格</div>' +
+            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="parse-csv">解析预览</button>' +
+            '<button class="btn btn-sm" data-act="template-csv">' + ICON.download + ' 下模板</button></div>' +
+            pendingNote + note +
+          '</section>' +
+
+          '<section class="tool" data-feature-card="share">' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>分享码</h3>' +
+            '<p>把整张课表压成一段文字，发给同学粘贴即可。不经过服务器。</p></div></div>' +
+            '<textarea class="textarea" data-tr="code" placeholder="在这里粘贴同学的分享码，或者点「生成」。">' + esc(t.code) + '</textarea>' +
+            '<div class="tool-foot"><button class="btn btn-sm" data-act="gen-share">' + ICON.refresh + ' 生成我的</button>' +
+            '<button class="btn btn-sm" data-act="copy-share">复制</button>' +
+            '<button class="btn btn-sm btn-primary" data-act="import-share">导入这段码</button></div>' +
+          '</section>' +
+
+          '<section class="tool" data-feature-card="export">' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.download + '</div><div><h3>导出</h3>' +
+            '<p>CSV 给 Excel，ICS 给系统日历，JSON 用来完整备份。</p></div></div>' +
+            '<div class="code-hint">CSV · 每行一个时间段，Excel / WPS 直接打开</div>' +
+            '<div class="code-hint">ICS · 导入系统日历，提醒交给日历也行</div>' +
+            '<div class="tool-foot"><button class="btn btn-sm" data-act="export-csv" data-feature-btn="csv">导出 CSV</button>' +
+            '<button class="btn btn-sm" data-act="export-ics" data-feature-btn="ics">导出 ICS</button>' +
+            '<button class="btn btn-sm" data-act="export-json" data-feature-btn="backup">完整备份</button></div>' +
+          '</section>' +
+
+          '<section class="tool" data-feature-card="backup">' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>恢复备份</h3>' +
+            '<p>JSON 备份包含所有课表与设置。恢复会覆盖本地数据。</p></div></div>' +
+            '<div class="drop" data-act="pick-file" data-target="json"><b>选择备份文件</b>.json，或者拖进来</div>' +
+            '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
+            '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
+          '</section>' +
+        '</div>' +
+
+        '<p style="margin:20px 2px 0;font-size:11px;color:var(--ink-3);line-height:1.7">' +
+        'CSV 里同一门课可以写多行（不同星期 / 节次），会合并成一门课的多时间段。' +
+        '所有解析都在浏览器里完成，没有请求离开这台机器。</p>' +
+        '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
+        '<input type="file" accept=".json,application/json" data-file="json" hidden>';
+    },
+
+    /* ----------------------------- 设置 ----------------------------- */
+
+    settingsView(sem) {
+      const st = S.settings;
+      const style = sem.style || {};
+      const courses = S.coursesOf(sem.id);
+      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      const nat = (window.TideNative && window.TideNative.available) ? window.TideNative.status() : null;
+
+      const row = (label, hint, control) =>
+        '<div class="row"><div class="row-label"><b>' + label + '</b><span>' + hint + '</span></div>' +
+        '<div class="row-control">' + control + '</div></div>';
+      const sw = (key, on) =>
+        '<label class="switch"><input type="checkbox" data-style-toggle="' + key + '"' + (on ? ' checked' : '') + '><i></i></label>';
+      const styleSwitch = (label, hint, key, on) => row(label, hint, sw(key, on));
+      const rng = (key, val, min, max, step, unit) =>
+        '<input class="range" type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" data-style-range="' + key + '" data-unit="' + (unit || '') + '">' +
+        '<span class="range-val">' + val + (unit || '') + '</span>';
+      const styleRange = (label, hint, key, val, min, max, step, unit) => row(label, hint, rng(key, val, min, max, step, unit));
+      const styleText = (label, hint, key, val, opts) =>
+        row(label, hint, '<select class="select" data-style-text="' + key + '">' +
+          opts.map(([v, text]) => '<option value="' + v + '"' + (val === v ? ' selected' : '') + '>' + text + '</option>').join('') +
+          '</select>');
+      const colorRow = (label, hint, key, fallback) =>
+        row(label, hint, '<input class="color-input" type="color" value="' + (style[key] || fallback) + '" data-style-color="' + key + '">' +
+          '<button class="btn btn-sm btn-ghost" data-act="style-color-reset" data-key="' + key + '">跟随主题</button>');
+      const selectRange = (key, val, min, max, unit, labels) =>
+        '<select class="select" data-style-select="' + key + '">' +
+        Array.from({ length: max - min + 1 }, (_, i) => min + i).map(n =>
+          '<option value="' + n + '"' + (Number(val) === n ? ' selected' : '') + '>' +
+          (labels && labels[n - 1] ? labels[n - 1] : n + (unit || '')) + '</option>'
+        ).join('') + '</select>';
+
+      const themeCards = THEMES.map(t =>
+        '<button class="theme-card' + (t.id === st.theme ? ' is-active' : '') + '" data-act="set-theme" data-theme="' + t.id + '">' +
+        '<div class="theme-swatch" data-swatch="' + t.id + '"><i></i><i></i></div>' +
+        '<b>' + t.name + '</b><span>' + t.note + '</span></button>'
+      ).join('');
+
+      const sectionRows = sem.sections.map((s, i) =>
+        '<div class="section-line"><b>' + (i + 1) + '</b>' +
+        '<input class="input" type="time" value="' + esc(s.start) + '" data-sec="' + i + '" data-secf="start" aria-label="第 ' + (i + 1) + ' 节开始">' +
+        '<input class="input" type="time" value="' + esc(s.end) + '" data-sec="' + i + '" data-secf="end" aria-label="第 ' + (i + 1) + ' 节结束">' +
+        '<button class="rm" data-act="remove-section" data-i="' + i + '" aria-label="删除这一节">' + ICON.x + '</button></div>'
+      ).join('');
+
+      const nativePanel = nat
+        ? '<section class="panel"><div class="panel-head"><div><h2>手机</h2><p>装进 App 之后，闹钟与日历交给系统，关掉页面也能提醒。</p></div>' +
+          '<span class="stat is-accent"><b>原生</b> 已连接</span></div>' +
+          row('通知权限', '没这个就弹不出提醒',
+            '<span class="stat"><b>' + (nat.notifications ? '已允许' : '未允许') + '</b></span>' +
+            '<button class="btn btn-sm" data-act="native-notify">' + (nat.notifications ? '再检查一次' : '申请通知权限') + '</button>' +
+            (nat.notifications ? '' : '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>')) +
+          row('精确闹钟', 'Android 12 起要单独允许，否则可能晚几分钟',
+            '<span class="stat"><b>' + (nat.exact ? '可以精确响铃' : '受系统限制') + '</b></span>' +
+            '<button class="btn btn-sm" data-act="native-exact">去系统设置</button>') +
+          (this.feat('calendar') ? row('系统日历', '写进「樱花课程表」日历，并自带提前 10 分钟的日历提醒',
+            '<span class="stat"><b>' + (nat.calendar ? '可写入' : '未授权') + '</b></span>' +
+            '<button class="btn btn-sm' + (nat.calendar ? ' btn-ghost' : '') + '" data-act="native-calendar">' + (nat.calendar ? '已授权' : '授权日历') + '</button>' +
+            '<button class="btn btn-sm btn-primary" data-act="sync-calendar">同步未来 8 周</button>' +
+            '<button class="btn btn-sm btn-ghost" data-act="open-calendar">打开日历</button>') : '') +
+          '<div class="row is-stack"><div class="row-label"><b>怎么工作</b><span>每次改课表都会重排未来 60 天的闹钟；日历要手动点同步</span></div>' +
+          '<div class="row-control"><span style="font-size:11px;color:var(--ink-3);line-height:1.7">' +
+          '临时调整会自动带进提醒和日历。重新同步只替换上一次生成的课表事件，不碰你原有的日程。</span></div></div>' +
+          '</section>'
+        : '';
+
+      const featureGroups = [
+        ['视图', [['today', '今日页'], ['clock', '时钟页'], ['transfer', '导入导出页']]],
+        ['编辑', [['addCourse', '添加课程'], ['editCourse', '编辑与删除课程'], ['tempOverride', '单次临时调课'], ['emptySlot', '空格子点击新增']]],
+        ['课表', [['conflict', '冲突提示'], ['weekChanges', '临时变动条'], ['weeklyStats', '周统计'], ['todayStats', '今日节数']]],
+        ['侧栏', [['sidebarProgress', '学期进度'], ['sidebarGlance', '本周节奏'], ['sidebarNext', '下一节课']]],
+        ['顶栏', [['search', '搜索'], ['themeToggle', '主题快捷切换'], ['keyboard', '键盘快捷键'], ['animations', '过渡动画']]],
+        ['AI', [['ai', 'AI 助手']]],
+        ['数据', [['share', '分享码'], ['csv', 'CSV 导入'], ['ics', 'ICS 导出'], ['backup', 'JSON 备份'], ['calendar', '日历同步'], ['nativePanel', '手机设置']]],
+        ['其他', [['tips', '提示条']]]
+      ];
+      const featurePanel = featureGroups.map(([group, rows]) =>
+        '<section class="panel"><div class="panel-head"><div><h2>' + group + '</h2><p>关掉之后入口会消失，已经写下的数据不会被删。</p></div></div>' +
+        rows.map(([key, label]) => row(label, '', '<label class="switch"><input type="checkbox" data-feature="' + key + '"' +
+          (this.feat(key) ? ' checked' : '') + '><i></i></label>')).join('') +
+        '</section>'
+      ).join('');
+
+      const termPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>学期</h2><p>开学日期决定第几周，通常填第 1 周的周一。</p></div>' +
+        '<span class="stat"><b>' + sem.totalWeeks + '</b> 周</span></div>' +
+        row('课表名称', '可以按学期或方案命名', '<input class="input grow" value="' + esc(sem.name) + '" data-sem="name" maxlength="30">') +
+        row('开学日期', '第 1 周的周一', '<input class="input" type="date" value="' + esc(sem.startDate) + '" data-sem="startDate">' +
+          '<span style="font-size:11px;color:var(--ink-3)">今天是第 ' + Math.max(1, Math.min(sem.totalWeeks, D.weekOf(sem, new Date()))) + ' 周</span>') +
+        row('学期总周数', '周次选择器会出现 1 到这一周', '<select class="select" data-sem="totalWeeks">' +
+          Array.from({ length: 26 }, (_, i) => i + 5).map(n => '<option value="' + n + '"' + (n === sem.totalWeeks ? ' selected' : '') + '>' + n + ' 周</option>').join('') +
+          '</select>') +
+        row('当前周', '可以手动指定；设成「跟随日期」就按开学日期算',
+          '<select class="select" data-sem="weekOverride">' +
+          '<option value="0"' + (!Number(sem.weekOverride) ? ' selected' : '') + '>跟随日期（第 ' + Math.max(1, Math.min(sem.totalWeeks, D.weekOf(sem, new Date()))) + ' 周）</option>' +
+          Array.from({ length: sem.totalWeeks }, (_, i) => i + 1).map(n =>
+            '<option value="' + n + '"' + (Number(sem.weekOverride) === n ? ' selected' : '') + '>第 ' + n + ' 周</option>'
+          ).join('') + '</select>') +
+        row('课表操作', '复制一份做新学期，或删掉不要的',
+          '<button class="btn btn-sm" data-act="copy-schedule">复制当前</button>' +
+          '<button class="btn btn-sm btn-danger" data-act="confirm-delete-schedule"' + (S.schedules.length <= 1 ? ' disabled' : '') + '>删除当前</button>') +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>节次时间</h2><p>每套课表可以有自己的作息，改动会立刻应用到周视图。</p></div>' +
+        '<button class="btn btn-sm btn-ghost" data-act="reset-sections">恢复默认</button></div>' +
+        '<div class="row is-top"><div class="row-label"><b>一天 ' + sem.sections.length + ' 节</b><span>结束时间可以早于下一节的开始，留出课间</span></div>' +
+        '<div class="row-control" style="display:block"><div class="section-editor">' + sectionRows + '</div>' +
+        '<button class="btn btn-sm btn-ghost" data-act="add-section" style="margin-top:8px">' + ICON.plus + ' 加一节</button></div></div>' +
+        '</section>';
+
+      const hueVal = style.colorHue == null ? 205 : Number(style.colorHue);
+      const hueWheel =
+        '<div class="hue-row">' +
+          '<div class="hue-disc' + (style.colorHue == null ? ' is-off' : '') + '" id="hue-disc" data-act="pick-hue"' +
+            ' style="--hue:' + hueVal + '" title="拖动圆点选主色">' +
+            '<span class="hue-center"></span><i class="hue-knob"></i>' +
+          '</div>' +
+          '<div class="hue-side">' +
+            '<b class="hue-name">' + (style.colorHue == null ? '未选主色' : '主色 H ' + hueVal + '°') + '</b>' +
+            '<span class="hue-tip">拖圆点选主色，跟随越高换得越多</span>' +
+          '</div>' +
+        '</div>';
+
+      const lookPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>主题</h2><p>两套配色；颜色、字号、格子都能单独改。</p></div></div>' +
+        '<div class="row"><div class="row-control" style="grid-column:1/-1;display:block;width:100%"><div class="theme-grid">' + themeCards + '</div></div></div>' +
+        '<div class="row"><div class="row-label"><b>主题浓度</b><span>整体颜色的浓淡和亮度，屏幕色差大就往右调</span></div>' +
+        '<div class="row-control"><input class="range" type="range" min="0" max="100" step="1" value="' + (Number(st.themeBoost) || 50) + '" data-theme-boost><span class="range-val">' + (Number(st.themeBoost) || 50) + '%</span></div></div></section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>配色</h2><p>给整张课表定一个主色，课程色跟着它换。</p></div>' +
+        '<button class="btn btn-sm btn-ghost" data-act="reset-colors">恢复原配色</button></div>' +
+        row('主色色盘', '拖动圆点挑颜色，中心就是当前主色', hueWheel) +
+        styleRange('跟随主色', '0 保持每门课自己的颜色，100 全部统一到主色', 'colorFollow', style.colorFollow, 0, 100, 5, '%') +
+        styleRange('课程饱和度', '越高越艳，100 是原色', 'colorSat', style.colorSat, 100, 280, 5, '%') +
+        styleRange('色块浓度', '格子里颜色的深浅，62% 是默认', 'blockFill', style.blockFill, 8, 92, 2, '%') +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>格子尺寸</h2><p>这些设置只影响当前这张课表。</p></div></div>' +
+        styleRange('格子高度', '越高越松，也越要滚动', 'itemHeight', style.itemHeight, 60, 140, 2, ' px') +
+        styleRange('格子圆角', '0 是直角，24 最圆', 'radius', style.radius, 0, 24, 1, ' px') +
+        styleRange('格子不透明度', '0 完全透明，100 实心', 'itemAlpha', style.itemAlpha, 0, 100, 1, '%') +
+        styleRange('课程字号', '格子里的课程名大小', 'itemTextSize', style.itemTextSize, 9, 18, 0.5, ' px') +
+        styleRange('表头字号', '星期与日期的大小', 'headerTextSize', style.headerTextSize, 8, 16, 0.5, ' px') +
+        styleText('表头文字', '中文数字，或英文花体缩写', 'dayLabel', style.dayLabel || 'cn',
+          [['cn', '中文 一 二 三'], ['en', 'English Mon']]) +
+        styleRange('下方留白', '课表底下多留一点空', 'blankArea', style.blankArea, 0, 120, 4, ' px') +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>颜色</h2><p>留空就是跟随主题；深色模式下可以勾选「覆盖」。</p></div></div>' +
+        colorRow('课表底色', '纯色背景，空着跟随主题', 'background', '#FCFBF6') +
+        colorRow('界面文字', '星期、节次、辅助文字', 'textColor', '#17272E') +
+        colorRow('课程文字', '课程名与格子内文字', 'courseTextColor', '#17272E') +
+        colorRow('线条颜色', '网格线与课程块边框', 'strokeColor', '#D8D2C4') +
+        styleSwitch('课程文字随格子颜色', '深色格子自动用白字，浅色用墨色', 'courseTextCompose', style.courseTextCompose) +
+        styleSwitch('边框随课程颜色', '每门课用自己的颜色描边', 'strokeCompose', style.strokeCompose) +
+        styleSwitch('深色模式覆盖颜色', '夜间主题里忽略自定义颜色，保持可读', 'darkCover', style.darkCover) +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>格子内容</h2><p>格子小的时候会自动省略，不用怕挤。</p></div></div>' +
+        styleSwitch('显示上课时间', '在格子里写 08:00–09:40', 'showTime', style.showTime) +
+        styleSwitch('显示地点', '教室或线上链接', 'showLocation', style.showLocation) +
+        styleSwitch('显示教师', '老师姓名', 'showTeacher', style.showTeacher) +
+        styleSwitch('显示备注', '课程备注，格子有空间才显示', 'showRemark', style.showRemark) +
+        styleSwitch('地点前加 @', '像 @教 A-302 这样', 'showRoomPrefix', style.showRoomPrefix) +
+        styleSwitch('文字水平居中', '默认靠左', 'centerH', style.centerH) +
+        styleSwitch('文字竖直居中', '默认贴着顶部', 'centerV', style.centerV) +
+        styleSwitch('显示非本周课程', '之后还要上的才淡化显示，上完的隐藏', 'showOtherWeek', style.showOtherWeek) +
+        styleRange('非本周不透明度', '0 完全看不见，100 和不淡化一样', 'otherWeekAlpha', style.otherWeekAlpha, 0, 100, 1, '%') +
+        styleSwitch('详情里显示时间条', '课程详情顶部的时间范围', 'showTimeBar', style.showTimeBar) +
+        '</section>';
+
+      const rangePanel =
+        '<section class="panel"><div class="panel-head"><div><h2>显示周次</h2><p>只显示学期中的一段，翻周和选择器都会被限制在这段里。</p></div>' +
+        '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="all-weeks">全部</button></div>' +
+        row('从第几周开始', '设成 1 就是整学期', selectRange('weekFrom', style.weekFrom, 1, sem.totalWeeks, ' 周')) +
+        row('到第几周结束', '包含这一周', selectRange('weekTo', style.weekTo, 1, sem.totalWeeks, ' 周')) +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>显示节次</h2><p>早上没课就把范围缩到下午，课表会更紧凑。</p></div>' +
+        '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="all-sections">全部</button></div>' +
+        row('从第几节开始', '课表从这一节往下排', selectRange('sectionFrom', style.sectionFrom, 1, sem.sections.length, ' 节')) +
+        row('到第几节结束', '包含这一节', selectRange('sectionTo', style.sectionTo, 1, sem.sections.length, ' 节')) +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>显示星期</h2><p>只留工作日，或者把周日也带上。</p></div>' +
+        '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="weekdays">工作日</button>' +
+        '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="all-days">全周</button></div>' +
+        row('从周几开始', '列的顺序按周一到周日', selectRange('dayFrom', style.dayFrom, 1, 7, '', D.WEEKDAYS)) +
+        row('到周几结束', '包含这一天', selectRange('dayTo', style.dayTo, 1, 7, '', D.WEEKDAYS)) +
+        '<div class="row is-stack"><div class="row-label"><b>提示</b><span>范围只是显示，课程和提醒都还在；把范围放宽就会回来。</span></div></div>' +
+        '</section>';
+
+      const remindPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>上课提醒</h2><p>' +
+        (nat ? '到点由系统闹钟弹出通知，App 关着也会响。' : '浏览器通知只在页面开着时有效；要更可靠，把课表装到桌面并允许通知。') +
+        '</p></div><span class="stat"><b>' + courses.length + '</b> 门课待提醒</span></div>' +
+        row('开启提醒', '到点弹一条', '<label class="switch"><input type="checkbox" data-setting="reminder"' + (st.reminder ? ' checked' : '') + '><i></i></label>') +
+        row('提前多久', '上课前多少分钟提醒', '<select class="select" data-setting="leadMinutes">' +
+          [0, 5, 10, 15, 20, 30].map(n => '<option value="' + n + '"' + (Number(st.leadMinutes) === n ? ' selected' : '') + '>' + (n === 0 ? '准时' : '提前 ' + n + ' 分钟') + '</option>').join('') +
+          '</select><button class="btn btn-sm" data-act="ask-notify">' +
+          (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限') + '</button>') +
+        row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
+        row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
+          [0, 5, 10, 15].map(n => '<option value="' + n + '"' + (Number(st.endLeadMinutes) === n ? ' selected' : '') + '>' + n + ' 分钟</option>').join('') +
+          '</select>') +
+        row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
+        row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
+        row('按键震动', '点按钮时轻轻震一下，默认开', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics !== false ? ' checked' : '') + '><i></i></label>') +
+        '</section>';
+
+      const langPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>语言</h2><p>界面文字会立刻切换；课程名、教室这些你自己写的内容不翻译。</p></div></div>' +
+        row('语言', '自动会跟随浏览器', '<select class="select" data-setting="lang">' +
+          '<option value="auto"' + (st.lang === 'auto' ? ' selected' : '') + '>自动</option>' +
+          '<option value="zh"' + (st.lang === 'zh' ? ' selected' : '') + '>中文</option>' +
+          '<option value="en"' + (st.lang === 'en' ? ' selected' : '') + '>English</option></select>') +
+        row('时间格式', '只影响显示，不改存储', '<select class="select" data-setting="timeFormat">' +
+          '<option value="24"' + (st.timeFormat === '24' ? ' selected' : '') + '>24 小时 · 19:00</option>' +
+          '<option value="12"' + (st.timeFormat === '12' ? ' selected' : '') + '>12 小时 · 7:00 PM</option></select>') +
+        '</section>';
+
+      const dataPanel =
+        '<section class="panel danger-zone"><div class="panel-head"><div><h2>数据</h2><p>没有云端，删了就真没了。定期导出备份。</p></div></div>' +
+        row('备份与恢复', 'JSON 含全部课表与设置', '<button class="btn btn-sm" data-act="export-json">导出备份</button>' +
+          '<button class="btn btn-sm" data-act="nav" data-view="transfer">去导入页</button>') +
+        row('清空当前课表', '只删这门课表的课程，学期设置保留', '<button class="btn btn-sm btn-danger" data-act="confirm-clear">清空课程</button>') +
+        row('恢复示例数据', '回到第一次打开时的样子，会覆盖全部内容', '<button class="btn btn-sm btn-danger" data-act="confirm-restore-demo">恢复示例</button>') +
+        row('导入导出页', 'CSV、ICS、分享码、完整备份', '<button class="btn btn-sm" data-act="nav" data-view="transfer">打开</button>') +
+        '</section>';
+
+      const aiConf = (st.ai && typeof st.ai === 'object') ? st.ai : { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' };
+      const aiPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>AI 助手 <span class="set-tag">实验功能</span></h2><p>接你自己的大模型接口，用聊天直接改课表。Key 只存这台设备。</p></div></div>' +
+        row('服务地址', 'OpenAI 兼容接口', '<input class="input" data-ai="baseUrl" value="' + esc(aiConf.baseUrl) + '" placeholder="https://api.deepseek.com">') +
+        row('API Key', '只保存在本地', '<input class="input" type="password" data-ai="apiKey" value="' + esc(aiConf.apiKey) + '" placeholder="sk-…">') +
+        row('模型', 'deepseek-chat / gpt-4o 等', '<input class="input" data-ai="model" value="' + esc(aiConf.model) + '" placeholder="deepseek-chat">') +
+        row('测试连接', '发一条 ping 验证地址和 Key', '<button class="btn btn-sm" data-act="ai-test">测试连接</button><span id="ai-test-result" style="font-size:12px;color:var(--ink-3)"></span>') +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>怎么用</h2></div></div>' +
+        '<div class="row is-stack"><div class="row-control" style="grid-column:1/-1;font-size:12px;color:var(--ink-3);line-height:1.8">' +
+        '配好后回到课表页，右下角会出现 AI 按钮。可以说「把数据结构改到周三第 3–4 节」「删掉电影美学」「把所有课改成 16 周」，也能贴一段文字生成整张课表。每次改动都先列清单，确认后才写入，写错能一键撤销。</div></div>' +
+        '</section>';
+
+      const panels = { term: termPanel, look: lookPanel, range: rangePanel, remind: remindPanel, features: featurePanel, lang: langPanel, data: dataPanel, phone: nativePanel, ai: aiPanel };
+
+      /* 二级页：点列表里的条目进来，顶栏会变成「返回 + 页名」 */
+      const page = SETTINGS_PAGES[this.state.settingsPage] ? this.state.settingsPage : null;
+      if (page) {
+        return '<div class="settings-detail">' + (panels[page] || lookPanel) + '</div>';
+      }
+
+      const KW = {
+        term: '学期 名称 开学 日期 周数 当前周 复制 删除 节次 作息 时间 课表',
+        look: '外观 主题 配色 色盘 主色 颜色 饱和度 浓度 字号 表头 圆角 透明度 地点 教师 备注 居中 留白 深色',
+        range: '显示 范围 周次 节次 星期 工作日 周末 只显示',
+        remind: '提醒 通知 振动 提前 下课 闹钟 常驻',
+        features: '功能 开关 视图 编辑 侧栏 冲突 时间线 统计 今日 时钟',
+        lang: '语言 中文 english 时间格式 24 12',
+        data: '数据 备份 导出 导入 清空 恢复 示例 存储 存储空间',
+        phone: '手机 系统 通知权限 精确闹钟 日历 授权',
+        ai: 'AI 助手 大模型 接口 key 模型 聊天 调课 生成 智能'
+      };
+      const curTheme = (THEMES.find(t => t.id === st.theme) || THEMES[0]).name;
+      const entries = [
+        { group: '课表', page: 'term', hint: sem.name },
+        { group: '外观', page: 'look', hint: curTheme },
+        { group: '外观', page: 'range', hint: '第 ' + (Number(style.weekFrom) || 1) + '–' + (Number(style.weekTo) || sem.totalWeeks) + ' 周' },
+        { group: '提醒与功能', page: 'remind', hint: st.reminder ? '已开启' : '已关闭' },
+        { group: '提醒与功能', page: 'features', hint: '' }
+      ];
+      if (nat && this.feat('nativePanel')) entries.push({ group: '提醒与功能', page: 'phone', hint: '已连接' });
+      entries.push({ group: '其他', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时' });
+      entries.push({ group: '其他', page: 'data', hint: '' });
+      entries.push({ group: '其他', page: 'ai', tag: '实验功能', hint: (global.TideAI && global.TideAI.configured()) ? '已配置' : '未配置' });
+
+      const listHTML = q => {
+        const key = String(q || '').trim().toLowerCase();
+        const rows = key
+          ? entries.filter(e => (SETTINGS_PAGES[e.page] + ' ' + (KW[e.page] || '')).toLowerCase().indexOf(key) >= 0)
+          : entries;
+        if (!rows.length) return '<p class="set-empty">没找到「' + esc(q) + '」相关的设置</p>';
+        let html = '';
+        let last = '';
+        let cardOpen = false;
+        rows.forEach(e => {
+          if (e.group !== last) {
+            if (cardOpen) html += '</div>';
+            html += '<p class="set-group-label">' + e.group + '</p><div class="set-card">';
+            last = e.group;
+            cardOpen = true;
+          }
+          html += '<button class="set-item" data-act="settings-open" data-page="' + e.page + '">' +
+            '<span class="set-label">' + SETTINGS_PAGES[e.page] + '</span>' +
+            (e.tag ? '<span class="set-tag">' + esc(e.tag) + '</span>' : '') +
+            (e.hint ? '<span class="set-value">' + esc(e.hint) + '</span>' : '') +
+            '<i class="set-chev">' + ICON.right + '</i></button>';
+        });
+        if (cardOpen) html += '</div>';
+        return html;
+      };
+
+      this._setList = listHTML;
+
+      const nSched = S.schedules.length;
+      const enUi = global.TideI18n && global.TideI18n.currentLang() === 'en';
+      const schedUnit = enUi ? (nSched === 1 ? 'timetable' : 'timetables') : '张课表';
+
+      return '<div class="settings-list-page">' +
+        '<label class="set-search"><i>' + ICON.search + '</i>' +
+        '<input id="set-q" class="set-search-input" type="search" placeholder="搜索设置项：配色、提醒、备份…"' +
+        ' value="' + esc(this.state.setQuery || '') + '" autocomplete="off" spellcheck="false"></label>' +
+        '<div class="set-list" id="set-list">' + listHTML(this.state.setQuery) + '</div>' +
+        '<p class="set-foot">快捷键：← → 翻周 · T 回到本周 · Ctrl / ⌘ + K 搜索。<br>' +
+        '数据保存在这台机器的 localStorage 里：没有会员、没有广告、没有云。</p>' +
+        '</div>';
+    },
+    /* ----------------------------- 弹层 ----------------------------- */
+
+    renderModal() {
+      const root = $('#modal-root');
+      const modal = this.state.modal;
+      if (!modal) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+      document.body.style.overflow = 'hidden';
+      let html = '';
+      switch (modal.type) {
+        case 'course': html = this.courseModal(); break;
+        case 'detail': html = this.detailModal(modal.id); break;
+        case 'override': html = this.overrideModal(); break;
+        case 'week': html = this.weekModal(); break;
+        case 'search': html = this.searchModal(); break;
+        case 'schedules': html = this.scheduleModal(); break;
+        case 'schedule-new': html = this.scheduleNewModal(); break;
+        case 'confirm': html = this.confirmModal(); break;
+        case 'ai': html = this.aiModal(); break;
+      }
+      root.innerHTML = html;
+      if (global.TideI18n) global.TideI18n.apply(root);
+      if (modal.type === 'ai') {
+        this.aiRender();
+        const input = $('#ai-text');
+        if (input) setTimeout(() => input.focus(), 40);
+      }
+      if (modal.type === 'course') {
+        const input = $('#form-name');
+        if (input) setTimeout(() => input.focus(), 40);
+      }
+      if (modal.type === 'search') {
+        const input = $('#search-input');
+        if (input) setTimeout(() => input.focus(), 40);
+      }
+    },
+
+    closeModal() {
+      this.state.modal = null;
+      this.state.draft = null;
+      this.renderModal();
+    },
+
+    overlayWrap(inner, drawer) {
+      return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay>' + inner + '</div>';
+    },
+
+    /* ----------------------------- AI 助手 ----------------------------- */
+    aiModal() {
+      return this.overlayWrap(
+        '<div class="modal ai-modal">' +
+        '<div class="modal-head"><div><b>AI 助手</b><span>聊天改课表 · 改动需确认</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="ai-body"><div class="ai-log" id="ai-log"></div>' +
+        '<div class="ai-compose"><textarea id="ai-text" rows="2" placeholder="例如：把数据结构改到周三第 3–4 节"></textarea>' +
+        '<button class="btn btn-primary" data-act="ai-send">发送</button></div></div>' +
+        '</div>');
+    },
+
+    aiRender() {
+      const box = $('#ai-log');
+      if (!box) return;
+      const st = this.state.aiChat || {};
+      let h = '';
+      (st.history || []).forEach(m => {
+        h += m.role === 'user'
+          ? '<div class="ai-msg is-user">' + esc(m.content) + '</div>'
+          : '<div class="ai-msg">' + esc(m.content) + '</div>';
+      });
+      if (st.busy) h += '<div class="ai-msg ai-busy">正在想…</div>';
+      (st.errors || []).forEach(e => { h += '<div class="ai-msg is-err">' + esc(e) + '</div>'; });
+      if ((st.preview || []).length) {
+        h += '<div class="ai-preview">' + st.preview.map(p =>
+          '<div class="ai-prev-item"><span class="ai-prev-tag">' + esc(p.title) + '</span>' +
+          '<span class="ai-prev-detail">' + esc(p.detail) + '</span></div>'
+        ).join('') + '</div>';
+        h += '<div class="ai-actions">';
+        if (!st.applied) {
+          h += '<button class="btn btn-primary" data-act="ai-confirm">确认应用</button>' +
+               '<button class="btn btn-ghost" data-act="ai-cancel">算了</button>';
+        } else {
+          h += '<span class="ai-done">已应用 ' + st.applied + ' 处</span>' +
+               '<button class="btn btn-ghost" data-act="ai-undo">撤销</button>';
+        }
+        h += '</div>';
+      }
+      box.innerHTML = h;
+      box.scrollTop = box.scrollHeight;
+    },
+
+    courseModal() {
+      const d = this.state.draft;
+      const sem = S.activeSchedule();
+      const isEdit = !!d.id;
+      const sessions = d.sessions.map((s, i) => this.sessionCard(s, i, sem)).join('');
+
+      return this.overlayWrap(
+        '<form class="modal" data-form="course" novalidate>' +
+          '<div class="modal-head"><div><h2>' + (isEdit ? '编辑课程' : '新建课程') + '</h2>' +
+          '<p>同一门课可以有多个时间段，比如周一上午和周三下午。</p></div>' +
+          '<button type="button" class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body"><div class="form">' +
+            '<div class="form-row">' +
+              '<div class="field"><label for="form-name">课程名</label>' +
+              '<input class="input" id="form-name" data-f="name" value="' + esc(d.name) + '" placeholder="例如：数据结构" maxlength="40"></div>' +
+              '<div class="field"><label>教师</label><input class="input" data-f="teacher" value="' + esc(d.teacher) + '" placeholder="选填" maxlength="20"></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label>常用地点</label><input class="input" data-f="location" value="' + esc(d.location) + '" placeholder="例如：教 A-302" maxlength="30"></div>' +
+              '<div class="field"><label>备注</label><input class="input" data-f="note" value="' + esc(d.note) + '" placeholder="选填" maxlength="60"></div>' +
+            '</div>' +
+            '<div class="field"><label>颜色</label><div class="swatches">' +
+              D.PALETTE.map(c => '<button type="button" class="swatch' + (safeColor(d.color).toLowerCase() === c.toLowerCase() ? ' is-active' : '') + '" style="--c:' + c + '" data-act="pick-color" data-color="' + c + '" aria-label="颜色 ' + c + '"></button>').join('') +
+            '</div></div>' +
+            '<div class="preview-card" id="course-preview" data-no-i18n style="--c:' + safeColor(d.color) + '">' + this.previewInner(d) + '</div>' +
+            '<div class="sessions-list" style="display:flex;flex-direction:column;gap:10px">' + sessions + '</div>' +
+            '<button type="button" class="btn btn-ghost" data-act="add-session" style="align-self:flex-start">' + ICON.plus + ' 再加一个时间段</button>' +
+          '</div></div>' +
+          '<div class="modal-foot"><span class="left" id="form-summary" style="font-size:11px;color:var(--ink-3)">' + this.draftSummary(d, sem) + '</span>' +
+          '<button type="button" class="btn btn-ghost" data-act="close">取消</button>' +
+          '<button type="submit" class="btn btn-primary">' + (isEdit ? '保存修改' : '保存课程') + '</button></div>' +
+        '</form>'
+      );
+    },
+
+    previewInner(d) {
+      const first = d.sessions[0];
+      const day = first ? D.WEEKDAYS[first.day - 1] : '';
+      const time = first ? '第 ' + first.start + '–' + first.end + ' 节' : '';
+      return '<b>' + esc(d.name || '新课程') + '</b><span>' +
+        esc([day, time, first && first.location].filter(Boolean).join(' · ')) + '</span>';
+    },
+
+    draftSummary(d) {
+      const weeks = [...new Set(d.sessions.reduce((a, s) => a.concat(s.weeks || []), []))].sort((a, b) => a - b);
+      const sem = S.activeSchedule();
+      return d.sessions.length + ' 个时间段 · ' + (weeks.length ? D.summarizeWeeks(weeks, sem.totalWeeks) : '还没选周次');
+    },
+
+    sessionCard(s, i, sem) {
+      const weeks = Array.from({ length: sem.totalWeeks }, (_, k) => k + 1);
+      const chips = weeks.map(n =>
+        '<button type="button" class="week-chip' + (s.weeks.indexOf(n) >= 0 ? ' is-on' : '') + '" data-act="toggle-week" data-si="' + i + '" data-week="' + n + '">' + n + '</button>'
+      ).join('');
+      const dayOpts = D.WEEKDAYS.map((w, k) =>
+        '<option value="' + (k + 1) + '"' + (s.day === k + 1 ? ' selected' : '') + '>' + w + '</option>').join('');
+      const secOpts = (sel) => sem.sections.map((_, k) =>
+        '<option value="' + (k + 1) + '"' + (Number(sel) === k + 1 ? ' selected' : '') + '>第 ' + (k + 1) + ' 节</option>').join('');
+
+      return '<div class="session-card">' +
+        '<div class="session-head"><b>时间段 ' + (i + 1) + '</b>' +
+        '<button type="button" class="rm" data-act="remove-session" data-si="' + i + '"' + (this.state.draft.sessions.length <= 1 ? ' disabled' : '') + '>移除</button></div>' +
+        '<div class="form-row is-3">' +
+          '<div class="field"><label>星期</label><select class="select" data-sf="day" data-si="' + i + '">' + dayOpts + '</select></div>' +
+          '<div class="field"><label>开始</label><select class="select" data-sf="start" data-si="' + i + '">' + secOpts(s.start) + '</select></div>' +
+          '<div class="field"><label>结束</label><select class="select" data-sf="end" data-si="' + i + '">' + secOpts(s.end) + '</select></div>' +
+        '</div>' +
+        '<div class="field"><label>地点</label><input class="input" data-sf="location" data-si="' + i + '" value="' + esc(s.location) + '" placeholder="这一段时间在哪上" maxlength="30"></div>' +
+        '<div class="week-picker">' +
+          '<div class="week-tools">' +
+            '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="all">全选</button>' +
+            '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="odd">单周</button>' +
+            '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="even">双周</button>' +
+            '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="clear">清空</button>' +
+            '<span class="sum">' + D.summarizeWeeks(s.weeks, sem.totalWeeks) + '</span>' +
+          '</div>' +
+          '<div class="week-chips">' + chips + '</div>' +
+        '</div>' +
+      '</div>';
+    },
+
+    detailModal(id) {
+      const course = S.course(id);
+      if (!course) return '';
+      const sem = S.schedule(course.scheduleId) || S.activeSchedule();
+      const color = safeColor(course.color);
+      const sessions = course.sessions.slice().sort((a, b) => a.day - b.day || a.start - b.start);
+      const first = sessions[0];
+      const conflicts = [];
+      S.coursesOf(sem.id).forEach(other => {
+        if (other.id === course.id) return;
+        const hit = course.sessions.some(a => other.sessions.some(b => D.sessionsOverlap(a, b)));
+        if (hit) conflicts.push(other.name);
+      });
+
+      const style = sem.style || {};
+      const rows = sessions.map(s => {
+        const loc = s.location || course.location;
+        const t = s.teacher || course.teacher;
+        const timeText = style.showTimeBar !== false ? '第 ' + s.start + '–' + s.end + ' 节 · ' : '';
+        return '<div class="kv"><span>' + D.WEEKDAYS[s.day - 1] + '</span><b>' + timeText +
+          D.summarizeWeeks(s.weeks, sem.totalWeeks) +
+          (loc ? '<br><span data-no-i18n>' + esc(loc) + '</span>' : '') +
+          (t ? ' · <span data-no-i18n>' + esc(t) + '</span>' : '') + '</b></div>';
+      }).join('');
+
+      const todayStr = D.ymd(new Date());
+      const ovs = S.overridesOf(sem.id)
+        .filter(o => o.courseId === course.id && o.date >= todayStr)
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+      const ovRows = ovs.map(o => {
+        const dt = D.parseYMD(o.date);
+        const label = dt ? (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日 · ' + D.WEEKDAYS[D.weekdayOf(dt) - 1] : o.date;
+        const desc = o.kind === 'cancel'
+          ? '本次取消' + (o.note ? ' · ' + o.note : '')
+          : '改到 ' + o.start + '–' + o.end + (o.location ? ' · ' + o.location : '') + (o.note ? ' · ' + o.note : '');
+        return '<div class="ovr-row"><div><b>' + esc(label) + '</b><span>' + esc(desc) + '</span></div>' +
+          '<button data-act="del-override" data-id="' + o.id + '" aria-label="删除这次调整">' + ICON.x + '</button></div>';
+      }).join('');
+
+      const ovBlock = this.feat('tempOverride')
+        ? '<div class="ovr-block"><div class="ovr-head"><span>临时调整</span>' +
+          '<button class="btn btn-sm btn-soft" data-act="open-override" data-id="' + course.id + '">只改这一次</button></div>' +
+          (ovRows || '<p class="ovr-empty">停课、换教室、临时改时间，都可以只影响某一天。</p>') + '</div>'
+        : '';
+
+      const actions = this.feat('editCourse')
+        ? '<div class="detail-actions">' +
+            '<div class="row-btns"><button class="btn btn-sm" data-act="edit-course" data-id="' + course.id + '">' + ICON.edit + ' 编辑</button>' +
+            '<button class="btn btn-sm" data-act="dup-course" data-id="' + course.id + '">' + ICON.copy + ' 复制一门</button></div>' +
+            '<div class="row-btns"><button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">整体提前一周</button>' +
+            '<button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button></div>' +
+            '<button class="btn btn-sm btn-danger btn-block" data-act="del-course" data-id="' + course.id + '">' + ICON.trash + ' 删除这门课</button>' +
+          '</div>'
+        : '';
+
+      return this.overlayWrap(
+        '<aside class="drawer">' +
+          '<div class="detail-hero" style="--c:' + color + '"><span class="bar"></span>' +
+            '<button class="close" data-act="close" aria-label="关闭" style="position:absolute;top:14px;right:14px">' + ICON.x + '</button>' +
+            '<div class="detail-kicker">' + (first ? D.WEEKDAYS[first.day - 1] + ' · 第 ' + first.start + '–' + first.end + ' 节' : '课程') + '</div>' +
+            '<h2 data-no-i18n>' + esc(course.name) + '</h2>' +
+            '<div class="sub" data-no-i18n>' + esc([course.teacher, first && (first.location || course.location)].filter(Boolean).join(' · ') || '没有填写教师与地点') + '</div>' +
+          '</div>' +
+          '<div class="detail-body">' +
+            rows +
+            ovBlock +
+            (course.note ? '<div class="detail-note" data-no-i18n>' + esc(course.note) + '</div>' : '') +
+            (this.feat('conflict') && conflicts.length ? '<div class="result-note is-warn">与 ' + esc(conflicts.join('、')) + ' 时间重叠。</div>' : '') +
+            actions +
+          '</div>' +
+        '</aside>', true
+      );
+    },
+
+    /* ------------------------- 临时调整这一次 ------------------------- */
+
+    upcomingForCourse(course, sem, limit) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const list = [];
+      (course.sessions || []).forEach(session => {
+        (session.weeks || []).forEach(w => {
+          if (w < 1 || w > sem.totalWeeks) return;
+          const date = D.dateOfWeek(sem, w, session.day);
+          if (date < today) return;
+          list.push({ session, week: w, date, dateStr: D.ymd(date) });
+        });
+      });
+      list.sort((a, b) => a.date - b.date || a.session.start - b.session.start);
+      return list.slice(0, limit || 8);
+    },
+
+    buildOverrideDraft(course, occ, sem) {
+      const ov = S.overrideFor(occ.session.id, occ.dateStr);
+      const span = D.sessionSpan(sem.sections, occ.session);
+      return {
+        courseId: course.id,
+        sessionId: occ.session.id,
+        date: occ.dateStr,
+        kind: ov ? ov.kind : 'normal',
+        start: ov && ov.kind === 'move' ? ov.start : (span.start || '08:00'),
+        end: ov && ov.kind === 'move' ? ov.end : (span.end || '08:45'),
+        location: ov && ov.location ? ov.location : (occ.session.location || course.location || ''),
+        note: ov && ov.note ? ov.note : ''
+      };
+    },
+
+    openOverride(courseId) {
+      if (!this.feat('tempOverride')) return;
+      const course = S.course(courseId);
+      if (!course) return;
+      const sem = S.schedule(course.scheduleId) || S.activeSchedule();
+      const occs = this.upcomingForCourse(course, sem, 8);
+      if (!occs.length) {
+        this.toast('这门课剩下的周次都已经过去了', true);
+        return;
+      }
+      this.state.overrideOccurrences = occs;
+      this.state.overrideDraft = this.buildOverrideDraft(course, occs[0], sem);
+      this.state.modal = { type: 'override' };
+      this.renderModal();
+    },
+
+    overrideModal() {
+      const d = this.state.overrideDraft;
+      if (!d) return '';
+      const course = S.course(d.courseId);
+      const sem = S.activeSchedule();
+      if (!course) return '';
+      const occs = this.state.overrideOccurrences || [];
+      const existing = S.overrideFor(d.sessionId, d.date);
+      const options = occs.map(o => {
+        const dt = o.date;
+        const t = D.sessionSpan(sem.sections, o.session);
+        const label = (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + D.WEEKDAYS[D.weekdayOf(dt) - 1] +
+          ' · 原定 ' + (t.start || '') + '–' + (t.end || '');
+        return '<option value="' + o.session.id + '|' + o.dateStr + '"' +
+          (o.session.id === d.sessionId && o.dateStr === d.date ? ' selected' : '') + '>' + label + '</option>';
+      }).join('');
+
+      const moveFields = d.kind === 'move'
+        ? '<div class="form-row"><div class="field"><label>开始</label><input class="input" type="time" data-of="start" value="' + esc(d.start) + '"></div>' +
+          '<div class="field"><label>结束</label><input class="input" type="time" data-of="end" value="' + esc(d.end) + '"></div></div>' +
+          '<div class="field"><label>临时地点</label><input class="input" data-of="location" value="' + esc(d.location) + '" placeholder="换教室就写这里" maxlength="30"></div>'
+        : '';
+
+      return this.overlayWrap(
+        '<form class="modal is-narrow" data-form="override">' +
+          '<div class="modal-head"><div><h2>只改这一次</h2><p>' + esc(course.name) + ' · 不影响其他周次</p></div>' +
+          '<button type="button" class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body"><div class="form">' +
+            '<div class="field"><label>哪一次</label><select class="select" data-of="occurrence">' + options + '</select></div>' +
+            '<div class="field"><label>怎么处理</label><div class="seg">' +
+              '<button type="button" class="' + (d.kind === 'normal' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="normal">照常</button>' +
+              '<button type="button" class="' + (d.kind === 'move' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="move">改时间地点</button>' +
+              '<button type="button" class="' + (d.kind === 'cancel' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="cancel">取消本次</button>' +
+            '</div></div>' +
+            moveFields +
+            '<div class="field"><label>一句话说明</label><input class="input" data-of="note" value="' + esc(d.note) + '" placeholder="例如：调课、实验室占用、老师请假" maxlength="40"></div>' +
+          '</div></div>' +
+          '<div class="modal-foot">' +
+            (existing ? '<button type="button" class="btn btn-sm btn-danger" data-act="del-override" data-id="' + existing.id + '">删除这次调整</button>' : '') +
+            '<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-act="close">取消</button>' +
+            '<button type="submit" class="btn btn-primary">保存</button></div>' +
+        '</form>'
+      );
+    },
+
+    weekModal() {
+      const sem = S.activeSchedule();
+      const style = sem.style || {};
+      const wf = Math.max(1, Math.min(sem.totalWeeks, Number(style.weekFrom) || 1));
+      const wt = Math.max(wf, Math.min(sem.totalWeeks, Number(style.weekTo) || sem.totalWeeks));
+      const cur = currentWeek(sem);
+      const cells = Array.from({ length: wt - wf + 1 }, (_, i) => wf + i).map(n =>
+        '<button class="week-cell' + (n === this.state.week ? ' is-active' : '') + (n === cur ? ' is-current' : '') + '" data-act="goto-week" data-week="' + n + '">第 ' + n + ' 周</button>'
+      ).join('');
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><h2>跳到哪一周</h2><p>本学期一共 ' + sem.totalWeeks + ' 周，现在第 ' + cur + ' 周；当前显示第 ' + wf + '–' + wt + ' 周。</p></div>' +
+          '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="modal-body"><div class="week-grid">' + cells + '</div></div>' +
+        '</div>'
+      );
+    },
+
+    searchModal() {
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="search-box">' + ICON.search +
+          '<input id="search-input" placeholder="搜课程、老师、教室…" value="' + esc(this.state.search) + '" autocomplete="off">' +
+          '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="result-list" id="search-results">' + this.searchResults(this.state.search) + '</div>' +
+        '</div>'
+      );
+    },
+
+    searchResults(query) {
+      const sem = S.activeSchedule();
+      const q = String(query || '').trim().toLowerCase();
+      const courses = S.coursesOf(sem.id);
+      const hits = courses.filter(c => {
+        if (!q) return true;
+        return [c.name, c.teacher, c.location, c.note].concat(
+          c.sessions.map(s => s.location + ' ' + s.teacher)
+        ).join(' ').toLowerCase().indexOf(q) >= 0;
+      }).slice(0, 30);
+      if (!hits.length) return '<div class="search-empty">没找到。换个词试试，或者直接新建。</div>';
+      return hits.map(c => {
+        const first = c.sessions[0];
+        const when = first ? D.WEEKDAYS[first.day - 1] + ' · 第 ' + first.start + '–' + first.end + ' 节' : '';
+        return '<button class="result-item" data-act="goto-course" data-id="' + c.id + '">' +
+          '<i style="--c:' + this.paintColor(c.color) + '"></i>' +
+          '<div><b data-no-i18n>' + esc(c.name) + '</b><span data-no-i18n>' + esc([when, c.location || (first && first.location), c.teacher].filter(Boolean).join(' · ')) + '</span></div>' +
+          '<em>' + c.sessions.length + ' 段</em></button>';
+      }).join('');
+    },
+
+    scheduleModal() {
+      const active = S.activeSchedule();
+      const rows = S.schedules.map(s => {
+        const n = S.coursesOf(s.id).length;
+        return '<button class="sheet-item' + (s.id === active.id ? ' is-active' : '') + '" data-act="activate-schedule" data-id="' + s.id + '">' +
+          '<i class="dot" style="--c:var(--accent)"></i>' +
+          '<div><b data-no-i18n>' + esc(s.name) + '</b><br><span>' + n + ' 门课 · 第 ' + Math.max(1, currentWeek(s)) + ' 周</span></div>' +
+          (s.id === active.id ? '<span style="margin-left:auto;color:var(--accent);width:16px">' + ICON.check + '</span>' : '') +
+          '</button>';
+      }).join('');
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><h2>我的课表</h2><p>各自独立，互不影响。</p></div>' +
+          '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="modal-body"><div class="sheet-list">' + rows + '</div>' +
+          '<button class="btn btn-block" data-act="open-schedule-new" style="margin-top:12px">' + ICON.plus + ' 新建一张课表</button></div>' +
+        '</div>'
+      );
+    },
+
+    scheduleNewModal() {
+      const today = new Date();
+      const monday = D.mondayOf(today);
+      return this.overlayWrap(
+        '<form class="modal is-narrow" data-form="schedule">' +
+          '<div class="modal-head"><div><h2>新建课表</h2><p>可以只建空的，也可以把现在这张复制过去。</p></div>' +
+          '<button type="button" class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="modal-body"><div class="form">' +
+            '<div class="field"><label>名称</label><input class="input" data-nf="name" value="新课表" maxlength="30"></div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label>开学日期</label><input class="input" type="date" data-nf="startDate" value="' + D.ymd(monday) + '"></div>' +
+              '<div class="field"><label>总周数</label><select class="select" data-nf="totalWeeks">' +
+              Array.from({ length: 26 }, (_, i) => i + 5).map(n => '<option value="' + n + '"' + (n === 18 ? ' selected' : '') + '>' + n + ' 周</option>').join('') +
+              '</select></div>' +
+            '</div>' +
+            '<label style="display:flex;gap:9px;align-items:flex-start;font-size:11.5px;color:var(--ink-2);line-height:1.6">' +
+              '<input type="checkbox" data-nf="copy" style="margin-top:2px"> 复制当前课表的课程与节次时间</label>' +
+          '</div></div>' +
+          '<div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close">取消</button>' +
+          '<button type="submit" class="btn btn-primary">建立课表</button></div>' +
+        '</form>'
+      );
+    },
+
+    confirmModal() {
+      const c = this.state.modal.confirm || {};
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><h2>' + esc(c.title || '确认一下') + '</h2><p>' + esc(c.text || '') + '</p></div></div>' +
+          '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">再想想</button>' +
+          '<button class="btn ' + (c.danger ? 'btn-danger' : 'btn-primary') + '" data-act="confirm-action">' + esc(c.label || '确定') + '</button></div>' +
+        '</div>'
+      );
+    },
+
+    /* ----------------------------- 事件绑定 ----------------------------- */
+
+    bind() {
+      const self = this;
+
+      document.addEventListener('pointerdown', e => {
+        const disc = e.target.closest('#hue-disc');
+        if (!disc) return;
+        e.preventDefault();
+        const rect = disc.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const bumpFollow = !(Number((S.activeSchedule().style || {}).colorFollow) > 0);
+        let lastHue = -1;
+        const apply = (x, y) => {
+          const dx = x - cx, dy = y - cy;
+          if (Math.abs(dx) + Math.abs(dy) < 5) return;
+          const ang = Math.atan2(dx, -dy) * 180 / Math.PI;
+          const hue = Math.round(((ang % 360) + 360) % 360);
+          if (hue === lastHue) return;
+          lastHue = hue;
+          const patch = { colorHue: hue };
+          if (bumpFollow) patch.colorFollow = 100;
+          disc.style.setProperty('--hue', hue);
+          disc.classList.remove('is-off');
+          const name = disc.parentElement.querySelector('.hue-name');
+          if (name) name.textContent = '主色 H ' + hue + '°';
+          self.repaintBlocks(patch);
+          if (bumpFollow) {
+            const sl = $('[data-style-range="colorFollow"]');
+            if (sl) {
+              sl.value = 100;
+              const out = sl.parentElement.querySelector('.range-val');
+              if (out) out.textContent = '100%';
+            }
+          }
+        };
+        apply(e.clientX, e.clientY);
+        const move = ev => apply(ev.clientX, ev.clientY);
+        const up = () => {
+          document.removeEventListener('pointermove', move);
+          document.removeEventListener('pointerup', up);
+          if (lastHue < 0) return;
+          const patch = { colorHue: lastHue };
+          if (bumpFollow) patch.colorFollow = 100;
+          S.updateStyle(patch);
+          self.render(true);
+        };
+        document.addEventListener('pointermove', move);
+        document.addEventListener('pointerup', up);
+      });
+
+      /* ---- 全局滑动阻尼：手指拖动按 0.8 折算，松手后给一点克制过的惯性 ---- */
+      (function scrollDamp() {
+        const FACTOR = 0.8;
+        const sc = document.scrollingElement || document.documentElement;
+        const st = { on: false, x0: 0, y0: 0, top0: 0, lastY: 0, lastT: 0, v: 0, moved: false, raf: 0 };
+        const innerScrollable = el => {
+          for (let n = el; n && n !== document.body; n = n.parentElement) {
+            const cs = getComputedStyle(n);
+            if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 2) return true;
+          }
+          return false;
+        };
+        const stop = () => {
+          if (st.raf) cancelAnimationFrame(st.raf);
+          st.raf = 0;
+        };
+        /* 拖动期间必须是即时滚动，否则会被全局 smooth 缓冲掉 */
+        const instant = on => { document.documentElement.style.scrollBehavior = on ? 'auto' : ''; };
+        document.addEventListener('touchstart', e => {
+          stop();
+          st.on = false;
+          if (e.touches.length !== 1) return;
+          const t = e.target;
+          if (t.closest('#hue-disc, input[type="range"], textarea, select, .modal-body')) return;
+          if (innerScrollable(t)) return;
+          st.on = true;
+          st.moved = false;
+          st.x0 = e.touches[0].clientX;
+          st.y0 = st.lastY = e.touches[0].clientY;
+          st.top0 = sc.scrollTop;
+          st.lastT = Date.now();
+          st.v = 0;
+          instant(true);
+        }, { passive: true });
+        document.addEventListener('touchmove', e => {
+          if (!st.on || e.touches.length !== 1) return;
+          const y = e.touches[0].clientY;
+          const raw = st.y0 - y;
+          if (!st.moved) {
+            if (Math.abs(raw) < 7) return;
+            if (Math.abs(e.touches[0].clientX - st.x0) > Math.abs(raw)) { st.on = false; return; }
+            st.moved = true;
+          }
+          e.preventDefault();
+          const now = Date.now();
+          const dt = Math.max(1, now - st.lastT);
+          st.v = (st.lastY - y) / dt;
+          st.lastY = y;
+          st.lastT = now;
+          sc.scrollTop = st.top0 + raw * FACTOR;
+        }, { passive: false });
+        const release = () => {
+          if (!st.on) return;
+          st.on = false;
+          if (!st.moved) { instant(false); return; }
+          let v = Math.max(-1.1, Math.min(1.1, st.v)) * FACTOR * 16;
+          const step = () => {
+            v *= 0.925;
+            if (Math.abs(v) < 0.5) { st.raf = 0; instant(false); return; }
+            const before = sc.scrollTop;
+            sc.scrollTop = before + v;
+            if (sc.scrollTop === before) { st.raf = 0; instant(false); return; }
+            st.raf = requestAnimationFrame(step);
+          };
+          st.raf = requestAnimationFrame(step);
+        };
+        document.addEventListener('touchend', release, { passive: true });
+        document.addEventListener('touchcancel', release, { passive: true });
+      })();
+
+      document.addEventListener('click', e => {
+        const overlay = e.target.closest('[data-overlay]');
+        if (overlay && e.target === overlay) { self.closeModal(); return; }
+        /* 震动只跟真正的「点击」走：滑动不会触发 click；课程表和色盘不震 */
+        const tapped = e.target.closest('button, .set-item, .tab, .seg-tab, .swatch, label.switch');
+        if (tapped && !tapped.closest('.board') && !tapped.closest('#hue-disc')) {
+          let lvl = 2;
+          if (tapped.classList.contains('btn-primary') || tapped.classList.contains('btn-danger')) lvl = 3;
+          else if (tapped.classList.contains('set-item') || tapped.classList.contains('tab') ||
+                   tapped.classList.contains('seg-tab') || tapped.closest('label.switch')) lvl = 1;
+          self.tapFeedback(lvl);
+        }
+        const el = e.target.closest('[data-act]');
+        if (!el || el.disabled) return;
+        const act = el.dataset.act;
+        self.action(act, el, e);
+      });
+
+      document.addEventListener('input', e => {
+        const t = e.target;
+        if (t.dataset.f) {
+          if (self.state.draft) self.state.draft[t.dataset.f] = t.value;
+          self.updatePreview();
+        } else if (t.dataset.of) {
+          if (self.state.overrideDraft) self.state.overrideDraft[t.dataset.of] = t.value;
+        } else if (t.dataset.sf) {
+          const i = Number(t.dataset.si);
+          if (self.state.draft && self.state.draft.sessions[i]) {
+            const s = self.state.draft.sessions[i];
+            const key = t.dataset.sf;
+            s[key] = key === 'location' ? t.value : Number(t.value);
+            if (key === 'start' && s.end < s.start) {
+              s.end = s.start;
+              const endEl = document.querySelector('[data-sf="end"][data-si="' + i + '"]');
+              if (endEl) endEl.value = s.start;
+            }
+            self.updatePreview();
+          }
+        } else if (t.id === 'set-q') {
+          self.state.setQuery = t.value;
+          const box = $('#set-list');
+          if (box && typeof self._setList === 'function') {
+            box.innerHTML = self._setList(t.value);
+            if (global.TideI18n) global.TideI18n.apply(box);
+          }
+        } else if (t.id === 'search-input') {
+          self.state.search = t.value;
+          const box = $('#search-results');
+          if (box) {
+            box.innerHTML = self.searchResults(t.value);
+            if (global.TideI18n) global.TideI18n.apply(box);
+          }
+        } else if (t.dataset.tr) {
+          self.state.transfer[t.dataset.tr] = t.value;
+        } else if (t.dataset.styleRange) {
+          self.previewStyle(t.dataset.styleRange, t.value);
+          const out = t.parentElement.querySelector('.range-val');
+          if (out) out.textContent = t.value + (t.dataset.unit || '');
+        } else if (t.dataset.themeBoost != null) {
+          const out = t.parentElement.querySelector('.range-val');
+          if (out) out.textContent = t.value + '%';
+          applyThemeBoost(document.documentElement, S.settings.theme, Number(t.value));
+        }
+      });
+
+      document.addEventListener('change', e => {
+        const t = e.target;
+        if (t.dataset.of === 'occurrence') {
+          const cut = t.value.lastIndexOf('|');
+          const sessionId = t.value.slice(0, cut);
+          const date = t.value.slice(cut + 1);
+          const sem = S.activeSchedule();
+          const occ = (self.state.overrideOccurrences || []).find(o => o.session.id === sessionId && o.dateStr === date);
+          const course = self.state.overrideDraft && S.course(self.state.overrideDraft.courseId);
+          if (occ && course) {
+            self.state.overrideDraft = self.buildOverrideDraft(course, occ, sem);
+            self.renderModal();
+          }
+          return;
+        }
+        if (t.dataset.ai) {
+          const ai = Object.assign({}, S.settings.ai || {}, { [t.dataset.ai]: t.value });
+          S.updateSettings({ ai });
+          return;
+        }
+        if (t.dataset.themeBoost != null) {
+          S.updateSettings({ themeBoost: Number(t.value) });
+          return;
+        }
+        if (t.dataset.setting && t.type !== 'range') {
+          const key = t.dataset.setting;
+          const val = t.type === 'checkbox' ? t.checked : (isNaN(Number(t.value)) ? t.value : Number(t.value));
+          S.updateSettings({ [key]: val });
+          if (key === 'reminder' && val) self.askNotify(true);
+          if (key === 'lang' && global.TideI18n) global.TideI18n.setLang(val);
+          self.render(true);
+          return;
+        }
+        if (t.dataset.styleRange) {
+          const key = t.dataset.styleRange;
+          const val = Number(t.value);
+          S.updateStyle({ [key]: val });
+          self.render(true);
+          return;
+        }
+        if (t.dataset.styleColor) {
+          S.updateStyle({ [t.dataset.styleColor]: t.value });
+          self.render(true);
+          return;
+        }
+        if (t.dataset.styleToggle) {
+          S.updateStyle({ [t.dataset.styleToggle]: t.checked });
+          self.render(true);
+          return;
+        }
+        if (t.dataset.styleText) {
+          S.updateStyle({ [t.dataset.styleText]: t.value });
+          self.render(true);
+          return;
+        }
+        if (t.dataset.styleSelect) {
+          S.updateStyle({ [t.dataset.styleSelect]: Number(t.value) });
+          self.render(true);
+          return;
+        }
+        if (t.dataset.feature) {
+          S.updateSettings({ features: { [t.dataset.feature]: t.checked } });
+          self.render(true);
+          return;
+        }
+        if (t.dataset.sem) {
+          const sem = S.activeSchedule();
+          const key = t.dataset.sem;
+          let val = t.value;
+          if (key === 'totalWeeks' || key === 'weekOverride') val = Number(val);
+          if (key === 'name') val = String(val).trim().slice(0, 30) || '我的课表';
+          if (key === 'startDate' && !val) return;
+          const patch = { [key]: val };
+          if (key === 'totalWeeks') patch.sections = sem.sections;
+          S.updateSchedule(sem.id, patch);
+          const next = S.activeSchedule();
+          if (key === 'startDate') self.state.week = currentWeek(next);
+          else {
+            const nf = Math.max(1, Math.min(next.totalWeeks, Number(next.style.weekFrom) || 1));
+            const nt = Math.max(nf, Math.min(next.totalWeeks, Number(next.style.weekTo) || next.totalWeeks));
+            self.state.week = Math.max(nf, Math.min(nt, self.state.week));
+          }
+          self.render(true);
+          return;
+        }
+        if (t.dataset.sec !== undefined) {
+          const sem = S.activeSchedule();
+          const i = Number(t.dataset.sec);
+          const secs = sem.sections.map((s, k) => k === i ? { ...s, [t.dataset.secf]: t.value } : { ...s });
+          S.updateSchedule(sem.id, { sections: secs });
+          return;
+        }
+        if (t.dataset.file) {
+          const file = t.files && t.files[0];
+          if (!file) return;
+          const kind = t.dataset.file;
+          file.text().then(text => {
+            if (kind === 'csv') {
+              self.state.transfer.csv = text;
+              self.toast('读到了 ' + file.name + '，点「解析预览」看看');
+            } else {
+              self.importJSONText(text);
+            }
+            t.value = '';
+            if (self.state.view === 'transfer') self.render(true);
+          }).catch(() => self.toast('这个文件读不出来', true));
+        }
+      });
+
+      document.addEventListener('submit', e => {
+        e.preventDefault();
+        const form = e.target;
+        if (form.dataset.form === 'course') self.saveCourse();
+        if (form.dataset.form === 'schedule') self.saveNewSchedule(form);
+        if (form.dataset.form === 'override') self.saveOverride();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.id === 'ai-text') {
+          e.preventDefault();
+          self.action('ai-send', {}, e);
+          return;
+        }
+        if (e.key === 'Escape' && self.state.modal) { self.closeModal(); return; }
+        if (!self.feat('keyboard')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          self.openSearch();
+          return;
+        }
+        const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
+        if (typing || self.state.modal) return;
+        if (e.key === 'ArrowLeft') { self.shiftWeek(-1); }
+        if (e.key === 'ArrowRight') { self.shiftWeek(1); }
+        if (e.key.toLowerCase() === 't') {
+          const sem = S.activeSchedule();
+          const style = sem.style || {};
+          const wf = Math.max(1, Math.min(sem.totalWeeks, Number(style.weekFrom) || 1));
+          const wt = Math.max(wf, Math.min(sem.totalWeeks, Number(style.weekTo) || sem.totalWeeks));
+          self.state.view = 'week';
+          self.state.week = Math.max(wf, Math.min(wt, currentWeek(sem)));
+          self.render();
+        }
+      });
+
+      // 拖拽 CSV / JSON
+      document.addEventListener('dragover', e => {
+        const drop = e.target.closest('[data-act="pick-file"]');
+        if (drop) { e.preventDefault(); drop.classList.add('is-over'); }
+      });
+      document.addEventListener('dragleave', e => {
+        const drop = e.target.closest('[data-act="pick-file"]');
+        if (drop) drop.classList.remove('is-over');
+      });
+      document.addEventListener('drop', e => {
+        const drop = e.target.closest('[data-act="pick-file"]');
+        if (!drop) return;
+        e.preventDefault();
+        drop.classList.remove('is-over');
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        file.text().then(text => {
+          if (drop.dataset.target === 'csv') {
+            self.state.transfer.csv = text;
+            self.render(true);
+            self.toast('已读入 ' + file.name);
+          } else {
+            self.importJSONText(text);
+          }
+        });
+      });
+
+      window.addEventListener('tide:calendar', ev => {
+        const data = ev.detail || {};
+        self.toast(data.message || (data.ok ? '日历同步好了' : '日历没写成'), !data.ok);
+        if (self.state.view === 'settings') self.render(true);
+      });
+      window.addEventListener('tide:permission', () => {
+        if (self.state.view === 'settings') self.render(true);
+      });
+      window.addEventListener('tide:resume', () => {
+        self.tick();
+        if (self.state.view === 'settings' || self.state.view === 'today' || self.state.view === 'clock') self.render(true);
+      });
+    },
+
+    updatePreview() {
+      const d = this.state.draft;
+      if (!d) return;
+      const p = $('#course-preview');
+      if (p) {
+        p.style.setProperty('--c', this.paintColor(d.color));
+        p.innerHTML = this.previewInner(d);
+      }
+      const summary = $('#form-summary');
+      if (summary) summary.textContent = this.draftSummary(d, S.activeSchedule());
+      $$('.swatch').forEach(el => el.classList.toggle('is-active', el.dataset.color === d.color));
+    },
+
+    /* ----------------------------- 动作分发 ----------------------------- */
+
+    action(act, el, e) {
+      switch (act) {
+        case 'nav':
+          this.state.view = el.dataset.view;
+          if (this.state.view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
+          this.render();
+          window.scrollTo(0, 0);
+          break;
+        case 'open-ai': {
+          const AI = global.TideAI;
+          if (!AI || !AI.configured()) {
+            this.toast('先去「个人 → AI 助手」填好 API Key');
+            this.state.view = 'settings';
+            this.state.settingsPage = 'ai';
+            this.closeModal();
+            this.render();
+            window.scrollTo(0, 0);
+            return;
+          }
+          this.state.modal = { type: 'ai' };
+          if (!this.state.aiChat) this.state.aiChat = { history: [], reply: '', preview: [], errors: [], busy: false, applied: 0 };
+          this.renderModal();
+          break;
+        }
+        case 'ai-send': {
+          const t = $('#ai-text');
+          const text = t ? String(t.value || '').trim() : '';
+          if (!text) return;
+          const AI = global.TideAI;
+          if (!AI) return;
+          const st = this.state.aiChat || (this.state.aiChat = { history: [], reply: '', preview: [], errors: [], busy: false, applied: 0 });
+          st.history.push({ role: 'user', content: text });
+          st.busy = true; st.reply = ''; st.preview = []; st.errors = []; st.applied = 0;
+          if (t) t.value = '';
+          this.aiRender();
+          const prior = st.history.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
+          AI.chat(text, prior)
+            .then(res => {
+              st.busy = false;
+              st.reply = res.reply;
+              st.errors = res.resolved.errors || [];
+              st.preview = res.resolved.preview || [];
+              st.history.push({ role: 'assistant', content: res.reply });
+              this.aiRender();
+            })
+            .catch(err => {
+              st.busy = false;
+              st.errors = [(err && err.message) || '出错了，稍后再试'];
+              this.aiRender();
+            });
+          break;
+        }
+        case 'ai-confirm': {
+          const st = this.state.aiChat;
+          const AI = global.TideAI;
+          if (!st || !AI || !st.preview.length) return;
+          const n = AI.apply(st.preview);
+          st.applied = n;
+          st.preview = [];
+          this.toast('已应用 ' + n + ' 处改动');
+          this.render(true);
+          this.aiRender();
+          break;
+        }
+        case 'ai-cancel': {
+          const st = this.state.aiChat;
+          if (st) { st.preview = []; }
+          this.aiRender();
+          break;
+        }
+        case 'ai-undo': {
+          const AI = global.TideAI;
+          const ok = AI && AI.undo();
+          this.toast(ok ? '已撤销本次改动' : '撤销失败');
+          const st = this.state.aiChat;
+          if (st) st.applied = 0;
+          this.render(true);
+          this.aiRender();
+          break;
+        }
+        case 'ai-test': {
+          const out = $('#ai-test-result');
+          const AI = global.TideAI;
+          if (!AI) return;
+          if (out) out.textContent = '测试中…';
+          AI.test()
+            .then(r => { if (out) out.textContent = '✓ ' + (r.reply || '连接成功'); })
+            .catch(e => { if (out) out.textContent = '✗ ' + ((e && e.message) || '失败'); });
+          break;
+        }
+        case 'reset-colors':
+          S.updateStyle({ colorHue: null, colorFollow: 0, colorSat: 190, blockFill: 62 });
+          this.render(true);
+          this.toast('配色已恢复原样');
+          break;
+        case 'week-prev': this.shiftWeek(-1); break;
+        case 'week-next': this.shiftWeek(1); break;
+        case 'week-today': {
+          const sem = S.activeSchedule();
+          const st = sem.style || {};
+          const wf = Math.max(1, Math.min(sem.totalWeeks, Number(st.weekFrom) || 1));
+          const wt = Math.max(wf, Math.min(sem.totalWeeks, Number(st.weekTo) || sem.totalWeeks));
+          this.state.week = Math.max(wf, Math.min(wt, currentWeek(sem)));
+          this.render();
+          break;
+        }
+        case 'tip-dismiss': S.updateSettings({ onboarded: true }); this.render(true); break;
+        case 'week-pick': this.openWeek(); break;
+        case 'goto-week': this.state.week = Number(el.dataset.week); this.closeModal(); this.state.view = 'week'; this.render(); break;
+        case 'goto-course': {
+          const course = S.course(el.dataset.id);
+          if (!course) break;
+          const first = course.sessions.slice().sort((a, b) => a.weeks[0] - b.weeks[0])[0];
+          const sem = S.activeSchedule();
+          this.state.week = first ? Math.max(1, Math.min(sem.totalWeeks, first.weeks[0])) : this.state.week;
+          this.state.view = 'week';
+          this.state.flashId = course.id;
+          this.closeModal();
+          this.render();
+          break;
+        }
+        case 'open-add': this.openCourse(); break;
+        case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
+        case 'open-detail': this.openDetail(el.dataset.id); break;
+        case 'close': this.closeModal(); break;
+        case 'open-search': this.openSearch(); break;
+        case 'open-schedules': this.openSchedules(); break;
+        case 'open-schedule-new': this.state.modal = { type: 'schedule-new' }; this.renderModal(); break;
+        case 'activate-schedule':
+          S.setActive(el.dataset.id);
+          this.state.week = currentWeek(S.activeSchedule());
+          this.closeModal();
+          this.render();
+          this.toast('已切到「' + S.activeSchedule().name + '」');
+          break;
+        case 'switch-schedule':
+          S.setActive(el.dataset.id);
+          this.state.week = currentWeek(S.activeSchedule());
+          this.render();
+          break;
+        case 'cycle-theme': {
+          const cur = S.settings.theme;
+          const idx = THEMES.findIndex(t => t.id === cur);
+          const next = THEMES[(idx + 1) % THEMES.length].id;
+          S.updateSettings({ theme: next });
+          this.applyTheme(next);
+          this.render(true);
+          this.toast('换成「' + THEMES.find(t => t.id === next).name + '」');
+          break;
+        }
+        case 'set-theme':
+          S.updateSettings({ theme: el.dataset.theme });
+          this.applyTheme(el.dataset.theme);
+          this.render(true);
+          break;
+        case 'settings-open':
+          if (this.state.view === 'settings') this.state.settingsPage = el.dataset.page || null;
+          this.render();
+          window.scrollTo(0, 0);
+          break;
+        case 'settings-back':
+          this.state.settingsPage = null;
+          this.render();
+          window.scrollTo(0, 0);
+          break;
+        case 'settings-tab':
+          this.state.settingsPage = el.dataset.tab || null;
+          this.render(true);
+          break;
+        case 'style-color-reset':
+          S.updateStyle({ [el.dataset.key]: '' });
+          this.render(true);
+          break;
+        case 'range-preset': {
+          const sem = S.activeSchedule();
+          const preset = el.dataset.preset;
+          if (preset === 'all-weeks') S.updateStyle({ weekFrom: 1, weekTo: sem.totalWeeks });
+          if (preset === 'all-sections') S.updateStyle({ sectionFrom: 1, sectionTo: sem.sections.length });
+          if (preset === 'weekdays') S.updateStyle({ dayFrom: 1, dayTo: 5 });
+          if (preset === 'all-days') S.updateStyle({ dayFrom: 1, dayTo: 7 });
+          const st = S.activeSchedule().style;
+          const wf = Math.max(1, Math.min(sem.totalWeeks, st.weekFrom));
+          const wt = Math.max(wf, Math.min(sem.totalWeeks, st.weekTo));
+          this.state.week = Math.max(wf, Math.min(wt, this.state.week));
+          this.render(true);
+          break;
+        }
+        case 'pick-color':
+          if (this.state.draft) {
+            this.state.draft.color = el.dataset.color;
+            this.updatePreview();
+          }
+          break;
+        case 'add-session':
+          this.state.draft.sessions.push({
+            id: null, day: 1, start: 1, end: 2,
+            weeks: Array.from({ length: S.activeSchedule().totalWeeks }, (_, i) => i + 1),
+            location: '', teacher: ''
+          });
+          this.renderModal();
+          break;
+        case 'remove-session': {
+          const i = Number(el.dataset.si);
+          if (this.state.draft.sessions.length <= 1) { this.toast('至少留一个时间段', true); break; }
+          this.state.draft.sessions.splice(i, 1);
+          this.renderModal();
+          break;
+        }
+        case 'toggle-week': {
+          const i = Number(el.dataset.si), w = Number(el.dataset.week);
+          const s = this.state.draft.sessions[i];
+          const idx = s.weeks.indexOf(w);
+          if (idx >= 0) s.weeks.splice(idx, 1); else { s.weeks.push(w); s.weeks.sort((a, b) => a - b); }
+          el.classList.toggle('is-on', idx < 0);
+          const sum = el.closest('.week-picker').querySelector('.sum');
+          if (sum) sum.textContent = D.summarizeWeeks(s.weeks, S.activeSchedule().totalWeeks);
+          const smy = $('#form-summary');
+          if (smy) smy.textContent = this.draftSummary(this.state.draft, S.activeSchedule());
+          break;
+        }
+        case 'week-quick': {
+          const i = Number(el.dataset.si), mode = el.dataset.mode;
+          const total = S.activeSchedule().totalWeeks;
+          const all = Array.from({ length: total }, (_, k) => k + 1);
+          let weeks = all;
+          if (mode === 'odd') weeks = all.filter(n => n % 2 === 1);
+          if (mode === 'even') weeks = all.filter(n => n % 2 === 0);
+          if (mode === 'clear') weeks = [];
+          this.state.draft.sessions[i].weeks = weeks;
+          this.renderModal();
+          break;
+        }
+        case 'open-override': this.openOverride(el.dataset.id); break;
+        case 'ovr-kind':
+          if (this.state.overrideDraft) {
+            this.state.overrideDraft.kind = el.dataset.kind;
+            this.renderModal();
+          }
+          break;
+        case 'del-override': {
+          S.deleteOverride(el.dataset.id);
+          if (this.state.modal && this.state.modal.type === 'override') {
+            this.closeModal();
+            this.render(true);
+          } else {
+            this.render(true);
+            this.renderModal();
+          }
+          this.toast('这次调整删掉了');
+          break;
+        }
+        case 'edit-course': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          this.state.draft = {
+            id: c.id, scheduleId: c.scheduleId,
+            name: c.name, teacher: c.teacher, location: c.location,
+            note: c.note, color: c.color,
+            sessions: c.sessions.map(s => ({ ...s, weeks: s.weeks.slice() }))
+          };
+          this.state.modal = { type: 'course' };
+          this.renderModal();
+          break;
+        }
+        case 'dup-course': {
+          const c = S.duplicateCourse(el.dataset.id);
+          this.closeModal();
+          this.render(true);
+          if (c) this.toast('复制了一份「' + c.name + '」，记得改时间');
+          break;
+        }
+        case 'del-course': {
+          const id = el.dataset.id;
+          const c = S.course(id);
+          this.confirm('删除「' + (c ? c.name : '这门课') + '」？', '这门课的所有时间段都会一起删掉，撤不回来。', '删除', true, () => {
+            S.deleteCourse(id);
+            this.closeModal();
+            this.render(true);
+            this.toast('删掉了');
+          });
+          break;
+        }
+        case 'shift-course': {
+          const c = S.shiftCourse(el.dataset.id, Number(el.dataset.delta));
+          this.closeModal();
+          this.render(true);
+          this.toast(c ? '周次整体' + (Number(el.dataset.delta) > 0 ? '推后' : '提前') + '了一周' : '移出学期范围，课程已移除', !c);
+          break;
+        }
+        case 'add-section': {
+          const sem = S.activeSchedule();
+          const last = sem.sections[sem.sections.length - 1] || { end: '17:40' };
+          const start = D.minToHM((D.hmToMin(last.end) || 1060) + 10);
+          const end = D.minToHM((D.hmToMin(last.end) || 1060) + 55);
+          S.updateSchedule(sem.id, { sections: sem.sections.concat([{ no: sem.sections.length + 1, start, end }]) });
+          this.render(true);
+          break;
+        }
+        case 'remove-section': {
+          const sem = S.activeSchedule();
+          if (sem.sections.length <= 1) { this.toast('总得留一节课吧', true); break; }
+          const sections = sem.sections.filter((_, i) => i !== Number(el.dataset.i));
+          S.updateSchedule(sem.id, { sections });
+          this.render(true);
+          break;
+        }
+        case 'reset-sections':
+          S.updateSchedule(S.activeSchedule().id, { sections: D.DEFAULT_SECTIONS.map(s => ({ ...s })) });
+          this.render(true);
+          this.toast('节次时间已恢复默认');
+          break;
+        case 'copy-schedule':
+          S.copySchedule(S.activeSchedule().id);
+          this.state.week = currentWeek(S.activeSchedule());
+          this.render();
+          this.toast('已复制一张，改名在个人页');
+          break;
+        case 'confirm-delete-schedule':
+          this.confirm('删掉当前课表？', '这张课表和它下面的课程都会被删除。', '删除课表', true, () => {
+            if (!S.deleteSchedule(S.activeSchedule().id)) { this.toast('至少留一张课表', true); return; }
+            this.state.week = currentWeek(S.activeSchedule());
+            this.closeModal();
+            this.render();
+            this.toast('删掉了');
+          });
+          break;
+        case 'confirm-clear':
+          this.confirm('清空当前课表的课程？', '学期和节次设置保留，课程会全部删除。', '清空', true, () => {
+            S.clearCourses(S.activeSchedule().id);
+            this.closeModal();
+            this.render(true);
+            this.toast('清空了，重新开始');
+          });
+          break;
+        case 'confirm-restore-demo':
+          this.confirm('恢复示例数据？', '会覆盖所有课表与设置，回到第一次打开的样子。', '恢复', true, () => {
+            S.resetAll();
+            this.state.week = currentWeek(S.activeSchedule());
+            this.closeModal();
+            this.render();
+            this.toast('回来了');
+          });
+          break;
+        case 'ask-notify': this.askNotify(true); break;
+        case 'native-notify': if (window.TideNative) window.TideNative.requestNotifications(); break;
+        case 'native-notify-settings': if (window.TideNative) window.TideNative.openNotificationSettings(); break;
+        case 'native-exact': if (window.TideNative) window.TideNative.openExactAlarmSettings(); break;
+        case 'native-calendar': if (window.TideNative) window.TideNative.requestCalendar(); break;
+        case 'sync-calendar': {
+          if (!window.TideNative) break;
+          const r = window.TideNative.syncCalendar();
+          this.toast(r.message || '正在同步…');
+          break;
+        }
+        case 'open-calendar': if (window.TideNative) window.TideNative.openCalendarApp(); break;
+
+        /* 导入导出 */
+        case 'parse-csv': {
+          const text = this.state.transfer.csv;
+          if (!text.trim()) { this.toast('先粘一段 CSV，或者选个文件', true); break; }
+          const parsed = D.csvToCourses(text, S.activeSchedule().totalWeeks);
+          this.state.transfer.pending = parsed;
+          this.state.transfer.message = parsed.courses.length ? null : '没有解析出课程。';
+          this.state.transfer.warn = !parsed.courses.length;
+          this.render(true);
+          if (parsed.courses.length) this.toast('解析到 ' + parsed.courses.length + ' 门课');
+          break;
+        }
+        case 'confirm-csv': {
+          const pending = this.state.transfer.pending;
+          if (!pending) break;
+          const n = S.addCourses(S.activeSchedule().id, pending.courses);
+          this.state.transfer.pending = null;
+          this.state.transfer.csv = '';
+          this.state.transfer.message = '已写入 ' + n + ' 门课，去周视图看看。';
+          this.state.transfer.warn = false;
+          this.state.view = 'week';
+          this.state.week = currentWeek(S.activeSchedule());
+          this.render();
+          this.toast('导入完成，' + n + ' 门课');
+          break;
+        }
+        case 'cancel-csv':
+          this.state.transfer.pending = null;
+          this.render(true);
+          break;
+        case 'template-csv':
+          download('樱花课程表模板.csv', D.coursesToCSV([{
+            name: '数据结构', teacher: '张明', color: '#3F7DA3', note: '',
+            sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3, 4, 5, 6, 7, 8], location: '教 A-302', teacher: '' }]
+          }]), 'text/csv;charset=utf-8');
+          this.toast('模板已下载，照这个表头填');
+          break;
+        case 'pick-file': {
+          const input = document.querySelector('[data-file="' + el.dataset.target + '"]');
+          if (input) input.click();
+          break;
+        }
+        case 'export-csv': {
+          const sem = S.activeSchedule();
+          download(sem.name + '.csv', D.coursesToCSV(S.coursesOf(sem.id)), 'text/csv;charset=utf-8');
+          this.toast('CSV 导出了');
+          break;
+        }
+        case 'export-ics': {
+          const sem = S.activeSchedule();
+          download(sem.name + '.ics', D.toICS(sem, S.coursesOf(sem.id)), 'text/calendar;charset=utf-8');
+          this.toast('ICS 导出了，丢进系统日历试试');
+          break;
+        }
+        case 'export-json':
+          download('樱花课程表备份-' + D.ymd(new Date()) + '.json', S.exportJSON(), 'application/json');
+          this.toast('整份备份已下载');
+          break;
+        case 'gen-share': {
+          const sem = S.activeSchedule();
+          const code = D.encodeShare({ ...sem, courses: S.coursesOf(sem.id) });
+          this.state.transfer.code = code;
+          this.render(true);
+          copyText(code).then(ok => this.toast(ok ? '分享码已生成并复制' : '分享码已生成，手动复制一下'));
+          break;
+        }
+        case 'copy-share': {
+          const ta = document.querySelector('[data-tr="code"]');
+          const text = (ta && ta.value) || this.state.transfer.code || '';
+          if (!text) { this.toast('还没有分享码，先点「生成我的」', true); break; }
+          copyText(text).then(ok => this.toast(ok ? '复制好了' : '复制失败，手动选一下'));
+          break;
+        }
+        case 'import-share': {
+          const text = this.state.transfer.code || (document.querySelector('[data-tr="code"]') || {}).value || '';
+          try {
+            const data = D.decodeShare(text, 30);
+            const sem = S.createSchedule(data.name + ' · 导入', { startDate: data.startDate, totalWeeks: data.totalWeeks });
+            S.addCourses(sem.id, data.courses.map(c => ({
+              name: c.name, teacher: c.teacher, location: c.location || '', color: c.color, note: c.note,
+              sessions: c.sessions.map(x => ({ day: x.day, start: x.start, end: x.end, weeks: x.weeks, location: x.location, teacher: x.teacher }))
+            })));
+            this.state.week = currentWeek(S.activeSchedule());
+            this.state.transfer.code = '';
+            this.state.view = 'week';
+            this.render();
+            this.toast('导入了一张课表，共 ' + data.courses.length + ' 门');
+          } catch (err) {
+            this.toast('这段码读不出来：' + err.message, true);
+          }
+          break;
+        }
+        case 'confirm-restore':
+          this.confirm('用备份覆盖本地数据？', '现在的课表会被备份里的内容整个替换。', '恢复', true, () => {
+            const input = document.querySelector('[data-file="json"]');
+            this.closeModal();
+            if (input) input.click();
+          });
+          break;
+        case 'confirm-action': {
+          const fn = this.state.modal && this.state.modal.confirm && this.state.modal.confirm.action;
+          this.closeModal();
+          if (fn) fn();
+          break;
+        }
+        default: break;
+      }
+    },
+
+    shiftWeek(delta) {
+      const sem = S.activeSchedule();
+      const style = sem.style || {};
+      const wf = Math.max(1, Math.min(sem.totalWeeks, Number(style.weekFrom) || 1));
+      const wt = Math.max(wf, Math.min(sem.totalWeeks, Number(style.weekTo) || sem.totalWeeks));
+      const next = Math.max(wf, Math.min(wt, this.state.week + delta));
+      if (next === this.state.week) return;
+      this.state.week = next;
+      if (this.state.view !== 'week') this.state.view = 'week';
+      this.render();
+    },
+
+    confirm(title, text, label, danger, action) {
+      this.state.modal = { type: 'confirm', confirm: { title, text, label, danger, action } };
+      this.renderModal();
+    },
+
+    openCourse(courseId, day, sec) {
+      if (courseId ? !this.feat('editCourse') : !this.feat('addCourse')) return;
+      const sem = S.activeSchedule();
+      if (courseId) {
+        const c = S.course(courseId);
+        if (!c) return;
+        this.state.draft = {
+          id: c.id, scheduleId: c.scheduleId, name: c.name, teacher: c.teacher,
+          location: c.location, note: c.note, color: c.color,
+          sessions: c.sessions.map(s => ({ ...s, weeks: s.weeks.slice() }))
+        };
+      } else {
+        const all = Array.from({ length: sem.totalWeeks }, (_, i) => i + 1);
+        const start = Math.min(sec || 1, sem.sections.length);
+        const end = Math.min(start + 1, sem.sections.length);
+        this.state.draft = {
+          id: null, scheduleId: sem.id, name: '', teacher: '', location: '', note: '',
+          color: D.PALETTE[S.coursesOf(sem.id).length % D.PALETTE.length],
+          sessions: [{
+            id: null,
+            day: day || D.weekdayOf(new Date()),
+            start, end,
+            weeks: all,
+            location: '', teacher: ''
+          }]
+        };
+      }
+      this.state.modal = { type: 'course' };
+      this.renderModal();
+    },
+
+    openDetail(id) {
+      this.state.modal = { type: 'detail', id };
+      this.renderModal();
+    },
+
+    openWeek() {
+      this.state.modal = { type: 'week' };
+      this.renderModal();
+    },
+
+    openSearch() {
+      if (!this.feat('search')) return;
+      this.state.search = '';
+      this.state.modal = { type: 'search' };
+      this.renderModal();
+    },
+
+    openSchedules() {
+      this.state.modal = { type: 'schedules' };
+      this.renderModal();
+    },
+
+    saveCourse() {
+      const d = this.state.draft;
+      if (!d) return;
+      if (!String(d.name || '').trim()) { this.toast('课程名还没写', true); const el = $('#form-name'); if (el) el.focus(); return; }
+      const sessions = d.sessions.filter(s => s.weeks && s.weeks.length);
+      if (!sessions.length) { this.toast('至少给它一个周次', true); return; }
+      S.upsertCourse({ ...d, sessions });
+      this.closeModal();
+      this.render(true);
+      this.toast(d.id ? '改好了' : '添加了「' + d.name + '」');
+    },
+
+    saveOverride() {
+      const d = this.state.overrideDraft;
+      if (!d) return;
+      const sem = S.activeSchedule();
+      if (d.kind === 'move') {
+        const s = D.hmToMin(d.start), e = D.hmToMin(d.end);
+        if (s == null || e == null || e <= s) { this.toast('结束时间要晚于开始时间', true); return; }
+        if (e - s > 8 * 60) { this.toast('这一段有点太长了，再确认一下', true); return; }
+      }
+      if (d.kind === 'normal') {
+        const existing = S.overrideFor(d.sessionId, d.date);
+        if (existing) S.deleteOverride(existing.id);
+      } else {
+        S.upsertOverride({
+          scheduleId: sem.id,
+          courseId: d.courseId,
+          sessionId: d.sessionId,
+          date: d.date,
+          kind: d.kind,
+          start: d.start,
+          end: d.end,
+          location: d.location,
+          note: d.note
+        });
+      }
+      this.closeModal();
+      this.render(true);
+      this.toast(d.kind === 'normal' ? '恢复照常了' : (d.kind === 'cancel' ? '这一节已取消' : '这一次改好了'));
+    },
+
+    saveNewSchedule(form) {
+      const name = (form.querySelector('[data-nf="name"]').value || '').trim() || '新课表';
+      const startDate = form.querySelector('[data-nf="startDate"]').value;
+      const totalWeeks = Number(form.querySelector('[data-nf="totalWeeks"]').value);
+      const copy = form.querySelector('[data-nf="copy"]').checked;
+      const source = S.activeSchedule();
+      const sourceCourses = copy ? S.coursesOf(source.id) : [];
+      const sections = copy ? source.sections.map(s => ({ ...s })) : null;
+      const s = S.createSchedule(name, { startDate, totalWeeks });
+      if (sections) S.updateSchedule(s.id, { sections });
+      if (copy && sourceCourses.length) {
+        S.addCourses(s.id, sourceCourses.map(c => ({
+          name: c.name, teacher: c.teacher, location: c.location, color: c.color, note: c.note,
+          sessions: c.sessions.map(x => ({ day: x.day, start: x.start, end: x.end, weeks: x.weeks, location: x.location, teacher: x.teacher }))
+        })));
+      }
+      this.state.week = currentWeek(S.activeSchedule());
+      this.closeModal();
+      this.render();
+      this.toast('新课表建好了');
+    },
+
+    importJSONText(text) {
+      try {
+        S.importJSON(text, false);
+        this.applyTheme(S.settings.theme);
+        this.state.week = currentWeek(S.activeSchedule());
+        this.closeModal();
+        this.render();
+        this.toast('备份已恢复');
+      } catch (err) {
+        this.toast('备份读不出来：' + err.message, true);
+      }
+    },
+
+    askNotify(force) {
+      if (window.TideNative && window.TideNative.available) {
+        window.TideNative.requestNotifications();
+        this.toast('在系统弹窗里允许一下通知');
+        return;
+      }
+      if (!('Notification' in window)) { this.toast('这个浏览器不支持通知', true); return; }
+      if (Notification.permission === 'granted') { this.toast('通知已经开着'); return; }
+      if (Notification.permission === 'denied') { this.toast('通知被浏览器拦了，去站点设置里打开', true); return; }
+      Notification.requestPermission().then(p => {
+        S.updateSettings({ notifyAsked: true });
+        this.toast(p === 'granted' ? '好，到点会提醒你' : '那就在页面里提醒', p !== 'granted');
+        if (this.state.view === 'settings') this.render(true);
+      });
+    },
+
+    /* ----------------------------- 定时 ----------------------------- */
+
+    tick() {
+      if (!this.state.lastSignature) this.state.lastSignature = '';
+      const sem = S.activeSchedule();
+      const courses = S.coursesOf(sem.id);
+      const st = D.nowState(courses, sem.sections, sem, new Date());
+      const sig = [st.kind, st.current && st.current.session.id, st.next && st.next.session.id, Math.floor(D.nowMinutes(new Date()) / 5)].join('|');
+      if (sig !== this.state.lastSignature) {
+        this.state.lastSignature = sig;
+        if (this.state.view === 'today' || this.state.view === 'clock') this.render(true);
+      }
+      const clock = $('[data-clock]');
+      if (clock) {
+        const now = new Date();
+        clock.childNodes[0].nodeValue = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+        const small = clock.querySelector('small');
+        if (small) small.textContent = pad2(now.getSeconds());
+      }
+    }
+  };
+
+  global.TideUI = UI;
+})(window);

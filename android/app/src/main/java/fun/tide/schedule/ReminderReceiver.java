@@ -1,0 +1,72 @@
+package fun.tide.schedule;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+/** 到点弹通知（高优先级渠道，会以横幅出现在锁屏/其他应用之上） */
+public class ReminderReceiver extends BroadcastReceiver {
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        Notifications.ensureChannel(ctx);
+
+        String course = intent.getStringExtra("course");
+        String body = intent.getStringExtra("body");
+        int lead = intent.getIntExtra("lead", 0);
+        String head = intent.getStringExtra("head");
+        if (head == null || head.length() == 0) {
+            head = lead > 0 ? "还有 " + lead + " 分钟上课" : "上课了";
+        }
+        boolean vibrate = intent.getBooleanExtra("vibrate", true);
+        boolean persistent = intent.getBooleanExtra("persistent", false);
+        String line = (course == null ? "上课" : course) +
+                (body == null || body.length() == 0 ? "" : " · " + body);
+
+        Intent open = new Intent(ctx, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            b = new Notification.Builder(ctx, Notifications.CHANNEL);
+        } else {
+            b = new Notification.Builder(ctx);
+        }
+
+        b.setSmallIcon(R.drawable.ic_stat_tide)
+                .setContentTitle(head)
+                .setContentText(line)
+                .setStyle(new Notification.BigTextStyle().bigText(
+                        (course == null ? "上课" : course) + "\n" + (body == null ? "" : body)))
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(true)
+                .setAutoCancel(!persistent)
+                .setOngoing(persistent)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_MAX)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(pi);
+
+        if (persistent) b.setDeleteIntent(pi);
+        if (Build.VERSION.SDK_INT < 26) {
+            b.setDefaults(vibrate ? Notification.DEFAULT_ALL : Notification.DEFAULT_SOUND);
+            if (!vibrate) b.setVibrate(new long[]{0});
+        } else if (!vibrate) {
+            b.setVibrate(new long[]{0});
+        }
+
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+    }
+}

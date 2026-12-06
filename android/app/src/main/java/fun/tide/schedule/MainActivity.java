@@ -1,0 +1,160 @@
+package fun.tide.schedule;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * 潮汐课表 · Android 壳
+ * 用 WebView 承载离线页面；页面通过 https://tide.local/ 读取 assets/www，
+ * 这样 localStorage 有稳定 origin，也不依赖外网。
+ */
+public class MainActivity extends Activity {
+
+    private WebView web;
+    private TideBridge bridge;
+    private ValueCallback<Uri[]> fileCallback;
+    private static final int REQ_FILE = 4001;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Notifications.ensureChannel(this);
+        setupBars();
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#FFF4F1E9"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccess(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null || !"tide.local".equals(uri.getHost())) return null;
+                String path = uri.getPath();
+                if (path == null || path.length() == 0 || "/".equals(path)) path = "/index.html";
+                try {
+                    InputStream in = getAssets().open("www" + path);
+                    return new WebResourceResponse(mime(path), "UTF-8", 200, "OK", null, in);
+                } catch (IOException e) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
+                            new ByteArrayInputStream("Not found".getBytes()));
+                }
+            }
+        });
+
+        bridge = new TideBridge(this, web);
+        web.addJavascriptInterface(bridge, "AndroidTide");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+            }
+        });
+        setContentView(web);
+
+        if (savedInstanceState == null) {
+            web.loadUrl("https://tide.local/index.html");
+        } else {
+            web.restoreState(savedInstanceState);
+        }
+    }
+
+    private void setupBars() {
+        Window w = getWindow();
+        w.setStatusBarColor(Color.parseColor("#FFF4F1E9"));
+        w.setNavigationBarColor(Color.parseColor("#FFF4F1E9"));
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        w.getDecorView().setSystemUiVisibility(flags);
+    }
+
+    private String mime(String path) {
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".js")) return "text/javascript";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".json") || path.endsWith(".webmanifest")) return "application/json";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        return "text/html";
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (web != null) web.saveState(outState);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bridge != null) bridge.onHostResume();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (bridge != null) bridge.onPermissionResult(requestCode, grantResults);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            if (fileCallback == null) return;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int n = data.getClipData().getItemCount();
+                    result = new Uri[n];
+                    for (int i = 0; i < n; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            fileCallback.onReceiveValue(result);
+            fileCallback = null;
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+}

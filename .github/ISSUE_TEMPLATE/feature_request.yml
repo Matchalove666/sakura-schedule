@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest a feature or a polish item
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project is a WIP personal timetable. Small, concrete proposals are
+        easiest to evaluate. Do not include private data or credentials.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Timetable / courses
+        - Appearance / themes
+        - Reminders / calendar
+        - Import / export
+        - AI assistant
+        - PWA / Android / desktop
+        - Accessibility / i18n
+        - Developer experience
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I did not include private data or credentials.
+          required: true

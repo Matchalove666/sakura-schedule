@@ -1,0 +1,239 @@
+# 樱花课程表 · Sakura Schedule
+
+> 把一周，过成樱花。
+>
+> 一个本地优先的大学课表：周视图、今日、时钟、单次临时调课、系统提醒、系统日历、CSV / ICS / 分享码导入导出。
+> 无账号、无广告、无云端。
+
+[![CI](https://github.com/Matchalove666/sakura-schedule/actions/workflows/ci.yml/badge.svg)](https://github.com/Matchalove666/sakura-schedule/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
+[![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
+
+> [!WARNING]
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.5.3`，外观、AI 助手、PWA / 桌面 / Android 打包都还在迭代。
+> 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
+
+---
+
+## 当前状态
+
+- **能用的**：网页版、PWA、Android WebView 壳、单次临时调课、提醒/日历、导入导出、每张课表独立外观与范围、中英切换。
+- **实验中的**：AI 助手（自然语言改课表）、樱花主题与主色色盘、Electron 桌面壳、iOS 图标包。
+- **没验证的**：没有真机/加速模拟器，APK 只做了签名、清单、Dex、资源与桥接参数校验；没有在真实手机上跑过。
+- **命名**：产品现在叫「樱花课程表」，代码/包名/构建产物仍沿用 `tide-schedule`、`fun.tide.schedule`、`潮汐课表` 的历史命名。这是已知不一致，详见 HANDOFF。
+
+参考 `WakeUp课程表` 的开源课表模型（Apache-2.0），以及 REA / apktool / JADX 对原 APK 6.2.10 的静态分析；没有复制原 APK 的代码、资源、字体或图标。逆向记录见 [`docs/REA-NOTES.md`](docs/REA-NOTES.md)。
+
+---
+
+## 一眼看过去
+
+- **周视图**：周一至周日 × 12 节；一门课可跨多节，冲突自动分道并标红点；非本周课程淡化；今天有实时时间线。
+- **今日 / 时钟**：当前课、下一节倒计时、今日进度环、明日预告。
+- **课程**：同一门课可多时间段，周次支持 `1-16`、单周、双周、离散周。
+- **只改这一次**：临时停课、换教室、推迟上课，只影响选中的那一天；周视图、今日、提醒、日历都会跟着变。
+- **多课表**：不同学期各建一张，可复制、重命名、删除；每张课表有独立外观与显示范围。
+- **自定义范围**：周次、节次、星期都可以只显示其中一段；也可以只留工作日。
+- **外观**：多套主题（含樱花），每张课表独立的格子高度、圆角、透明度、课程字号、表头字号、文字/课程/线条颜色、颜色叠加、居中、网格/虚线、显示时间/地点/教师/备注、@ 前缀、非本周透明度、详情时间条、下方留白、深色覆盖；还有主色色盘、跟随比例、课程饱和度、色块浓度、花体星期标签。
+- **功能开关**：30 多项功能都能单独关掉，入口消失但数据不删。
+- **语言**：设置 → 语言，中文 / English / 跟随浏览器；12/24 小时制。
+- **AI 助手（实验）**：接自己的 OpenAI 兼容接口，用自然语言改课表；改动先列清单，确认后写入，可撤销。
+- **迁入迁出**：CSV、ICS、JSON 完整备份、`TIDE1-` 分享码。
+- **四个形态**：
+  - 网页：双击 `index.html` 或 `node serve.js`。
+  - PWA：`manifest.webmanifest` + `sw.js`，用 HTTP 打开后可安装。
+  - APK：WebView 壳 + 原生桥；精确闹钟、高优先级通知、下课提醒、写入系统日历、开机重排。
+  - 桌面：Electron 壳（WIP）；只有保存文件桥，AI 请求在桌面端可能受 CORS 限制。
+
+---
+
+## 截图
+
+当前工作树的截图（不是设计稿）：
+
+![周视图](docs/screenshots/week.png)
+
+![设置](docs/screenshots/settings.png)
+
+![AI 助手](docs/screenshots/ai.png)
+
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="手机周视图" width="280">
+</p>
+
+> 默认樱花配色目前偏艳，属于待调状态；见 HANDOFF 的「下一步」。
+
+---
+
+## 快速开始
+
+### 网页 / PWA
+
+不需要 `npm install`，没有构建步骤。
+
+```bash
+git clone https://github.com/Matchalove666/sakura-schedule.git
+cd sakura-schedule
+node serve.js
+# http://127.0.0.1:5188
+```
+
+也可以直接双击 `index.html`。PWA 安装、通知、Service Worker 需要 HTTP，所以用 `serve.js` 或任意静态服务器打开根目录。
+
+### Android APK
+
+需要 JDK 17、Android SDK `build-tools;34.0.0` 与 `platforms;android-35`，以及 `zip`。
+
+```bash
+cd android
+bash build.sh
+# 输出：android/tide-schedule.apk、dist/潮汐课表.apk
+```
+
+- 构建脚本会从仓库根目录同步 `index.html` / `assets` / `icons` 到 `android/app/src/main/assets/www`；这个目录是生成的，不提交。
+- `android/debug.keystore` 由脚本本地生成，**不提交**；正式分发请换成自己的 keystore。
+- 当前 APK 的显示名是「樱花课程表」，包名仍是 `fun.tide.schedule`。
+
+### 桌面（Electron，WIP）
+
+```bash
+npm ci
+npm start        # 开发运行
+npm run dist     # Windows portable，输出到 release/（不提交）
+```
+
+`main.js` / `preload.js` 只提供了「另存为」桥；AI 请求没有走 Electron 主进程，网页端 CORS 会拦住一部分接口。
+
+### iOS
+
+仓库里只有图标/启动图生成物与源 SVG；**没有 Xcode 工程，也没有原生 iOS App**。`dist/ios` 是图标包，别把它当成可安装的 iOS 应用。
+
+---
+
+## AI 助手（实验功能）
+
+设置 → 其他 → **AI 助手**，填：
+
+- 服务地址：任意 OpenAI 兼容接口（默认 DeepSeek）
+- API Key
+- 模型名（默认 `deepseek-chat`）
+
+配好后周视图右下角出现 AI 按钮。支持「把数据结构改到周三第 3–4 节」「删掉电影美学」「把所有课改成 16 周」这类指令，也能贴一段文字生成整张课表。每次改动会先给出变更清单，确认后才写 store，写错可以撤销。
+
+**请先读这几条：**
+
+- Key 存在本机 `localStorage`，是明文；不要用主账号的长期 Key，建议单独申请、限额。
+- 当前 JSON 备份会包含设置，可能把 Key 一起导出；分享备份前先清掉 Key。
+- 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidTide.aiRequest` 透传 HTTP；桌面壳没有 AI 桥。
+- 这是实验功能，没有自动化测试；模型输出不保证正确，确认清单再落库。
+
+---
+
+## 测试
+
+```bash
+npm test                                        # 纯逻辑：34 项
+npm run build                                   # 单文件 HTML
+```
+
+真浏览器交互（Windows + Edge，需要先 `node serve.js`）：
+
+```bash
+npm run test:ui                                 # 29 项
+```
+
+`tools/cdp.mjs` 还支持注入 `tests/mock-bridge.js`，在桌面浏览器里模拟 Android 原生桥：
+
+```bash
+INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
+```
+
+CI（GitHub Actions）只跑逻辑测试、语法检查和单文件构建；UI/Android/Electron 不在 CI 里，原因见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+
+---
+
+## 项目结构
+
+```text
+sakura-schedule/
+├─ index.html                 网页入口
+├─ manifest.webmanifest       PWA 清单
+├─ sw.js                      Service Worker
+├─ build.js                   单文件 HTML 构建
+├─ serve.js                   本地静态服务器
+├─ main.js / preload.js       Electron 桌面壳（WIP）
+├─ assets/
+│  ├─ css/                    tokens / day-font / app
+│  └─ js/
+│     ├─ domain.js            周次/冲突/occurrence/CSV/ICS/分享码
+│     ├─ store.js             localStorage 仓储 + 每张课表的外观/范围
+│     ├─ native.js            Android 桥（闹钟/日历/文件）
+│     ├─ i18n.js              中文 / English
+│     ├─ ai.js                AI 助手（实验）
+│     ├─ ui.js                渲染 + 交互 + 设置
+│     └─ main.js              启动/提醒/原生同步
+├─ android/                   Java WebView 壳（无 Gradle，aapt2 直接构建）
+├─ build/                     Electron 图标
+├─ docs/
+│  ├─ ARCHITECTURE.md
+│  ├─ DEVLOG.md               制作历程
+│  ├─ HANDOFF.md              给下一个 AI/开发者的交接
+│  ├─ REA-NOTES.md            原 APK 逆向记录
+│  └─ screenshots/            当前截图
+├─ icons/                     图标/启动图源文件
+├─ tests/                     逻辑测试 + UI 冒烟 + 原生桥 mock
+├─ tools/                     截图/栅格化工具
+├─ LICENSES/                  OFL 等第三方许可证
+├─ CONTRIBUTING.md
+├─ SECURITY.md
+├─ CHANGELOG.md
+└─ THIRD_PARTY_NOTICES.md
+```
+
+`dist/`、`release/`、`node_modules/`、`.shots/`、`android/build/`、`android/app/src/main/assets/www/` 都是生成物，已在 `.gitignore` 中排除。
+
+---
+
+## 制作历程与设计取舍
+
+- [`docs/DEVLOG.md`](docs/DEVLOG.md)：从 2026-11-17 的网页版、手工 APK 工具链、单次调课、REA 逆向设置，到 2026-12 的樱花主题、AI 助手、PWA/桌面壳/图标包。
+- [`docs/HANDOFF.md`](docs/HANDOFF.md)：当前状态、已知缺口、下一步、发布流程、禁止提交的东西。
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：分层、occurrence、存储、Android 壳、线程规则。
+- [`docs/REA-NOTES.md`](docs/REA-NOTES.md)：原 APK 6.2.10 的设置字段、资源文案、采用/未采用清单。
+
+几个关键取舍：
+
+- **WebView 壳而不是原生 Compose**：网页、PWA、Android、桌面共用一套 HTML/CSS/JS；只有闹钟、日历、文件、AI 透传交给原生。
+- **localStorage 而不是 Room/SQLite**：零后端、零依赖、换机靠 JSON 备份；代价是卸载即丢、没有事务。
+- **AI 只做「提案」不做自动落库**：所有改动先预览、再确认，保留撤销。
+- **单次调整用 override 表**：`sessionId + date` 覆盖某一天，周视图、今日、提醒、日历共用同一份 occurrence。
+- **debug 签名**：当前只适合自用/朋友安装，正式分发要换 keystore。
+
+---
+
+## 已知缺口
+
+- 没有真机/模拟器运行记录；APK 只做了静态校验。
+- 品牌命名不统一：产品「樱花课程表」/包名 `fun.tide.schedule`/构建产物「潮汐课表」。
+- 默认樱花配色偏艳，主色色盘与饱和度还在调。
+- AI 助手没有测试；Key 明文存 localStorage；JSON 备份可能带 Key；桌面端没有 AI 桥。
+- PWA/Electron/iOS 打包产物没有统一的构建脚本；iOS 只有图标包。
+- 周日开头/任意周起始日、背景图片、桌面小组件、节假日调休、动态取色、防烧屏没有做。
+- 日历单向写入；提醒窗口 60 天；国产 ROM 后台限制。
+- 设置页/文档在快速迭代中，个别说明可能落后于代码。
+
+---
+
+## License
+
+本仓库自己的代码使用 [MIT](LICENSE)。
+
+第三方：
+
+- Parisienne 字体子集：SIL OFL 1.1，见 [`LICENSES/Parisienne-OFL.txt`](LICENSES/Parisienne-OFL.txt)。
+- WakeUp课程表（`YZune/WakeupSchedule_Kotlin`，Apache-2.0）：只参考数据模型与产品概念，没有复制代码/资源。
+- REA / apktool / JADX 只用于本地静态分析，不随仓库分发。
+- 细节见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+
+示例课表、课程名、教师、教室均为虚构。

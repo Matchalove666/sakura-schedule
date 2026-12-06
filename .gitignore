@@ -1,0 +1,49 @@
+# Build outputs
+/dist/
+/release/
+/android/build/
+/android/app/src/main/assets/www/
+/android/tide-schedule.apk
+*.apk
+
+# Signing material — never commit
+/android/debug.keystore
+*.jks
+*.keystore
+
+# Local QA screenshots / scratch (current docs screenshots live in docs/screenshots)
+/.shots/
+/preview/
+/.rea-tmp/
+/.android-build/
+
+# Local backups can contain the user's AI API key
+backup*.json
+*tide-backup*.json
+*sakura-backup*.json
+
+# Dependencies / tooling
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-error.log*
+
+# Secrets / local config
+.env
+.env.*
+*.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# electron-builder / npm local cache
+/.cache/
+
+# local Electron smoke harness
+/tools/_gui-test.js

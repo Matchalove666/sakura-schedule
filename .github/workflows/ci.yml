@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Logic tests + build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Syntax check
+        run: |
+          set -e
+          for f in assets/js/*.js tests/*.js tools/*.mjs build.js serve.js; do
+            node --check "$f"
+          done
+
+      - name: Logic tests
+        run: npm test
+
+      - name: Build single-file HTML
+        run: npm run build
+
+      - name: Upload single-file artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakura-schedule-single-file
+          path: dist/潮汐课表.html
+          if-no-files-found: error
