@@ -95,8 +95,8 @@ public class MainActivity extends Activity {
 
     private void setupBars() {
         Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#FFF4F1E9"));
-        w.setNavigationBarColor(Color.parseColor("#FFF4F1E9"));
+        w.setStatusBarColor(Color.WHITE);
+        w.setNavigationBarColor(Color.WHITE);
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         w.getDecorView().setSystemUiVisibility(flags);

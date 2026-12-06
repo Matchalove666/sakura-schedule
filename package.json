@@ -1,7 +1,7 @@
 {
   "name": "sakura-schedule",
   "productName": "樱花课程表",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "private": true,
   "description": "樱花课程表 —— 本地优先的大学课表（网页 / PWA / Android / 桌面壳）",
   "main": "main.js",

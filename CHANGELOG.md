@@ -16,6 +16,12 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.13.1] - 2026-12-06
+
+### Changed
+- 启动加载界面停留时间增加约 0.3 秒；背景粉色整体调淡。
+- 开局画面显示期间顶部状态栏改用白色（与背景匹配），进入主界面后恢复为主题色。
+
 ## [1.13.0] - 2026-12-06
 
 ### Added

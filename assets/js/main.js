@@ -59,6 +59,21 @@
     navigator.serviceWorker.register('sw.js').catch(() => { /* 离线缓存失败不影响使用 */ });
   }
 
+  /* 开局阶段状态栏：白（开局图）↔ 主题色（主界面）。on=true 置白，on=false 还原主题色 */
+  function setSplashBars(on) {
+    try {
+      if (on) {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', '#FFFFFF');
+        if (window.AndroidTide && window.AndroidTide.setBars) {
+          window.AndroidTide.setBars('#FFFFFF', true);
+        }
+      } else {
+        UI.applyTheme(S.settings.theme);
+      }
+    } catch (e) { /* 状态栏调整失败不影响启动 */ }
+  }
+
   function boot() {
     try {
       UI.boot();
@@ -82,9 +97,17 @@
     /* 启动图：首屏渲染完成后再淡出，避免白屏一闪 */
     const splash = document.getElementById('splash');
     if (splash) {
+      /* 开局阶段状态栏置白，与调淡后的开局图匹配；主界面再切回主题色 */
+      setSplashBars(true);
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        splash.classList.add('is-hide');
-        setTimeout(() => { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 600);
+        /* 停留时间在当前基础上增加 0.3 秒（300ms）后再开始淡出 */
+        setTimeout(() => {
+          splash.classList.add('is-hide');
+          setTimeout(() => {
+            if (splash.parentNode) splash.parentNode.removeChild(splash);
+            setSplashBars(false);
+          }, 600);
+        }, 300);
       }));
     }
 
