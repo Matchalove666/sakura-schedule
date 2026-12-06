@@ -1,7 +1,7 @@
 {
   "name": "sakura-schedule",
   "productName": "樱花课程表",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "private": true,
   "description": "樱花课程表 —— 本地优先的大学课表（网页 / PWA / Android / 桌面壳）",
   "main": "main.js",
@@ -35,7 +35,9 @@
     "electronDist": "node_modules/electron/dist",
     "productName": "樱花课程表",
     "artifactName": "樱花课程表-${version}-${arch}.${ext}",
-    "directories": { "output": "release" },
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "main.js",
       "preload.js",
@@ -46,7 +48,14 @@
       "icons/**/*"
     ],
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico"
     },
     "portable": {
@@ -56,5 +65,10 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
+  },
+  "dependencies": {
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^3.11.174",
+    "xlsx": "^0.18.5"
   }
 }

@@ -11,7 +11,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.5.3`，外观、AI 助手、PWA / 桌面 / Android 打包都还在迭代。
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.6.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 ---
@@ -19,7 +19,7 @@
 ## 当前状态
 
 - **能用的**：网页版、PWA、Android WebView 壳、单次临时调课、提醒/日历、导入导出、每张课表独立外观与范围、中英切换。
-- **实验中的**：AI 助手（自然语言改课表）、樱花主题与主色色盘、Electron 桌面壳、iOS 图标包。
+- **实验中的**：AI 助手（自然语言改课表）、PDF/Word/Excel 智能导入、樱花主题与主色色盘、Electron 桌面壳、iOS 图标包。
 - **没验证的**：没有真机/加速模拟器，APK 只做了签名、清单、Dex、资源与桥接参数校验；没有在真实手机上跑过。
 - **命名**：产品现在叫「樱花课程表」，代码/包名/构建产物仍沿用 `tide-schedule`、`fun.tide.schedule`、`潮汐课表` 的历史命名。这是已知不一致，详见 HANDOFF。
 
@@ -39,7 +39,8 @@
 - **功能开关**：30 多项功能都能单独关掉，入口消失但数据不删。
 - **语言**：设置 → 语言，中文 / English / 跟随浏览器；12/24 小时制。
 - **AI 助手（实验）**：接自己的 OpenAI 兼容接口，用自然语言改课表；改动先列清单，确认后写入，可撤销。
-- **迁入迁出**：CSV、ICS、JSON 完整备份、`TIDE1-` 分享码。
+- **迁入迁出**：CSV、ICS、JSON 完整备份、`TIDE1-` 分享码、PDF/Word/Excel 智能识别。
+- **智能识别课程表**：直接上传 PDF / Word / Excel 课表，自动认出课程、教师、教室、星期、节次、周次，先预览再写入。
 - **四个形态**：
   - 网页：双击 `index.html` 或 `node serve.js`。
   - PWA：`manifest.webmanifest` + `sw.js`，用 HTTP 打开后可安装。
@@ -130,6 +131,19 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 
 ---
 
+## 智能导入（PDF / Word / Excel）
+
+导入页 → **智能识别课程表**，上传 `.pdf` / `.docx` / `.xlsx`（也兼容 `.doc` / `.xls`）。文件在本地解析，不上传：
+
+- PDF 用 pdf.js、Word 用 mammoth、Excel 用 SheetJS 提取文字；
+- 再按「课程号-课程名[班号] 教师 周次,星期X,第N-M节,教室」这类自描述格式解析，并处理 PDF 换行拆字、跨行去重、多时段归并、周次范围；
+- Excel 若是「行=节次、列=星期」的网格表，另有网格解析兜底；
+- 结果先列预览，点「写入当前课表」才真正导入。
+
+识别准确度取决于文件排版；扫描件（纯图片无文字层）或特殊格式可能识别不全。
+
+---
+
 ## 测试
 
 ```bash
@@ -171,8 +185,10 @@ sakura-schedule/
 │     ├─ native.js            Android 桥（闹钟/日历/文件）
 │     ├─ i18n.js              中文 / English
 │     ├─ ai.js                AI 助手（实验）
+│     ├─ importer.js          PDF/Word/Excel 智能导入
 │     ├─ ui.js                渲染 + 交互 + 设置
 │     └─ main.js              启动/提醒/原生同步
+│     └─ vendor/              pdf.js / mammoth / SheetJS（本地化）
 ├─ android/                   Java WebView 壳（无 Gradle，aapt2 直接构建）
 ├─ build/                     Electron 图标
 ├─ docs/
@@ -219,6 +235,7 @@ sakura-schedule/
 - 默认樱花配色偏艳，主色色盘与饱和度还在调。
 - AI 助手没有测试；Key 明文存 localStorage；JSON 备份可能带 Key；桌面端没有 AI 桥。
 - PWA/Electron/iOS 打包产物没有统一的构建脚本；iOS 只有图标包。
+- PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标排版可能识别不全，需用 AI 助手兜底。
 - 周日开头/任意周起始日、背景图片、桌面小组件、节假日调休、动态取色、防烧屏没有做。
 - 日历单向写入；提醒窗口 60 天；国产 ROM 后台限制。
 - 设置页/文档在快速迭代中，个别说明可能落后于代码。
@@ -232,6 +249,7 @@ sakura-schedule/
 第三方：
 
 - Parisienne 字体子集：SIL OFL 1.1，见 [`LICENSES/Parisienne-OFL.txt`](LICENSES/Parisienne-OFL.txt)。
+- pdf.js（Apache-2.0）、mammoth.js（BSD-2-Clause）、SheetJS（Apache-2.0）：随 `assets/js/vendor/` 分发，供智能导入解析文件，许可证见 [`LICENSES/`](LICENSES/)。
 - WakeUp课程表（`YZune/WakeupSchedule_Kotlin`，Apache-2.0）：只参考数据模型与产品概念，没有复制代码/资源。
 - REA / apktool / JADX 只用于本地静态分析，不随仓库分发。
 - 细节见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.5.3，2026-12-06**。这是一个 WIP，不是完整版。
+> 快照：**v1.6.0，2026-12-06**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 
 ## 0. TL;DR
@@ -159,7 +159,7 @@ npm run dist                  # Windows portable；输出 release/，忽略
 1. 更新 `package.json` / `android/AndroidManifest.xml` / `CHANGELOG.md` 版本。
 2. `npm test`、`npm run build`。
 3. `cd android && bash build.sh`，检查 APK 签名/资源/桥接参数。
-4. 更新 `docs/screenshots/`（当前截图是 v1.5.3 的 WIP 状态）。
+4. 更新 `docs/screenshots/`（当前截图是 v1.6.0 的 WIP 状态）。
 5. 提交；打 tag `vX.Y.Z`；GitHub Release 上传 APK/单文件 HTML（如需要）。
 6. Release notes 明确：debug 签名、未真机验证、AI 实验、已知缺口。
 

@@ -16,6 +16,21 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.6.0] - 2026-12-06
+
+### Added
+- Smart timetable import from PDF / Word / Excel: local file parsing via
+  pdf.js, mammoth and SheetJS, plus a self-describing-text parser and an Excel
+  grid parser. Results are previewed before being written into the schedule.
+- Vendored parser libraries under `assets/js/vendor/` with license texts in
+  `LICENSES/` and entries in `THIRD_PARTY_NOTICES.md`.
+- `importer.js` module (`TideImport`) and a `smart` feature toggle.
+
+### Changed
+- Transfer page gained a "智能识别课程表" card with file picker and drag-and-drop.
+- `package.json` now lists the three parser libraries as runtime dependencies;
+  web assets are no longer dependency-free (vendored copies are committed).
+
 ## [1.5.3] - 2026-12-06
 
 ### Added

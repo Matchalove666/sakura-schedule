@@ -1056,8 +1056,16 @@
 
       return '<div class="stat-row" style="margin:0 2px 14px"><span class="stat"><b>' + courses.length + '</b> 门课</span>' +
         '<span class="stat"><b>' + courses.reduce((n, c) => n + c.sessions.length, 0) + '</b> 个时间段</span></div>' +
+        note + pendingNote +
 
         '<div class="tool-grid">' +
+          '<section class="tool" data-feature-card="smart">' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表</h3>' +
+            '<p>上传 PDF / Word / Excel，自动认出课程、时间、周次和教室。</p></div></div>' +
+            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择 PDF / Word / Excel 文件</b>支持 .pdf .docx .xlsx，识别完先预览再写入</div>' +
+            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件识别</button></div>' +
+          '</section>' +
+
           '<section class="tool" data-feature-card="csv">' +
             '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>从 CSV 导入</h3>' +
             '<p>表头：课程, 教师, 教室, 星期, 开始节次, 结束节次, 周次, 备注。周次支持 1-16、单周、1,3,5。</p></div></div>' +
@@ -1065,7 +1073,6 @@
             '<div class="drop" data-act="pick-file" data-target="csv"><b>或者把 CSV 文件拖到这</b>支持 UTF-8 编码的表格</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="parse-csv">解析预览</button>' +
             '<button class="btn btn-sm" data-act="template-csv">' + ICON.download + ' 下模板</button></div>' +
-            pendingNote + note +
           '</section>' +
 
           '<section class="tool" data-feature-card="share">' +
@@ -1100,7 +1107,8 @@
         'CSV 里同一门课可以写多行（不同星期 / 节次），会合并成一门课的多时间段。' +
         '所有解析都在浏览器里完成，没有请求离开这台机器。</p>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
-        '<input type="file" accept=".json,application/json" data-file="json" hidden>';
+        '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls" data-file="smart" hidden>';
     },
 
     /* ----------------------------- 设置 ----------------------------- */
@@ -2139,6 +2147,27 @@
           const file = t.files && t.files[0];
           if (!file) return;
           const kind = t.dataset.file;
+          if (kind === 'smart') {
+            const TI = window.TideImport;
+            if (!TI) { self.toast('识别组件没加载好', true); return; }
+            self.toast('正在识别 ' + file.name + '…');
+            TI.importFile(file, S.activeSchedule().totalWeeks).then(courses => {
+              self.state.transfer.pending = { courses: courses, warnings: [] };
+              self.state.transfer.message = null;
+              self.state.transfer.warn = false;
+              t.value = '';
+              if (self.state.view === 'transfer') self.render(true);
+              self.toast('识别到 ' + courses.length + ' 门课，点「写入当前课表」');
+            }).catch(err => {
+              self.state.transfer.pending = null;
+              self.state.transfer.message = (err && err.message) || '识别失败';
+              self.state.transfer.warn = true;
+              t.value = '';
+              if (self.state.view === 'transfer') self.render(true);
+              self.toast('识别失败：' + ((err && err.message) || '换个文件试试'), true);
+            });
+            return;
+          }
           file.text().then(text => {
             if (kind === 'csv') {
               self.state.transfer.csv = text;
@@ -2204,6 +2233,19 @@
         drop.classList.remove('is-over');
         const file = e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
+        if (drop.dataset.target === 'smart') {
+          const TI = window.TideImport;
+          if (TI) {
+            TI.importFile(file, S.activeSchedule().totalWeeks).then(courses => {
+              self.state.transfer.pending = { courses: courses, warnings: [] };
+              self.state.transfer.message = null;
+              self.state.transfer.warn = false;
+              self.render(true);
+              self.toast('识别到 ' + courses.length + ' 门课');
+            }).catch(err => self.toast('识别失败：' + ((err && err.message) || ''), true));
+          }
+          return;
+        }
         file.text().then(text => {
           if (drop.dataset.target === 'csv') {
             self.state.transfer.csv = text;
