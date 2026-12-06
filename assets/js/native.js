@@ -80,6 +80,7 @@
   function syncAlarms() {
     if (!bridge) return;
     try { bridge.syncAlarms(JSON.stringify(alarmList())); } catch (e) { console.warn('[tide] 闹钟同步失败', e); }
+    syncWidget();
   }
 
   /** 未来 8 周，写进系统日历 */
@@ -113,11 +114,61 @@
     return { ok: true, message: '正在写入系统日历…' };
   }
 
+  /* ------------------------------ 桌面小组件 ------------------------------ */
+
+  /** 组装桌面小组件要展示的今日摘要 */
+  function widgetData() {
+    const sem = S.activeSchedule();
+    const courses = S.coursesOf(sem.id);
+    const overrides = S.overridesOf(sem.id);
+    const now = new Date();
+    const occ = D.dayOccurrences(sem, courses, now, overrides);
+    const list = occ.list;
+    const st = D.stateFromList(list, now, D.weekOf(sem, now), sem.totalWeeks);
+    const H = global.TideHolidays;
+    const hol = H ? H.holidayOf(now) : null;
+    const minsNow = D.nowMinutes(now);
+
+    let summary = '', course = '', sub = '';
+    if (hol) {
+      summary = hol + ' · 放假';
+    } else if (st.kind === 'class') {
+      summary = '正在上课';
+      course = st.current.course.name;
+      sub = st.current.end + ' 下课 · ' + (st.current.location || '地点未填');
+    } else if (st.kind === 'before') {
+      summary = '下一节';
+      course = st.next.course.name;
+      sub = st.next.start + ' · ' + (st.next.location || '地点未填');
+    } else if (st.kind === 'done') {
+      summary = '今天的课上完了';
+    } else {
+      summary = st.kind === 'weekend' ? '周末 · 没有课' : '今天没有课';
+    }
+
+    const done = list.filter(x => x.endMin != null && x.endMin <= minsNow).length;
+    return {
+      theme: (S.settings && S.settings.theme) || 'sakura',
+      title: sem.name || '樱花课程表',
+      date: (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + D.WEEKDAYS[D.weekdayOf(now) - 1],
+      summary: summary,
+      course: course,
+      sub: sub,
+      meta: list.length ? '今日 ' + list.length + ' 节 · 已上 ' + done + ' 节' : '今日无课'
+    };
+  }
+
+  function syncWidget() {
+    if (!bridge || !bridge.setWidgetData) return;
+    try { bridge.setWidgetData(JSON.stringify(widgetData())); } catch (e) { /* 小组件不可用时忽略 */ }
+  }
+
   const api = {
     available,
     status,
     syncAlarms,
     syncCalendar,
+    syncWidget,
     requestNotifications() { if (bridge) bridge.requestNotifications(); },
     requestCalendar() { if (bridge) bridge.requestCalendar(); },
     openExactAlarmSettings() { if (bridge) bridge.openExactAlarmSettings(); },

@@ -14,7 +14,7 @@
     'conflict', 'nowLine', 'weekChanges', 'weeklyStats', 'todayStats', 'tomorrow',
     'clockLater', 'sidebarProgress', 'sidebarGlance', 'sidebarNext', 'share', 'csv',
     'ics', 'backup', 'calendar', 'nativePanel', 'tips', 'keyboard', 'animations',
-    'timeRail', 'emptySlot', 'themeToggle', 'ai', 'smart'
+    'timeRail', 'emptySlot', 'themeToggle', 'ai', 'smart', 'holiday', 'burnIn'
   ];
 
   function defaultFeatures() {

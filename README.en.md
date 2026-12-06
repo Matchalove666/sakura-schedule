@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.13.2`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.14.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -213,7 +213,7 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # pure logic: 48 items (domain 34 + AI 14)
+npm test                                        # pure logic: 58 items (domain 34 + AI 14 + holidays 10)
 npm run build                                   # single-file HTML
 ```
 
@@ -320,12 +320,12 @@ A few key decisions:
   tuned.
 - The AI assistant now has logic tests; the key is plain text in localStorage;
   no desktop AI bridge.
-- No unified PWA/Electron/iOS build scripts; iOS is only an icon pack.
+- iOS packaging has no unified script; iOS is only an icon pack.
 - PDF/Word/Excel smart import parses “self-describing + grid” formats; scans
   (no text layer) and unusual layouts may not parse — fall back to the AI
   assistant.
-- Sunday-first week start, background images, widgets, holiday adjustments,
-  dynamic theming and burn-in protection are not implemented.
+- Sunday-first week start, background images and dynamic theming are not
+  implemented.
 - Calendar is write-only; reminder window is 60 days; OEM ROM background limits.
 - Settings/docs iterate quickly and may lag behind the code.
 

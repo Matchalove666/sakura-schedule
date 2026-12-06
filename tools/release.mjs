@@ -23,6 +23,8 @@ const write = (p, s) => writeFileSync(path.join(root, p), s, 'utf8');
 const run = (cmd, args, opts) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...opts });
 const out = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8' }).trim();
 const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/* Windows 下 npm 是 npm.cmd（批处理），execFileSync 需带 .cmd 后缀 */
+const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const bump = process.argv[2];
 const message = process.argv[3] || ('release: v' + bump);
@@ -86,9 +88,9 @@ for (const f of ['build.js', 'serve.js']) jsFiles.push(f);
 console.log('\n== 语法检查 ==');
 for (const f of jsFiles) run('node', ['--check', f]);
 console.log('\n== 测试 ==');
-run('npm', ['test']);
+run(npmBin, ['test']);
 console.log('\n== 构建单文件 ==');
-run('npm', ['run', 'build']);
+run(npmBin, ['run', 'build']);
 
 /* 4. 提交并推送 */
 console.log('\n== 提交推送 ==');

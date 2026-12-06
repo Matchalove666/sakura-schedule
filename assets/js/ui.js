@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.13.2';
+  const APP_VERSION = '1.14.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -133,7 +133,8 @@
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.4"/><path d="M20 5v6h-6"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.5L12 16.4l-5 2.5.9-5.5-4-3.9 5.6-.8L12 3.6z"/></svg>',
     github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18.91-.25 1.89-.38 2.87-.38.98 0 1.96.13 2.87.38 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.25 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56C20.71 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>',
-    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>'
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>',
+    reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14L3.5 9l5-5"/><path d="M3.5 9h10.5a6 6 0 0 1 0 12H9"/></svg>'
   };
 
   function waveMark() {
@@ -570,7 +571,7 @@
           '<button class="weeknav-center" data-act="week-pick" title="选择周次"><b>第 ' + week + ' 周</b><i>' + fmtMMDD(dates[df - 1]) + ' – ' + fmtMMDD(dates[dt - 1]) + '</i></button>' +
           '<button class="arrow" data-act="week-next" aria-label="下一周"' + (week >= wt ? ' disabled' : '') + '>' + ICON.right + '</button>' +
           '</div>' +
-          (week !== cur && realCur >= wf && realCur <= wt ? '<button class="btn btn-sm btn-ghost week-today" data-act="week-today" aria-label="回到本周">' + ICON.today + '<span class="lbl">回到本周</span></button>' : '');
+          (week !== cur && realCur >= wf && realCur <= wt ? '<button class="btn btn-sm btn-ghost week-today" data-act="week-today" aria-label="回到本周">' + ICON.reply + '<span class="lbl">回到本周</span></button>' : '');
       }
       if (this.state.view === 'settings' && SETTINGS_PAGES[this.state.settingsPage]) {
         return '<div class="page-title is-sub">' +
@@ -703,13 +704,18 @@
       const todayList = D.dayOccurrences(sem, courses, today, overrides).list;
 
       const dayEn = style.dayLabel === 'en';
-      /* 表头：默认中文数字，外观里可切英文花体缩写；左侧时间栏保留 */
+      /* 表头：默认中文数字，外观里可切英文花体缩写；左侧时间栏保留；节日/调休加徽标 */
+      const Hol = global.TideHolidays;
       let head = '<div class="head-gutter">节次</div>';
       days.forEach(d => {
         const isToday = isCurrent && d === todayDow;
-        head += '<div class="head-cell' + (isToday ? ' is-today' : '') + (d >= 6 ? ' is-weekend' : '') + '">' +
+        const hd = feat('holiday') && Hol ? Hol.holidayOf(dates[d - 1]) : null;
+        const mk = feat('holiday') && Hol ? Hol.makeupOf(dates[d - 1]) : null;
+        const tag = hd ? '<span class="hol-tag is-rest" title="' + hd + '放假">休</span>'
+          : (mk ? '<span class="hol-tag is-work" title="' + mk + '">班</span>' : '');
+        head += '<div class="head-cell' + (isToday ? ' is-today' : '') + (d >= 6 ? ' is-weekend' : '') + (hd ? ' is-holiday' : '') + '">' +
           '<span class="wd' + (dayEn ? ' is-en' : '') + '">' + (dayEn ? DAY_SHORT[d - 1] : '一二三四五六日'[d - 1]) + '</span>' +
-          '<span class="dd">' + dates[d - 1].getDate() + '</span></div>';
+          '<span class="dd">' + dates[d - 1].getDate() + '</span>' + tag + '</div>';
       });
 
       let rail = '';
@@ -809,6 +815,23 @@
       const cols = 'var(--gutter-w) repeat(' + days.length + ', minmax(0,1fr))';
       const boardCls = 'board no-grid' + (phone ? ' is-compact' : '');
 
+      let holidayBanner = '';
+      if (feat('holiday') && global.TideHolidays) {
+        const Hh = global.TideHolidays;
+        const weekNames = Hh.holidaysInWeek(dates);
+        const upcoming = Hh.nextHoliday(today);
+        if (weekNames.length) {
+          const h = Hh.HOLIDAYS.find(x => weekNames.indexOf(x.name) >= 0);
+          const range = h ? (h.from.slice(5) + ' — ' + h.to.slice(5)) : '';
+          holidayBanner = '<div class="holiday-banner"><b>' + weekNames.join('、') + '</b><span>' + (range ? range + ' 放假' : '法定节假日') + '</span></div>';
+        } else if (upcoming) {
+          const daysTo = Math.round((new Date(upcoming.from + 'T00:00:00') - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+          if (daysTo >= 0 && daysTo <= 14) {
+            holidayBanner = '<div class="holiday-banner is-soon"><b>即将 · ' + upcoming.name + '</b><span>' + upcoming.from.slice(5) + ' — ' + upcoming.to.slice(5) + ' 放假</span></div>';
+          }
+        }
+      }
+
       return '<div class="week-page">' +
         '<div class="week-lead">' +
           '<div><p class="eyebrow">' + esc(sem.name) + ' · 第 ' + week + ' 周 / 共 ' + totalWeeks + ' 周</p>' +
@@ -816,6 +839,7 @@
           '<em>' + (isCurrent ? '本周' : (week < realCur ? '回看' : '未来')) + '</em></h1></div>' +
           statsHTML +
         '</div>' +
+        holidayBanner +
         changeStrip +
         emptyHint +
         '<div class="board-scroll" style="padding-bottom:' + (Number(style.blankArea) || 0) + 'px">' +
@@ -1044,7 +1068,9 @@
         '<div>' +
           '<div class="focus-eyebrow"><i class="live-dot"></i>' + esc(sem.name) + ' · 第 ' + Math.max(1, Math.min(sem.totalWeeks, week)) + ' 周</div>' +
           '<div class="focus-time" data-clock>' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '<small>' + pad2(now.getSeconds()) + '</small></div>' +
-          '<div class="focus-date">' + now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + cnWeekday(now) + '</div>' +
+          '<div class="focus-date">' + now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + cnWeekday(now) +
+            (this.feat('holiday') && global.TideHolidays && global.TideHolidays.holidayOf(now)
+              ? ' · <b class="hol-day">' + global.TideHolidays.holidayOf(now) + ' 放假</b>' : '') + '</div>' +
         '</div>' +
         '<div class="focus-ring">' +
           '<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="ring-track" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="6"/>' +
@@ -3349,6 +3375,12 @@
         clock.childNodes[0].nodeValue = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
         const small = clock.querySelector('small');
         if (small) small.textContent = pad2(now.getSeconds());
+      }
+      /* 防烧屏：时钟页是长时间静态画面，每 60 秒微移几个像素，避免 OLED 烧屏 */
+      if (this.state.view === 'clock' && this.feat('burnIn')) {
+        const off = [[0, 0], [2, 1], [1, 2], [-2, 1], [-1, -2]][Math.floor(Date.now() / 60000) % 5];
+        const focus = $('.focus');
+        if (focus) focus.style.transform = 'translate(' + off[0] + 'px,' + off[1] + 'px)';
       }
     }
   };

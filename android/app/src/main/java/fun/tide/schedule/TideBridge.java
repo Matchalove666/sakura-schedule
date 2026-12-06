@@ -244,6 +244,19 @@ public class TideBridge {
         activity.runOnUiThread(() -> Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show());
     }
 
+    /** 更新桌面小组件数据：JS 传入今日课表 JSON，刷新所有小组件实例 */
+    @JavascriptInterface
+    public void setWidgetData(String json) {
+        activity.runOnUiThread(() -> {
+            try {
+                activity.getSharedPreferences("tide_widget", Context.MODE_PRIVATE)
+                        .edit().putString("data", json == null ? "{}" : json).apply();
+                WidgetProvider.updateAll(activity);
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
     /** 浏览器里是 a[download]；到了 WebView 里改由原生写进下载目录 */
     @JavascriptInterface
     public void saveFile(String filename, String mime, String text) {

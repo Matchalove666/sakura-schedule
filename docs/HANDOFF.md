@@ -137,14 +137,14 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ### P1
 
-5. PWA/Electron 一键构建；不要依赖手工 `dist/pwa`、`release/`。
+5. PWA/Electron 一键构建（已加 `npm run build:pwa` / `build:desktop`）。
 6. Android 真机跑一遍：通知、精确闹钟、日历、文件、AI 桥；补 `adb logcat` 记录。
 7. APK release 签名与版本流程；当前只有 debug keystore。
 8. UI 测试纳入 CI 的可行方案（Windows runner / Playwright）或明确不在 CI。
 
 ### P2
 
-9. 周日开头/任意周起始日；背景图片；桌面小组件；节假日调休；动态取色/防烧屏。
+9. 周日开头/任意周起始日；背景图片；动态取色。
 10. 设置页/README 与代码继续对齐（快速迭代期容易落后）。
 
 ## 7. 不要提交 / 不要做

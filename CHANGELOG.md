@@ -10,11 +10,22 @@ All notable changes to this project are recorded here. The format follows
 - Branding cleanup: 樱花课程表 / `sakura-schedule` vs legacy `tide-schedule`,
   `fun.tide.schedule`, `潮汐课表`.
 - Calmer default sakura palette; finish palette/saturation tuning.
-- AI hardening: strip key from exports, add request/response tests, consider a
-  desktop main-process request bridge.
-- Reproducible PWA and Electron packaging scripts.
+- AI hardening: request/response error tests, consider a desktop main-process
+  request bridge.
 - Real-device Android testing; release signing.
-- Sunday-first week option, background image support, widget/holiday research.
+- Sunday-first week option, background image support, dynamic colors.
+
+## [1.14.0] - 2026-12-07
+
+### Added
+- 调休 / 法定节假日：内置 2026 官方放假安排；识别到节假日时周视图显示醒目横幅与「休」徽标，调休上班日标「班」，时钟页同步提示。
+- Android 桌面小组件：展示今日课程 / 下一节 / 节假日，颜色跟随四种主题（暮砂 / 樱花 / 素雅 / 深色）。
+- 防烧屏：时钟页每 60 秒微移几个像素，避免 OLED 烧屏。
+- PWA / Electron 一键打包脚本（`npm run build:pwa` / `build:desktop`）。
+- 节假日 / 调休数据测试（10 项）。
+
+### Changed
+- 「回到本周」按钮图标由准星改为弯箭头（回退标志）。
 
 ## [1.13.2] - 2026-12-07
 

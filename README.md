@@ -11,7 +11,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.13.2`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.14.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -149,7 +149,7 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 ## 测试
 
 ```bash
-npm test                                        # 纯逻辑：48 项（domain 34 + AI 14）
+npm test                                        # 纯逻辑：58 项（domain 34 + AI 14 + 节假日 10）
 npm run build                                   # 单文件 HTML
 ```
 
@@ -237,9 +237,9 @@ sakura-schedule/
 - 品牌命名不统一：产品「樱花课程表」/包名 `fun.tide.schedule`/构建产物「潮汐课表」。
 - 默认樱花配色偏艳，主色色盘与饱和度还在调。
 - AI 助手已有逻辑测试；Key 明文存 localStorage；桌面端没有 AI 桥。
-- PWA/Electron/iOS 打包产物没有统一的构建脚本；iOS 只有图标包。
+- iOS 打包产物没有统一构建脚本；iOS 只有图标包。
 - PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标排版可能识别不全，需用 AI 助手兜底。
-- 周日开头/任意周起始日、背景图片、桌面小组件、节假日调休、动态取色、防烧屏没有做。
+- 周日开头/任意周起始日、背景图片、动态取色没有做。
 - 日历单向写入；提醒窗口 60 天；国产 ROM 后台限制。
 - 设置页/文档在快速迭代中，个别说明可能落后于代码。
 

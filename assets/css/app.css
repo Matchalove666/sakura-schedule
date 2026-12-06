@@ -3141,3 +3141,27 @@ thead button,
 .ami-txt { display: flex; flex-direction: column; gap: 2px; }
 .ami-txt b { font-size: 14px; font-weight: 620; color: var(--ink); }
 .ami-txt i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+
+/* --------------------- 节假日 / 调休提醒 --------------------- */
+.holiday-banner {
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 2px 0 14px; padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
+  color: var(--danger);
+  font-size: 13px; font-weight: 640;
+}
+.holiday-banner span { color: var(--ink-2); font-size: 12px; font-weight: 400; }
+.holiday-banner.is-soon { background: color-mix(in srgb, var(--warm) 12%, transparent); border-color: color-mix(in srgb, var(--warm) 40%, transparent); color: var(--warm); }
+
+.hol-tag {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 15px; height: 15px; padding: 0 3px; margin-left: 4px;
+  border-radius: 5px; font-size: 10px; font-weight: 700; line-height: 1;
+  vertical-align: 2px;
+}
+.hol-tag.is-rest { background: var(--danger); color: #fff; }
+.hol-tag.is-work { background: var(--warm); color: #fff; }
+.head-cell.is-holiday .dd { color: var(--danger); font-weight: 800; }
+.hol-day { color: var(--danger); font-weight: 700; }
