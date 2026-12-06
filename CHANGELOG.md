@@ -16,6 +16,21 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.10.0] - 2026-12-06
+
+### Added
+- 全白（light）与深色（night）两个新主题，可在外观里切换。
+- 智能导入自动识别学期开始/结束日期；识别失败时弹出滚轮日期选择器
+  （月/日滚轮 + 年份预填可改）。
+
+### Changed
+- 顶栏「添加课程」按钮由实心主题色改为更淡的 soft 样式，与其它按钮协调。
+- 非本周页「回到本周」按钮改为图标+文字，窄屏折叠为圆形图标，避免与
+  「我的课表」按钮重叠。
+
+### Fixed
+- 首次启动语言默认跟随系统（lang 默认 auto，未手动设置前按系统语言）。
+
 ## [1.9.0] - 2026-12-06
 
 ### Added

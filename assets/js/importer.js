@@ -201,25 +201,50 @@
     return { rows, text: rows.map(r => r.map(c => (c == null ? '' : String(c))).join(' ')).join('\n') };
   }
 
+  /* ------------------------- 学期日期识别 ------------------------- */
+  /* 从导入文本里找「学期开始 / 结束」日期；找不到返回 null */
+  function detectTermDates(text) {
+    const t = String(text || '');
+    const dates = [];
+    const re = /(20\d{2})\s*[年\-\/\.]\s*(\d{1,2})\s*[月\-\/\.]\s*(\d{1,2})日?/g;
+    let m;
+    while ((m = re.exec(t))) {
+      const y = +m[1], mo = +m[2], d = +m[3];
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, mo, d, idx: m.index });
+    }
+    if (!dates.length) return { start: null, end: null };
+    const fmt = x => x ? x.y + '-' + String(x.mo).padStart(2, '0') + '-' + String(x.d).padStart(2, '0') : null;
+    const near = kw => {
+      const k = t.search(kw);
+      if (k < 0) return null;
+      return dates.reduce((best, dd) => Math.abs(dd.idx - k) < Math.abs((best || dd).idx - k) ? dd : best, null);
+    };
+    const start = near(/开学|学期开始|开始日期|起始|第\s*1\s*周|开课/) || dates[0];
+    const end = near(/学期结束|结束日期|放假|结课|教学周|第\s*\d+\s*周.*结束/) || (dates.length > 1 ? dates[dates.length - 1] : null);
+    return { start: fmt(start), end: fmt(end) };
+  }
+
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
     if (!type) throw new Error('只支持 PDF / Word / Excel 文件');
     const buf = await file.arrayBuffer();
     let courses = [];
+    let text = '';
     if (type === 'pdf') {
-      const text = await extractPdf(buf);
+      text = await extractPdf(buf);
       courses = parseTimetableText(text, totalWeeks);
     } else if (type === 'docx') {
-      const text = await extractDocx(buf);
+      text = await extractDocx(buf);
       courses = parseTimetableText(text, totalWeeks);
     } else if (type === 'xlsx') {
-      const { rows, text } = extractXlsx(buf);
+      const r = extractXlsx(buf);
+      text = r.text;
       courses = parseTimetableText(text, totalWeeks);
-      if (!courses.length) courses = parseGrid(rows, totalWeeks);
+      if (!courses.length) courses = parseGrid(r.rows, totalWeeks);
     }
     if (!courses.length) throw new Error('没能识别出课程，试试换个文件，或用 AI 助手粘贴文字');
-    return courses;
+    return { courses, term: detectTermDates(text) };
   }
 
   global.TideImport = { importFile, parseTimetableText, parseGrid };

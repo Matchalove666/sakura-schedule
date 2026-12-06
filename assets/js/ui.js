@@ -70,14 +70,18 @@
 
   const THEMES = [
     { id: 'dusk', name: '暮砂', note: '傍晚 · 琥珀' },
-    { id: 'sakura', name: '樱花', note: '春日 · 樱粉' }
+    { id: 'sakura', name: '樱花', note: '春日 · 樱粉' },
+    { id: 'light', name: '全白', note: '极简 · 纯白' },
+    { id: 'night', name: '深色', note: '夜幕 · 深蓝' }
   ];
-  const META_COLOR = { dusk: '#F7F0E6', sakura: '#FBE9F2' };
+  const META_COLOR = { dusk: '#F7F0E6', sakura: '#FBE9F2', light: '#FFFFFF', night: '#0E1418' };
 
   /* 主题浓度调节：以各主题强调色/晕染为基准，整体缩放饱和度、明度与晕染透明度 */
   const THEME_BOOST = {
     dusk: { accent: '#A45E3F', accent2: '#C07B54', wash: [[226, 172, 122, .32], [196, 132, 122, .18], [255, 255, 255, .34]] },
-    sakura: { accent: '#E15A95', accent2: '#F79AB8', wash: [[255, 178, 204, .58], [246, 140, 182, .38], [255, 240, 246, .48]] }
+    sakura: { accent: '#E15A95', accent2: '#F79AB8', wash: [[255, 178, 204, .58], [246, 140, 182, .38], [255, 240, 246, .48]] },
+    light: { accent: '#6C7A8D', accent2: '#94A2B4', wash: [[232, 236, 241, .55], [224, 230, 238, .35], [255, 255, 255, .55]] },
+    night: { accent: '#4FA8DC', accent2: '#82C4EA', wash: [[44, 74, 94, .45], [52, 84, 104, .32], [18, 26, 32, .5]] }
   };
   function applyThemeBoost(root, theme, boost) {
     const b = THEME_BOOST[theme] || THEME_BOOST.sakura;
@@ -101,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.9.0';
+  const APP_VERSION = '1.10.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -544,7 +548,7 @@
           '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
           (this.feat('search') ? '<button class="icon-btn" data-act="open-search" aria-label="搜索课程">' + ICON.search + '</button>' : '') +
           (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
-          (this.feat('addCourse') ? '<button class="btn btn-primary" data-act="open-add"><span style="display:flex;width:15px">' + ICON.plus + '</span><span class="lbl">添加课程</span></button>' : '') +
+          (this.feat('addCourse') ? '<button class="btn btn-soft" data-act="open-add"><span style="display:flex;width:15px">' + ICON.plus + '</span><span class="lbl">添加课程</span></button>' : '') +
         '</div></header>' +
         '<main class="view" id="view">' + this.viewBody(sem) + '</main>' +
         '</div>';
@@ -566,7 +570,7 @@
           '<button class="weeknav-center" data-act="week-pick" title="选择周次"><b>第 ' + week + ' 周</b><i>' + fmtMMDD(dates[df - 1]) + ' – ' + fmtMMDD(dates[dt - 1]) + '</i></button>' +
           '<button class="arrow" data-act="week-next" aria-label="下一周"' + (week >= wt ? ' disabled' : '') + '>' + ICON.right + '</button>' +
           '</div>' +
-          (week !== cur && realCur >= wf && realCur <= wt ? '<button class="btn btn-sm btn-ghost" data-act="week-today">回到本周</button>' : '');
+          (week !== cur && realCur >= wf && realCur <= wt ? '<button class="btn btn-sm btn-ghost week-today" data-act="week-today" aria-label="回到本周">' + ICON.today + '<span class="lbl">回到本周</span></button>' : '');
       }
       if (this.state.view === 'settings' && SETTINGS_PAGES[this.state.settingsPage]) {
         return '<div class="page-title is-sub">' +
@@ -1494,6 +1498,7 @@
         case 'schedule-new': html = this.scheduleNewModal(); break;
         case 'confirm': html = this.confirmModal(); break;
         case 'ai': html = this.aiModal(); break;
+        case 'term-date': html = this.termDateModal(); break;
       }
       root.innerHTML = html;
       if (global.TideI18n) global.TideI18n.apply(root);
@@ -1520,6 +1525,40 @@
 
     overlayWrap(inner, drawer) {
       return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay>' + inner + '</div>';
+    },
+
+    /* 学期开始日期选择（导入识别失败时弹出） */
+    termDateModal() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const months = Array.from({ length: 12 }, (_, i) => i + 1);
+      const days = Array.from({ length: 31 }, (_, i) => i + 1);
+      const years = [year - 1, year, year + 1];
+      const defMonth = now.getMonth() >= 6 ? 9 : 2;
+      return this.overlayWrap(
+        '<div class="modal term-date-modal">' +
+        '<div class="modal-head"><div><b>学期开始日期</b><span>没识别到日期，请手动选择开学日期</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body">' +
+        '<div class="wheel-row">' +
+        '<div class="wheel"><label>月</label><select class="wheel-select" data-term="month">' +
+        months.map(m => '<option value="' + m + '"' + (m === defMonth ? ' selected' : '') + '>' + m + ' 月</option>').join('') +
+        '</select></div>' +
+        '<div class="wheel"><label>日</label><select class="wheel-select" data-term="day">' +
+        days.map(d => '<option value="' + d + '">' + d + ' 日</option>').join('') +
+        '</select></div>' +
+        '<div class="wheel"><label>年</label><select class="wheel-select" data-term="year">' +
+        years.map(y => '<option value="' + y + '"' + (y === year ? ' selected' : '') + '>' + y + ' 年</option>').join('') +
+        '</select></div>' +
+        '</div>' +
+        '<p class="term-date-hint">选第 1 周的周一日期（通常就是开学那周），之后也能在「个人 → 学期」里改。</p>' +
+        '</div>' +
+        '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" data-act="close">取消</button>' +
+        '<button class="btn btn-primary" data-act="term-date-confirm">确认</button>' +
+        '</div>' +
+        '</div>'
+      );
     },
 
     /* ----------------------------- AI 助手 ----------------------------- */
@@ -2381,17 +2420,34 @@
             const TI = window.TideImport;
             if (!TI) { self.toast('识别组件没加载好', true); return; }
             self.toast('正在识别 ' + file.name + '…');
-            TI.importFile(file, S.activeSchedule().totalWeeks).then(courses => {
+            TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
               t.value = '';
+              const courses = (result && result.courses) || [];
               if (!courses.length) {
                 self.toast('没识别出课程，换个文件试试', true);
                 return;
               }
-              const n = S.addCourses(S.activeSchedule().id, courses);
+              const sem = S.activeSchedule();
+              const term = (result && result.term) || {};
+              let needTerm = false;
+              if (term.start) {
+                S.updateSchedule(sem.id, { startDate: term.start });
+                if (term.end) {
+                  const sd = D.parseYMD(term.start), ed = D.parseYMD(term.end);
+                  if (sd && ed) {
+                    const w = Math.round(D.daysBetween(sd, ed) / 7);
+                    if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
+                  }
+                }
+              } else {
+                needTerm = true;
+              }
+              const n = S.addCourses(sem.id, courses);
               self.state.view = 'week';
               self.state.week = currentWeek(S.activeSchedule());
               self.render();
               self.toast('导入完成，' + n + ' 门课');
+              if (needTerm) { self.state.modal = { type: 'term-date' }; self.renderModal(); }
             }).catch(err => {
               self.state.transfer.pending = null;
               self.state.transfer.message = (err && err.message) || '识别失败';
@@ -2469,12 +2525,30 @@
         if (drop.dataset.target === 'smart') {
           const TI = window.TideImport;
           if (TI) {
-            TI.importFile(file, S.activeSchedule().totalWeeks).then(courses => {
-              self.state.transfer.pending = { courses: courses, warnings: [] };
-              self.state.transfer.message = null;
-              self.state.transfer.warn = false;
-              self.render(true);
-              self.toast('识别到 ' + courses.length + ' 门课');
+            TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
+              const courses = (result && result.courses) || [];
+              if (!courses.length) { self.toast('没识别出课程，换个文件试试', true); return; }
+              const sem = S.activeSchedule();
+              const term = (result && result.term) || {};
+              let needTerm = false;
+              if (term.start) {
+                S.updateSchedule(sem.id, { startDate: term.start });
+                if (term.end) {
+                  const sd = D.parseYMD(term.start), ed = D.parseYMD(term.end);
+                  if (sd && ed) {
+                    const w = Math.round(D.daysBetween(sd, ed) / 7);
+                    if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
+                  }
+                }
+              } else {
+                needTerm = true;
+              }
+              const n = S.addCourses(sem.id, courses);
+              self.state.view = 'week';
+              self.state.week = currentWeek(S.activeSchedule());
+              self.render();
+              self.toast('导入完成，' + n + ' 门课');
+              if (needTerm) { self.state.modal = { type: 'term-date' }; self.renderModal(); }
             }).catch(err => self.toast('识别失败：' + ((err && err.message) || ''), true));
           }
           return;
@@ -2658,6 +2732,19 @@
           break;
         }
         case 'open-add': this.openCourse(); break;
+        case 'term-date-confirm': {
+          const mo = $('[data-term="month"]'), d = $('[data-term="day"]'), y = $('[data-term="year"]');
+          if (mo && d && y) {
+            const month = Math.min(12, Math.max(1, Number(mo.value) || 9));
+            const day = Math.min(31, Math.max(1, Number(d.value) || 1));
+            const year = Number(y.value) || new Date().getFullYear();
+            const date = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+            S.updateSchedule(S.activeSchedule().id, { startDate: date });
+            this.toast('开学日期设为 ' + date);
+          }
+          this.closeModal();
+          break;
+        }
         case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
         case 'open-detail': this.openDetail(el.dataset.id); break;
         case 'close': this.closeModal(); break;
