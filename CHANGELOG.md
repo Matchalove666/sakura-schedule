@@ -16,6 +16,15 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.13.0] - 2026-12-06
+
+### Added
+- 启动加载界面：粉色渐变 + 图标 + 应用名 + 飘落花瓣，首屏渲染完成后淡出。
+
+### Changed
+- 主题「全白」改名「素雅」，预览图改为米白色调。
+- 补齐「素雅」「深色」主题卡片的预览缩略图（之前是空白）。
+
 ## [1.12.2] - 2026-12-06
 
 ### Fixed

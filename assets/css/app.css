@@ -1815,6 +1815,8 @@ body.is-block-drag .block { cursor: grabbing; }
 
 .theme-swatch[data-swatch="dusk"] { background: linear-gradient(135deg, #F7F0E6 42%, #A45E3F); }
 .theme-swatch[data-swatch="sakura"] { background: linear-gradient(135deg, #FBE9F2 42%, #F79AB8); }
+.theme-swatch[data-swatch="light"] { background: linear-gradient(135deg, #FAF8F4 42%, #E6DED2); }
+.theme-swatch[data-swatch="night"] { background: linear-gradient(135deg, #1B2530 42%, #0E1418); }
 
 @media (max-width: 960px) {
   .mobile-only { display: inline-flex; }

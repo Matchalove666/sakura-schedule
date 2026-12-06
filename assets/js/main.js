@@ -79,6 +79,15 @@
     setTimeout(checkReminder, 1500);
     registerSW();
 
+    /* 启动图：首屏渲染完成后再淡出，避免白屏一闪 */
+    const splash = document.getElementById('splash');
+    if (splash) {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        splash.classList.add('is-hide');
+        setTimeout(() => { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 600);
+      }));
+    }
+
     if (window.TideNative && window.TideNative.available) {
       const native = window.TideNative;
       if (!S.settings.reminderInitialized) {

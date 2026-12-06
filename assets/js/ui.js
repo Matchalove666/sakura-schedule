@@ -71,7 +71,7 @@
   const THEMES = [
     { id: 'dusk', name: '暮砂', note: '傍晚 · 琥珀' },
     { id: 'sakura', name: '樱花', note: '春日 · 樱粉' },
-    { id: 'light', name: '全白', note: '极简 · 纯白' },
+    { id: 'light', name: '素雅', note: '素净 · 米白' },
     { id: 'night', name: '深色', note: '夜幕 · 深蓝' }
   ];
   const META_COLOR = { dusk: '#F7F0E6', sakura: '#FBE9F2', light: '#FFFFFF', night: '#0E1418' };
@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.12.2';
+  const APP_VERSION = '1.13.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',

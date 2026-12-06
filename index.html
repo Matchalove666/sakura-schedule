@@ -25,6 +25,49 @@
   <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
+  <style>
+    #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(165deg,#FDE9F0 0%,#F8CCD9 45%,#F3B8CC 100%);transition:opacity .55s ease}
+    #splash.is-hide{opacity:0;pointer-events:none}
+    #splash .petal{position:absolute;fill:#fff}
+    #splash .center{display:flex;flex-direction:column;align-items:center;gap:26px;z-index:1}
+    #splash .icon{width:112px;height:112px;border-radius:32px;background:#F08BB4;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(198,76,120,.26)}
+    #splash .icon svg{width:66px;height:66px}
+    #splash .title{color:#fff;font-size:25px;font-weight:400;letter-spacing:.42em;padding-left:.42em;font-family:"Songti SC","STSong","SimSun",serif;text-shadow:0 1px 8px rgba(198,76,120,.18)}
+    #splash .rule{display:flex;align-items:center;gap:12px}
+    #splash .rule span{width:66px;height:1px}
+    #splash .rule span:first-child{background:linear-gradient(90deg,transparent,rgba(255,255,255,.85))}
+    #splash .rule span:last-child{background:linear-gradient(90deg,rgba(255,255,255,.85),transparent)}
+    #splash .rule svg{width:18px;height:18px;fill:#fff;opacity:.92}
+  </style>
+  <div id="splash" aria-hidden="true">
+    <svg class="petal" style="left:9%;top:11%;width:64px" viewBox="0 0 80 80" opacity=".3"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(18 40 40)"/></svg>
+    <svg class="petal" style="right:11%;top:7%;width:48px" viewBox="0 0 80 80" opacity=".24"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(-32 40 40)"/></svg>
+    <svg class="petal" style="left:6%;top:46%;width:40px" viewBox="0 0 80 80" opacity=".2"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(76 40 40)"/></svg>
+    <svg class="petal" style="right:7%;top:56%;width:56px" viewBox="0 0 80 80" opacity=".26"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(-66 40 40)"/></svg>
+    <svg class="petal" style="left:15%;bottom:10%;width:50px" viewBox="0 0 80 80" opacity=".22"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(40 40 40)"/></svg>
+    <svg class="petal" style="right:16%;bottom:13%;width:44px" viewBox="0 0 80 80" opacity=".28"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(-18 40 40)"/></svg>
+    <svg class="petal" style="left:42%;top:5%;width:32px" viewBox="0 0 80 80" opacity=".18"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(12 40 40)"/></svg>
+    <div class="center">
+      <div class="icon">
+        <svg viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="160" fill="#F08BB4"/>
+          <g transform="translate(256 258) scale(1.13)" fill="#FFFFFF">
+            <path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(0)"/>
+            <path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(72)"/>
+            <path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(144)"/>
+            <path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(216)"/>
+            <path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(288)"/>
+          </g>
+        </svg>
+      </div>
+      <div class="title">樱花课程表</div>
+      <div class="rule">
+        <span></span>
+        <svg viewBox="0 0 100 100"><g transform="translate(50 52) scale(.55)"><path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(0)"/><path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(72)"/><path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(144)"/><path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(216)"/><path d="M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z" transform="rotate(288)"/></g></svg>
+        <span></span>
+      </div>
+    </div>
+  </div>
   <div class="wash" aria-hidden="true"></div>
   <div id="app"></div>
   <div id="modal-root"></div>
