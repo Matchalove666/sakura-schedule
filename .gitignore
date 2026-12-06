@@ -6,10 +6,12 @@
 /android/tide-schedule.apk
 *.apk
 
-# Signing material — never commit
-/android/debug.keystore
+# Signing material — release keys must never be committed.
+# The fixed debug keystore (public "android" password) is committed so CI
+# builds are reproducible and install over previous builds.
 *.jks
 *.keystore
+!android/debug.keystore
 
 # Local QA screenshots / scratch (current docs screenshots live in docs/screenshots)
 /.shots/
