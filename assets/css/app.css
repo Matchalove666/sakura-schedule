@@ -2661,6 +2661,59 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
 .set-empty { margin: 28px 12px; font-size: 12.5px; color: var(--ink-3); }
 .set-foot { margin: 24px 12px 0; font-size: 10.5px; line-height: 1.9; color: var(--ink-3); }
 
+/* --------------------- 支持作者 --------------------- */
+.support-card {
+  margin: 20px 2px 0;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--surface-solid);
+  box-shadow: 0 1px 2px rgba(23, 39, 46, .035), 0 10px 26px -22px rgba(23, 39, 46, .28);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.support-head { display: flex; align-items: center; gap: 12px; }
+.support-ico {
+  display: flex; width: 40px; height: 40px; flex: none;
+  align-items: center; justify-content: center;
+  border-radius: 13px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #E07A93));
+}
+.support-ico svg { width: 21px; height: 21px; }
+.support-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.support-txt b { font-size: 15px; font-weight: 620; color: var(--ink); }
+.support-txt span { font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+.support-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 42px; }
+.support-btn svg { width: 17px; height: 17px; flex: none; }
+.support-hint { font-size: 10.5px; line-height: 1.6; color: var(--ink-3); text-align: center; }
+
+/* --------------------- 回到顶部 --------------------- */
+.backtop {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-solid);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: 0 6px 18px -8px rgba(23, 39, 46, .35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity .2s var(--ease), transform .2s var(--ease);
+  z-index: 40;
+  cursor: pointer;
+}
+.backtop.is-show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.backtop:hover { color: var(--accent); }
+.backtop svg { width: 18px; height: 18px; }
+@media (max-width: 960px) {
+  .backtop { right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+
 .page-title.is-sub { display: flex; align-items: center; gap: 12px; }
 .page-title.is-sub .icon-btn { flex: none; }
 .page-title.is-sub h1 { font-size: 18px; font-weight: 620; letter-spacing: .01em; line-height: 1.2; }
