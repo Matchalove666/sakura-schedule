@@ -7,7 +7,7 @@
 
   const D = global.TideDomain;
   const KEY = 'tide.db.v1';
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
 
   const FEATURES = [
     'today', 'clock', 'transfer', 'search', 'addCourse', 'editCourse', 'tempOverride',
@@ -303,6 +303,11 @@
     /* 主题只保留暮砂 / 樱花，旧主题一律迁到暮砂 */
     if (db.settings.theme === 'mist' || db.settings.theme === 'tide' || db.settings.theme === 'night' || !db.settings.theme) {
       db.settings.theme = 'sakura';
+      save();
+    }
+    /* 迁移：1.11.1 起按键震动默认关闭；旧数据（version<2）的 haptics=true 是旧默认，重置为 false */
+    if ((Number(raw && raw.version) || 1) < 2) {
+      db.settings.haptics = false;
       save();
     }
     if (Number(db.settings.toneDefault || 0) < 3) {

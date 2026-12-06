@@ -16,6 +16,14 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.12.0] - 2026-12-06
+
+### Added
+- 智能导入（PDF/Word/Excel）现在自动新建一张课表，以文件名命名，再写入课程。
+
+### Fixed
+- 按键震动默认关闭的迁移：旧数据里 haptics=true 会一次性重置为 false。
+
 ## [1.11.2] - 2026-12-06
 
 ### Changed

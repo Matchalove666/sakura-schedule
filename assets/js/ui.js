@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.11.2';
+  const APP_VERSION = '1.12.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -2492,7 +2492,8 @@
                 self.toast('没识别出课程，换个文件试试', true);
                 return;
               }
-              const sem = S.activeSchedule();
+              const baseName = (file && file.name ? file.name : '').replace(/\.(pdf|docx?|xlsx?)$/i, '').trim() || '导入课表';
+              const sem = S.createSchedule(baseName, { copySections: true });
               const term = (result && result.term) || {};
               let needTerm = false;
               if (term.start) {
@@ -2593,7 +2594,8 @@
             TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
               const courses = (result && result.courses) || [];
               if (!courses.length) { self.toast('没识别出课程，换个文件试试', true); return; }
-              const sem = S.activeSchedule();
+              const baseName = (file && file.name ? file.name : '').replace(/\.(pdf|docx?|xlsx?)$/i, '').trim() || '导入课表';
+              const sem = S.createSchedule(baseName, { copySections: true });
               const term = (result && result.term) || {};
               let needTerm = false;
               if (term.start) {
