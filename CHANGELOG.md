@@ -6,18 +6,6 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-- App icon too small: the launcher icon used an undersized sakura (foreground
-  diameter 58.8%, legacy 59.4%). Replaced with the finalized sakura
-  (foreground ~65.7%, legacy 75%) and generated adaptive foregrounds for all
-  five densities (mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi) instead of xxxhdpi only.
-- Branding: system calendar name, download folder, notification hint, AI
-  assistant self-name, single-file/APK artifact names and icon titles changed
-  from "潮汐课表" to "樱花课程表"; APK filename `tide-schedule.apk` →
-  `sakura-schedule.apk`.
-- PWA: maskable icon switched from the legacy wave to the sakura; `icon-192/512`
-  sakura enlarged to finalized size.
-
 ### Planned
 - Branding cleanup: 樱花课程表 / `sakura-schedule` vs legacy `tide-schedule`,
   `fun.tide.schedule`, `潮汐课表`.
@@ -27,6 +15,27 @@ All notable changes to this project are recorded here. The format follows
 - Reproducible PWA and Electron packaging scripts.
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
+
+## [1.6.2] - 2026-12-06
+
+### Added
+- "支持作者" card at the bottom of the settings ("个人") page with a friendly
+  message and a GitHub Star CTA.
+- Back-to-top floating button (responds to both page scroll and board scroll).
+
+### Changed
+- Launcher icon: adaptive foreground sakura 58.8% → 50% and legacy 75% → ~54%,
+  so petals no longer touch the icon edges; adaptive foregrounds generated for
+  all five densities (was xxxhdpi only).
+- Branding: user-facing names (system calendar, download folder, notification
+  hint, AI self-name, artifact names, icon titles) unified from 潮汐课表 to
+  樱花课程表; APK filename `tide-schedule.apk` → `sakura-schedule.apk`.
+- PWA: maskable icon switched from the legacy wave to the sakura.
+- Build: `android/build.sh` is now cross-platform; CI builds a debug APK on
+  every push.
+
+### Fixed
+- APK version no longer hardcoded to 1.0.0 (now uses the manifest version).
 
 ## [1.6.1] - 2026-12-06
 

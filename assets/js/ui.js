@@ -1421,9 +1421,8 @@
         '<span class="support-ico">' + ICON.star + '</span>' +
         '<div class="support-txt"><b>支持作者</b><span>如果喜欢我的项目，欢迎前往 GitHub 点个 Star 支持一下～</span></div>' +
         '</div>' +
-        '<a class="btn btn-primary support-btn" href="https://github.com/YOUR_USERNAME/YOUR_REPO" target="_blank" rel="noopener">' +
+        '<a class="btn btn-primary support-btn" href="https://github.com/Matchalove666/sakura-schedule" target="_blank" rel="noopener">' +
         ICON.github + '<span>去 GitHub 点 Star</span></a>' +
-        '<span class="support-hint">GitHub 链接为占位地址，发布前请替换成你的仓库</span>' +
         '</section>' +
         '</div>';
     },
