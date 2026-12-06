@@ -16,6 +16,14 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.8.0] - 2026-12-06
+
+### Added
+- Swipe left/right on the timetable to switch weeks, with a slide transition
+  (board follows the finger, snaps to the next/prev week past a threshold).
+- Long-press a course block to drag it and change its day/period; drop onto a
+  slot to move it (duration is preserved).
+
 ## [1.7.0] - 2026-12-06
 
 ### Added

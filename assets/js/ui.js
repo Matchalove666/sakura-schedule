@@ -101,7 +101,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.7.0';
+  const APP_VERSION = '1.8.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -2024,7 +2024,182 @@
         document.addEventListener('touchcancel', release, { passive: true });
       })();
 
+      /* ---- 课表左右滑动切换周数（带衔接动效）---- */
+      (function swipeWeek() {
+        const st = { on: false, x0: 0, y0: 0, dx: 0, active: false, board: null };
+        const bounds = () => {
+          const sem = S.activeSchedule();
+          const style = sem && sem.style ? sem.style : {};
+          const total = Math.max(1, Number(sem && sem.totalWeeks) || 18);
+          const wf = Math.max(1, Math.min(total, Number(style.weekFrom) || 1));
+          const wt = Math.max(wf, Math.min(total, Number(style.weekTo) || total));
+          return { wf, wt };
+        };
+        document.addEventListener('touchstart', e => {
+          st.on = false;
+          if (e.touches.length !== 1) return;
+          if (self.state.view !== 'week') return;
+          const sc = e.target.closest('.board-scroll');
+          if (!sc) return;
+          st.on = true;
+          st.active = false;
+          st.dx = 0;
+          st.x0 = e.touches[0].clientX;
+          st.y0 = e.touches[0].clientY;
+          st.board = sc.querySelector('.board');
+        }, { passive: true });
+        document.addEventListener('touchmove', e => {
+          if (!st.on || e.touches.length !== 1 || !st.board) return;
+          const dx = e.touches[0].clientX - st.x0;
+          const dy = e.touches[0].clientY - st.y0;
+          if (!st.active) {
+            if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;
+            st.active = true;
+          }
+          e.preventDefault();
+          st.dx = dx;
+          const { wf, wt } = bounds();
+          const atEdge = (dx > 0 && self.state.week <= wf) || (dx < 0 && self.state.week >= wt);
+          st.board.style.transform = 'translateX(' + (atEdge ? dx * 0.3 : dx) + 'px)';
+        }, { passive: false });
+        const release = () => {
+          if (!st.on) return;
+          st.on = false;
+          if (!st.active || !st.board) return;
+          const board = st.board;
+          const dx = st.dx;
+          const threshold = Math.max(90, Math.min(160, window.innerWidth * 0.28));
+          board.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1), opacity .22s ease';
+          if (Math.abs(dx) > threshold) {
+            const dir = dx < 0 ? 1 : -1;
+            const { wf, wt } = bounds();
+            const next = Math.max(wf, Math.min(wt, self.state.week + dir));
+            if (next !== self.state.week) {
+              board.style.transform = 'translateX(' + (dir * window.innerWidth * 0.6) + 'px)';
+              board.style.opacity = '0';
+              setTimeout(() => {
+                self.state.week = next;
+                self.render();
+                requestAnimationFrame(() => {
+                  const nb = document.querySelector('.board-scroll .board');
+                  if (nb) {
+                    nb.style.transition = 'none';
+                    nb.style.transform = 'translateX(' + (dir * -window.innerWidth * 0.4) + 'px)';
+                    nb.style.opacity = '0';
+                    requestAnimationFrame(() => {
+                      nb.style.transition = 'transform .26s cubic-bezier(.2,.7,.3,1), opacity .26s ease';
+                      nb.style.transform = 'translateX(0)';
+                      nb.style.opacity = '1';
+                      setTimeout(() => { nb.style.transition = ''; nb.style.transform = ''; nb.style.opacity = ''; }, 280);
+                    });
+                  }
+                });
+              }, 200);
+              return;
+            }
+          }
+          board.style.transform = 'translateX(0)';
+          board.style.opacity = '1';
+          setTimeout(() => { board.style.transition = ''; board.style.transform = ''; board.style.opacity = ''; }, 240);
+        };
+        document.addEventListener('touchend', release, { passive: true });
+        document.addEventListener('touchcancel', release, { passive: true });
+      })();
+
+      /* ---- 长按课程块拖动改上课时间 ---- */
+      (function dragBlock() {
+        const st = { x0: 0, y0: 0, timer: null, dragging: false, block: null, courseId: null, sessionId: null, ghost: null, target: null };
+        const clear = () => {
+          if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+          if (st.ghost) { st.ghost.remove(); st.ghost = null; }
+          if (st.block) { st.block.classList.remove('is-dragging'); st.block = null; }
+          if (st.target) { st.target.classList.remove('is-drop-target'); st.target = null; }
+          document.body.classList.remove('is-block-drag');
+        };
+        const apply = (day, sec) => {
+          const course = S.course(st.courseId);
+          if (!course) return;
+          const session = course.sessions.find(s => s.id === st.sessionId);
+          if (!session) return;
+          const span = Math.max(0, (Number(session.end) || Number(session.start)) - Number(session.start));
+          session.day = Math.min(7, Math.max(1, Number(day) || 1));
+          session.start = Math.max(1, Math.min(20, Number(sec) || 1));
+          session.end = Math.min(20, session.start + span);
+          S.upsertCourse({ id: course.id, scheduleId: course.scheduleId, name: course.name, teacher: course.teacher, location: course.location, color: course.color, note: course.note, sessions: course.sessions });
+          self.render(true);
+          self.toast('已改到 ' + D.WEEKDAYS[session.day - 1] + ' · 第 ' + session.start + '–' + session.end + ' 节');
+        };
+        document.addEventListener('pointerdown', e => {
+          if (self.state.view !== 'week') return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const block = e.target.closest('.block');
+          if (!block || block.classList.contains('is-dim')) return;
+          if (!self.feat('editCourse')) return;
+          st.block = block;
+          st.courseId = block.dataset.id;
+          st.sessionId = block.dataset.session;
+          st.x0 = e.clientX;
+          st.y0 = e.clientY;
+          st.dragging = false;
+          st.timer = setTimeout(() => {
+            st.timer = null;
+            if (Math.abs(e.clientX - st.x0) > 9 || Math.abs(e.clientY - st.y0) > 9) return;
+            st.dragging = true;
+            const rect = block.getBoundingClientRect();
+            const ghost = block.cloneNode(true);
+            ghost.classList.add('block-ghost');
+            ghost.style.position = 'fixed';
+            ghost.style.left = rect.left + 'px';
+            ghost.style.top = rect.top + 'px';
+            ghost.style.width = rect.width + 'px';
+            ghost.style.height = rect.height + 'px';
+            ghost.style.margin = '0';
+            document.body.appendChild(ghost);
+            st.ghost = ghost;
+            block.classList.add('is-dragging');
+            document.body.classList.add('is-block-drag');
+            self.tapFeedback(3);
+          }, 420);
+          const move = ev => {
+            if (st.dragging) {
+              ev.preventDefault();
+              const ghost = st.ghost;
+              if (ghost) {
+                ghost.style.left = (ev.clientX - ghost.offsetWidth / 2) + 'px';
+                ghost.style.top = (ev.clientY - ghost.offsetHeight / 2) + 'px';
+              }
+              const el = document.elementFromPoint(ev.clientX, ev.clientY);
+              const slot = el && el.closest('.slot');
+              if (slot !== st.target) {
+                if (st.target) st.target.classList.remove('is-drop-target');
+                st.target = slot || null;
+                if (slot) slot.classList.add('is-drop-target');
+              }
+            } else if (Math.abs(ev.clientX - st.x0) > 9 || Math.abs(ev.clientY - st.y0) > 9) {
+              if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+            }
+          };
+          const up = ev => {
+            const wasDragging = st.dragging;
+            if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+            if (wasDragging && st.target) {
+              apply(Number(st.target.dataset.day), Number(st.target.dataset.sec));
+              self._dragJustEnded = Date.now();
+            }
+            clear();
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', up);
+            document.removeEventListener('pointercancel', up);
+          };
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', up);
+          document.addEventListener('pointercancel', up);
+        });
+      })();
+
       document.addEventListener('click', e => {
+        /* 刚完成长按拖动时忽略这次 click，避免误开课程详情 */
+        if (self._dragJustEnded && Date.now() - self._dragJustEnded < 350) return;
         const overlay = e.target.closest('[data-overlay]');
         if (overlay && e.target === overlay) { self.closeModal(); return; }
         /* 震动只跟真正的「点击」走：滑动不会触发 click；课程表和色盘不震 */

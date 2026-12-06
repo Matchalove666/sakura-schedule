@@ -675,6 +675,19 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
 }
 .slot:hover span { opacity: .9; }
 .slot:focus-visible span { opacity: .9; }
+.slot.is-drop-target { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+.slot.is-drop-target span { opacity: 1; background: var(--accent); color: #fff; }
+.block.is-dragging { opacity: .25; }
+.block-ghost {
+  z-index: 9999;
+  pointer-events: none;
+  opacity: .92;
+  box-shadow: 0 14px 34px -10px rgba(23, 39, 46, .45);
+  transform: scale(1.04) rotate(1.5deg);
+  transition: none;
+}
+body.is-block-drag { user-select: none; -webkit-user-select: none; }
+body.is-block-drag .block { cursor: grabbing; }
 
 /* 课程块 */
 .block {
