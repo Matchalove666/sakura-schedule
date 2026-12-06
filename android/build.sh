@@ -63,20 +63,20 @@ cp build/app-unsigned.apk build/app.apk
 
 if [ ! -f debug.keystore ]; then
   keytool -genkeypair -keystore debug.keystore -alias androiddebugkey \
-    -storepass android -keypass android -dname "CN=Tide Debug,O=Tide,C=CN" \
+    -storepass android -keypass android -dname "CN=Sakura Debug,O=Sakura,C=CN" \
     -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1
 fi
 
 "$BT/apksigner.bat" sign \
   --ks debug.keystore --ks-key-alias androiddebugkey \
   --ks-pass pass:android --key-pass pass:android \
-  --out build/tide-schedule.apk build/app-aligned.apk
+  --out build/sakura-schedule.apk build/app-aligned.apk
 
-"$BT/apksigner.bat" verify --print-certs build/tide-schedule.apk | head -5
+"$BT/apksigner.bat" verify --print-certs build/sakura-schedule.apk | head -5
 
 mkdir -p ../dist
-cp build/tide-schedule.apk ../dist/潮汐课表.apk
-cp build/tide-schedule.apk tide-schedule.apk
+cp build/sakura-schedule.apk ../dist/樱花课程表.apk
+cp build/sakura-schedule.apk sakura-schedule.apk
 echo "== OK =="
-ls -lh tide-schedule.apk
-"$BT/aapt2.exe" dump badging tide-schedule.apk | head -6
+ls -lh sakura-schedule.apk
+"$BT/aapt2.exe" dump badging sakura-schedule.apk | head -6

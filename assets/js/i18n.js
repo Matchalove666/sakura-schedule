@@ -158,8 +158,8 @@
     '课程详情顶部的时间范围': 'Time range at the top of details',
     '快捷键：← → 翻周 · T 回到本周 · Ctrl / ⌘ + K 搜索。':
       'Shortcuts: ← → week · T this week · Ctrl / ⌘ + K search.',
-    '潮汐课表 · 参考 WakeUp课程表 的开源课表模型重做，只保留「几个人自己用」需要的部分：没有会员、没有广告、没有云。':
-      'Tide Schedule · rebuilt from the open WakeUp timetable model, keeping only what a few people need: no membership, no ads, no cloud.',
+    '樱花课程表 · 参考 WakeUp课程表 的开源课表模型重做，只保留「几个人自己用」需要的部分：没有会员、没有广告、没有云。':
+      'Sakura Schedule · rebuilt from the open WakeUp timetable model, keeping only what a few people need: no membership, no ads, no cloud.',
     '数据保存在这个浏览器的 localStorage 里。': 'Data lives in this browser\'s localStorage.',
     '开学日期决定第几周，通常填第 1 周的周一。': 'The start date sets week 1; usually the Monday of week 1.',
     '周': 'wk',

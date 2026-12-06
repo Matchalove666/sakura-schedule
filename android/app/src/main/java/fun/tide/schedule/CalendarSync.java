@@ -19,7 +19,7 @@ import java.util.TimeZone;
 
 /**
  * 把未来 8 周课表写进系统日历。
- * 优先建一个本地日历「潮汐课表」；建不了就退回主日历，只删除自己写的 [tide] 事件。
+ * 优先建一个本地日历「樱花课程表」；建不了就退回主日历，只删除自己写的 [tide] 事件。
  */
 public final class CalendarSync {
 
@@ -104,7 +104,7 @@ public final class CalendarSync {
 
         long found = findCalendar(cr,
                 CalendarContract.Calendars.ACCOUNT_TYPE + "=? AND " + CalendarContract.Calendars.NAME + "=?",
-                new String[]{CalendarContract.ACCOUNT_TYPE_LOCAL, "潮汐课表"});
+                new String[]{CalendarContract.ACCOUNT_TYPE_LOCAL, "樱花课程表"});
         if (found > 0) {
             sp.edit().putLong("calendar_id", found).putBoolean("calendar_owned", true).apply();
             return found;
@@ -114,8 +114,8 @@ public final class CalendarSync {
             ContentValues cv = new ContentValues();
             cv.put(CalendarContract.Calendars.ACCOUNT_NAME, "tide.schedule");
             cv.put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL);
-            cv.put(CalendarContract.Calendars.NAME, "潮汐课表");
-            cv.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "潮汐课表");
+            cv.put(CalendarContract.Calendars.NAME, "樱花课程表");
+            cv.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "樱花课程表");
             cv.put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF1D6573);
             cv.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
             cv.put(CalendarContract.Calendars.OWNER_ACCOUNT, "tide.schedule");

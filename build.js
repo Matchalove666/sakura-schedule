@@ -1,5 +1,5 @@
 /* 生成单文件版：把 CSS / JS / 图标内联进一个 html，方便直接发给同学
-   用法：node build.js  →  dist/潮汐课表.html */
+   用法：node build.js  →  dist/樱花课程表.html */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -25,9 +25,9 @@ html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) =>
   '<script>\n' + read(src).trim() + '\n</script>');
 
 html = html.replace('<head>',
-  '<head>\n  <!-- 潮汐课表 · 单文件版（由 build.js 生成，源码见项目根目录） -->');
+  '<head>\n  <!-- 樱花课程表 · 单文件版（由 build.js 生成，源码见项目根目录） -->');
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-const out = path.join(root, 'dist', '潮汐课表.html');
+const out = path.join(root, 'dist', '樱花课程表.html');
 fs.writeFileSync(out, html, 'utf8');
 console.log('已生成', out, (Buffer.byteLength(html) / 1024).toFixed(0) + ' KB');

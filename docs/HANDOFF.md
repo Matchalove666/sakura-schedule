@@ -34,7 +34,7 @@ assets/css/tokens.css     设计 token/主题
 assets/css/day-font.css    Parisienne 子集（OFL）
 assets/css/app.css         组件与布局
 main.js / preload.js       Electron 壳：窗口 + 保存文件桥
-build.js                   单文件 HTML（dist/潮汐课表.html）
+build.js                   单文件 HTML（dist/樱花课程表.html）
 serve.js                   本地静态服务器（PWA/通知/UI 测试）
 sw.js                      Service Worker
 android/                   Java WebView 壳；build.sh 同步根目录 assets
@@ -68,7 +68,7 @@ npm start
 ### 单文件网页
 
 ```bash
-npm run build                 # dist/潮汐课表.html
+npm run build                 # dist/樱花课程表.html
 ```
 
 ### Android APK
@@ -78,14 +78,14 @@ npm run build                 # dist/潮汐课表.html
 ```bash
 cd android
 bash build.sh
-# android/tide-schedule.apk
-# dist/潮汐课表.apk
+# android/sakura-schedule.apk
+# dist/樱花课程表.apk
 ```
 
 - `build.sh` 会从根目录同步 `index.html`、`assets`、`icons`、`manifest.webmanifest` 到
   `android/app/src/main/assets/www`。
 - `android/debug.keystore` 本地生成，不提交；当前 APK 是 debug 签名。
-- 显示名「樱花课程表」，包名/输出文件名仍是 `fun.tide.schedule` / `潮汐课表`。
+- 显示名「樱花课程表」，输出文件名已统一为 `sakura-schedule.apk` / `樱花课程表.apk`；包名仍是 `fun.tide.schedule`（技术标识）。
 
 ### Electron
 
@@ -128,8 +128,9 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ### P0（接手先处理）
 
-1. **品牌统一**：UI/标题「樱花课程表」、包名 `fun.tide.schedule`、构建产物「潮汐课表」、
-   日历名「潮汐课表」混用。先定一个名字，再改 manifest/strings/build.sh/docs。
+1. **品牌统一（已大部分完成）**：UI/标题、系统日历名、下载目录、通知提示、构建产物、
+   图标 title 均已统一为「樱花课程表」/ `sakura-schedule`；仅代码包名 `fun.tide.schedule`
+   （技术标识，改动会导致卸载重装、数据无法迁移）尚未改，待产品决策。
 2. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项。
 3. **AI Key**：从导出 JSON 中剥离 `settings.ai.apiKey`；加密/系统钥匙串可作为后续。
 4. **AI 测试**：至少覆盖 JSON 解析、变更应用/撤销、无 Key/网络错误；桌面桥待定。

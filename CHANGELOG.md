@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- App icon too small: the launcher icon used an undersized sakura (foreground
+  diameter 58.8%, legacy 59.4%). Replaced with the finalized sakura
+  (foreground ~65.7%, legacy 75%) and generated adaptive foregrounds for all
+  five densities (mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi) instead of xxxhdpi only.
+- Branding: system calendar name, download folder, notification hint, AI
+  assistant self-name, single-file/APK artifact names and icon titles changed
+  from "潮汐课表" to "樱花课程表"; APK filename `tide-schedule.apk` →
+  `sakura-schedule.apk`.
+- PWA: maskable icon switched from the legacy wave to the sakura; `icon-192/512`
+  sakura enlarged to finalized size.
+
 ### Planned
 - Branding cleanup: 樱花课程表 / `sakura-schedule` vs legacy `tide-schedule`,
   `fun.tide.schedule`, `潮汐课表`.

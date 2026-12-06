@@ -155,7 +155,7 @@ public class TideBridge {
                 }
                 activity.startActivity(i);
             } catch (Exception e) {
-                toast("去系统设置 → 应用 → 潮汐课表 → 通知");
+                toast("去系统设置 → 应用 → 樱花课程表 → 通知");
             }
         });
     }
@@ -255,16 +255,16 @@ public class TideBridge {
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.Downloads.DISPLAY_NAME, filename);
                     cv.put(MediaStore.Downloads.MIME_TYPE, mime == null || mime.length() == 0 ? "text/plain" : mime);
-                    cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/潮汐课表");
+                    cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/樱花课程表");
                     Uri uri = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                     if (uri == null) throw new Exception("系统没有返回文件位置");
                     OutputStream out = activity.getContentResolver().openOutputStream(uri);
                     if (out == null) throw new Exception("无法写入");
                     out.write(bytes);
                     out.close();
-                    where = "已保存到「下载 / 潮汐课表 / " + filename + "」";
+                    where = "已保存到「下载 / 樱花课程表 / " + filename + "」";
                 } else {
-                    File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "潮汐课表");
+                    File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "樱花课程表");
                     if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建目录");
                     File file = new File(dir, filename);
                     FileOutputStream out = new FileOutputStream(file);

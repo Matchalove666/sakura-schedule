@@ -21,7 +21,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * 潮汐课表 · Android 壳
+ * 樱花课程表 · Android 壳
  * 用 WebView 承载离线页面；页面通过 https://tide.local/ 读取 assets/www，
  * 这样 localStorage 有稳定 origin，也不依赖外网。
  */
