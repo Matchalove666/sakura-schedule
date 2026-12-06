@@ -51,6 +51,8 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
     needs: test
+    permissions:
+      contents: write
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -83,3 +85,21 @@ jobs:
             android/sakura-schedule.apk
             android/dist/樱花课程表.apk
           if-no-files-found: error
+
+      - name: Publish APK to Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" android/sakura-schedule.apk --clobber
+            echo "已更新 release $TAG"
+          else
+            gh release create "$TAG" android/sakura-schedule.apk \
+              --title "樱花课程表 $TAG" \
+              --notes "自动构建的 debug APK（可覆盖安装，签名固定）。" \
+              --latest
+            echo "已创建 release $TAG"
+          fi

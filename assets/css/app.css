@@ -2676,6 +2676,34 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
 .set-empty { margin: 28px 12px; font-size: 12.5px; color: var(--ink-3); }
 .set-foot { margin: 24px 12px 0; font-size: 10.5px; line-height: 1.9; color: var(--ink-3); }
 
+/* --------------------- 数据备份提醒 --------------------- */
+.backup-card {
+  margin: 18px 2px 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.backup-ico {
+  display: flex; width: 36px; height: 36px; flex: none;
+  align-items: center; justify-content: center;
+  border-radius: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.backup-ico svg { width: 18px; height: 18px; }
+.backup-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.backup-txt b { font-size: 13.5px; font-weight: 620; color: var(--ink); }
+.backup-txt span { font-size: 11px; line-height: 1.55; color: var(--ink-2); }
+.backup-card .btn { flex: none; }
+@media (max-width: 760px) {
+  .backup-card { flex-wrap: wrap; }
+  .backup-card .btn { width: 100%; }
+}
+
 /* --------------------- 支持作者 --------------------- */
 .support-card {
   margin: 20px 2px 0;

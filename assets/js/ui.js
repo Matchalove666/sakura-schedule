@@ -101,7 +101,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.8.0';
+  const APP_VERSION = '1.9.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -1422,6 +1422,7 @@
         '<div class="set-list" id="set-list">' + listHTML(this.state.setQuery) + '</div>' +
         '<p class="set-foot">快捷键：← → 翻周 · T 回到本周 · Ctrl / ⌘ + K 搜索。<br>' +
         '数据保存在这台机器的 localStorage 里：没有会员、没有广告、没有云。</p>' +
+        this.backupCard() +
         '<section class="support-card">' +
         '<div class="support-head">' +
         '<span class="support-ico">' + ICON.star + '</span>' +
@@ -1432,6 +1433,22 @@
         '</section>' +
         '<div class="version-row"><span>版本 v' + APP_VERSION + '</span><span id="version-status">检测中…</span></div>' +
         '</div>';
+    },
+
+    /* 数据备份提醒卡片：数据在本地，卸载/清缓存会丢，提醒定期导出 */
+    backupCard() {
+      const st = S.settings;
+      const last = Number(st.lastBackupAt) || 0;
+      let hint = '还没有备份过。';
+      if (last) {
+        const days = Math.floor((Date.now() - last) / 86400000);
+        hint = days <= 0 ? '今天已备份。' : days + ' 天前备份过。';
+      }
+      return '<section class="backup-card">' +
+        '<div class="backup-ico">' + ICON.download + '</div>' +
+        '<div class="backup-txt"><b>数据备份</b><span>数据只存在这台设备，卸载或清缓存会丢失。<span class="backup-hint">' + hint + '</span></span></div>' +
+        '<button class="btn btn-sm" data-act="export-json">' + ICON.download + ' 导出备份</button>' +
+        '</section>';
     },
 
     /* 版本比较与检测：对比 GitHub 最新 release */
@@ -2922,6 +2939,7 @@
         }
         case 'export-json':
           download('樱花课程表备份-' + D.ymd(new Date()) + '.json', S.exportJSON(), 'application/json');
+          S.updateSettings({ lastBackupAt: Date.now() });
           this.toast('整份备份已下载');
           break;
         case 'gen-share': {

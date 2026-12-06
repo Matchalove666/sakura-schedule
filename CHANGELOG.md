@@ -16,6 +16,18 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.9.0] - 2026-12-06
+
+### Added
+- Data backup reminder card on the settings page (shows last backup time and
+  a one-tap export).
+- CI now publishes the built APK to a GitHub Release automatically (tagged
+  with the version).
+
+### Fixed
+- Committed a fixed debug keystore so every build shares the same signature
+  and can be installed over previous builds.
+
 ## [1.8.0] - 2026-12-06
 
 ### Added

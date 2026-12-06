@@ -41,7 +41,8 @@
     ai: { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' },
     notifyAsked: false,
     features: defaultFeatures(),
-    lastImportAt: null
+    lastImportAt: null,
+    lastBackupAt: null
   };
 
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
