@@ -1319,9 +1319,11 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
   text-align: center;
   color: var(--ink-3);
 }
-.empty svg { width: 74px; height: 44px; color: color-mix(in srgb, var(--accent) 40%, var(--ink-3)); margin-bottom: 6px; }
+.empty > svg { width: 74px; height: 44px; color: color-mix(in srgb, var(--accent) 40%, var(--ink-3)); margin-bottom: 6px; }
 .empty b { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .empty span { font-size: 11.5px; max-width: 300px; line-height: 1.6; }
+.empty-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+.empty-actions .btn svg { width: 15px; height: 15px; }
 
 /* -------------------------------- 弹层 -------------------------------- */
 
@@ -2678,7 +2680,7 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
   align-items: center; justify-content: center;
   border-radius: 13px;
   color: #fff;
-  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #E07A93));
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #F5A8C0));
 }
 .support-ico svg { width: 21px; height: 21px; }
 .support-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -2687,6 +2689,17 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
 .support-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 42px; }
 .support-btn svg { width: 17px; height: 17px; flex: none; }
 .support-hint { font-size: 10.5px; line-height: 1.6; color: var(--ink-3); text-align: center; }
+
+.version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 12px 4px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.version-row #version-status { color: var(--accent); }
 
 /* --------------------- 回到顶部 --------------------- */
 .backtop {

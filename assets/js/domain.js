@@ -14,12 +14,22 @@
   const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const WEEKDAYS_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
 
-  // 与设计系统同一套色卡（低饱和学术色，纸上不刺眼）
+  // 鲜明、辨识度高的课程色（饱和但不刺眼，浅色块上文字可读）
   const PALETTE = [
-    '#3F7DA3', '#2F8A7C', '#B5762F', '#A45B67',
-    '#6B6FA8', '#77883E', '#B05C46', '#2F7E8C',
-    '#8A6A9E', '#C08A3E', '#5B7C5B', '#9A5C7A'
+    '#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA',
+    '#D81B60', '#00ACC1', '#F4511E', '#3949AB', '#00897B',
+    '#C0CA33', '#5E35B1'
   ];
+
+  // 打乱后的色卡：导入时按这个顺序取，保证同一批里尽量不重复且随机
+  function shuffledPalette() {
+    const arr = PALETTE.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
 
   const DEFAULT_SECTIONS = [
     ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
@@ -621,6 +631,7 @@
     }
     const warnings = [];
     const map = new Map();
+    const palette = shuffledPalette();
 
     rows.slice(1).forEach((r, n) => {
       const name = String(r[idx.name] || '').trim();
@@ -642,7 +653,7 @@
       if (!course) {
         course = {
           name, teacher, note, location,
-          color: PALETTE[map.size % PALETTE.length],
+          color: palette[map.size % palette.length],
           sessions: []
         };
         map.set(key, course);
@@ -753,7 +764,7 @@
   }
 
   const API = {
-    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, DEFAULT_SECTIONS, CSV_HEADER,
+    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, CSV_HEADER,
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,
     clampWeek, weekOf, weekDates, semesterProgress,

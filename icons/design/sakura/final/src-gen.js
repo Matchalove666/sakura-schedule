@@ -12,7 +12,7 @@ Q${s(P(158,half-2))} ${s(P(126,half))}
 Q${s(P(70,half+2))} ${s(P(4,half))}
 Z`;
 const flower=(fg,sc)=>[0,1,2,3,4].map(k=>`<g transform="translate(256 258) scale(${sc})" fill="${fg}"><path d="${d}" transform="rotate(${k*72})"/></g>`).join('');
-const BG='#E07A93', FG='#FFFFFF', RX=192;
+const BG='#F5A8C0', FG='#FFFFFF', RX=192;
 const svg=inner=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
   <title>樱花课程表</title>
   ${inner}

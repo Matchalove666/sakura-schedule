@@ -101,6 +101,8 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+  const APP_VERSION = '1.7.0';
+
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
     today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>',
@@ -375,8 +377,8 @@
         this.state.view = 'week';
       }
       document.documentElement.classList.toggle('no-anim', !this.feat('animations'));
-      /* 手机课表页固定一屏，禁止整页滚动（其它页照常滚） */
-      const weekLock = this.state.view === 'week' && isPhone();
+      /* 手机课表页固定一屏，禁止整页滚动（空课表/其它页照常滚） */
+      const weekLock = this.state.view === 'week' && isPhone() && S.coursesOf(sem.id).length > 0;
       document.documentElement.classList.toggle('week-lock', weekLock);
       const aiFab = (this.state.view === 'week' && this.feat('ai') && global.TideAI && global.TideAI.configured())
         ? '<button class="ai-fab" data-act="open-ai" aria-label="AI 助手">' + ICON.ai + '</button>'
@@ -394,6 +396,7 @@
       }
       if (global.TideI18n) global.TideI18n.apply($('#app'));
       if (this.state.view === 'transfer') this.pruneTransfer();
+      if (this.state.view === 'settings' && !this.state.settingsPage) this.checkVersion();
     },
 
     pruneTransfer() {
@@ -746,8 +749,11 @@
         ? '<div class="empty">' +
             '<svg viewBox="0 0 120 60" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">' +
             '<path d="M8 34c14 0 14-9 28-9s14 9 28 9 14-9 28-9 14 9 28 9"/><path d="M8 46c14 0 14-9 28-9s14 9 28 9 14-9 28-9 14 9 28 9" opacity=".5"/></svg>' +
-            '<b>这一张还是空的</b><span>点格子里的「+」，或者从 CSV / 分享码里搬一张现成的进来。</span>' +
-            (feat('addCourse') ? '<button class="btn btn-sm" data-act="open-add" style="margin-top:6px">' + ICON.plus + ' 添加第一门课</button>' : '') +
+            '<b>这一张还是空的</b><span>创建第一门课，或从文件 / 分享码里导入一张现成的课表。</span>' +
+            '<div class="empty-actions">' +
+            (feat('addCourse') ? '<button class="btn btn-primary" data-act="open-add">' + ICON.plus + ' 创建第一个课程</button>' : '') +
+            (feat('transfer') ? '<button class="btn btn-ghost" data-act="nav" data-view="transfer">' + ICON.upload + ' 导入课程表</button>' : '') +
+            '</div>' +
           '</div>'
         : '';
 
@@ -1424,8 +1430,35 @@
         '<a class="btn btn-primary support-btn" href="https://github.com/Matchalove666/sakura-schedule" target="_blank" rel="noopener">' +
         ICON.github + '<span>去 GitHub 点 Star</span></a>' +
         '</section>' +
+        '<div class="version-row"><span>版本 v' + APP_VERSION + '</span><span id="version-status">检测中…</span></div>' +
         '</div>';
     },
+
+    /* 版本比较与检测：对比 GitHub 最新 release */
+    versionNewer(a, b) {
+      const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
+      const pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const x = pa[i] || 0, y = pb[i] || 0;
+        if (x !== y) return x > y;
+      }
+      return false;
+    },
+
+    checkVersion() {
+      const el = $('#version-status');
+      if (!el) return;
+      const done = txt => { const e = $('#version-status'); if (e) e.textContent = txt; };
+      fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=1', { cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(arr => {
+          if (!arr || !arr.length) { done('暂无发布版本'); return; }
+          const latest = String(arr[0].tag_name || '').replace(/^v/i, '');
+          done(this.versionNewer(latest, APP_VERSION) ? '有新版本 v' + latest : '已是最新版本');
+        })
+        .catch(() => done('版本检测不可用'));
+    },
+
     /* ----------------------------- 弹层 ----------------------------- */
 
     renderModal() {
@@ -2157,12 +2190,16 @@
             if (!TI) { self.toast('识别组件没加载好', true); return; }
             self.toast('正在识别 ' + file.name + '…');
             TI.importFile(file, S.activeSchedule().totalWeeks).then(courses => {
-              self.state.transfer.pending = { courses: courses, warnings: [] };
-              self.state.transfer.message = null;
-              self.state.transfer.warn = false;
               t.value = '';
-              if (self.state.view === 'transfer') self.render(true);
-              self.toast('识别到 ' + courses.length + ' 门课，点「写入当前课表」');
+              if (!courses.length) {
+                self.toast('没识别出课程，换个文件试试', true);
+                return;
+              }
+              const n = S.addCourses(S.activeSchedule().id, courses);
+              self.state.view = 'week';
+              self.state.week = currentWeek(S.activeSchedule());
+              self.render();
+              self.toast('导入完成，' + n + ' 门课');
             }).catch(err => {
               self.state.transfer.pending = null;
               self.state.transfer.message = (err && err.message) || '识别失败';
@@ -2176,7 +2213,6 @@
           file.text().then(text => {
             if (kind === 'csv') {
               self.state.transfer.csv = text;
-              self.toast('读到了 ' + file.name + '，点「解析预览」看看');
             } else {
               self.importJSONText(text);
             }

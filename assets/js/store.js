@@ -555,9 +555,18 @@
       const schedule = api.schedule(scheduleId || db.activeScheduleId);
       if (!schedule) return 0;
       let n = 0;
+      // 导入时给没有颜色的课程随机分配颜色，尽量不重复
+      const used = new Set(db.courses.filter(c => c.scheduleId === schedule.id).map(c => c.color));
+      const palette = D.shuffledPalette();
       drafts.forEach(d => {
         const course = makeCourse(schedule.id, d);
-        if (course.sessions.length) { db.courses.push(course); n++; }
+        if (!course.sessions.length) return;
+        if (!d.color) {
+          course.color = palette.find(c => !used.has(c)) || palette[n % palette.length];
+          used.add(course.color);
+        }
+        db.courses.push(course);
+        n++;
       });
       save();
       return n;

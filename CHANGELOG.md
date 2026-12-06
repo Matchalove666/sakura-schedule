@@ -16,6 +16,24 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.7.0] - 2026-12-06
+
+### Added
+- Version check on the settings page: shows the current version and detects
+  whether a newer release exists on GitHub.
+- Empty-schedule page now has an "导入课程表" button that jumps straight to
+  the import page.
+
+### Changed
+- Icon sakura pink brightened from #E07A93 to #F5A8C0 (brighter, fresher).
+- Empty-schedule primary button renamed to "创建第一个课程"; fixed the
+  oversized plus icon.
+- Imported courses are now assigned vivid, non-repeating colors at random
+  (replaced the muted palette with a high-recognition one).
+- Smart import writes directly into the schedule (no confirm step); removed
+  several redundant toasts.
+- Empty-schedule week view scrolls normally on mobile again.
+
 ## [1.6.2] - 2026-12-06
 
 ### Added
