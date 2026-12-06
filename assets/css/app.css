@@ -594,16 +594,15 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
 }
 .head-cell.is-weekend { background: color-mix(in srgb, var(--ink) 2.4%, transparent); }
 
-.board-viewport { overflow: hidden; border-radius: 0 0 var(--r-lg) var(--r-lg); }
-.board-track { display: flex; will-change: transform; }
-.board-pane { flex: 0 0 100%; min-width: 100%; }
-
-.board-body {
+.board-main {
   display: grid;
-  grid-template-columns: var(--gutter-w) repeat(7, minmax(0, 1fr));
+  grid-template-columns: var(--gutter-w) minmax(0, 1fr);
   border-radius: 0 0 var(--r-lg) var(--r-lg);
   overflow: hidden;
 }
+.board-viewport { overflow: hidden; min-width: 0; }
+.board-track { display: flex; will-change: transform; }
+.board-pane { flex: 0 0 100%; min-width: 100%; }
 
 .time-rail { border-right: 1px solid var(--line-2); }
 .time-cell {
@@ -624,7 +623,6 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
 
 .days-wrap {
   position: relative;
-  grid-column: 2 / -1;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   height: calc(var(--rows, 12) * var(--row-h));
@@ -1795,8 +1793,7 @@ body.is-block-drag .block { cursor: grabbing; }
 
 .day-row { width: 100%; text-align: left; border: 1px solid var(--line); }
 
-.board.hide-weekend .board-head,
-.board.hide-weekend .board-body {
+.board.hide-weekend .board-head {
   grid-template-columns: var(--gutter-w) repeat(5, minmax(0, 1fr));
 }
 .board.hide-weekend .days-wrap { grid-template-columns: repeat(5, minmax(0, 1fr)); }

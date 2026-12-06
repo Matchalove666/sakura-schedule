@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.12.0';
+  const APP_VERSION = '1.12.1';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -722,16 +722,13 @@
           '<b>' + no + '</b><span>' + s.start + '</span><i>' + s.end + '</i></div>';
       });
 
-      /* 三个周的面板：上一周 / 当前周 / 下一周（表头固定，内容横向滑动） */
+      /* 三个周的面板：上一周 / 当前周 / 下一周（日期栏与节次栏固定，仅课程块横向滑动） */
       const paneFor = (w, cls) => {
         if (w < weekFrom || w > weekTo) return '';
         const occW = D.weekOccurrences(sem, courses, w, overrides, { includeAll: dim });
         return '<div class="board-pane ' + cls + '" data-week="' + w + '">' +
-          '<div class="board-body" style="grid-template-columns:' + cols + '">' +
-            '<div class="time-rail">' + rail + '</div>' +
-            '<div class="days-wrap" style="--rows:' + rows + ';grid-template-columns:repeat(' + days.length + ',minmax(0,1fr));grid-column:2/-1">' +
-              renderDayCols(occW, null, w === realCur) +
-            '</div>' +
+          '<div class="days-wrap" style="--rows:' + rows + ';grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))">' +
+            renderDayCols(occW, null, w === realCur) +
           '</div></div>';
       };
 
@@ -824,8 +821,11 @@
         '<div class="board-scroll" style="padding-bottom:' + (Number(style.blankArea) || 0) + 'px">' +
           '<div class="' + boardCls + '" style="' + vars + '">' +
             '<div class="board-head" style="grid-template-columns:' + cols + '">' + head + '</div>' +
-            '<div class="board-viewport">' +
-              '<div class="board-track" style="transform:translateX(' + (week - 1 >= weekFrom ? '-100' : '0') + '%)">' + paneFor(week - 1, 'is-prev') + paneFor(week, 'is-current') + paneFor(week + 1, 'is-next') + '</div>' +
+            '<div class="board-main">' +
+              '<div class="time-rail">' + rail + '</div>' +
+              '<div class="board-viewport">' +
+                '<div class="board-track" style="transform:translateX(' + (week - 1 >= weekFrom ? '-100' : '0') + '%)">' + paneFor(week - 1, 'is-prev') + paneFor(week, 'is-current') + paneFor(week + 1, 'is-next') + '</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -2641,7 +2641,12 @@
       });
       window.addEventListener('tide:resume', () => {
         self.tick();
-        if (self.state.view === 'settings' || self.state.view === 'today' || self.state.view === 'clock') self.render(true);
+        if (self.state.view === 'week') {
+          self.state.week = currentWeek(S.activeSchedule());
+          self.render();
+        } else if (self.state.view === 'settings' || self.state.view === 'today' || self.state.view === 'clock') {
+          self.render(true);
+        }
       });
 
       /* 回到顶部按钮：整页滚动与课表内部滚动都会触发显示 */
@@ -2677,6 +2682,7 @@
           this.closeModal();
           this.state.view = el.dataset.view;
           if (this.state.view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
+          if (this.state.view === 'week') this.state.week = currentWeek(S.activeSchedule());
           this.render();
           window.scrollTo(0, 0);
           break;

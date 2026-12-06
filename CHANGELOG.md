@@ -16,6 +16,12 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.12.1] - 2026-12-06
+
+### Changed
+- 课程表滑动：日期栏与左侧节次栏固定不动，只有课程块横向滑动（露出相邻周）。
+- 每次进入应用（resume）或切回课表页时，自动定位到当前周。
+
 ## [1.12.0] - 2026-12-06
 
 ### Added
