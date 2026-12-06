@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.12.1';
+  const APP_VERSION = '1.12.2';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -2161,7 +2161,6 @@
           st.on = false;
           if (e.touches.length !== 1) return;
           if (self.state.view !== 'week') return;
-          if (e.target.closest('.block')) return;          /* 长按拖动课程块时不切周 */
           const sc = e.target.closest('.board-scroll');
           if (!sc) return;
           const track = sc.querySelector('.board-track');
@@ -2178,6 +2177,7 @@
         }, { passive: true });
         document.addEventListener('touchmove', e => {
           if (!st.on || e.touches.length !== 1 || !st.track) return;
+          if (self._draggingBlock) { st.on = false; return; }   /* 长按拖动课程块时不切周 */
           const dx = e.touches[0].clientX - st.x0;
           const dy = e.touches[0].clientY - st.y0;
           if (!st.active) {
@@ -2228,6 +2228,7 @@
           if (st.block) { st.block.classList.remove('is-dragging'); st.block = null; }
           if (st.target) { st.target.classList.remove('is-drop-target'); st.target = null; }
           document.body.classList.remove('is-block-drag');
+          self._draggingBlock = false;
         };
         const apply = (day, sec) => {
           const course = S.course(st.courseId);
@@ -2258,6 +2259,7 @@
             st.timer = null;
             if (Math.abs(e.clientX - st.x0) > 9 || Math.abs(e.clientY - st.y0) > 9) return;
             st.dragging = true;
+            self._draggingBlock = true;
             const rect = block.getBoundingClientRect();
             const ghost = block.cloneNode(true);
             ghost.classList.add('block-ghost');

@@ -16,6 +16,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.12.2] - 2026-12-06
+
+### Fixed
+- 从课程块上左右滑动现在也能正常切换周次（之前被长按拖动的判断误拦截）。
+
 ## [1.12.1] - 2026-12-06
 
 ### Changed
