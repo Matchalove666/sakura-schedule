@@ -14,6 +14,8 @@
 > **这是一份 WIP 快照，不是完整版。** 当前版本 `1.6.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
+**中文** · [English](README.en.md)
+
 ---
 
 ## 当前状态
@@ -187,7 +189,7 @@ sakura-schedule/
 │     ├─ ai.js                AI 助手（实验）
 │     ├─ importer.js          PDF/Word/Excel 智能导入
 │     ├─ ui.js                渲染 + 交互 + 设置
-│     └─ main.js              启动/提醒/原生同步
+│     ├─ main.js              启动/提醒/原生同步
 │     └─ vendor/              pdf.js / mammoth / SheetJS（本地化）
 ├─ android/                   Java WebView 壳（无 Gradle，aapt2 直接构建）
 ├─ build/                     Electron 图标

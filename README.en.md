@@ -1,0 +1,350 @@
+# 樱花课程表 · Sakura Schedule
+
+> Live your week like sakura season.
+>
+> A local-first university timetable: week view, today, clock, one-off temporary
+> changes, system reminders, system calendar, and CSV / ICS / share-code
+> import-export. No account, no ads, no cloud.
+
+[![CI](https://github.com/Matchalove666/sakura-schedule/actions/workflows/ci.yml/badge.svg)](https://github.com/Matchalove666/sakura-schedule/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
+[![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
+
+> [!WARNING]
+> **This is a WIP snapshot, not a finished product.** Current version `1.6.0`;
+> appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
+> Android packaging are still being iterated on.
+> If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
+> first; the full story is in [`docs/DEVLOG.md`](docs/DEVLOG.md).
+
+**English** · [中文](README.md)
+
+---
+
+## Current status
+
+- **Working**: web, PWA, Android WebView shell, one-off temporary changes,
+  reminders / calendar, import-export, per-schedule appearance and range,
+  Chinese / English switching.
+- **Experimental**: AI assistant (natural-language schedule edits),
+  PDF/Word/Excel smart import, sakura theme and primary-hue palette, Electron
+  desktop shell, iOS icon pack.
+- **Unverified**: no real device / accelerated emulator. The APK has only been
+  checked for signing, manifest, dex, resources and bridge parameters — it has
+  never run on a real phone.
+- **Naming**: the product is now called “樱花课程表” (Sakura Schedule), while the
+  code, package name and build artifacts still use the historical
+  `tide-schedule`, `fun.tide.schedule` and `潮汐课表` names. This known
+  inconsistency is covered in HANDOFF.
+
+The data model is inspired by the open-source `WakeUp课程表` (Apache-2.0) and by
+static analysis of the original APK 6.2.10 via REA / apktool / JADX; no original
+code, resources, fonts or icons were copied. See
+[`docs/REA-NOTES.md`](docs/REA-NOTES.md).
+
+---
+
+## Highlights
+
+- **Week view**: Monday–Sunday × 12 periods; a course can span multiple periods,
+  conflicts split into lanes with a red dot; non-current-week courses are faded;
+  today has a live time rail.
+- **Today / Clock**: current class, next-class countdown, today's progress ring,
+  tomorrow preview.
+- **Courses**: one course can have multiple time slots; weeks support `1-16`,
+  odd weeks, even weeks and discrete weeks.
+- **Change it just this once**: cancel, move room, or postpone a class for only
+  the selected day; week view, today, reminders and calendar all follow.
+- **Multiple schedules**: one per term; copy, rename, delete; each has its own
+  appearance and display range.
+- **Custom range**: show only a slice of weeks / periods / days; or weekdays only.
+- **Appearance**: multiple themes (including sakura), per-schedule cell height,
+  radius, opacity, course font size, header font size, text/course/line colors,
+  color overlay, centering, grid/dashed lines, show time/location/teacher/note,
+  `@` prefix, non-current-week opacity, detail time bar, bottom padding, dark
+  overlay; plus a primary-hue palette, follow ratio, course saturation, block
+  fill, and script day labels.
+- **Feature toggles**: 30+ features can be individually disabled — the entry
+  disappears but the data stays.
+- **Language**: Settings → Language, Chinese / English / follow browser;
+  12/24-hour clock.
+- **AI assistant (experimental)**: connect your own OpenAI-compatible endpoint
+  and edit the timetable in natural language; changes are listed, confirmed,
+  then written, and can be undone.
+- **Import/export**: CSV, ICS, full JSON backup, `TIDE1-` share codes, and
+  PDF/Word/Excel smart recognition.
+- **Smart timetable recognition**: upload a PDF / Word / Excel timetable and it
+  auto-detects courses, teachers, rooms, days, periods and weeks; preview before
+  writing.
+- **Four forms**:
+  - Web: double-click `index.html` or run `node serve.js`.
+  - PWA: `manifest.webmanifest` + `sw.js`, installable over HTTP.
+  - APK: WebView shell + native bridge; exact alarms, high-priority
+    notifications, end-of-class reminders, write to system calendar, reschedule
+    on boot.
+  - Desktop: Electron shell (WIP); only a save-file bridge — AI requests may hit
+    CORS limits on desktop.
+
+---
+
+## Screenshots
+
+Screenshots of the current working tree (not design mockups):
+
+![Week view](docs/screenshots/week.png)
+
+![Settings](docs/screenshots/settings.png)
+
+![AI assistant](docs/screenshots/ai.png)
+
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Mobile week view" width="280">
+</p>
+
+> The default sakura palette is currently too vivid and pending tuning; see the
+> "Next steps" section in HANDOFF.
+
+---
+
+## Quick start
+
+### Web / PWA
+
+No `npm install`, no build step.
+
+```bash
+git clone https://github.com/Matchalove666/sakura-schedule.git
+cd sakura-schedule
+node serve.js
+# http://127.0.0.1:5188
+```
+
+You can also double-click `index.html`. PWA install, notifications and the
+Service Worker need HTTP, so use `serve.js` or any static server for the root
+directory.
+
+### Android APK
+
+Requires JDK 17, Android SDK `build-tools;34.0.0` and `platforms;android-35`,
+plus `zip`.
+
+```bash
+cd android
+bash build.sh
+# output: android/tide-schedule.apk, dist/潮汐课表.apk
+```
+
+- The build script syncs `index.html` / `assets` / `icons` from the repo root
+  into `android/app/src/main/assets/www`; that directory is generated and not
+  committed.
+- `android/debug.keystore` is generated locally and **not committed**; use your
+  own keystore for real distribution.
+- The current APK's display name is “樱花课程表”; the package name is still
+  `fun.tide.schedule`.
+
+### Desktop (Electron, WIP)
+
+```bash
+npm ci
+npm start        # development run
+npm run dist     # Windows portable, output to release/ (not committed)
+```
+
+`main.js` / `preload.js` only provide a “save file” bridge; AI requests do not go
+through the Electron main process, so browser CORS will block some endpoints.
+
+### iOS
+
+The repo only contains icon/splash artifacts and source SVGs — **there is no
+Xcode project and no native iOS app**. `dist/ios` is an icon pack; don't treat it
+as an installable iOS app.
+
+---
+
+## AI assistant (experimental)
+
+Settings → Other → **AI 助手** (AI assistant), then fill in:
+
+- Endpoint: any OpenAI-compatible API (default DeepSeek)
+- API key
+- Model name (default `deepseek-chat`)
+
+Once configured, an AI button appears in the bottom-right of the week view. It
+understands commands like “move Data Structures to Wednesday periods 3–4”,
+“delete Film Aesthetics”, “make all courses 16 weeks”, or you can paste text to
+generate a whole timetable. Every change shows a list first; it only writes to
+the store after confirmation, and it can be undone.
+
+**Please read before using:**
+
+- The key is stored in plain text in `localStorage`; don't use a long-lived key
+  from your main account — create a separate, limited one.
+- The JSON backup includes settings and may export the key; clear it before
+  sharing a backup.
+- The web build is limited by browser CORS; the Android shell proxies HTTP via
+  `AndroidTide.aiRequest`; the desktop shell has no AI bridge.
+- This is experimental and untested; model output is not guaranteed — review the
+  list before confirming.
+
+---
+
+## Smart import (PDF / Word / Excel)
+
+Import page → **智能识别课程表** (smart timetable recognition), upload `.pdf` /
+`.docx` / `.xlsx` (`.doc` / `.xls` are also accepted). Files are parsed locally
+and never uploaded:
+
+- PDF via pdf.js, Word via mammoth, Excel via SheetJS;
+- then parsed with the self-describing format
+  `code-name[section] teachers weeks,weekday X,periods N-M,room`, handling
+  PDF line-wrapping, cross-row de-duplication, multi-slot merging and week
+  ranges;
+- Excel grid sheets (rows = periods, columns = weekdays) get a separate
+  grid-parser fallback;
+- results are previewed first; nothing is written until you tap
+  “写入当前课表” (write into current schedule).
+
+Accuracy depends on the file's layout; scans (image-only, no text layer) or
+unusual formats may not parse completely.
+
+---
+
+## Tests
+
+```bash
+npm test                                        # pure logic: 34 items
+npm run build                                   # single-file HTML
+```
+
+Real-browser interaction (Windows + Edge, run `node serve.js` first):
+
+```bash
+npm run test:ui                                 # 29 items
+```
+
+`tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
+native bridge in a desktop browser:
+
+```bash
+INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
+```
+
+CI (GitHub Actions) only runs logic tests, syntax checks and the single-file
+build; UI/Android/Electron are not in CI — see
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+---
+
+## Project structure
+
+```text
+sakura-schedule/
+├─ index.html                 web entry
+├─ manifest.webmanifest       PWA manifest
+├─ sw.js                      Service Worker
+├─ build.js                   single-file HTML build
+├─ serve.js                   local static server
+├─ main.js / preload.js       Electron desktop shell (WIP)
+├─ assets/
+│  ├─ css/                    tokens / day-font / app
+│  └─ js/
+│     ├─ domain.js            weeks/conflicts/occurrence/CSV/ICS/share code
+│     ├─ store.js             localStorage store + per-schedule style/range
+│     ├─ native.js            Android bridge (alarms/calendar/files)
+│     ├─ i18n.js              Chinese / English
+│     ├─ ai.js                AI assistant (experimental)
+│     ├─ importer.js          PDF/Word/Excel smart import
+│     ├─ ui.js                rendering + interaction + settings
+│     ├─ main.js              boot/reminders/native sync
+│     └─ vendor/              pdf.js / mammoth / SheetJS (vendored)
+├─ android/                   Java WebView shell (no Gradle; aapt2 direct build)
+├─ build/                     Electron icon
+├─ docs/
+│  ├─ ARCHITECTURE.md
+│  ├─ DEVLOG.md               development history
+│  ├─ HANDOFF.md              handoff for the next AI / developer
+│  ├─ REA-NOTES.md            original APK reverse-engineering notes
+│  └─ screenshots/            current screenshots
+├─ icons/                     icon / splash sources
+├─ tests/                     logic tests + UI smoke + native-bridge mock
+├─ tools/                     screenshot / rasterization tooling
+├─ LICENSES/                  OFL and other third-party licenses
+├─ CONTRIBUTING.md
+├─ SECURITY.md
+├─ CHANGELOG.md
+└─ THIRD_PARTY_NOTICES.md
+```
+
+`dist/`, `release/`, `node_modules/`, `.shots/`, `android/build/` and
+`android/app/src/main/assets/www/` are generated and excluded via `.gitignore`.
+
+---
+
+## History and design decisions
+
+- [`docs/DEVLOG.md`](docs/DEVLOG.md): from the 2026-11-17 web version, hand-rolled
+  APK toolchain, one-off overrides and REA reverse engineering, to the 2026-12
+  sakura theme, AI assistant, and PWA/desktop/iOS packaging.
+- [`docs/HANDOFF.md`](docs/HANDOFF.md): current state, known gaps, next steps,
+  release process, and what not to commit.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers, occurrence, storage,
+  Android shell, threading rules.
+- [`docs/REA-NOTES.md`](docs/REA-NOTES.md): original APK 6.2.10 settings fields,
+  resource text, adopted/skipped list.
+
+A few key decisions:
+
+- **WebView shell rather than native Compose**: web, PWA, Android and desktop
+  share one HTML/CSS/JS codebase; only alarms, calendar, files and AI proxying
+  go native.
+- **localStorage rather than Room/SQLite**: zero backend, zero dependencies,
+  migrate via JSON backup; the cost is data loss on uninstall and no
+  transactions.
+- **AI proposes, never auto-commits**: every change is previewed, confirmed, then
+  applied, with undo.
+- **One-off changes via an override table**: `sessionId + date` overrides a single
+  day; week view, today, reminders and calendar share one occurrence.
+- **debug signing**: fine for personal use / friends; use a real keystore for
+  distribution.
+
+---
+
+## Known gaps
+
+- No real device / emulator run; the APK has only static checks.
+- Inconsistent branding: product “樱花课程表” / package `fun.tide.schedule` /
+  artifact “潮汐课表”.
+- The default sakura palette is too vivid; primary hue and saturation are being
+  tuned.
+- The AI assistant is untested; the key is plain text in localStorage; JSON
+  backups may carry the key; no desktop AI bridge.
+- No unified PWA/Electron/iOS build scripts; iOS is only an icon pack.
+- PDF/Word/Excel smart import parses “self-describing + grid” formats; scans
+  (no text layer) and unusual layouts may not parse — fall back to the AI
+  assistant.
+- Sunday-first week start, background images, widgets, holiday adjustments,
+  dynamic theming and burn-in protection are not implemented.
+- Calendar is write-only; reminder window is 60 days; OEM ROM background limits.
+- Settings/docs iterate quickly and may lag behind the code.
+
+---
+
+## License
+
+The code in this repository is [MIT](LICENSE).
+
+Third-party:
+
+- Parisienne font subset: SIL OFL 1.1, see
+  [`LICENSES/Parisienne-OFL.txt`](LICENSES/Parisienne-OFL.txt).
+- pdf.js (Apache-2.0), mammoth.js (BSD-2-Clause), SheetJS (Apache-2.0): shipped
+  under `assets/js/vendor/` for smart-import parsing; licenses under
+  [`LICENSES/`](LICENSES/).
+- WakeUp课程表 (`YZune/WakeupSchedule_Kotlin`, Apache-2.0): data model and
+  product concepts only — no code or resources copied.
+- REA / apktool / JADX are used only for local static analysis and are not
+  distributed.
+- Details in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+The example timetable, course names, teachers and rooms are fictional.
