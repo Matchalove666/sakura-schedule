@@ -16,6 +16,16 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.13.2] - 2026-12-07
+
+### Fixed
+- JSON 备份自动剥离 AI API Key，避免分享备份时泄露密钥。
+- Android WebView 加固：外部 http/https 链接改由系统浏览器打开，其它 scheme 一律拦截；禁止页面自动弹窗、禁止混合内容。
+
+### Added
+- AI 助手逻辑测试（意图解析 / 动作解析 / apply / undo / 无 Key 判定）。
+- `tools/release.mjs` 一键发布脚本（版本同步 → 检查/测试/构建 → 提交推送 → 等 CI → 下载 APK）。
+
 ## [1.13.1] - 2026-12-06
 
 ### Changed

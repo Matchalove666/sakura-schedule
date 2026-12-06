@@ -316,6 +316,7 @@
   const api = {
     configured,
     onResult,
+    parseIntent,
 
     async chat(text, history) {
       if (!configured()) throw new Error('还没配置 AI：去「个人 → AI 助手」填 API Key');
@@ -336,7 +337,7 @@
 
     /* 确认应用：先留快照，供撤销 */
     apply(previewItems) {
-      lastSnapshot = S.exportJSON();
+      lastSnapshot = S.exportJSON({ sanitize: false });
       let n = 0;
       (previewItems || []).forEach(it => {
         try { it.apply(); n++; } catch (e) { console.warn('[tide-ai] 应用失败', e); }
@@ -361,4 +362,5 @@
   };
 
   global.TideAI = api;
-})(window);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

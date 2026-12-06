@@ -583,11 +583,20 @@
       return api.addCourses(scheduleId, drafts);
     },
 
-    exportJSON() {
+    exportJSON(opts) {
+      // 默认剥离 AI Key，避免备份文件泄露密钥；内部撤销（undo）用 opts.sanitize=false 保留完整快照
+      const sanitize = !opts || opts.sanitize !== false;
+      let snapshot = db;
+      if (sanitize) {
+        snapshot = JSON.parse(JSON.stringify(db));
+        if (snapshot.settings && snapshot.settings.ai) {
+          snapshot.settings.ai.apiKey = '';
+        }
+      }
       return JSON.stringify({
         app: 'tide-schedule',
         exportedAt: new Date().toISOString(),
-        db
+        db: snapshot
       }, null, 2);
     },
 

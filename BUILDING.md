@@ -46,7 +46,7 @@ Android 的 `versionCode` 每次发版**递增 1**，与 `versionName` 一一对
 1. **拉最新代码**：`git pull`，基于最新 `main` 开始。
 2. **改代码**：聚焦单一目标，不要夹带无关改动。
 3. **语法检查**：`for f in assets/js/*.js; do node --check "$f"; done`，全绿再继续。
-4. **跑测试**：`npm test`（domain 逻辑测试）与 `npm run build`（单文件 HTML 构建）。
+4. **跑测试**：`npm test`（domain + AI 逻辑测试）与 `npm run build`（单文件 HTML 构建）。
 5. **提交**：commit message 用 `type: 简述 (版本号)` 的格式，例如 `feat: add-menu for plus button (1.11.0)`。
 6. **推送**：`git push origin main`，触发 CI。
 7. **等 CI + 发布**：CI 会自动构建 APK 并发布/更新 GitHub Release（见第 4 节）。
@@ -100,6 +100,16 @@ bash build.sh
 
 发布逻辑按版本号走：`tag = v{version}` 已存在就更新该 Release，不存在就新建。所以**版本号不变时不重复建 Release，版本号递增时自动出新 Release**。
 
+### 4.6 一键发布脚本（可选）
+
+`tools/release.mjs` 把「版本号同步 → 检查/测试/构建 → 提交推送 → 等 CI → 下载 APK」串成一条命令：
+
+```bash
+node tools/release.mjs patch "feat: xxx (1.13.2)"
+```
+
+CHANGELOG 的版本条目需在运行前手动写好；脚本会同步全部 6 处版本号并自动 `git push` 触发 CI。
+
 ---
 
 ## 5. 代码规范
@@ -142,7 +152,7 @@ bash build.sh
 ## 9. 测试
 
 ```bash
-npm test          # domain 逻辑测试
+npm test          # domain + AI 逻辑测试
 npm run build     # 单文件 HTML 构建
 ```
 

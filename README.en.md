@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.13.1`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.13.2`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -180,12 +180,12 @@ the store after confirmation, and it can be undone.
 
 - The key is stored in plain text in `localStorage`; don't use a long-lived key
   from your main account — create a separate, limited one.
-- The JSON backup includes settings and may export the key; clear it before
-  sharing a backup.
+- The JSON backup automatically strips the API key, so it is not exported with
+  a backup.
 - The web build is limited by browser CORS; the Android shell proxies HTTP via
   `AndroidTide.aiRequest`; the desktop shell has no AI bridge.
-- This is experimental and untested; model output is not guaranteed — review the
-  list before confirming.
+- This is experimental; model output is not guaranteed — review the list before
+  confirming (JSON parse / action resolve / apply-undo are covered by logic tests).
 
 ---
 
@@ -213,7 +213,7 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # pure logic: 34 items
+npm test                                        # pure logic: 48 items (domain 34 + AI 14)
 npm run build                                   # single-file HTML
 ```
 
@@ -318,8 +318,8 @@ A few key decisions:
   artifact “潮汐课表”.
 - The default sakura palette is too vivid; primary hue and saturation are being
   tuned.
-- The AI assistant is untested; the key is plain text in localStorage; JSON
-  backups may carry the key; no desktop AI bridge.
+- The AI assistant now has logic tests; the key is plain text in localStorage;
+  no desktop AI bridge.
 - No unified PWA/Electron/iOS build scripts; iOS is only an icon pack.
 - PDF/Word/Excel smart import parses “self-describing + grid” formats; scans
   (no text layer) and unusual layouts may not parse — fall back to the AI

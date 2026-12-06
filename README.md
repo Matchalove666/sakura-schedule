@@ -11,7 +11,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.13.1`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.13.2`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -127,9 +127,9 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 **请先读这几条：**
 
 - Key 存在本机 `localStorage`，是明文；不要用主账号的长期 Key，建议单独申请、限额。
-- 当前 JSON 备份会包含设置，可能把 Key 一起导出；分享备份前先清掉 Key。
+- JSON 备份会自动剥离 API Key，不再随备份导出。
 - 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidTide.aiRequest` 透传 HTTP；桌面壳没有 AI 桥。
-- 这是实验功能，没有自动化测试；模型输出不保证正确，确认清单再落库。
+- 这是实验功能；模型输出不保证正确，确认清单再落库（已覆盖 JSON 解析、动作解析、apply/undo 的逻辑测试）。
 
 ---
 
@@ -149,7 +149,7 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 ## 测试
 
 ```bash
-npm test                                        # 纯逻辑：34 项
+npm test                                        # 纯逻辑：48 项（domain 34 + AI 14）
 npm run build                                   # 单文件 HTML
 ```
 
@@ -236,7 +236,7 @@ sakura-schedule/
 - 已在 Android 真机上使用，但原生桥（精确闹钟、系统日历写入、高优先级通知）的真机表现仍需持续验证。
 - 品牌命名不统一：产品「樱花课程表」/包名 `fun.tide.schedule`/构建产物「潮汐课表」。
 - 默认樱花配色偏艳，主色色盘与饱和度还在调。
-- AI 助手没有测试；Key 明文存 localStorage；JSON 备份可能带 Key；桌面端没有 AI 桥。
+- AI 助手已有逻辑测试；Key 明文存 localStorage；桌面端没有 AI 桥。
 - PWA/Electron/iOS 打包产物没有统一的构建脚本；iOS 只有图标包。
 - PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标排版可能识别不全，需用 AI 助手兜底。
 - 周日开头/任意周起始日、背景图片、桌面小组件、节假日调休、动态取色、防烧屏没有做。

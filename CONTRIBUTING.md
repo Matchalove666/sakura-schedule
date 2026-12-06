@@ -24,7 +24,7 @@ npm start
 ## Test
 
 ```bash
-npm test          # domain tests: 34
+npm test          # domain + AI logic tests: 48
 npm run build     # single-file HTML
 ```
 

@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -64,6 +66,23 @@ public class MainActivity extends Activity {
                     return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
                             new ByteArrayInputStream("Not found".getBytes()));
                 }
+            }
+
+            /** 本地资源留在 WebView 内；外部 http/https 交给系统浏览器，其余 scheme 一律拦截 */
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return false;
+                if ("tide.local".equals(uri.getHost())) return false;
+                String scheme = uri.getScheme();
+                if ("http".equals(scheme) || "https".equals(scheme)) {
+                    try {
+                        view.getContext().startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (Exception ignored) {
+                    }
+                    return true;
+                }
+                return true;
             }
         });
 

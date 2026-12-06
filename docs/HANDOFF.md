@@ -132,8 +132,8 @@ npm run dist                  # Windows portable；输出 release/，忽略
    图标 title 均已统一为「樱花课程表」/ `sakura-schedule`；仅代码包名 `fun.tide.schedule`
    （技术标识，改动会导致卸载重装、数据无法迁移）尚未改，待产品决策。
 2. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项。
-3. **AI Key**：从导出 JSON 中剥离 `settings.ai.apiKey`；加密/系统钥匙串可作为后续。
-4. **AI 测试**：至少覆盖 JSON 解析、变更应用/撤销、无 Key/网络错误；桌面桥待定。
+3. **AI Key**（已修复）：导出 JSON 已自动剥离 `settings.ai.apiKey`；加密/系统钥匙串可作为后续。
+4. **AI 测试**（部分完成）：已覆盖 JSON 解析、动作解析、apply/undo、无 Key 判定；网络错误/桌面桥待定。
 
 ### P1
 
@@ -166,7 +166,7 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ## 9. 当前测试基线
 
-- `node tests/domain.test.js` → 34 通过。
+- `npm test`（domain 34 + AI 14）→ 48 通过。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
 - CI 只跑语法、domain、build；不含 UI/Android/Electron。
 
