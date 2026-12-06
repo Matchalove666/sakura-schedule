@@ -190,90 +190,19 @@
     };
   }
 
-  /* ------------------------------ 示例课表 ------------------------------ */
+  /* ------------------------------ 初始空课表 ------------------------------ */
 
-  function demoData() {
-    const start = '2026-09-07';
-    const weeks16 = Array.from({ length: 16 }, (_, i) => i + 1);
-    const semester = makeSchedule('2026 秋季学期', start, 18);
-    semester.isDemo = true;
-
-    const seed = [
-      ['数据结构', '张明', '#3F7DA3', '教 A-302', [
-        [1, 1, 2, weeks16, '教 A-302'], [3, 3, 4, weeks16, '教 A-302']
-      ], '期中后进入图论部分'],
-      ['计算机组成原理', '陈磊', '#2F8A7C', '教 B-204', [
-        [3, 1, 2, weeks16, '教 B-204'], [5, 3, 4, weeks16, '教 B-204']
-      ], ''],
-      ['高等数学 A(上)', '李慧', '#B5762F', '教 C-101', [
-        [1, 3, 4, weeks16, '教 C-101'], [2, 1, 2, weeks16, '教 C-101'], [4, 3, 4, weeks16, '教 C-101']
-      ], '每周三交作业'],
-      ['大学英语', '王雪', '#A45B67', '外语楼 208', [
-        [2, 3, 4, weeks16, '外语楼 208'], [5, 1, 2, weeks16, '外语楼 208']
-      ], ''],
-      ['概率论与数理统计', '刘洋', '#6B6FA8', '教 C-305', [
-        [4, 1, 2, weeks16, '教 C-305']
-      ], ''],
-      ['体育 · 羽毛球', '赵鹏', '#77883E', '体育馆 2 号场', [
-        [2, 5, 6, weeks16, '体育馆 2 号场']
-      ], '带球拍'],
-      ['数据结构实验', '张明', '#2F7E8C', '机房 B-201', [
-        [4, 5, 6, [2,3,4,5,6,7,8,9,10,11,12,13,14,15], '机房 B-201']
-      ], '两人一组'],
-      ['马克思主义基本原理', '孙婷', '#B05C46', '教 A-110', [
-        [5, 5, 6, weeks16, '教 A-110']
-      ], ''],
-      ['算法训练（兴趣组）', '学长', '#5B7C5B', '机房 B-202', [
-        [3, 9, 10, [3,4,5,6,7,8,9,10,11,12,13,14,15,16], '机房 B-202']
-      ], '自由参加'],
-      ['西方艺术史（通识）', '沈岚', '#6B8FA8', '艺术楼 301', [
-        [2, 9, 10, weeks16, '艺术楼 301']
-      ], '期末交一篇小论文'],
-      ['电影美学（选修）', '周岚', '#9A5C7A', '艺术楼 301', [
-        [7, 1, 2, [3,4,5,6,7,8,9,10,11,12], '艺术楼 301']
-      ], '每周一部片'],
-      ['形势与政策', '孙婷', '#C08A3E', '教 A-110', [
-        [1, 7, 8, [1,3,5,7,9,11,13,15], '教 A-110']
-      ], '单周上'],
-      ['设计思维工作坊', '林一', '#8A6A9E', '创新中心 2F', [
-        [6, 3, 4, [9,10,11,12], '创新中心 2F']
-      ], '短期工作坊']
-    ];
-
-    const courses = seed.map(([name, teacher, color, loc, sessions, note]) =>
-      makeCourse(semester.id, {
-        name, teacher, location: loc, color, note,
-        sessions: sessions.map(s => ({ day: s[0], start: s[1], end: s[2], weeks: s[3], location: s[4] }))
-      })
-    );
-
-    const lab = courses.find(c => c.name === '数据结构实验');
-    const marx = courses.find(c => c.name === '马克思主义基本原理');
-    const overrides = [];
-    if (lab) {
-      overrides.push({
-        id: uid('ovr'), scheduleId: semester.id, courseId: lab.id, sessionId: lab.sessions[0].id,
-        date: '2026-11-19', kind: 'move', start: '19:00', end: '20:40',
-        location: '机房 B-203', note: '实验室临时占用'
-      });
-    }
-    if (marx) {
-      overrides.push({
-        id: uid('ovr'), scheduleId: semester.id, courseId: marx.id, sessionId: marx.sessions[0].id,
-        date: '2026-11-20', kind: 'cancel', start: '', end: '', location: '', note: '调休'
-      });
-    }
-
+  function emptyData() {
+    const semester = makeSchedule('我的课表');
     return {
       version: SCHEMA_VERSION,
       activeScheduleId: semester.id,
       schedules: [semester],
-      courses,
-      overrides,
+      courses: [],
+      overrides: [],
       settings: { ...DEFAULT_SETTINGS }
     };
   }
-
   /* ------------------------------ 读写 ------------------------------ */
 
   let db = null;
@@ -365,7 +294,7 @@
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
     db = normalize(raw);
     if (!db) {
-      db = demoData();
+      db = emptyData();
       save();
     }
     /* 一次性迁移：把还停在旧默认值（饱和度 100 / 浓度 55）的课表换成新的默认观感。
@@ -677,7 +606,7 @@
     },
 
     resetAll() {
-      db = demoData();
+      db = emptyData();
       save();
       return db;
     },
@@ -687,11 +616,6 @@
       save();
     },
 
-    isDemo() {
-      return db.schedules.some(s => s.name === '2026 秋季学期');
-    },
-
-    demoData,
     makeSchedule,
     makeCourse,
     DEFAULT_SETTINGS

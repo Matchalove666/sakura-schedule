@@ -16,6 +16,16 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.6.1] - 2026-12-06
+
+### Removed
+- Removed the built-in demo timetable. First launch now starts with an empty
+  "我的课表" schedule, so imported timetables no longer collide with sample
+  courses. The "恢复示例数据" setting and demo-only UI (tag, tip bar) are gone.
+
+### Changed
+- UI smoke test no longer depends on demo data; it seeds its own course.
+
 ## [1.6.0] - 2026-12-06
 
 ### Added

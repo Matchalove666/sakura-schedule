@@ -453,7 +453,7 @@
         return '<button class="sched-item' + (s.id === sem.id ? ' is-active' : '') + '" data-act="switch-schedule" data-id="' + s.id + '">' +
           '<i class="dot" style="--c:' + (firstCourse ? this.paintColor(firstCourse.color) : 'var(--accent)') + '"></i>' +
           '<span data-no-i18n>' + esc(s.name) + '</span>' +
-          (s.isDemo ? '<em class="tag-demo">示例</em>' : '<em>' + n + '</em>') +
+          '<em>' + n + '</em>' +
           '</button>';
       }).join('');
 
@@ -777,12 +777,6 @@
           '<em>' + (isCurrent ? '本周' : (week < realCur ? '回看' : '未来')) + '</em></h1></div>' +
           statsHTML +
         '</div>' +
-        (feat('tips') && sem.isDemo && !settings.onboarded
-          ? '<div class="tip-bar"><i class="live-dot"></i><span><b>这是示例课表</b>，课程都是假的，随便改。' +
-            '<span class="tip-more">也可以直接新建一张自己的。</span></span>' +
-            '<div class="tip-actions"><button class="btn btn-sm btn-ghost" data-act="tip-dismiss">先看看</button>' +
-            '<button class="btn btn-sm" data-act="open-schedule-new">新建我的</button></div></div>'
-          : '') +
         changeStrip +
         emptyHint +
         '<div class="board-scroll" style="padding-bottom:' + (Number(style.blankArea) || 0) + 'px">' +
@@ -1331,7 +1325,6 @@
         row('备份与恢复', 'JSON 含全部课表与设置', '<button class="btn btn-sm" data-act="export-json">导出备份</button>' +
           '<button class="btn btn-sm" data-act="nav" data-view="transfer">去导入页</button>') +
         row('清空当前课表', '只删这门课表的课程，学期设置保留', '<button class="btn btn-sm btn-danger" data-act="confirm-clear">清空课程</button>') +
-        row('恢复示例数据', '回到第一次打开时的样子，会覆盖全部内容', '<button class="btn btn-sm btn-danger" data-act="confirm-restore-demo">恢复示例</button>') +
         row('导入导出页', 'CSV、ICS、分享码、完整备份', '<button class="btn btn-sm" data-act="nav" data-view="transfer">打开</button>') +
         '</section>';
 
@@ -1363,7 +1356,7 @@
         remind: '提醒 通知 振动 提前 下课 闹钟 常驻',
         features: '功能 开关 视图 编辑 侧栏 冲突 时间线 统计 今日 时钟',
         lang: '语言 中文 english 时间格式 24 12',
-        data: '数据 备份 导出 导入 清空 恢复 示例 存储 存储空间',
+        data: '数据 备份 导出 导入 清空 存储 存储空间',
         phone: '手机 系统 通知权限 精确闹钟 日历 授权',
         ai: 'AI 助手 大模型 接口 key 模型 聊天 调课 生成 智能'
       };
@@ -2618,15 +2611,6 @@
             this.closeModal();
             this.render(true);
             this.toast('清空了，重新开始');
-          });
-          break;
-        case 'confirm-restore-demo':
-          this.confirm('恢复示例数据？', '会覆盖所有课表与设置，回到第一次打开的样子。', '恢复', true, () => {
-            S.resetAll();
-            this.state.week = currentWeek(S.activeSchedule());
-            this.closeModal();
-            this.render();
-            this.toast('回来了');
           });
           break;
         case 'ask-notify': this.askNotify(true); break;

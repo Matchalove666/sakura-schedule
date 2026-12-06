@@ -5,6 +5,12 @@
   const click = sel => { const el = document.querySelector(sel); if (!el) throw new Error('找不到 ' + sel); el.click(); return el; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+  // 预置一门课，供后面的调课 / override 测试使用（不再依赖示例课表）
+  S.addCourses(S.activeSchedule().id, [{
+    name: '数据结构实验', teacher: '张明', location: '机房 B-201', color: '#2F7E8C', note: '',
+    sessions: [{ day: 4, start: 5, end: 6, weeks: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], location: '机房 B-201' }]
+  }]);
+
   // 1. 点空格子预填
   U.state.view = 'week'; U.state.week = 11; U.render();
   click('.slot[data-day="3"][data-sec="5"]');
@@ -89,8 +95,6 @@
   ok('分享码可解码', D.decodeShare(code, 30).courses.length === S.coursesOf(sem.id).length);
 
   // 13. 临时只改一次
-  const demoBefore = S.schedules.find(x => x.isDemo);
-  if (demoBefore) S.setActive(demoBefore.id);
   U.state.view = 'week';
   U.state.week = 11;
   U.state.modal = null;
@@ -113,9 +117,7 @@
   ok('再改回一次', S.overrideFor(slot.sessionId, slot.date).kind === 'move' && S.overrideFor(slot.sessionId, slot.date).start === '19:00');
   ok('临时块重新出现', [...document.querySelectorAll('.block.is-temp')].some(b => b.dataset.session === slot.sessionId));
 
-  // 14. 回到示例课表
-  const demo = S.schedules.find(s => s.isDemo);
-  S.setActive(demo.id);
+  // 14. 留在当前课表
   U.state.week = 11; U.state.view = 'week'; U.render();
 
   // 15. 自定义显示范围

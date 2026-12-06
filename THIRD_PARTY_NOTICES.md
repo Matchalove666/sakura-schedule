@@ -68,8 +68,3 @@ in the web app, PWA, Android WebView and Electron shell.
 - Optional AI assistant: talks to a user-configured OpenAI-compatible endpoint
   (default model `deepseek-chat`). No API key, account or endpoint credential is
   included in this repository.
-
-## Demo data
-
-The example timetable, course names, teachers and rooms are fictional. They do
-not describe a real person or institution.
