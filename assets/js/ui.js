@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.10.0';
+  const APP_VERSION = '1.11.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -548,7 +548,7 @@
           '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
           (this.feat('search') ? '<button class="icon-btn" data-act="open-search" aria-label="搜索课程">' + ICON.search + '</button>' : '') +
           (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
-          (this.feat('addCourse') ? '<button class="btn btn-soft" data-act="open-add"><span style="display:flex;width:15px">' + ICON.plus + '</span><span class="lbl">添加课程</span></button>' : '') +
+          (this.feat('addCourse') ? '<button class="icon-btn" data-act="open-add-menu" aria-label="添加课程">' + ICON.plus + '</button>' : '') +
         '</div></header>' +
         '<main class="view" id="view">' + this.viewBody(sem) + '</main>' +
         '</div>';
@@ -1499,6 +1499,7 @@
         case 'confirm': html = this.confirmModal(); break;
         case 'ai': html = this.aiModal(); break;
         case 'term-date': html = this.termDateModal(); break;
+        case 'add-menu': html = this.addMenuModal(); break;
       }
       root.innerHTML = html;
       if (global.TideI18n) global.TideI18n.apply(root);
@@ -1535,23 +1536,34 @@
       const days = Array.from({ length: 31 }, (_, i) => i + 1);
       const years = [year - 1, year, year + 1];
       const defMonth = now.getMonth() >= 6 ? 9 : 2;
+      const endMonth = defMonth >= 9 ? 1 : 7;
+      const wheel = (prefix, selMonth, selDay, selYear) =>
+        '<div class="wheel-row">' +
+        '<div class="wheel"><label>月</label><select class="wheel-select" data-term="' + prefix + 'month">' +
+        months.map(m => '<option value="' + m + '"' + (m === selMonth ? ' selected' : '') + '>' + m + ' 月</option>').join('') +
+        '</select></div>' +
+        '<div class="wheel"><label>日</label><select class="wheel-select" data-term="' + prefix + 'day">' +
+        days.map(d => '<option value="' + d + '"' + (d === selDay ? ' selected' : '') + '>' + d + ' 日</option>').join('') +
+        '</select></div>' +
+        '<div class="wheel"><label>年</label><select class="wheel-select" data-term="' + prefix + 'year">' +
+        years.map(y => '<option value="' + y + '"' + (y === selYear ? ' selected' : '') + '>' + y + ' 年</option>').join('') +
+        '</select></div>' +
+        '</div>';
       return this.overlayWrap(
         '<div class="modal term-date-modal">' +
-        '<div class="modal-head"><div><b>学期开始日期</b><span>没识别到日期，请手动选择开学日期</span></div>' +
+        '<div class="modal-head"><div><b>学期日期</b><span>开学日期必填，结束日期可不填</span></div>' +
         '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
         '<div class="modal-body">' +
-        '<div class="wheel-row">' +
-        '<div class="wheel"><label>月</label><select class="wheel-select" data-term="month">' +
-        months.map(m => '<option value="' + m + '"' + (m === defMonth ? ' selected' : '') + '>' + m + ' 月</option>').join('') +
-        '</select></div>' +
-        '<div class="wheel"><label>日</label><select class="wheel-select" data-term="day">' +
-        days.map(d => '<option value="' + d + '">' + d + ' 日</option>').join('') +
-        '</select></div>' +
-        '<div class="wheel"><label>年</label><select class="wheel-select" data-term="year">' +
-        years.map(y => '<option value="' + y + '"' + (y === year ? ' selected' : '') + '>' + y + ' 年</option>').join('') +
-        '</select></div>' +
+        '<div class="term-block">' +
+        '<div class="term-block-label">学期开始 · 必填</div>' +
+        wheel('', defMonth, 1, year) +
         '</div>' +
-        '<p class="term-date-hint">选第 1 周的周一日期（通常就是开学那周），之后也能在「个人 → 学期」里改。</p>' +
+        '<div class="term-block">' +
+        '<div class="term-block-label"><span>学期结束 · 选填</span>' +
+        '<label class="term-end-switch"><input type="checkbox" data-term-end-toggle><i></i></label></div>' +
+        '<div class="term-end-row is-hidden">' + wheel('e', endMonth, 1, year) + '</div>' +
+        '</div>' +
+        '<p class="term-date-hint">选第 1 周的周一日期（通常就是开学那周）。结束日期不填也能正常使用。</p>' +
         '</div>' +
         '<div class="modal-foot">' +
         '<button class="btn btn-ghost" data-act="close">取消</button>' +
@@ -1571,6 +1583,23 @@
         '<div class="ai-compose"><textarea id="ai-text" rows="2" placeholder="例如：把数据结构改到周三第 3–4 节"></textarea>' +
         '<button class="btn btn-primary" data-act="ai-send">发送</button></div></div>' +
         '</div>');
+    },
+
+    addMenuModal() {
+      return this.overlayWrap(
+        '<div class="modal add-menu-modal">' +
+        '<div class="modal-head"><div><b>添加</b><span>选择一种方式</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body add-menu-body">' +
+        '<button class="add-menu-item" data-act="open-add">' +
+        '<span class="ami-ico">' + ICON.edit + '</span>' +
+        '<span class="ami-txt"><b>新建课程</b><i>手动创建一门课</i></span></button>' +
+        '<button class="add-menu-item" data-act="nav" data-view="transfer">' +
+        '<span class="ami-ico">' + ICON.upload + '</span>' +
+        '<span class="ami-txt"><b>导入课程</b><i>从 PDF / 表格 / 分享码导入</i></span></button>' +
+        '</div>' +
+        '</div>'
+      );
     },
 
     aiRender() {
@@ -2275,6 +2304,11 @@
 
       document.addEventListener('input', e => {
         const t = e.target;
+        if (t.dataset.termEndToggle != null) {
+          const row = $('.term-end-row');
+          if (row) row.classList.toggle('is-hidden', !t.checked);
+          return;
+        }
         if (t.dataset.f) {
           if (self.state.draft) self.state.draft[t.dataset.f] = t.value;
           self.updatePreview();
@@ -2607,6 +2641,7 @@
     action(act, el, e) {
       switch (act) {
         case 'nav':
+          this.closeModal();
           this.state.view = el.dataset.view;
           if (this.state.view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
           this.render();
@@ -2732,16 +2767,28 @@
           break;
         }
         case 'open-add': this.openCourse(); break;
+        case 'open-add-menu': this.state.modal = { type: 'add-menu' }; this.renderModal(); break;
         case 'term-date-confirm': {
-          const mo = $('[data-term="month"]'), d = $('[data-term="day"]'), y = $('[data-term="year"]');
-          if (mo && d && y) {
-            const month = Math.min(12, Math.max(1, Number(mo.value) || 9));
-            const day = Math.min(31, Math.max(1, Number(d.value) || 1));
-            const year = Number(y.value) || new Date().getFullYear();
-            const date = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-            S.updateSchedule(S.activeSchedule().id, { startDate: date });
-            this.toast('开学日期设为 ' + date);
+          const get = key => { const s = $('[data-term="' + key + '"]'); return s ? Number(s.value) : NaN; };
+          const month = Math.min(12, Math.max(1, get('month') || 9));
+          const day = Math.min(31, Math.max(1, get('day') || 1));
+          const year = get('year') || new Date().getFullYear();
+          const startDate = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+          const patch = { startDate: startDate };
+          const endToggle = $('[data-term-end-toggle]');
+          if (endToggle && endToggle.checked) {
+            const em = Math.min(12, Math.max(1, get('emonth') || 7));
+            const ed = Math.min(31, Math.max(1, get('eday') || 1));
+            const ey = get('eyear') || year;
+            const endDate = ey + '-' + String(em).padStart(2, '0') + '-' + String(ed).padStart(2, '0');
+            const sd = D.parseYMD(startDate), edd = D.parseYMD(endDate);
+            if (sd && edd) {
+              const w = Math.round(D.daysBetween(sd, edd) / 7);
+              if (w >= 1 && w <= 30) patch.totalWeeks = w;
+            }
           }
+          S.updateSchedule(S.activeSchedule().id, patch);
+          this.toast('开学日期设为 ' + startDate);
           this.closeModal();
           break;
         }

@@ -16,6 +16,15 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.11.0] - 2026-12-06
+
+### Added
+- 顶栏「+」改为弹出菜单：新建课程 / 导入课程 两个入口。
+- 学期日期选择里，结束日期改为选填（开关切换），开始日期必填。
+
+### Changed
+- 顶栏「+」图标改为与旁边图标按钮一致的颜色。
+
 ## [1.10.0] - 2026-12-06
 
 ### Added
