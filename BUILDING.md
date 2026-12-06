@@ -1,0 +1,164 @@
+# 构建守则
+
+本文档规范「樱花课程表 · Sakura Schedule」的构建与迭代流程，面向后续接手的人员和 AI 助手。任何改动都应在动手前读完本文档。
+
+配套文档：架构见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)，交接说明见 [`docs/HANDOFF.md`](docs/HANDOFF.md)，制作历程见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
+
+---
+
+## 1. 项目定位
+
+- 一个**本地优先**的大学课表：网页版 + PWA + Android WebView 壳，共用同一套 HTML/CSS/JS。
+- **零后端、零账号、零广告、零云存储**。数据存在本机 `localStorage`，卸载即丢，换机靠 JSON 备份。
+- 没有 npm 运行时依赖，没有 bundler。渲染是字符串拼 `innerHTML` + `data-act` 事件委托。
+
+任何改动都要遵守上面四条，不要引入后端依赖或构建步骤，除非有不可回避的理由。
+
+---
+
+## 2. 版本号规则（务必遵守）
+
+版本号采用语义化版本 `MAJOR.MINOR.PATCH`，当前 `MAJOR` 保持 `1`：
+
+| 改动类型 | 规则 | 示例 |
+| --- | --- | --- |
+| 新增功能（用户可见的新能力） | `MINOR` +1，`PATCH` 归 0 | 1.11.0 → 1.12.0 |
+| 纯修复 / 样式微调 | `PATCH` +1 | 1.11.0 → 1.11.1 |
+| 破坏性重构 | `MAJOR` +1 | 1.x → 2.0.0 |
+
+Android 的 `versionCode` 每次发版**递增 1**，与 `versionName` 一一对应（例如 1.11.0 对应 `versionCode=40`）。
+
+改版本号时要同步更新以下位置，**一处都不能漏**：
+
+1. `package.json` 的 `version`
+2. `package-lock.json` 的 `version`（两处）
+3. `android/app/src/main/AndroidManifest.xml` 的 `android:versionCode` 与 `android:versionName`
+4. `assets/js/ui.js` 顶部的 `APP_VERSION` 常量
+5. `CHANGELOG.md`（新增对应版本条目）
+6. `README.md` / `README.en.md` 顶部「当前版本」
+
+---
+
+## 3. 标准迭代流程
+
+每次改动按下面的顺序走，缺一不可：
+
+1. **拉最新代码**：`git pull`，基于最新 `main` 开始。
+2. **改代码**：聚焦单一目标，不要夹带无关改动。
+3. **语法检查**：`for f in assets/js/*.js; do node --check "$f"; done`，全绿再继续。
+4. **跑测试**：`npm test`（domain 逻辑测试）与 `npm run build`（单文件 HTML 构建）。
+5. **提交**：commit message 用 `type: 简述 (版本号)` 的格式，例如 `feat: add-menu for plus button (1.11.0)`。
+6. **推送**：`git push origin main`，触发 CI。
+7. **等 CI + 发布**：CI 会自动构建 APK 并发布/更新 GitHub Release（见第 4 节）。
+
+如果改动涉及 UI，建议本地起 `node serve.js` 用浏览器截图确认一次，避免把明显走样推到 main。
+
+---
+
+## 4. 构建与发布
+
+### 4.1 网页 / PWA
+
+无构建步骤：
+
+```bash
+node serve.js   # 打开 http://127.0.0.1:5188
+```
+
+PWA 的 `manifest.webmanifest` + `sw.js` 直接可用，需要 HTTP 访问。
+
+### 4.2 单文件 HTML
+
+```bash
+npm run build   # 或 node build.js → dist/樱花课程表.html
+```
+
+### 4.3 Android APK
+
+需要 JDK 17、Android SDK `build-tools;34.0.0`、`platforms;android-35`、`zip`：
+
+```bash
+cd android
+bash build.sh
+# 输出 android/sakura-schedule.apk 与 android/dist/樱花课程表.apk
+```
+
+### 4.4 签名（重要）
+
+`android/debug.keystore` **已固定提交到仓库**（密码是公开的 `android` / `android`）。所有构建（本地与 CI）都复用同一个签名，保证新版本可以直接覆盖安装，不会出现「签名冲突」报错。
+
+- **不要重新生成** `debug.keystore`，否则签名变了，用户无法覆盖安装。
+- `.gitignore` 里通过 `!android/debug.keystore` 放行了这一个文件，其它 `*.jks` / `*.keystore` 仍然禁止提交。
+- 正式对外分发时，换成自己的 release keystore；debug 签名只用于自用 / 朋友安装。
+
+### 4.5 CI 与自动发布
+
+`.github/workflows/ci.yml` 在 `main` 分支 push 时自动执行：
+
+1. `test`：语法检查 + domain 测试 + 单文件构建。
+2. `build-android`：构建 APK，并调用 `gh release` 把 APK 发布到 GitHub Release。
+
+发布逻辑按版本号走：`tag = v{version}` 已存在就更新该 Release，不存在就新建。所以**版本号不变时不重复建 Release，版本号递增时自动出新 Release**。
+
+---
+
+## 5. 代码规范
+
+- **纯 vanilla JS**（ES2019 左右），不引入框架和打包器。
+- `domain.js` 是纯逻辑（周次、冲突、occurrence、CSV/ICS/分享码），在 Node 里可直接测试；**不要**在 `ui.js` 里重复实现时间逻辑。
+- `occurrence` 是周视图 / 今日 / 提醒 / 日历共用的最小单位，保持这一约定。
+- `store.js` 管 `localStorage` 仓储；每张课表的外观与显示范围在 `schedule.style`，全局设置（语言、功能开关、AI 配置）在 `settings`。
+- 用户输入的文字（课程名、教室、备注）要标 `data-no-i18n`，英文翻译不能动这些内容。
+- 渲染用字符串 → `innerHTML`，交互用 `data-act` 事件委托，保持现有风格。
+- 改动后跑一遍 `node --check` 全量语法检查再提交。
+
+---
+
+## 6. 主题、图标与配色
+
+- 主题定义在 `assets/css/tokens.css`，通过 `html[data-theme="..."]` 切换一组 CSS 变量；新增主题要同步改 `assets/js/ui.js` 里的 `THEMES`、`THEME_BOOST`、`META_COLOR` 三处。
+- 图标源文件在 `icons/` 与 `icons/design/sakura/`；樱花品牌粉是 `#F5A8C0`。改图标源后要重新栅格化 `android/.../mipmap-*` 与 PWA 图标。
+- **金融 / 涨跌类可视化遵循中文习惯：涨用红色、跌用绿色**（与欧美相反）。货币默认用 `¥`。
+
+---
+
+## 7. 数据与兼容
+
+- 存储键 `tide.db.v1`、分享码前缀 `TIDE1-`、包名 `fun.tide.schedule` 是历史技术标识，改动会破坏数据兼容或需要卸载重装，**不要随意改**。
+- JSON 备份会包含设置，可能连带导出 AI Key；提醒用户分享备份前先清掉 Key。
+- 导入导出的格式（CSV、ICS、JSON、`TIDE1-` 分享码）在 `domain.js`，改动要保证旧格式仍能读。
+
+---
+
+## 8. 禁止提交
+
+- API Key、token、`.env`、以及可能含 AI Key 的备份 JSON。
+- `*.jks`、`*.keystore`（`android/debug.keystore` 是唯一例外）。
+- `dist/`、`release/`、`node_modules/`、`android/build/`、`android/app/src/main/assets/www/`、`.shots/` 等生成物。
+- 原 WakeUp APK 或反编译得到的代码 / 资源。
+
+---
+
+## 9. 测试
+
+```bash
+npm test          # domain 逻辑测试
+npm run build     # 单文件 HTML 构建
+```
+
+UI 冒烟需要 Windows + Edge + 本地服务：
+
+```bash
+node serve.js              # 先起服务
+npm run test:ui            # 交互冒烟
+```
+
+CI 只跑语法检查、domain 测试和单文件构建；UI、Android、Electron 不在 CI 里（需要桌面浏览器 / Android 工具链）。
+
+---
+
+## 10. 文档同步
+
+- 功能或架构变化，同步更新 `CHANGELOG.md` 与 `docs/` 下的相关文档。
+- 改了用户可见的行为，更新 `README.md` / `README.en.md` 的对应说明。
+- 截图放在 `docs/screenshots/`，不要夹带真实课程数据（演示课表是虚构的）。

@@ -16,6 +16,15 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.11.1] - 2026-12-06
+
+### Changed
+- 按键震动默认改为关闭，需在「个人 → 提醒」里手动打开。
+
+### Docs
+- 新增 `BUILDING.md` 构建守则（版本号规则、构建/发布、代码规范、禁止提交）。
+- README 同步真机测试进度，并更新智能导入（直接写入 + 识别学期日期）的说明。
+
 ## [1.11.0] - 2026-12-06
 
 ### Added

@@ -11,7 +11,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.11.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.11.1`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -20,9 +20,9 @@
 
 ## 当前状态
 
-- **能用的**：网页版、PWA、Android WebView 壳、单次临时调课、提醒/日历、导入导出、每张课表独立外观与范围、中英切换。
-- **实验中的**：AI 助手（自然语言改课表）、PDF/Word/Excel 智能导入、樱花主题与主色色盘、Electron 桌面壳、iOS 图标包。
-- **没验证的**：没有真机/加速模拟器，APK 只做了签名、清单、Dex、资源与桥接参数校验；没有在真实手机上跑过。
+- **能用的**：网页版、PWA、Android WebView 壳、单次临时调课、提醒/日历、导入导出、每张课表独立外观与范围、中英切换、四套主题（暮砂 / 樱花 / 全白 / 深色）。
+- **实验中的**：AI 助手（自然语言改课表）、PDF/Word/Excel 智能导入、主色色盘、Electron 桌面壳、iOS 图标包。
+- **在手机上测**：Android 版已在真机持续使用；APK 做了签名、清单、Dex、资源与桥接参数校验，签名固定，可直接覆盖安装。
 - **命名**：产品叫「樱花课程表」；用户可见的命名（系统日历名、下载目录、构建产物、图标、AI 自称）已统一，仅代码包名 `fun.tide.schedule`（技术标识）与存储键 `tide.db.v1`、分享码前缀 `TIDE1-` 仍沿用历史命名（改动会破坏数据兼容或需卸载重装）。
 
 参考 `WakeUp课程表` 的开源课表模型（Apache-2.0），以及 REA / apktool / JADX 对原 APK 6.2.10 的静态分析；没有复制原 APK 的代码、资源、字体或图标。逆向记录见 [`docs/REA-NOTES.md`](docs/REA-NOTES.md)。
@@ -42,7 +42,7 @@
 - **语言**：设置 → 语言，中文 / English / 跟随浏览器；12/24 小时制。
 - **AI 助手（实验）**：接自己的 OpenAI 兼容接口，用自然语言改课表；改动先列清单，确认后写入，可撤销。
 - **迁入迁出**：CSV、ICS、JSON 完整备份、`TIDE1-` 分享码、PDF/Word/Excel 智能识别。
-- **智能识别课程表**：直接上传 PDF / Word / Excel 课表，自动认出课程、教师、教室、星期、节次、周次，先预览再写入。
+- **智能识别课程表**：直接上传 PDF / Word / Excel 课表，自动认出课程、教师、教室、星期、节次、周次，并识别学期开始/结束日期。
 - **四个形态**：
   - 网页：双击 `index.html` 或 `node serve.js`。
   - PWA：`manifest.webmanifest` + `sw.js`，用 HTTP 打开后可安装。
@@ -140,7 +140,7 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 - PDF 用 pdf.js、Word 用 mammoth、Excel 用 SheetJS 提取文字；
 - 再按「课程号-课程名[班号] 教师 周次,星期X,第N-M节,教室」这类自描述格式解析，并处理 PDF 换行拆字、跨行去重、多时段归并、周次范围；
 - Excel 若是「行=节次、列=星期」的网格表，另有网格解析兜底；
-- 结果先列预览，点「写入当前课表」才真正导入。
+- 识别后直接写入课表，并尝试识别学期开始/结束日期；识别不到开始日期时弹出滚轮选择，结束日期可不填。
 
 识别准确度取决于文件排版；扫描件（纯图片无文字层）或特殊格式可能识别不全。
 
@@ -215,6 +215,7 @@ sakura-schedule/
 
 ## 制作历程与设计取舍
 
+- [`BUILDING.md`](BUILDING.md)：构建与迭代守则，含版本号规则、构建/发布流程、代码规范、禁止提交，后续改动必读。
 - [`docs/DEVLOG.md`](docs/DEVLOG.md)：从 2026-11-17 的网页版、手工 APK 工具链、单次调课、REA 逆向设置，到 2026-12 的樱花主题、AI 助手、PWA/桌面壳/图标包。
 - [`docs/HANDOFF.md`](docs/HANDOFF.md)：当前状态、已知缺口、下一步、发布流程、禁止提交的东西。
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：分层、occurrence、存储、Android 壳、线程规则。
@@ -232,7 +233,7 @@ sakura-schedule/
 
 ## 已知缺口
 
-- 没有真机/模拟器运行记录；APK 只做了静态校验。
+- 已在 Android 真机上使用，但原生桥（精确闹钟、系统日历写入、高优先级通知）的真机表现仍需持续验证。
 - 品牌命名不统一：产品「樱花课程表」/包名 `fun.tide.schedule`/构建产物「潮汐课表」。
 - 默认樱花配色偏艳，主色色盘与饱和度还在调。
 - AI 助手没有测试；Key 明文存 localStorage；JSON 备份可能带 Key；桌面端没有 AI 桥。

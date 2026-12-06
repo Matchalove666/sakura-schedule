@@ -4,7 +4,8 @@ Thanks for looking. This is a WIP personal timetable, so small, focused changes
 are easier to review than broad rewrites.
 
 Before changing architecture, read [`docs/HANDOFF.md`](docs/HANDOFF.md) and
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Versioning, build and release
+rules live in [`BUILDING.md`](BUILDING.md).
 
 ## Setup
 

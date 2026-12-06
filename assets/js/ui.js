@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.11.0';
+  const APP_VERSION = '1.11.1';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -267,9 +267,9 @@
       }
     },
 
-    /* 按键震动：原生优先，网页版退回 Vibration API */
+    /* 按键震动：原生优先，网页版退回 Vibration API（默认关，需手动打开） */
     hapticsOn() {
-      return !(S.settings && S.settings.haptics === false);
+      return !!(S.settings && S.settings.haptics === true);
     },
 
     tapFeedback(level) {
@@ -1320,7 +1320,7 @@
           '</select>') +
         row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
         row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
-        row('按键震动', '点按钮时轻轻震一下，默认开', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics !== false ? ' checked' : '') + '><i></i></label>') +
+        row('按键震动', '点按钮时轻轻震一下，默认关', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
         '</section>';
 
       const langPanel =

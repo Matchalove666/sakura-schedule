@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.11.0`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.11.1`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -30,9 +30,9 @@
 - **Experimental**: AI assistant (natural-language schedule edits),
   PDF/Word/Excel smart import, sakura theme and primary-hue palette, Electron
   desktop shell, iOS icon pack.
-- **Unverified**: no real device / accelerated emulator. The APK has only been
-  checked for signing, manifest, dex, resources and bridge parameters — it has
-  never run on a real phone.
+- **Tested on a phone**: the Android build has been used on a real device. The
+  APK passes signing, manifest, dex, resource and bridge-parameter checks, with
+  a fixed signature for clean over-the-air updates.
 - **Naming**: the product is now called “樱花课程表” (Sakura Schedule), while the
   code, package name and build artifacts still use the historical
   `tide-schedule`, `fun.tide.schedule` and `潮汐课表` names. This known
@@ -75,8 +75,8 @@ code, resources, fonts or icons were copied. See
 - **Import/export**: CSV, ICS, full JSON backup, `TIDE1-` share codes, and
   PDF/Word/Excel smart recognition.
 - **Smart timetable recognition**: upload a PDF / Word / Excel timetable and it
-  auto-detects courses, teachers, rooms, days, periods and weeks; preview before
-  writing.
+  auto-detects courses, teachers, rooms, days, periods and weeks, plus the term
+  start/end dates.
 - **Four forms**:
   - Web: double-click `index.html` or run `node serve.js`.
   - PWA: `manifest.webmanifest` + `sw.js`, installable over HTTP.
@@ -312,7 +312,8 @@ A few key decisions:
 
 ## Known gaps
 
-- No real device / emulator run; the APK has only static checks.
+- Used on a real Android phone, but the native bridges (exact alarms, system
+  calendar writes, high-priority notifications) still need ongoing verification.
 - Inconsistent branding: product “樱花课程表” / package `fun.tide.schedule` /
   artifact “潮汐课表”.
 - The default sakura palette is too vivid; primary hue and saturation are being
