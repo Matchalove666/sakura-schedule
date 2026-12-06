@@ -594,6 +594,10 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
 }
 .head-cell.is-weekend { background: color-mix(in srgb, var(--ink) 2.4%, transparent); }
 
+.board-viewport { overflow: hidden; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.board-track { display: flex; will-change: transform; }
+.board-pane { flex: 0 0 100%; min-width: 100%; }
+
 .board-body {
   display: grid;
   grid-template-columns: var(--gutter-w) repeat(7, minmax(0, 1fr));
@@ -673,8 +677,7 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
   background: var(--accent-soft);
   transition: opacity .16s var(--ease);
 }
-.slot:hover span { opacity: .9; }
-.slot:focus-visible span { opacity: .9; }
+/* 空格子点击即新增，不做悬浮/按压的颜色反馈 */
 .slot.is-drop-target { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 .slot.is-drop-target span { opacity: 1; background: var(--accent); color: #fff; }
 .block.is-dragging { opacity: .25; }
@@ -2674,8 +2677,8 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
 .set-item:first-of-type { border-radius: 18px 18px 0 0; }
 .set-item:last-of-type { border-bottom: 0; border-radius: 0 0 18px 18px; }
 .set-item:first-of-type:last-of-type { border-radius: 18px; }
-.set-item:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface-solid)); }
-.set-item:active { background: color-mix(in srgb, var(--accent) 12%, var(--surface-solid)); }
+.set-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface-solid)); }
+.set-item:active { background: color-mix(in srgb, var(--accent) 16%, var(--surface-solid)); }
 .set-label { flex: 1 1 auto; font-size: 14.5px; font-weight: 500; }
 .set-value { flex: none; margin-left: 10px; font-size: 12.5px; color: var(--ink-3); text-align: right; }
 .set-chev { display: flex; width: 15px; height: 15px; flex: none; margin-left: 2px; color: color-mix(in srgb, var(--ink-3) 78%, transparent); }
@@ -2748,6 +2751,7 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
   color: var(--ink-3);
 }
 .version-row #version-status { color: var(--accent); }
+.version-row #version-status.is-new { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* --------------------- 回到顶部 --------------------- */
 .backtop {

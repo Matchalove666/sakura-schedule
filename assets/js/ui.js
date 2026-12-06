@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.11.1';
+  const APP_VERSION = '1.11.2';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -656,6 +656,39 @@
       for (let d = dayFrom; d <= dayTo; d++) days.push(d);
       const night = settings.theme === 'night' && style.darkCover !== false;
 
+      const todayDow = D.weekdayOf(today);
+      /* 渲染某一周的课程列 */
+      const renderDayCols = (occW, conflictsW, isCurW) => {
+        const bl = [];
+        occW.list.forEach(b => {
+          if (days.indexOf(b.day) < 0) return;
+          const a = Math.max(b.posStart, offset);
+          const z = Math.min(b.posEnd, offset + rows);
+          if (z <= a) return;
+          bl.push({ ...b, posStart: a, posEnd: z, viewTop: a - offset, viewSpan: z - a });
+        });
+        D.layoutOccurrences(bl);
+        const cf = conflictsW || (feat('conflict') ? D.occurrenceConflicts(bl) : new Set());
+        let cols = '';
+        days.forEach(d => {
+          const isTodayW = isCurW && d === todayDow;
+          let slots = '';
+          if (feat('addCourse') && feat('emptySlot')) {
+            visibleSections.forEach((s, i) => {
+              const no = offset + i + 1;
+              slots += '<button class="slot" data-act="add-at" data-day="' + d + '" data-sec="' + no + '"' +
+                ' title="' + D.WEEKDAYS[d - 1] + ' · ' + no + '" aria-label="add"><span>+</span></button>';
+            });
+          }
+          const dayBlocks = bl.filter(b => b.day === d)
+            .map(b => this.blockHTML(b, sem, cf, style, feat, night, phone)).join('');
+          cols += '<div class="day-col' + (d >= 6 ? ' is-weekend' : '') + (isTodayW ? ' is-today' : '') + '">' +
+            slots + dayBlocks + '</div>';
+        });
+        return cols;
+      };
+
+      /* 当前周的数据（统计用） */
       const blocks = [];
       occ.list.forEach(b => {
         if (days.indexOf(b.day) < 0) return;
@@ -668,7 +701,6 @@
       const inWeek = blocks.filter(b => !b.dim);
       const conflicts = feat('conflict') ? D.occurrenceConflicts(blocks) : new Set();
       const todayList = D.dayOccurrences(sem, courses, today, overrides).list;
-      const todayDow = D.weekdayOf(today);
 
       const dayEn = style.dayLabel === 'en';
       /* 表头：默认中文数字，外观里可切英文花体缩写；左侧时间栏保留 */
@@ -690,22 +722,18 @@
           '<b>' + no + '</b><span>' + s.start + '</span><i>' + s.end + '</i></div>';
       });
 
-      let dayCols = '';
-      days.forEach(d => {
-        const isToday = isCurrent && d === todayDow;
-        let slots = '';
-        if (feat('addCourse') && feat('emptySlot')) {
-          visibleSections.forEach((s, i) => {
-            const no = offset + i + 1;
-            slots += '<button class="slot" data-act="add-at" data-day="' + d + '" data-sec="' + no + '"' +
-              ' title="' + D.WEEKDAYS[d - 1] + ' · ' + no + '" aria-label="add"><span>+</span></button>';
-          });
-        }
-        const dayBlocks = blocks.filter(b => b.day === d)
-          .map(b => this.blockHTML(b, sem, conflicts, style, feat, night, phone)).join('');
-        dayCols += '<div class="day-col' + (d >= 6 ? ' is-weekend' : '') + (isToday ? ' is-today' : '') + '">' +
-          slots + dayBlocks + '</div>';
-      });
+      /* 三个周的面板：上一周 / 当前周 / 下一周（表头固定，内容横向滑动） */
+      const paneFor = (w, cls) => {
+        if (w < weekFrom || w > weekTo) return '';
+        const occW = D.weekOccurrences(sem, courses, w, overrides, { includeAll: dim });
+        return '<div class="board-pane ' + cls + '" data-week="' + w + '">' +
+          '<div class="board-body" style="grid-template-columns:' + cols + '">' +
+            '<div class="time-rail">' + rail + '</div>' +
+            '<div class="days-wrap" style="--rows:' + rows + ';grid-template-columns:repeat(' + days.length + ',minmax(0,1fr));grid-column:2/-1">' +
+              renderDayCols(occW, null, w === realCur) +
+            '</div>' +
+          '</div></div>';
+      };
 
       const weekSections = inWeek.reduce((n, b) => n + Math.max(1, b.session.end - b.session.start + 1), 0);
       const todaySections = todayList.reduce((n, x) => n + Math.max(1, x.session.end - x.session.start + 1), 0);
@@ -796,9 +824,8 @@
         '<div class="board-scroll" style="padding-bottom:' + (Number(style.blankArea) || 0) + 'px">' +
           '<div class="' + boardCls + '" style="' + vars + '">' +
             '<div class="board-head" style="grid-template-columns:' + cols + '">' + head + '</div>' +
-            '<div class="board-body" style="grid-template-columns:' + cols + '">' +
-              '<div class="time-rail">' + rail + '</div>' +
-              '<div class="days-wrap" style="--rows:' + rows + ';grid-template-columns:repeat(' + days.length + ',minmax(0,1fr));grid-column:2/-1">' + dayCols + '</div>' +
+            '<div class="board-viewport">' +
+              '<div class="board-track" style="transform:translateX(' + (week - 1 >= weekFrom ? '-100' : '0') + '%)">' + paneFor(week - 1, 'is-prev') + paneFor(week, 'is-current') + paneFor(week + 1, 'is-next') + '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1469,13 +1496,23 @@
     checkVersion() {
       const el = $('#version-status');
       if (!el) return;
-      const done = txt => { const e = $('#version-status'); if (e) e.textContent = txt; };
+      const done = txt => { const e = $('#version-status'); if (e) { e.textContent = txt; e.classList.remove('is-new'); e.dataset.url = ''; } };
       fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=1', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(arr => {
           if (!arr || !arr.length) { done('暂无发布版本'); return; }
-          const latest = String(arr[0].tag_name || '').replace(/^v/i, '');
-          done(this.versionNewer(latest, APP_VERSION) ? '有新版本 v' + latest : '已是最新版本');
+          const tag = String(arr[0].tag_name || '');
+          const latest = tag.replace(/^v/i, '');
+          if (this.versionNewer(latest, APP_VERSION)) {
+            const e = $('#version-status');
+            if (e) {
+              e.textContent = '发现新版本 v' + latest;
+              e.classList.add('is-new');
+              e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
+            }
+          } else {
+            done('已是最新版本');
+          }
         })
         .catch(() => done('版本检测不可用'));
     },
@@ -2111,7 +2148,7 @@
 
       /* ---- 课表左右滑动切换周数（带衔接动效）---- */
       (function swipeWeek() {
-        const st = { on: false, x0: 0, y0: 0, dx: 0, active: false, board: null };
+        const st = { on: false, x0: 0, y0: 0, dx: 0, active: false, track: null, base: 0, w: 0 };
         const bounds = () => {
           const sem = S.activeSchedule();
           const style = sem && sem.style ? sem.style : {};
@@ -2124,17 +2161,23 @@
           st.on = false;
           if (e.touches.length !== 1) return;
           if (self.state.view !== 'week') return;
+          if (e.target.closest('.block')) return;          /* 长按拖动课程块时不切周 */
           const sc = e.target.closest('.board-scroll');
           if (!sc) return;
+          const track = sc.querySelector('.board-track');
+          if (!track) return;
           st.on = true;
           st.active = false;
           st.dx = 0;
           st.x0 = e.touches[0].clientX;
           st.y0 = e.touches[0].clientY;
-          st.board = sc.querySelector('.board');
+          st.track = track;
+          st.w = (track.parentElement && track.parentElement.clientWidth) || track.clientWidth;
+          const m = getComputedStyle(track).transform.match(/matrix\(([^)]+)\)/);
+          st.base = m ? (Number(m[1].split(',')[4]) || 0) : 0;
         }, { passive: true });
         document.addEventListener('touchmove', e => {
-          if (!st.on || e.touches.length !== 1 || !st.board) return;
+          if (!st.on || e.touches.length !== 1 || !st.track) return;
           const dx = e.touches[0].clientX - st.x0;
           const dy = e.touches[0].clientY - st.y0;
           if (!st.active) {
@@ -2145,47 +2188,32 @@
           st.dx = dx;
           const { wf, wt } = bounds();
           const atEdge = (dx > 0 && self.state.week <= wf) || (dx < 0 && self.state.week >= wt);
-          st.board.style.transform = 'translateX(' + (atEdge ? dx * 0.3 : dx) + 'px)';
+          st.track.style.transition = 'none';
+          st.track.style.transform = 'translateX(' + (atEdge ? st.base + dx * 0.3 : st.base + dx) + 'px)';
         }, { passive: false });
         const release = () => {
           if (!st.on) return;
           st.on = false;
-          if (!st.active || !st.board) return;
-          const board = st.board;
+          if (!st.active || !st.track) return;
+          const track = st.track;
           const dx = st.dx;
-          const threshold = Math.max(90, Math.min(160, window.innerWidth * 0.28));
-          board.style.transition = 'transform .22s cubic-bezier(.2,.7,.3,1), opacity .22s ease';
+          const threshold = Math.max(56, st.w * 0.22);
+          track.style.transition = 'transform .28s cubic-bezier(.2,.7,.3,1)';
           if (Math.abs(dx) > threshold) {
             const dir = dx < 0 ? 1 : -1;
             const { wf, wt } = bounds();
             const next = Math.max(wf, Math.min(wt, self.state.week + dir));
             if (next !== self.state.week) {
-              board.style.transform = 'translateX(' + (dir * window.innerWidth * 0.6) + 'px)';
-              board.style.opacity = '0';
+              track.style.transform = 'translateX(' + (st.base + dir * st.w) + 'px)';
               setTimeout(() => {
                 self.state.week = next;
                 self.render();
-                requestAnimationFrame(() => {
-                  const nb = document.querySelector('.board-scroll .board');
-                  if (nb) {
-                    nb.style.transition = 'none';
-                    nb.style.transform = 'translateX(' + (dir * -window.innerWidth * 0.4) + 'px)';
-                    nb.style.opacity = '0';
-                    requestAnimationFrame(() => {
-                      nb.style.transition = 'transform .26s cubic-bezier(.2,.7,.3,1), opacity .26s ease';
-                      nb.style.transform = 'translateX(0)';
-                      nb.style.opacity = '1';
-                      setTimeout(() => { nb.style.transition = ''; nb.style.transform = ''; nb.style.opacity = ''; }, 280);
-                    });
-                  }
-                });
-              }, 200);
+              }, 280);
               return;
             }
           }
-          board.style.transform = 'translateX(0)';
-          board.style.opacity = '1';
-          setTimeout(() => { board.style.transition = ''; board.style.transform = ''; board.style.opacity = ''; }, 240);
+          track.style.transform = 'translateX(' + st.base + 'px)';
+          setTimeout(() => { track.style.transition = ''; }, 300);
         };
         document.addEventListener('touchend', release, { passive: true });
         document.addEventListener('touchcancel', release, { passive: true });
@@ -2285,6 +2313,9 @@
       document.addEventListener('click', e => {
         /* 刚完成长按拖动时忽略这次 click，避免误开课程详情 */
         if (self._dragJustEnded && Date.now() - self._dragJustEnded < 350) return;
+        /* 发现新版本：点击跳转到下载页 */
+        const vs = e.target.closest('#version-status.is-new');
+        if (vs && vs.dataset.url) { global.open(vs.dataset.url, '_blank', 'noopener'); return; }
         const overlay = e.target.closest('[data-overlay]');
         if (overlay && e.target === overlay) { self.closeModal(); return; }
         /* 震动只跟真正的「点击」走：滑动不会触发 click；课程表和色盘不震 */

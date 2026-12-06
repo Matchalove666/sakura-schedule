@@ -16,6 +16,15 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, widget/holiday research.
 
+## [1.11.2] - 2026-12-06
+
+### Changed
+- 课程表翻页改为「表头固定、内容左右滑动」，滑动时能看到相邻周次的课程。
+- 长按拖动课程块时不再触发左右切周。
+- 课程表空格子点击新增时不再有颜色变化反馈。
+- 个人页设置项按下时颜色反馈更明显（淡主题色）。
+- 版本检测：文案改为「发现新版本」，点击可直接跳到下载页。
+
 ## [1.11.1] - 2026-12-06
 
 ### Changed
