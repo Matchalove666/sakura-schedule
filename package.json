@@ -40,7 +40,7 @@
     "electronDist": "node_modules/electron/dist",
     "npmRebuild": false,
     "productName": "樱花课程表",
-    "artifactName": "樱花课程表-${version}-${arch}.${ext}",
+    "artifactName": "sakura-schedule-${version}-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -65,7 +65,7 @@
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "樱花课程表-${version}-便携版.${ext}"
+      "artifactName": "sakura-schedule-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -88,10 +88,5 @@
       "icon": "icons/icon-512.png",
       "maintainer": "Matchalove666 <noreply@users.noreply.github.com>"
     }
-  },
-  "dependencies": {
-    "mammoth": "^1.13.1",
-    "pdfjs-dist": "^3.11.174",
-    "xlsx": "^0.18.5"
   }
 }
