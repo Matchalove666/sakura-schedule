@@ -30,6 +30,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         }
         boolean vibrate = intent.getBooleanExtra("vibrate", true);
         boolean persistent = intent.getBooleanExtra("persistent", false);
+        long end = intent.getLongExtra("end", 0);
         String line = (course == null ? "上课" : course) +
                 (body == null || body.length() == 0 ? "" : " · " + body);
 
@@ -58,6 +59,11 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setPriority(Notification.PRIORITY_MAX)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(pi);
+
+        /* 常驻提醒（原子岛式）：到下课时间自动消失 */
+        if (persistent && end > System.currentTimeMillis() && Build.VERSION.SDK_INT >= 26) {
+            b.setTimeoutAfter(end - System.currentTimeMillis());
+        }
 
         /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
         if (Build.VERSION.SDK_INT >= 23) {

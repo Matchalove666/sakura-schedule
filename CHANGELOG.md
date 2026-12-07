@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.18.2] - 2026-12-07
+
+### Added
+- 上课前 5 分钟触发「原子岛/灵动岛」式常驻顶部横幅提醒，持续到下课自动消失，点击「详情」打开应用。
+
 ## [1.18.1] - 2026-12-07
 
 ### Fixed

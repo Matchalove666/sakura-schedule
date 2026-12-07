@@ -49,32 +49,44 @@
     D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
       .filter(o => o.start && o.end && new Date(o.dateStr + 'T' + o.start).getTime() > Date.now())
       .forEach(o => {
+        const at = new Date(o.dateStr + 'T' + o.start).getTime();
+        const end = new Date(o.dateStr + 'T' + o.end).getTime();
+        const where = tr(o.location || '地点未填') + (o.moved ? ' · ' + tr('临时调整') : '');
         list.push({
           id: o.session.id + '|' + o.dateStr,
-          at: new Date(o.dateStr + 'T' + o.start).getTime(),
+          at, end,
           head: tr(lead > 0 ? '还有 ' + lead + ' 分钟上课' : '上课了'),
           title: o.course.name,
-          body: o.start + ' · ' + tr(o.location || '地点未填') + (o.moved ? ' · ' + tr('临时调整') : ''),
+          body: o.start + ' · ' + where,
           location: o.location || '',
-          lead,
-          vibrate,
-          persistent
+          lead, vibrate, persistent
         });
+        /* 灵动岛/原子岛式顶部提醒：提前 5 分钟，常驻横幅，下课自动消失（只排未来 14 天） */
+        if (at <= Date.now() + 14 * 86400000) {
+          list.push({
+            id: o.session.id + '|' + o.dateStr + '|island',
+            at, end,
+            head: tr('还有 5 分钟上课'),
+            title: o.course.name,
+            body: o.start + ' · ' + where,
+            location: o.location || '',
+            lead: 5, vibrate, persistent: true
+          });
+        }
         if (endOn) {
           list.push({
             id: o.session.id + '|' + o.dateStr + '|end',
             at: new Date(o.dateStr + 'T' + o.end).getTime() + endLead * 60000,
+            end: 0,
             head: tr('下课了'),
             title: o.course.name + ' · ' + tr('下课'),
             body: o.end + ' ' + tr('下课') + (o.location ? ' · ' + tr(o.location) : ''),
             location: o.location || '',
-            lead: 0,
-            vibrate,
-            persistent
+            lead: 0, vibrate, persistent
           });
         }
       });
-    return list.sort((a, b) => a.at - b.at).slice(0, 200);
+    return list.sort((a, b) => a.at - b.at).slice(0, 400);
   }
 
   function syncAlarms() {

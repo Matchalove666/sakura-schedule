@@ -56,7 +56,8 @@ public final class AlarmScheduler {
                         o.optString("body", ""),
                         lead,
                         o.optBoolean("vibrate", true),
-                        o.optBoolean("persistent", false));
+                        o.optBoolean("persistent", false),
+                        o.optLong("end", 0L));
             }
         } catch (Exception ignored) { }
     }
@@ -67,7 +68,7 @@ public final class AlarmScheduler {
 
     private static void schedule(Context ctx, AlarmManager am, String id, long trigger,
                                  String head, String course, String body, int lead,
-                                 boolean vibrate, boolean persistent) {
+                                 boolean vibrate, boolean persistent, long end) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
         i.putExtra("id", id);
         i.putExtra("head", head);
@@ -76,6 +77,7 @@ public final class AlarmScheduler {
         i.putExtra("lead", lead);
         i.putExtra("vibrate", vibrate);
         i.putExtra("persistent", persistent);
+        i.putExtra("end", end);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
