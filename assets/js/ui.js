@@ -105,14 +105,15 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.16.0';
+  const APP_VERSION = '1.16.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.16.0',
+      version: '1.16.1',
       date: '2026-12-07',
       items: [
+        '应用内品牌标志统一为樱花图标，替换旧的海浪 logo。',
         '周视图滑动切换不再整表刷新，动画与内容连续、无闪烁。',
         '「今日」列高亮加深、覆盖范围更大、过渡更平滑。',
         '新增起始日设置，课表第一列可任选周几。',
@@ -151,10 +152,11 @@
     reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14L3.5 9l5-5"/><path d="M3.5 9h10.5a6 6 0 0 1 0 12H9"/></svg>'
   };
 
-  function waveMark() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
-      '<path d="M3 9.5c2.6 0 2.6-2.6 5.2-2.6s2.6 2.6 5.2 2.6S16 6.9 18.6 6.9c1 0 1.6.3 2.2.8"/>' +
-      '<path d="M3 15.5c2.6 0 2.6-2.6 5.2-2.6s2.6 2.6 5.2 2.6 2.6-2.6 5.2-2.6c1 0 1.6.3 2.2.8"/></svg>';
+  /* 樱花标志（五瓣），与 App / PWA / iOS 图标一致，替代旧的海浪 logo */
+  function sakuraMark() {
+    const petal = 'M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z';
+    const petals = [0, 72, 144, 216, 288].map(r => '<path d="' + petal + '" transform="rotate(' + r + ')"/>').join('');
+    return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="translate(12 12.1) scale(0.053)">' + petals + '</g></svg>';
   }
 
   /* ------------------------------- 工具函数 ------------------------------- */
@@ -517,7 +519,7 @@
       }).join('');
 
       return '<aside class="sidebar">' +
-        '<div class="brand"><div class="brand-mark">' + waveMark() + '</div>' +
+        '<div class="brand"><div class="brand-mark">' + sakuraMark() + '</div>' +
         '<div><div class="brand-name">樱花课程表</div><div class="brand-sub">SAKURA SCHEDULE</div></div></div>' +
         '<nav class="nav">' + items + '</nav>' +
         (this.feat('sidebarProgress') ? '<div class="sem-card">' +
@@ -1643,7 +1645,7 @@
       return this.overlayWrap(
         '<div class="modal changelog-modal">' +
         '<div class="changelog-hero">' +
-          '<span class="changelog-mark">' + waveMark() + '</span>' +
+          '<span class="changelog-mark">' + sakuraMark() + '</span>' +
           '<div class="changelog-title"><b>樱花课程表</b><span>更新到 v' + esc(note.version) + '</span></div>' +
         '</div>' +
         '<div class="modal-head"><div><b>本次更新</b><span>' + esc(note.date || '') + '</span></div>' +

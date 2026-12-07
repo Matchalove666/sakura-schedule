@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.16.1] - 2026-12-07
+
+### Changed
+- 应用内品牌标志统一为樱花图标，替换旧的海浪 logo（与 App / PWA / iOS 图标一致）。
+
 ## [1.16.0] - 2026-12-07
 
 ### Added
