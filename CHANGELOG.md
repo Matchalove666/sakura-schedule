@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.18.3] - 2026-12-07
+
+### Added
+- 接入 vivo 原子岛（原子通知）superx 字段，课程提醒可在 vivo 原子岛显示（需应用上架并申请 vivo 原子通知白名单准入）。
+
 ## [1.18.2] - 2026-12-07
 
 ### Added

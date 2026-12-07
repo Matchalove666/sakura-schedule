@@ -105,16 +105,15 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.18.2';
+  const APP_VERSION = '1.18.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.18.2',
+      version: '1.18.3',
       date: '2026-12-07',
       items: [
-        '上课前 5 分钟常驻顶部横幅提醒（原子岛式），持续到下课自动消失。',
-        '点击提醒「详情」直接打开本应用。'
+        '接入 vivo 原子岛（原子通知），课程提醒可显示在系统原子岛。'
       ]
     }
   ];

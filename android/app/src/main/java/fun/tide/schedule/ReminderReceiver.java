@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.Bundle;
 
 /** 到点弹通知（高优先级渠道，会以横幅出现在锁屏/其他应用之上） */
 public class ReminderReceiver extends BroadcastReceiver {
@@ -63,6 +64,27 @@ public class ReminderReceiver extends BroadcastReceiver {
         /* 常驻提醒（原子岛式）：到下课时间自动消失 */
         if (persistent && end > System.currentTimeMillis() && Build.VERSION.SDK_INT >= 26) {
             b.setTimeoutAfter(end - System.currentTimeMillis());
+        }
+
+        /* vivo 原子岛（原子通知）对接：通过通知 extras 携带 superx 字段。
+         * 需应用已在 vivo 商店上架并通过原子通知白名单准入（scene 由 vivo 分配），
+         * 否则 showNotify=true 会退化为普通通知。 */
+        try {
+            Bundle sx = new Bundle();
+            sx.putInt("notification.superx.operation", 0);          // 0=创建
+            sx.putBoolean("notification.superx.showNotify", true);  // 未开通/失败时退化为普通通知
+            sx.putInt("notification.superx.template", 1);           // 1=强调信息模板
+            sx.putParcelable("notification.superx.clickResp", pi);  // 点击响应
+            sx.putString("notification.superx.scene", "CLASS_REMINDER"); // 场景值（需 vivo 分配）
+            Bundle baseInfo = new Bundle();
+            baseInfo.putParcelable("notification.superx.baseInfos.icon",
+                    Icon.createWithResource(ctx, R.drawable.ic_stat_tide));
+            baseInfo.putCharSequence("notification.superx.baseInfos.title", head);
+            baseInfo.putCharSequence("notification.superx.baseInfos.content", line);
+            sx.putBundle("notification.superx.baseInfos", baseInfo);
+            b.setExtras(sx);
+        } catch (Throwable ignored) {
+            /* 原子岛字段在非 vivo 机型上不生效，静默退化为普通通知 */
         }
 
         /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
