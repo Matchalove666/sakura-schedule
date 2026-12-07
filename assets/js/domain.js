@@ -428,29 +428,32 @@
     (courses || []).forEach(course => {
       (course.sessions || []).forEach(session => {
         const weeks = session.weeks || [];
-        const inWeek = weeks.indexOf(week) >= 0;
-        if (!inWeek) {
-          if (!includeAll) return;
-          /* 非本周：之后还要上的淡化显示，已经上完的直接不显示 */
-          if (!weeks.some(w => w > week)) return;
-        }
         const date = dates[Number(session.day) - 1];
         if (!date) return;
         const dateStr = ymd(date);
         const ov = findOverride(overrides, session.id, dateStr);
+        const inWeek = weeks.indexOf(week) >= 0;
+        const isCancel = ov && ov.kind === 'cancel';
+        const isMove = ov && ov.kind === 'move';
+        /* 调课（move/cancel）显式指定了这一天：按「本周」处理，不淡化，也不因「无未来周」隐藏 */
+        if (!inWeek && !isMove && !isCancel) {
+          if (!includeAll) return;
+          /* 非本周：之后还要上的淡化显示，已经上完的直接不显示 */
+          if (!weeks.some(w => w > week)) return;
+        }
         const span = sessionSpan(sem.sections, session);
         const base = {
           course, session, week, date, dateStr, day: Number(session.day),
           start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
           location: session.location || course.location || '',
           teacher: session.teacher || course.teacher || '',
-          moved: false, override: null, dim: !inWeek
+          moved: false, override: null, dim: !inWeek && !isMove
         };
-        if (ov && ov.kind === 'cancel') {
+        if (isCancel) {
           cancelled.push(Object.assign({}, base, { override: ov, posStart: Number(session.start) - 1, posEnd: Number(session.end) }));
           return;
         }
-        if (ov && ov.kind === 'move') {
+        if (isMove) {
           const sMin = hmToMin(ov.start);
           const eMin = hmToMin(ov.end);
           if (sMin != null && eMin != null && eMin > sMin) {

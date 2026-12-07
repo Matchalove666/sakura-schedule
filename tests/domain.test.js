@@ -197,5 +197,29 @@ t('越界课程的 occurrence 仍有有效时间', () => {
   assert.equal(w.list[0].end, '22:30');
 });
 
+console.log('\n调课不淡化');
+const mSem = { startDate: '2026-09-07', totalWeeks: 18, sections: D.DEFAULT_SECTIONS };
+const mCourse = { id: 'mc', scheduleId: 'sch', name: '单周课', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'ms1', day: 1, start: 1, end: 2, weeks: [1, 3, 5, 7, 9, 11, 13, 15, 17], location: '', teacher: '' }] };
+t('调课到偶数周：不淡化、时间正确', () => {
+  const w = D.weekOccurrences(mSem, [mCourse], 12, [{ sessionId: 'ms1', date: '2026-11-23', kind: 'move', start: '19:00', end: '20:40' }], { includeAll: true });
+  assert.equal(w.list.length, 1);
+  assert.equal(w.list[0].moved, true);
+  assert.equal(w.list[0].dim, false);
+  assert.equal(w.list[0].start, '19:00');
+  assert.equal(w.list[0].end, '20:40');
+});
+t('调课到偶数周：includeAll=false 也包含', () => {
+  const w = D.weekOccurrences(mSem, [mCourse], 12, [{ sessionId: 'ms1', date: '2026-11-23', kind: 'move', start: '19:00', end: '20:40' }], { includeAll: false });
+  assert.equal(w.list.length, 1);
+  assert.equal(w.list[0].dim, false);
+});
+t('无调课时单周课在偶数周仍淡化', () => {
+  const w = D.weekOccurrences(mSem, [mCourse], 12, [], { includeAll: true });
+  assert.equal(w.list.length, 1);
+  assert.equal(w.list[0].dim, true);
+  assert.equal(w.list[0].moved, false);
+  assert.equal(w.list[0].start, '08:00');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
 process.exit(fail ? 1 : 0);

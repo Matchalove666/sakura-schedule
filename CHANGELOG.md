@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, dynamic colors.
 
+## [1.14.2] - 2026-12-07
+
+### Fixed
+- 修复「调课」导致课程在本不属于它的周里被淡化显示（甚至出现在平时从不出现的时段）的问题：临时改时间的课现在按「本周课程」显示、不再淡化；仅单双周 / 隔周等非本周课程保持淡化。
+
 ## [1.14.1] - 2026-12-07
 
 ### Fixed
