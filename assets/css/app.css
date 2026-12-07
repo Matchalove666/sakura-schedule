@@ -40,6 +40,10 @@ html[data-theme="night"] body::after { opacity: .5; }
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
 }
+/* 视图切换时的轻量淡入，掩盖整页重建 */
+.app.is-view-switch { animation: viewFade .22s var(--ease) both; }
+@keyframes viewFade { from { opacity: .4; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+html.no-anim .app.is-view-switch { animation: none; }
 
 .sidebar {
   position: sticky;
@@ -1401,6 +1405,49 @@ body.is-block-drag .block { cursor: grabbing; }
 }
 .modal-foot .left { margin-right: auto; }
 
+/* 版本更新公告弹窗 */
+.changelog-modal { width: min(440px, 100%); }
+.changelog-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 22px 18px;
+  background:
+    radial-gradient(130% 150% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    var(--surface-solid);
+}
+.changelog-mark {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  flex: none;
+}
+.changelog-mark svg { width: 26px; height: 26px; }
+.changelog-title b { display: block; font-size: 16px; font-weight: 650; letter-spacing: .01em; }
+.changelog-title span { font-size: 12px; color: var(--ink-3); }
+.changelog-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.changelog-list li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.changelog-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .close {
   width: 30px;
   height: 30px;
@@ -2364,9 +2411,10 @@ html[data-theme="night"] .nav-item.is-active { background: rgba(36, 58, 64, .72)
 .week-page .board .day-col.is-today {
   background: linear-gradient(180deg,
     transparent 0%,
-    transparent 66%,
-    color-mix(in srgb, var(--accent) 7%, transparent) 84%,
-    color-mix(in srgb, var(--accent) 21%, transparent) 100%);
+    color-mix(in srgb, var(--accent) 8%, transparent) 30%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 55%,
+    color-mix(in srgb, var(--accent) 27%, transparent) 78%,
+    color-mix(in srgb, var(--accent) 38%, transparent) 100%);
 }
 
 .week-page .board .days-wrap::before { display: none; }

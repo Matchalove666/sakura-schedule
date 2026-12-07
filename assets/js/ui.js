@@ -105,7 +105,21 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.15.0';
+  const APP_VERSION = '1.16.0';
+
+  /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
+  const RELEASE_NOTES = [
+    {
+      version: '1.16.0',
+      date: '2026-12-07',
+      items: [
+        '周视图滑动切换不再整表刷新，动画与内容连续、无闪烁。',
+        '「今日」列高亮加深、覆盖范围更大、过渡更平滑。',
+        '新增起始日设置，课表第一列可任选周几。',
+        '新增版本更新公告，升级后首次进入会提示本次更新内容。'
+      ]
+    }
+  ];
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -253,6 +267,7 @@
       this.render();
       this.bind();
       this.tick();
+      this.showChangelog();
     },
 
     applyTheme(theme) {
@@ -389,7 +404,10 @@
         ? '<button class="ai-fab" data-act="open-ai" aria-label="AI 助手">' + ICON.ai + '</button>'
         : '';
       const backtop = '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
-      $('#app').innerHTML = '<div class="app">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
+      /* 视图切换（课表/今日/时钟等）给主容器加轻量淡入，缓解整页重建的闪烁感 */
+      const viewChanged = this._lastView !== undefined && this._lastView !== this.state.view;
+      this._lastView = this.state.view;
+      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
         const el = $('.block[data-id="' + this.state.flashId + '"]');
@@ -434,6 +452,21 @@
       this.render(true);
     },
 
+    /* 切周后无缝归位：只替换课表区，保留 sidebar/tabbar 与 transform 连续性，避免整页闪烁。
+       board-track 的三个 pane 已经重算为 [新周-1, 新周, 新周+1] 并归位到 -100%，而 -100% 显示的
+       内容与平移后视口里显示的内容一致，因此替换瞬间视觉无缝。 */
+    settleWeekBoard() {
+      const sem = S.activeSchedule();
+      if (this.state.view !== 'week') { this.render(true); return; }
+      const page = $('.week-page');
+      const tmp = document.createElement('div');
+      tmp.innerHTML = this.weekView(sem);
+      const fresh = tmp.querySelector('.week-page');
+      if (!page || !fresh) { this.render(true); return; }
+      page.replaceWith(fresh);
+      if (global.TideI18n) global.TideI18n.apply($('#app'));
+    },
+
     /* ----------------------------- 侧边栏 ----------------------------- */
 
     sidebar(sem) {
@@ -475,11 +508,13 @@
       const maxDay = Math.max(1, ...perDay.map(d => d.length));
       const todayDow = D.weekdayOf(new Date());
       const weekCount = wb.reduce((n, b) => n + Math.max(1, b.session.end - b.session.start + 1), 0);
-      const glance = perDay.map((d, i) =>
-        '<div class="gd' + (i + 1 === todayDow ? ' is-today' : '') + '" title="' + D.WEEKDAYS[i] + ' ' + d.length + ' 段课">' +
-        '<b style="height:' + (4 + Math.round(d.length / maxDay * 36)) + 'px"></b>' +
-        '<span>' + D.WEEKDAYS_SHORT[i] + '</span></div>'
-      ).join('');
+      const dayOrder = D.reorderDays(1, 7, Number((sem && sem.style && sem.style.weekStart) || 1));
+      const glance = dayOrder.map(d => {
+        const i = d - 1;
+        return '<div class="gd' + (d === todayDow ? ' is-today' : '') + '" title="' + D.WEEKDAYS[i] + ' ' + perDay[i].length + ' 段课">' +
+          '<b style="height:' + (4 + Math.round(perDay[i].length / maxDay * 36)) + 'px"></b>' +
+          '<span>' + D.WEEKDAYS_SHORT[i] + '</span></div>';
+      }).join('');
 
       return '<aside class="sidebar">' +
         '<div class="brand"><div class="brand-mark">' + waveMark() + '</div>' +
@@ -653,8 +688,7 @@
       }
       const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
       const dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
-      const days = [];
-      for (let d = dayFrom; d <= dayTo; d++) days.push(d);
+      const days = D.reorderDays(dayFrom, dayTo, Number(style.weekStart) || 1);
       const night = settings.theme === 'night' && style.darkCover !== false;
 
       const todayDow = D.weekdayOf(today);
@@ -835,7 +869,7 @@
       return '<div class="week-page">' +
         '<div class="week-lead">' +
           '<div><p class="eyebrow">' + esc(sem.name) + ' · 第 ' + week + ' 周 / 共 ' + totalWeeks + ' 周</p>' +
-          '<h1 class="page-h1">' + fmtMMDD(dates[dayFrom - 1]) + ' <span>—</span> ' + fmtMMDD(dates[dayTo - 1]) +
+          '<h1 class="page-h1">' + fmtMMDD(dates[days[0] - 1]) + ' <span>—</span> ' + fmtMMDD(dates[days[days.length - 1] - 1]) +
           '<em>' + (isCurrent ? '本周' : (week < realCur ? '回看' : '未来')) + '</em></h1></div>' +
           statsHTML +
         '</div>' +
@@ -1354,8 +1388,9 @@
         '<section class="panel"><div class="panel-head"><div><h2>显示星期</h2><p>只留工作日，或者把周日也带上。</p></div>' +
         '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="weekdays">工作日</button>' +
         '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="all-days">全周</button></div>' +
-        row('从周几开始', '列的顺序按周一到周日', selectRange('dayFrom', style.dayFrom, 1, 7, '', D.WEEKDAYS)) +
+        row('从周几开始', '显示范围从这一天开始', selectRange('dayFrom', style.dayFrom, 1, 7, '', D.WEEKDAYS)) +
         row('到周几结束', '包含这一天', selectRange('dayTo', style.dayTo, 1, 7, '', D.WEEKDAYS)) +
+        row('周起始日', '第一列排哪一天，之后按顺序循环', selectRange('weekStart', style.weekStart, 1, 7, '', D.WEEKDAYS)) +
         '<div class="row is-stack"><div class="row-label"><b>提示</b><span>范围只是显示，课程和提醒都还在；把范围放宽就会回来。</span></div></div>' +
         '</section>';
 
@@ -1564,6 +1599,7 @@
         case 'ai': html = this.aiModal(); break;
         case 'term-date': html = this.termDateModal(); break;
         case 'add-menu': html = this.addMenuModal(); break;
+        case 'changelog': html = this.changelogModal(); break;
       }
       root.innerHTML = html;
       if (global.TideI18n) global.TideI18n.apply(root);
@@ -1583,9 +1619,39 @@
     },
 
     closeModal() {
+      if (this.state.modal && this.state.modal.type === 'changelog') {
+        S.updateSettings({ lastSeenVersion: APP_VERSION });
+      }
       this.state.modal = null;
       this.state.draft = null;
       this.renderModal();
+    },
+
+    /* 版本更新公告：新版本首次进入时弹出 */
+    showChangelog() {
+      const seen = (S.settings && S.settings.lastSeenVersion) || '';
+      const note = RELEASE_NOTES.find(n => n.version === APP_VERSION);
+      if (!note || seen === APP_VERSION) return;
+      this.state.modal = { type: 'changelog', note };
+      this.renderModal();
+    },
+
+    changelogModal() {
+      const note = this.state.modal && this.state.modal.note;
+      if (!note) return '';
+      const items = (note.items || []).map(t => '<li>' + esc(t) + '</li>').join('');
+      return this.overlayWrap(
+        '<div class="modal changelog-modal">' +
+        '<div class="changelog-hero">' +
+          '<span class="changelog-mark">' + waveMark() + '</span>' +
+          '<div class="changelog-title"><b>樱花课程表</b><span>更新到 v' + esc(note.version) + '</span></div>' +
+        '</div>' +
+        '<div class="modal-head"><div><b>本次更新</b><span>' + esc(note.date || '') + '</span></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body"><ul class="changelog-list">' + items + '</ul></div>' +
+        '<div class="modal-foot"><button class="btn btn-primary" data-act="close">我知道了</button></div>' +
+        '</div>'
+      );
     },
 
     overlayWrap(inner, drawer) {
@@ -2271,7 +2337,7 @@
           if (willSwitch) {
             self._swipeJustEnded = Date.now();
             self.state.week = next;                          /* 立即更新周次，连续快滑边界正确 */
-            setTimeout(() => { self.render(true); }, dur + 20);   /* 动画结束后再重建，无闪烁 */
+            setTimeout(() => { self.settleWeekBoard(); }, dur + 20);   /* 动画结束后无缝归位，不整页重建 */
           } else {
             setTimeout(() => { track.style.transition = ''; }, dur + 20);
           }
@@ -3241,8 +3307,17 @@
       const wt = Math.max(wf, Math.min(sem.totalWeeks, Number(style.weekTo) || sem.totalWeeks));
       const next = Math.max(wf, Math.min(wt, this.state.week + delta));
       if (next === this.state.week) return;
+      const track = this.state.view === 'week' ? $('.board-track') : null;
       this.state.week = next;
-      if (this.state.view !== 'week') this.state.view = 'week';
+      if (this.state.view !== 'week') { this.state.view = 'week'; this.render(); return; }
+      /* 箭头/键盘切周：用同一套 transform 动画，滑到目标 pane 后无缝归位 */
+      if (track) {
+        const target = delta > 0 ? -200 : 0;   /* 下一周 → next pane；上一周 → prev pane */
+        track.style.transition = 'transform 300ms cubic-bezier(.22,.61,.36,1)';
+        track.style.transform = 'translateX(' + target + '%)';
+        setTimeout(() => { this.settleWeekBoard(); }, 320);
+        return;
+      }
       this.render();
     },
 

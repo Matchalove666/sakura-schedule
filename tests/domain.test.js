@@ -221,5 +221,21 @@ t('无调课时单周课在偶数周仍淡化', () => {
   assert.equal(w.list[0].start, '08:00');
 });
 
+t('起始日默认周一保持原顺序', () => {
+  assert.deepEqual(D.reorderDays(1, 7, 1), [1, 2, 3, 4, 5, 6, 7]);
+});
+t('起始日周日循环重排', () => {
+  assert.deepEqual(D.reorderDays(1, 7, 7), [7, 1, 2, 3, 4, 5, 6]);
+});
+t('起始日周三循环重排', () => {
+  assert.deepEqual(D.reorderDays(1, 7, 3), [3, 4, 5, 6, 7, 1, 2]);
+});
+t('起始日超出裁剪范围时保持原顺序', () => {
+  assert.deepEqual(D.reorderDays(1, 5, 7), [1, 2, 3, 4, 5]);
+});
+t('裁剪范围内起始日生效', () => {
+  assert.deepEqual(D.reorderDays(2, 6, 4), [4, 5, 6, 2, 3]);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
 process.exit(fail ? 1 : 0);

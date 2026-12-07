@@ -13,7 +13,17 @@ All notable changes to this project are recorded here. The format follows
 - AI hardening: request/response error tests, consider a desktop main-process
   request bridge.
 - Real-device Android testing; release signing.
-- Sunday-first week option, background image support, dynamic colors.
+- Background image support, dynamic colors.
+
+## [1.16.0] - 2026-12-07
+
+### Added
+- 版本更新公告：新版本首次进入弹出本次更新说明，风格贴近主题。
+- 起始日设置：课表第一列可任选周一到周日，之后按顺序循环。
+
+### Changed
+- 周视图滑动 / 箭头 / 键盘切周不再整页重建，动画与内容连续、无闪烁。
+- 「今日」列高亮调深、覆盖约 70% 高度范围、过渡更平滑。
 
 ## [1.15.0] - 2026-12-07
 

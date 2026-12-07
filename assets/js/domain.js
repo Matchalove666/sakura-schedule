@@ -69,6 +69,19 @@
   function fmtMDLong(d) { return pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
   function weekdayOf(d) { return (d.getDay() + 6) % 7 + 1; } // 1=周一 … 7=周日
 
+  /* 按「起始日」循环重排星期顺序：weekStart 作为第一列，之后的星期依次循环。
+     weekStart 不在 [dayFrom, dayTo] 范围内时保持原顺序。 */
+  function reorderDays(dayFrom, dayTo, weekStart) {
+    const from = Math.max(1, Math.min(7, Number(dayFrom) || 1));
+    const to = Math.max(from, Math.min(7, Number(dayTo) || 7));
+    const days = [];
+    for (let d = from; d <= to; d++) days.push(d);
+    const start = Number(weekStart) || 1;
+    const idx = days.indexOf(start);
+    if (idx <= 0) return days;
+    return days.slice(idx).concat(days.slice(0, idx));
+  }
+
   /* ---------------- 学期与周 ---------------- */
 
   function clampWeek(sem, w) {
@@ -775,7 +788,7 @@
     WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, CSV_HEADER,
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,
-    clampWeek, weekOf, weekDates, semesterProgress,
+    clampWeek, weekOf, weekDates, semesterProgress, reorderDays,
     parseWeeks, weeksToRanges, summarizeWeeks,
     hmToMin, minToHM, nowMinutes, sectionTime, sessionSpan,
     sessionsOverlap, findConflicts, weekBlocks, layoutLanes,

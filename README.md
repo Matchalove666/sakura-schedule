@@ -11,7 +11,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.15.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.16.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -239,7 +239,7 @@ sakura-schedule/
 - AI 助手已有逻辑测试；Key 明文存 localStorage；桌面端没有 AI 桥。
 - iOS 打包产物没有统一构建脚本；iOS 只有图标包。
 - PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标排版可能识别不全，需用 AI 助手兜底。
-- 周日开头/任意周起始日、背景图片、动态取色没有做。
+- 背景图片、动态取色没有做。
 - 日历单向写入；提醒窗口 60 天；国产 ROM 后台限制。
 - 设置页/文档在快速迭代中，个别说明可能落后于代码。
 
