@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.6.0，2026-12-06**。这是一个 WIP，不是完整版。
+> 快照：**v1.18.4，2026-12-07**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 
 ## 0. TL;DR
@@ -8,7 +8,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：`localStorage`，无账号/云/后端。
-- 测试：`npm test` 34 项；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`）。
+- 测试：`npm test` 68 项（domain 44 + AI 14 + 节假日 10）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`）。
 - 当前最大缺口：品牌命名不统一、默认樱花配色偏艳、AI 助手未硬化、没有真机验证、PWA/Electron/iOS 打包不完整、APK 仅 debug 签名。
 
 ## 1. 先读什么
@@ -84,7 +84,7 @@ bash build.sh
 
 - `build.sh` 会从根目录同步 `index.html`、`assets`、`icons`、`manifest.webmanifest` 到
   `android/app/src/main/assets/www`。
-- `android/debug.keystore` 本地生成，不提交；当前 APK 是 debug 签名。
+- `android/debug.keystore` 是固定调试密钥（密码公开），已提交以让 CI 构建可复现、可覆盖安装；当前 APK 是 debug 签名，正式分发需换成自己的 keystore。
 - 显示名「樱花课程表」，输出文件名已统一为 `sakura-schedule.apk` / `樱花课程表.apk`；包名仍是 `fun.tide.schedule`（技术标识）。
 
 ### Electron
@@ -117,7 +117,7 @@ npm run dist                  # Windows portable；输出 release/，忽略
   网页/桌面用 `fetch`。
 - 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
   支持撤销。
-- **没有自动化测试**；模型输出必须按「提案」看待。
+- 已有逻辑测试（JSON 解析、动作解析、apply/undo、无 Key 判定），**无网络错误/超时/重试的自动化测试**；模型输出必须按「提案」看待。
 - **已知安全缺口**：
   - Key 明文存储；
   - JSON 备份包含 settings，可能带出 Key；
@@ -149,7 +149,7 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ## 7. 不要提交 / 不要做
 
-- 不提交 API Key、`.env`、导出的备份、`android/debug.keystore`、`*.jks`。
+- 不提交 API Key、`.env`、导出的备份、`*.jks` 等正式签名材料；`android/debug.keystore` 为固定调试密钥（密码公开），可提交。
 - 不提交原 WakeUp APK、反编译代码/资源、`.rea-tmp`、`.android-build`。
 - 不把 `dist/`、`release/`、`node_modules/`、`.shots/`、`preview/` 加进 git。
 - 不在没有确认清单的情况下让 AI 自动改 store；保持 preview/confirm。
@@ -166,9 +166,9 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ## 9. 当前测试基线
 
-- `npm test`（domain 34 + AI 14）→ 48 通过。
+- `npm test`（domain 44 + AI 14 + 节假日 10）→ 68 通过。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
-- CI 只跑语法、domain、build；不含 UI/Android/Electron。
+- CI 跑语法、逻辑测试、单文件构建与 Android APK 构建 + Release 发布；不含 UI/Electron/真机。
 
 ## 10. 需要产品决策的问题
 

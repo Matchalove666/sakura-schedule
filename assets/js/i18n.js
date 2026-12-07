@@ -8,6 +8,10 @@
   const DICT = {
     '潮汐': 'Tide',
     '课表': 'Timetable',
+    '樱花课程表': 'Sakura Schedule',
+    '樱花课程表 · Sakura Schedule': 'Sakura Schedule',
+    '检测到本地数据损坏，已保留原数据副本并重建。': 'Local data was corrupted; a copy was kept and a new one rebuilt.',
+    '保存失败，可能是存储空间不足，请及时导出备份。': 'Save failed (possibly full storage). Please export a backup.',
     '今日': 'Today',
     '时钟': 'Clock',
     '导入导出': 'Import & export',
@@ -544,6 +548,9 @@
     return String(navigator.language || 'zh').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
   }
 
+  const missing = new Set();
+  let collect = false;
+
   function translate(raw) {
     if (!raw) return raw;
     const s = String(raw);
@@ -562,6 +569,8 @@
         }
       }
     }
+    /* 收集未翻译的中文词条，用于开发期发现 i18n 缺口（仅英文模式启用） */
+    if (collect && !out && /[\u4e00-\u9fff]/.test(core)) missing.add(core);
     return out ? lead + out + tail : raw;
   }
 
@@ -580,6 +589,8 @@
     const lang = currentLang();
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     const en = lang === 'en';
+    collect = en;
+    if (en) missing.clear();
     const twelve = global.TideStore && global.TideStore.settings.timeFormat === '12';
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
@@ -603,6 +614,10 @@
         if (out !== value) el.setAttribute(attr, at ? '@' + out : out);
       });
     });
+    if (missing.size) {
+      console.warn('[i18n] 未翻译词条 ' + missing.size + ' 个（样例）:', [...missing].slice(0, 20).join(' / '));
+    }
+    collect = false;
   }
 
   function setLang() {
@@ -617,6 +632,9 @@
     apply,
     setLang,
     to12,
+    beginCollect() { missing.clear(); collect = true; },
+    missingKeys() { return [...missing]; },
     dict: DICT
   };
-})(window);
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.TideI18n;
+})(typeof window !== 'undefined' ? window : globalThis);

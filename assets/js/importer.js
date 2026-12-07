@@ -248,4 +248,5 @@
   }
 
   global.TideImport = { importFile, parseTimetableText, parseGrid };
-})(window);
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.TideImport;
+})(typeof window !== 'undefined' ? window : globalThis);

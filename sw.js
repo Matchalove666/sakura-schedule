@@ -1,6 +1,9 @@
-/* 潮汐课表 · 离线缓存（只在 http/https 下注册）
-   策略：先给缓存，后台再更新（stale-while-revalidate） */
-const CACHE = 'tide-v4';
+/* 樱花课程表 · 离线缓存（只在 http/https 下注册）
+   策略：先给缓存，后台再更新（stale-while-revalidate）
+   VERSION 在发布时由 npm run build:pwa 注入为 package.json 的版本号，
+   保证每次升级都会生成新缓存名，避免旧资源残留。 */
+const VERSION = '1.18.4';
+const CACHE = 'sakura-schedule-v' + VERSION;
 const ASSETS = [
   './',
   './index.html',
@@ -10,10 +13,17 @@ const ASSETS = [
   './assets/css/app.css',
   './assets/js/domain.js',
   './assets/js/store.js',
+  './assets/js/holidays.js',
   './assets/js/native.js',
+  './assets/js/i18n.js',
+  './assets/js/ai.js',
+  './assets/js/importer.js',
   './assets/js/ui.js',
   './assets/js/main.js',
-  './assets/js/ai.js',
+  './assets/js/vendor/pdf.min.js',
+  './assets/js/vendor/pdf-worker-src.js',
+  './assets/js/vendor/xlsx.full.min.js',
+  './assets/js/vendor/mammoth.browser.min.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

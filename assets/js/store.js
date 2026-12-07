@@ -304,17 +304,29 @@
       return true;
     } catch (e) {
       console.warn('[tide] 保存失败', e);
+      try { global.dispatchEvent(new Event('tide:save-error')); } catch (e2) { /* 无 DOM 环境 */ }
       return false;
     }
   }
 
   function init() {
     let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+    let corrupted = false;
+    const stored = localStorage.getItem(KEY);
+    if (stored != null) {
+      try { raw = JSON.parse(stored); } catch (e) { raw = null; corrupted = true; }
+    }
     db = normalize(raw);
     if (!db) {
+      /* 数据损坏时先把原始内容留一份到旁路键，便于人工恢复，再重建 */
+      if (corrupted && stored != null) {
+        try { localStorage.setItem(KEY + '.corrupt', stored); } catch (e) { /* 忽略 */ }
+      }
       db = emptyData();
       save();
+      if (corrupted) {
+        try { global.dispatchEvent(new Event('tide:corrupt')); } catch (e) { /* 无 DOM 环境 */ }
+      }
     }
     /* 一次性迁移：把还停在旧默认值（饱和度 100 / 浓度 55）的课表换成新的默认观感。
        自己动过配色的（色相、跟随、别的饱和度）不动。 */
@@ -623,6 +635,8 @@
       const parsed = JSON.parse(text);
       const incoming = normalize(parsed && parsed.db ? parsed.db : parsed);
       if (!incoming) throw new Error('备份文件结构不认识');
+      /* 导入前快照，保存失败时回滚，避免「内存已改、磁盘没写」造成的数据错位 */
+      const before = JSON.parse(JSON.stringify(db));
       if (merge) {
         const active = api.activeSchedule();
         const source = incoming.schedules.find(s => s.id === incoming.activeScheduleId);
@@ -644,7 +658,10 @@
       } else {
         db = incoming;
       }
-      save();
+      if (!save()) {
+        db = before;
+        throw new Error('保存失败，已回滚到导入前的状态');
+      }
       return { schedules: db.schedules.length, courses: db.courses.length };
     },
 
@@ -665,4 +682,5 @@
   };
 
   global.TideStore = api;
-})(window);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

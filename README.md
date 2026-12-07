@@ -95,7 +95,7 @@ bash build.sh
 ```
 
 - 构建脚本会从仓库根目录同步 `index.html` / `assets` / `icons` 到 `android/app/src/main/assets/www`；这个目录是生成的，不提交。
-- `android/debug.keystore` 由脚本本地生成，**不提交**；正式分发请换成自己的 keystore。
+- `android/debug.keystore` 是固定调试密钥（密码公开），已提交以让 CI 构建可复现、可覆盖安装；**正式分发请换成自己的 keystore，不要使用该调试密钥**。
 - 当前 APK 的显示名是「樱花课程表」，包名仍是 `fun.tide.schedule`。
 
 ### 桌面（Electron，WIP）
@@ -149,7 +149,7 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 ## 测试
 
 ```bash
-npm test                                        # 纯逻辑：58 项（domain 34 + AI 14 + 节假日 10）
+npm test                                        # 纯逻辑：68 项（domain 44 + AI 14 + 节假日 10）
 npm run build                                   # 单文件 HTML
 ```
 
@@ -165,7 +165,7 @@ npm run test:ui                                 # 29 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）只跑逻辑测试、语法检查和单文件构建；UI/Android/Electron 不在 CI 里，原因见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+CI（GitHub Actions）跑逻辑测试、语法检查和单文件构建，并构建 Android APK、自动发布到 GitHub Release；UI / Electron / 真机不在 CI 里，原因见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ---
 
@@ -215,6 +215,7 @@ sakura-schedule/
 
 ## 制作历程与设计取舍
 
+- [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)：面向使用者的安装、升级、备份恢复、权限与故障排查说明。
 - [`BUILDING.md`](BUILDING.md)：构建与迭代守则，含版本号规则、构建/发布流程、代码规范、禁止提交，后续改动必读。
 - [`docs/DEVLOG.md`](docs/DEVLOG.md)：从 2026-11-17 的网页版、手工 APK 工具链、单次调课、REA 逆向设置，到 2026-12 的樱花主题、AI 助手、PWA/桌面壳/图标包。
 - [`docs/HANDOFF.md`](docs/HANDOFF.md)：当前状态、已知缺口、下一步、发布流程、禁止提交的东西。

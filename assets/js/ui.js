@@ -285,6 +285,8 @@
 
     /* 生命周期 */
     boot() {
+      window.addEventListener('tide:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
+      window.addEventListener('tide:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
       S.init();
       const sem = S.activeSchedule();
       this.state.week = currentWeek(sem);
@@ -1634,6 +1636,8 @@
       const root = $('#modal-root');
       const modal = this.state.modal;
       if (!modal) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+      /* 记住打开前的焦点，关闭时还原，方便键盘/读屏用户 */
+      if (!this._lastFocus) this._lastFocus = document.activeElement;
       document.body.style.overflow = 'hidden';
       let html = '';
       switch (modal.type) {
@@ -1666,6 +1670,11 @@
         const input = $('#search-input');
         if (input) setTimeout(() => input.focus(), 40);
       }
+      /* 其它弹层：聚焦第一个可交互元素，保证键盘可操作 */
+      if (!['ai', 'course', 'search'].includes(modal.type)) {
+        const first = root.querySelector('input, textarea, select, button, a[href], [tabindex]');
+        if (first) setTimeout(() => first.focus(), 40);
+      }
     },
 
     closeModal() {
@@ -1679,6 +1688,10 @@
       this.state.modal = null;
       this.state.draft = null;
       this.renderModal();
+      if (this._lastFocus && this._lastFocus.focus) {
+        try { this._lastFocus.focus(); } catch (e) { /* 忽略 */ }
+      }
+      this._lastFocus = null;
       /* 权限引导关闭后，若还有版本更新公告未读，接着弹 */
       if (type === 'permissions') this.showChangelog();
     },
@@ -2851,6 +2864,17 @@
           return;
         }
         if (e.key === 'Escape' && self.state.modal) { self.closeModal(); return; }
+        /* 弹层内的焦点陷阱：Tab / Shift+Tab 循环在弹层可交互元素之间 */
+        if (e.key === 'Tab' && self.state.modal) {
+          const root = $('#modal-root');
+          const focusables = root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select, [tabindex]:not([tabindex="-1"])');
+          if (!focusables.length) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+          if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+          return;
+        }
         if (!self.feat('keyboard')) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
           e.preventDefault();
