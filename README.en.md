@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.14.2`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.15.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)

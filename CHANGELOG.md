@@ -15,6 +15,14 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, dynamic colors.
 
+## [1.15.0] - 2026-12-07
+
+### Changed
+- 重做课程表左右滑周动效：改用统一的 Pointer Events（触摸 + 鼠标都跟手拖动），加入速度阈值与弹性回弹，修正释放方向；全程同一套 DOM 连续动画、动画结束后才重建表格；首/末周有边界阻尼；支持 Esc 中断。
+
+### Added
+- 鼠标拖动滑周、Esc 取消拖动、快速轻扫（速度触发）切换。
+
 ## [1.14.2] - 2026-12-07
 
 ### Fixed

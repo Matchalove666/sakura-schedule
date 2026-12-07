@@ -11,7 +11,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.14.2`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
+> **这是一份 WIP 快照，不是完整版。** 当前版本 `1.15.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包都还在迭代。
 > 如果准备继续开发，先读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整来龙去脉在 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)

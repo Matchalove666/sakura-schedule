@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.14.2';
+  const APP_VERSION = '1.15.0';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -2175,7 +2175,9 @@
 
       /* ---- 课表左右滑动切换周数（带衔接动效）---- */
       (function swipeWeek() {
-        const st = { on: false, x0: 0, y0: 0, dx: 0, active: false, track: null, base: 0, w: 0 };
+        const d = { id: null, active: false, moved: false, x0: 0, y0: 0, dx: 0, lastX: 0, lastT: 0, vel: 0, track: null, base: 0, w: 1 };
+        /* 位移阈值：25% 宽度（最小 48px）；速度阈值：300px/s（快速轻扫也算一次切换） */
+        const TH_RATIO = 0.25, TH_MIN = 48, FLICK = 300;
         const bounds = () => {
           const sem = S.activeSchedule();
           const style = sem && sem.style ? sem.style : {};
@@ -2184,66 +2186,102 @@
           const wt = Math.max(wf, Math.min(total, Number(style.weekTo) || total));
           return { wf, wt };
         };
-        document.addEventListener('touchstart', e => {
-          st.on = false;
-          if (e.touches.length !== 1) return;
+        const clear = () => {
+          d.id = null; d.active = false; d.moved = false; d.track = null;
+          document.body.classList.remove('is-board-swiping');
+        };
+
+        document.addEventListener('pointerdown', e => {
           if (self.state.view !== 'week') return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (self._draggingBlock) return;
+          if (d.id != null) return;                     /* 已有拖动，忽略第二根手指 */
           const sc = e.target.closest('.board-scroll');
           if (!sc) return;
           const track = sc.querySelector('.board-track');
           if (!track) return;
-          st.on = true;
-          st.active = false;
-          st.dx = 0;
-          st.x0 = e.touches[0].clientX;
-          st.y0 = e.touches[0].clientY;
-          st.track = track;
-          st.w = (track.parentElement && track.parentElement.clientWidth) || track.clientWidth;
+          d.id = e.pointerId;
+          d.x0 = e.clientX; d.y0 = e.clientY;
+          d.dx = 0; d.vel = 0; d.moved = false; d.active = false;
+          d.lastX = e.clientX; d.lastT = performance.now();
+          d.track = track;
+          d.w = (track.parentElement && track.parentElement.clientWidth) || track.clientWidth || 1;
           const m = getComputedStyle(track).transform.match(/matrix\(([^)]+)\)/);
-          st.base = m ? (Number(m[1].split(',')[4]) || 0) : 0;
-        }, { passive: true });
-        document.addEventListener('touchmove', e => {
-          if (!st.on || e.touches.length !== 1 || !st.track) return;
-          if (self._draggingBlock) { st.on = false; return; }   /* 长按拖动课程块时不切周 */
-          const dx = e.touches[0].clientX - st.x0;
-          const dy = e.touches[0].clientY - st.y0;
-          if (!st.active) {
-            if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;
-            st.active = true;
+          d.base = m ? (parseFloat(m[1].split(',')[4]) || 0) : 0;
+          if (e.pointerType === 'mouse') e.preventDefault();   /* 鼠标拖动不选中文字 */
+        });
+
+        document.addEventListener('pointermove', e => {
+          if (e.pointerId !== d.id || !d.track) return;
+          if (self._draggingBlock) { clear(); return; }   /* 长按拖动课程块时不切周 */
+          const dx = e.clientX - d.x0;
+          const dy = e.clientY - d.y0;
+          if (!d.active) {
+            if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;   /* 10px + 横向意图 */
+            d.active = true;
+            d.moved = true;
+            d.track.classList.add('is-swiping');
+            document.body.classList.add('is-board-swiping');
           }
-          e.preventDefault();
-          st.dx = dx;
+          const now = performance.now();
+          const dt = Math.max(1, now - d.lastT);
+          const instant = (e.clientX - d.lastX) / dt * 1000;   /* px/s */
+          d.vel = d.vel * 0.7 + instant * 0.3;                 /* 平滑速度 */
+          d.lastX = e.clientX; d.lastT = now;
+          d.dx = dx;
           const { wf, wt } = bounds();
           const atEdge = (dx > 0 && self.state.week <= wf) || (dx < 0 && self.state.week >= wt);
-          st.track.style.transition = 'none';
-          st.track.style.transform = 'translateX(' + (atEdge ? st.base + dx * 0.3 : st.base + dx) + 'px)';
-        }, { passive: false });
-        const release = () => {
-          if (!st.on) return;
-          st.on = false;
-          if (!st.active || !st.track) return;
-          const track = st.track;
-          const dx = st.dx;
-          const threshold = Math.max(56, st.w * 0.22);
-          track.style.transition = 'transform .28s cubic-bezier(.2,.7,.3,1)';
-          if (Math.abs(dx) > threshold) {
-            const dir = dx < 0 ? 1 : -1;
-            const { wf, wt } = bounds();
-            const next = Math.max(wf, Math.min(wt, self.state.week + dir));
-            if (next !== self.state.week) {
-              track.style.transform = 'translateX(' + (st.base + dir * st.w) + 'px)';
-              setTimeout(() => {
-                self.state.week = next;
-                self.render();
-              }, 280);
-              return;
+          const k = atEdge ? 0.35 : 1;                         /* 首/末周边界阻尼 */
+          d.track.style.transition = 'none';
+          d.track.style.transform = 'translateX(' + (d.base + dx * k) + 'px)';
+        });
+
+        const finish = (e, cancelled) => {
+          if (e.pointerId !== d.id) return;
+          const track = d.track;
+          const active = d.active, dx = d.dx, vel = d.vel, base = d.base, w = d.w;
+          clear();
+          if (!track) return;
+          track.classList.remove('is-swiping');
+          if (!active) return;                               /* 没真正横滑，交给点击 */
+          if (cancelled) {                                   /* Esc / 系统中断 → 回弹 */
+            track.style.transition = 'transform 300ms cubic-bezier(.22,.61,.36,1)';
+            track.style.transform = 'translateX(' + base + 'px)';
+            setTimeout(() => { track.style.transition = ''; }, 320);
+            return;
+          }
+          const { wf, wt } = bounds();
+          const atEdge = (dx > 0 && self.state.week <= wf) || (dx < 0 && self.state.week >= wt);
+          const threshold = Math.max(TH_MIN, w * TH_RATIO);
+          let next = self.state.week;
+          let target = base;
+          if (!atEdge) {
+            const dir = dx < 0 ? 1 : -1;                     /* 左滑 = 下一周 */
+            const flick = Math.abs(vel) > FLICK && Math.sign(vel) === Math.sign(dx);
+            if (Math.abs(dx) > threshold || flick) {
+              next = Math.max(wf, Math.min(wt, self.state.week + dir));
+              if (next !== self.state.week) target = base - dir * w;   /* 内容随手指方向继续平移 */
             }
           }
-          track.style.transform = 'translateX(' + st.base + 'px)';
-          setTimeout(() => { track.style.transition = ''; }, 300);
+          const willSwitch = next !== self.state.week;
+          const dur = willSwitch ? 320 : 380;
+          const ease = willSwitch ? 'cubic-bezier(.22,.61,.36,1)' : 'cubic-bezier(.34,1.56,.64,1)';
+          track.style.transition = 'transform ' + dur + 'ms ' + ease;
+          track.style.transform = 'translateX(' + target + 'px)';
+          if (willSwitch) {
+            self._swipeJustEnded = Date.now();
+            self.state.week = next;                          /* 立即更新周次，连续快滑边界正确 */
+            setTimeout(() => { self.render(true); }, dur + 20);   /* 动画结束后再重建，无闪烁 */
+          } else {
+            setTimeout(() => { track.style.transition = ''; }, dur + 20);
+          }
         };
-        document.addEventListener('touchend', release, { passive: true });
-        document.addEventListener('touchcancel', release, { passive: true });
+
+        document.addEventListener('pointerup', e => finish(e, false));
+        document.addEventListener('pointercancel', e => finish(e, true));
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && d.track && d.active) finish({ pointerId: d.id }, true);
+        });
       })();
 
       /* ---- 长按课程块拖动改上课时间 ---- */
@@ -2340,8 +2378,9 @@
       })();
 
       document.addEventListener('click', e => {
-        /* 刚完成长按拖动时忽略这次 click，避免误开课程详情 */
+        /* 刚完成长按拖动或左右滑周时忽略这次 click，避免误开课程详情 */
         if (self._dragJustEnded && Date.now() - self._dragJustEnded < 350) return;
+        if (self._swipeJustEnded && Date.now() - self._swipeJustEnded < 350) return;
         /* 发现新版本：点击跳转到下载页 */
         const vs = e.target.closest('#version-status.is-new');
         if (vs && vs.dataset.url) { global.open(vs.dataset.url, '_blank', 'noopener'); return; }

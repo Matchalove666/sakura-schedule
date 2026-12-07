@@ -604,6 +604,10 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
 .board-track { display: flex; will-change: transform; }
 .board-pane { flex: 0 0 100%; min-width: 100%; }
 
+/* 左右滑周：垂直滚动交给浏览器，横向手势由 JS 处理（Pointer Events） */
+.board-scroll, .board-scroll * { touch-action: pan-y; }
+body.is-board-swiping, body.is-board-swiping * { user-select: none; -webkit-user-select: none; }
+
 .time-rail { border-right: 1px solid var(--line-2); }
 .time-cell {
   height: var(--row-h);
