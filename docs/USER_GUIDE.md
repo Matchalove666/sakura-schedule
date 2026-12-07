@@ -32,7 +32,7 @@ npm run dist   # Windows portable，输出到 release/
 
 ## 3. 数据与备份
 
-- 数据存于浏览器 `localStorage`（Android 为 WebView 配置目录），**卸载应用或清除浏览器数据会丢失**。
+- 数据存于本机（IndexedDB 为主、`localStorage` 兜底；Android 为 WebView 配置目录），**卸载应用或清除浏览器数据会丢失**。数据接近存储上限时应用会提示导出备份。
 - 定期手动导出：设置 → 数据备份 → 导出备份（JSON）。应用会在距离上次备份较久时提醒。
 - 导入备份会**覆盖**当前全部数据，导入前建议先导出一份当前数据。
 - JSON 备份默认不包含 AI 助手 API Key。

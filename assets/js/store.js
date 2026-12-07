@@ -217,6 +217,97 @@
 
   let db = null;
 
+  /* ---------- 持久化：localStorage（同步启动 + 兜底） + IndexedDB（大容量耐久） ---------- */
+  const REV_KEY = 'sakura.db.rev';
+  const IDB_NAME = 'sakura-schedule';
+  const IDB_STORE = 'kv';
+  const IDB_DB_KEY = 'db';
+  const LOCAL_QUOTA = 5 * 1024 * 1024;   // localStorage 常见配额约 5MB
+  let rev = 0;
+  let idbTimer = null;
+  let quotaTimer = null;
+  let lastQuotaLevel = 'ok';
+
+  function sizeBytes() {
+    const s = JSON.stringify(db) || '';
+    try { return new global.TextEncoder().encode(s).length; } catch (e) { return s.length * 2; }
+  }
+
+  function emit(name, detail) {
+    try {
+      global.dispatchEvent(detail ? new CustomEvent(name, { detail }) : new Event(name));
+    } catch (e) { /* 无 DOM 环境 */ }
+  }
+
+  function idbAvailable() { return typeof global.indexedDB !== 'undefined'; }
+
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      if (!idbAvailable()) return reject(new Error('no-idb'));
+      const req = global.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains(IDB_STORE)) d.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('idb-open'));
+    });
+  }
+  function idbGet(conn) {
+    return new Promise((resolve, reject) => {
+      const tx = conn.transaction(IDB_STORE, 'readonly');
+      const rq = tx.objectStore(IDB_STORE).get(IDB_DB_KEY);
+      rq.onsuccess = () => resolve(rq.result || null);
+      rq.onerror = () => reject(rq.error || new Error('idb-get'));
+    });
+  }
+  function idbPut(conn, value) {
+    return new Promise((resolve, reject) => {
+      const tx = conn.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(value, IDB_DB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('idb-put'));
+    });
+  }
+
+  function flushIdb() {
+    idbTimer = null;
+    if (!idbAvailable()) return;
+    const payload = { rev, db: JSON.stringify(db) };
+    idbOpen().then(c => idbPut(c, payload)).catch(e => {
+      console.warn('[sakura] IndexedDB 写入失败', e);
+      emit('sakura:save-error');
+    });
+  }
+  function scheduleIdb() {
+    if (!idbAvailable() || idbTimer) return;
+    idbTimer = setTimeout(flushIdb, 250);
+  }
+
+  /* 配额估算：以「课表数据字节数 vs localStorage 5MB」为准——这是仍可能写满的薄弱环节 */
+  function estimateLocal() {
+    const usage = sizeBytes();
+    return { usageBytes: usage, quotaBytes: LOCAL_QUOTA, ratio: LOCAL_QUOTA > 0 ? usage / LOCAL_QUOTA : 0 };
+  }
+  function levelFor(ratio) {
+    if (ratio >= 0.92) return 'critical';
+    if (ratio >= 0.7) return 'warn';
+    return 'ok';
+  }
+  function checkQuota() {
+    quotaTimer = null;
+    const s = estimateLocal();
+    const lvl = levelFor(s.ratio);
+    if (lvl !== lastQuotaLevel) {
+      lastQuotaLevel = lvl;
+      if (lvl !== 'ok') emit('sakura:quota', s);
+    }
+  }
+  function scheduleQuota() {
+    if (quotaTimer) return;
+    quotaTimer = setTimeout(checkQuota, 400);
+  }
+
   function normalize(raw) {
     if (!raw || !Array.isArray(raw.schedules) || !raw.schedules.length) return null;
     const baseSettings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
@@ -298,18 +389,27 @@
   }
 
   function save() {
+    rev += 1;
+    let ok = true;
+    /* 1) 同步写 localStorage：保证即时启动与兜底 */
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
-      try { global.dispatchEvent(new Event('sakura:store')); } catch (e) { /* 无 DOM 环境 */ }
-      return true;
+      try { localStorage.setItem(REV_KEY, String(rev)); } catch (e) { /* 忽略 */ }
+      emit('sakura:store');
     } catch (e) {
-      console.warn('[sakura] 保存失败', e);
-      try { global.dispatchEvent(new Event('sakura:save-error')); } catch (e2) { /* 无 DOM 环境 */ }
-      return false;
+      ok = false;
+      console.warn('[sakura] localStorage 保存失败（可能配额满）', e);
+      emit('sakura:save-error');
+      emit('sakura:quota', { level: 'critical', usageBytes: sizeBytes(), quotaBytes: LOCAL_QUOTA, ratio: 1 });
     }
+    /* 2) 异步写 IndexedDB（大容量耐久）+ 配额检查 */
+    scheduleIdb();
+    scheduleQuota();
+    return ok;
   }
 
   function init() {
+    try { rev = Number(localStorage.getItem(REV_KEY)) || 0; } catch (e) { rev = 0; }
     let raw = null;
     let corrupted = false;
     const stored = localStorage.getItem(KEY);
@@ -358,9 +458,37 @@
     return db;
   }
 
+  /* 启动后异步协调：若 IndexedDB 里的副本比 localStorage 新（本地同步写曾失败），则恢复 */
+  async function hydrate() {
+    if (!idbAvailable()) return false;
+    try {
+      const conn = await idbOpen();
+      const payload = await idbGet(conn);
+      if (!payload || typeof payload !== 'object' || payload.rev == null) return false;
+      const idbRev = Number(payload.rev) || 0;
+      if (idbRev <= rev) return false;
+      const incoming = normalize(JSON.parse(payload.db || 'null'));
+      if (!incoming) return false;
+      db = incoming;
+      rev = idbRev;
+      try {
+        localStorage.setItem(KEY, JSON.stringify(db));
+        localStorage.setItem(REV_KEY, String(rev));
+      } catch (e) { /* 本地写不回也没关系，内存已恢复 */ }
+      emit('sakura:store');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   const api = {
     init,
     save,
+    hydrate,
+    sizeBytes,
+    usage() { return estimateLocal(); },
+    flush() { flushIdb(); },
     get db() { return db; },
     get settings() { return db.settings; },
     get schedules() { return db.schedules; },
@@ -635,8 +763,6 @@
       const parsed = JSON.parse(text);
       const incoming = normalize(parsed && parsed.db ? parsed.db : parsed);
       if (!incoming) throw new Error('备份文件结构不认识');
-      /* 导入前快照，保存失败时回滚，避免「内存已改、磁盘没写」造成的数据错位 */
-      const before = JSON.parse(JSON.stringify(db));
       if (merge) {
         const active = api.activeSchedule();
         const source = incoming.schedules.find(s => s.id === incoming.activeScheduleId);
@@ -658,9 +784,9 @@
       } else {
         db = incoming;
       }
+      /* 同步存储写失败（配额满）不回滚内存——IndexedDB 异步持久化会兜底，只提示导出备份 */
       if (!save()) {
-        db = before;
-        throw new Error('保存失败，已回滚到导入前的状态');
+        console.warn('[sakura] 导入后同步写失败，已保留在内存并交由 IndexedDB 持久化');
       }
       return { schedules: db.schedules.length, courses: db.courses.length };
     },

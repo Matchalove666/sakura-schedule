@@ -226,7 +226,7 @@ sakura-schedule/
 几个关键取舍：
 
 - **WebView 壳而不是原生 Compose**：网页、PWA、Android、桌面共用一套 HTML/CSS/JS；只有闹钟、日历、文件、AI 透传交给原生。
-- **localStorage 而不是 Room/SQLite**：零后端、零依赖、换机靠 JSON 备份；代价是卸载即丢、没有事务。
+- **本地存储（IndexedDB 为主、localStorage 兜底）**：零后端、零依赖，换机靠 JSON 备份；数据接近存储上限时会提示导出，代价仍是卸载即丢。
 - **AI 只做「提案」不做自动落库**：所有改动先预览、再确认，保留撤销。
 - **单次调整用 override 表**：`sessionId + date` 覆盖某一天，周视图、今日、提醒、日历共用同一份 occurrence。
 - **debug 签名**：当前只适合自用/朋友安装，正式分发要换 keystore。

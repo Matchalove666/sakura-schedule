@@ -13,7 +13,7 @@ ui.js ──▶ store.js ──▶ localStorage
 ```
 
 - `domain.js`：只接受数据、返回数据。可以在 Node 里直接 `require` 测试（`tests/domain.test.js`）。
-- `store.js`：唯一知道 `localStorage` 的模块；负责规范化、迁移、示例数据、备份。
+- `store.js`：唯一知道存储（IndexedDB + localStorage）的模块；负责规范化、迁移、示例数据、备份、配额估算。
 - `ui.js`：字符串模板渲染 + 事件委托；不计算日期、不读写存储。
 - `main.js`：启动顺序、定时器（时钟/提醒）、Service Worker。
 
@@ -237,7 +237,7 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 
 ## 5. 存储与迁移
 
-- 单键 `sakura.db.v1`，整体 JSON。
+- 主存储 IndexedDB（`sakura-schedule` / `kv`，大容量、异步耐久）；localStorage 单键 `sakura.db.v1` 作为同步启动缓存与兜底；另存 `sakura.db.rev` 版本号用于两者协调恢复。整体 JSON。
 - `normalize()` 在每次 `init()` 时跑一遍：补默认设置、裁剪周数、重排节次编号、修正非法星期/节次、保证至少一张课表。
 - 版本升级时在 `normalize()` 里按 `version` 分支即可；所有读取都经过它，旧备份也能进。
 - 写入失败（配额/隐私模式）只 `console.warn`，不阻塞 UI。

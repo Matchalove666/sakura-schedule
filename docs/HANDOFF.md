@@ -7,7 +7,7 @@
 
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
-- 数据：`localStorage`，无账号/云/后端。
+- 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
 - 测试：`npm test` 68 项（domain 44 + AI 14 + 节假日 10）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`）。
 - 当前最大缺口：品牌命名不统一、默认樱花配色偏艳、AI 助手未硬化、没有真机验证、PWA/Electron/iOS 打包不完整、APK 仅 debug 签名。
 
@@ -24,7 +24,7 @@
 ```text
 index.html                 入口；scripts 顺序：domain → store → native → i18n → ai → ui → main
 assets/js/domain.js        纯逻辑：周次、冲突、occurrence、CSV/ICS/分享码
-assets/js/store.js         localStorage 仓储；每张课表的 style/范围；默认设置含 ai
+assets/js/store.js         IndexedDB + localStorage 仓储；每张课表的 style/范围；默认设置含 ai
 assets/js/native.js        Android 桥：闹钟/日历/文件；不包含 AI（AI 在 ai.js）
 assets/js/i18n.js          中文/English 后处理；data-no-i18n 保护用户数据
 assets/js/ai.js            AI 助手：配置、请求、解析、preview/apply/undo

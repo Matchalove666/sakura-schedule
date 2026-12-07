@@ -287,7 +287,9 @@
     boot() {
       window.addEventListener('sakura:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
       window.addEventListener('sakura:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
+      window.addEventListener('sakura:quota', ev => this.warnQuota(ev && ev.detail));
       S.init();
+      if (S.hydrate) S.hydrate().then(restored => { if (restored) this.render(true); });
       if (global.SakuraSecret) {
         global.SakuraSecret.load().then(() => {
           /* 迁移旧版本的明文 Key（如果还留在 settings.ai 里）到安全存储，并清除明文 */
@@ -426,6 +428,21 @@
         el.style.transform = 'translateY(6px)';
         setTimeout(() => el.remove(), 320);
       }, 2600);
+    },
+
+    /* 存储接近上限时的分级提示：每个等级只弹一次，避免反复打扰 */
+    warnQuota(d) {
+      const level = (d && d.level) || 'warn';
+      const kb = Math.round(((d && d.usageBytes) || 0) / 1024);
+      const key = 'quota:' + level;
+      this._quotaShown = this._quotaShown || {};
+      if (this._quotaShown[key]) return;
+      this._quotaShown[key] = true;
+      if (level === 'critical') {
+        this.toast('数据较大（约 ' + kb + ' KB），本地存储接近上限，请立即导出备份。', true);
+      } else {
+        this.toast('数据约 ' + kb + ' KB，建议导出备份以防存储写满。');
+      }
     },
 
     /* ----------------------------- 渲染入口 ----------------------------- */
@@ -1490,8 +1507,14 @@
           '<option value="12"' + (st.timeFormat === '12' ? ' selected' : '') + '>12 小时 · 7:00 PM</option></select>') +
         '</section>';
 
+      const usage = (S.usage && S.usage()) || { usageBytes: 0, quotaBytes: 5 * 1024 * 1024, ratio: 0 };
+      const usageKb = Math.round(usage.usageBytes / 1024);
+      const usageText = usage.ratio >= 0.92 ? '存储接近上限，请立即导出备份'
+        : usage.ratio >= 0.7 ? '数据较大，建议导出备份'
+        : '存储空间充足';
       const dataPanel =
         '<section class="panel danger-zone"><div class="panel-head"><div><h2>数据</h2><p>没有云端，删了就真没了。定期导出备份。</p></div></div>' +
+        row('存储占用', usageText, '约 ' + usageKb + ' KB') +
         row('备份与恢复', 'JSON 含全部课表与设置', '<button class="btn btn-sm" data-act="export-json">导出备份</button>' +
           '<button class="btn btn-sm" data-act="nav" data-view="transfer">去导入页</button>') +
         row('清空当前课表', '只删这门课表的课程，学期设置保留', '<button class="btn btn-sm btn-danger" data-act="confirm-clear">清空课程</button>') +

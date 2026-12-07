@@ -19,6 +19,9 @@ All notable changes to this project are recorded here. The format follows
 - AI Key 安全存储：不再写 `localStorage`/备份。新增 `SakuraSecret` 三端路由——Android
   用系统密钥库（Keystore AES/GCM，`SecretStore.java`）、Electron 用 `safeStorage`、
   网页用 `sessionStorage`；旧版明文 Key 启动时一次性迁移到安全存储并清除。
+- 持久化与配额预警：新增 IndexedDB 为主存储（大容量、异步耐久），`localStorage` 保留
+  作同步启动缓存与兜底，`sakura.db.rev` 版本号协调两者、启动时自动恢复较新副本；新增
+  数据占用估算与分级预警（接近 5MB 上限时 toast 提示导出备份），设置→数据页显示占用。
 
 ### Planned
 - Calmer default sakura palette; finish palette/saturation tuning.
