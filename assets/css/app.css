@@ -841,6 +841,31 @@ body.is-block-drag .block { cursor: grabbing; }
   flex-wrap: wrap;
 }
 .hero-meta .sep { color: var(--ink-3); opacity: .6; }
+.hero-meta .hero-holiday { color: var(--accent); font-weight: 620; }
+
+.hero-left { min-width: 0; }
+.hero-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+.hero-right .status-card { align-self: stretch; flex: 1; }
+
+/* 天气（今日页右上角）：图标为主视觉，下方小字标注名称 */
+.weather-box {
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  color: var(--accent);
+}
+.weather-box .weather-ico { display: grid; place-items: center; }
+.weather-box .weather-ico svg { width: 28px; height: 28px; }
+.weather-box .weather-name { font-size: 11px; color: var(--ink-3); letter-spacing: .02em; line-height: 1; }
+.weather-box.is-empty { color: var(--ink-3); opacity: .55; }
 
 .status-card {
   position: relative;

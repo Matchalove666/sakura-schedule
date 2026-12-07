@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.17.1] - 2026-12-07
+
+### Changed
+- 今日页重新排版：移除「我的课表」标题与「第一节/最后一节」，改为展示今日节日与实时天气（右上角天气图标 + 名称）。
+
 ## [1.17.0] - 2026-12-07
 
 ### Added

@@ -105,14 +105,15 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.17.0';
+  const APP_VERSION = '1.17.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.17.0',
+      version: '1.17.1',
       date: '2026-12-07',
       items: [
+        '今日页重新排版，展示今日节日与实时天气。',
         '首次启动集中申请通知、日历等必要权限。',
         '底部五个图标新增点击动画。',
         '按键震动支持低 / 中 / 高三档强度。'
@@ -155,6 +156,33 @@
     const petal = 'M-1.4 -3.7 Q-27.4 -64.4 -45.2 -117.6 Q-51.4 -149.4 -37.2 -167.9 Q-19.5 -158.8 0 -142 Q19.5 -158.8 37.2 -167.9 Q51.4 -149.4 45.2 -117.6 Q27.4 -64.4 1.4 -3.7 Z';
     const petals = [0, 72, 144, 216, 288].map(r => '<path d="' + petal + '" transform="rotate(' + r + ')"/>').join('');
     return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="translate(12 12.1) scale(0.053)">' + petals + '</g></svg>';
+  }
+
+  /* 天气图标（stroke 风格，与主题一致） */
+  const WEATHER_ICONS = {
+    clear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></svg>',
+    partly: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="8" r="3"/><path d="M5.3 6V5M7.5 3.2V2.6M9.8 5.2H8.8"/><path d="M9 16.5a4 4 0 1 1 .6-7.9A5 5 0 0 1 19 11.5a3.2 3.2 0 0 1-1 6H9z"/></svg>',
+    cloudy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.6 11a4 4 0 0 1-1 7.5H7z"/></svg>',
+    fog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 15h16M6 18h12M8 12h8"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.6 7.5a4 4 0 0 1-1 7.5H7z"/><path d="M8.5 17.5v2.5M12.5 17.5v2.5M16.5 17.5v2.5"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.6 7.5a4 4 0 0 1-1 7.5H7z"/><path d="M9 18l.01 0M12.5 18l.01 0M16 18l.01 0"/></svg>',
+    thunder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.6 7.5a4 4 0 0 1-1 7.5H7z"/><path d="M12.5 15.5l-2.2 3h2.6l-1.7 3"/></svg>'
+  };
+
+  /* Open-Meteo WMO 天气代码 → 图标 + 中文名 */
+  function weatherMeta(code) {
+    const c = Number(code);
+    if (c === 0 || c === 1) return { icon: WEATHER_ICONS.clear, name: '晴' };
+    if (c === 2) return { icon: WEATHER_ICONS.partly, name: '多云' };
+    if (c === 3) return { icon: WEATHER_ICONS.cloudy, name: '阴' };
+    if (c === 45 || c === 48) return { icon: WEATHER_ICONS.fog, name: '雾' };
+    if (c >= 51 && c <= 57) return { icon: WEATHER_ICONS.rain, name: '毛毛雨' };
+    if (c >= 61 && c <= 67) return { icon: WEATHER_ICONS.rain, name: '雨' };
+    if (c >= 71 && c <= 77) return { icon: WEATHER_ICONS.snow, name: '雪' };
+    if (c >= 80 && c <= 82) return { icon: WEATHER_ICONS.rain, name: '阵雨' };
+    if (c >= 85 && c <= 86) return { icon: WEATHER_ICONS.snow, name: '阵雪' };
+    if (c >= 95) return { icon: WEATHER_ICONS.thunder, name: '雷暴' };
+    return { icon: WEATHER_ICONS.cloudy, name: '多云' };
   }
 
   /* ------------------------------- 工具函数 ------------------------------- */
@@ -254,6 +282,7 @@
       settingsPage: null,
       setQuery: '',
       flashId: null,
+      weather: null,
       transfer: { csv: '', code: '', pending: null, message: null, warn: false }
     },
 
@@ -268,6 +297,7 @@
       this.bind();
       this.tick();
       this.showPermissions();
+      this.loadWeather();
     },
 
     applyTheme(theme) {
@@ -952,7 +982,6 @@
       const mins = D.nowMinutes(now);
       const tomorrow = D.addDays(now, 1);
       const tomorrowList = D.dayOccurrences(sem, courses, tomorrow, overrides).list;
-      const inSem = week >= 1 && week <= sem.totalWeeks;
       const todaySections = list.reduce((n, x) => n + Math.max(1, x.session.end - x.session.start + 1), 0);
 
       let card = '';
@@ -987,8 +1016,15 @@
           '</div>';
       }
 
-      let first = null, last = null;
-      if (list.length) { first = list[0].start; last = list[list.length - 1].end; }
+      /* 今日节日信息：只用内置官方节假日表查当天（放假 / 补班），不显示未来 */
+      const Hol = global.TideHolidays;
+      let holidayText = '';
+      if (Hol) {
+        const h = Hol.holidayOf(now);
+        const m = Hol.makeupOf(now);
+        if (h) holidayText = h + ' 放假';
+        else if (m) holidayText = m + ' 补班';
+      }
 
       const allRows = list.map(item => ({ item, cancelled: false }))
         .concat(cancelled.map(item => ({ item, cancelled: true })))
@@ -1023,16 +1059,19 @@
       ).join('');
 
       return '<div class="hero">' +
-        '<div>' +
-          '<p class="eyebrow">' + esc(sem.name) + ' · 第 ' + (inSem ? week : sem.totalWeeks) + ' 周</p>' +
+        '<div class="hero-left">' +
           '<div class="hero-date"><span class="num">' + (now.getMonth() + 1) + '.' + now.getDate() + '</span><span class="unit">' + cnWeekday(now) + '</span></div>' +
           '<div class="hero-meta">' +
             '<span>' + (list.length ? '今天 ' + list.length + ' 门 · ' + todaySections + ' 节'
               : (cancelled.length ? '今天的课都取消了' : '今天没有课')) + '</span>' +
-            (first ? '<span class="sep">·</span><span>第一节 ' + first + '</span><span class="sep">·</span><span>最后一节 ' + last + ' 下课</span>' : '') +
+            (holidayText ? '<span class="sep">·</span><span class="hero-holiday">' + holidayText + '</span>' : '') +
             (cancelled.length ? '<span class="sep">·</span><span>' + cancelled.length + ' 节临时取消</span>' : '') +
           '</div>' +
-        '</div>' + card +
+        '</div>' +
+        '<div class="hero-right">' +
+          this.weatherHTML() +
+          card +
+        '</div>' +
       '</div>' +
       '<div class="section-head"><h2>今日课表</h2><span>' + (list.length ? todaySections + ' 节' : (cancelled.length ? '已取消' : '空')) + '</span></div>' +
       (rows ? '<div class="day-list">' + rows + '</div>' :
@@ -1726,6 +1765,54 @@
       } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
         Notification.requestPermission();
       }
+    },
+
+    /* 天气：IP 定位 + Open-Meteo（免费无 key），结果缓存 1 小时 */
+    loadWeather() {
+      const cached = S.settings.weather;
+      if (cached && cached.at && Date.now() - cached.at < 3600000) {
+        this.state.weather = cached;
+        this.patchWeather();
+        return;
+      }
+      const fail = () => { this.state.weather = null; this.patchWeather(); };
+      fetch('https://ipapi.co/json/', { cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error('geo ' + r.status); return r.json(); })
+        .then(geo => {
+          const lat = Number(geo && geo.latitude);
+          const lon = Number(geo && geo.longitude);
+          if (!lat || !lon) throw new Error('no location');
+          return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current_weather=true', { cache: 'no-store' })
+            .then(r => { if (!r.ok) throw new Error('weather ' + r.status); return r.json(); });
+        })
+        .then(data => {
+          const cw = data && data.current_weather;
+          if (!cw || cw.weathercode == null) throw new Error('no weather');
+          const w = { at: Date.now(), code: cw.weathercode, temp: cw.temperature };
+          S.updateSettings({ weather: w });
+          this.state.weather = w;
+          this.patchWeather();
+        })
+        .catch(fail);
+    },
+
+    /* 天气数据到达后，局部刷新今日页右上角天气组件，不整页重载 */
+    patchWeather() {
+      if (this.state.view !== 'today') return;
+      const el = $('.weather-box');
+      if (el) el.outerHTML = this.weatherHTML();
+    },
+
+    weatherHTML() {
+      const w = this.state.weather;
+      if (!w || w.code == null) {
+        return '<div class="weather-box is-empty"><span class="weather-ico">' + WEATHER_ICONS.cloudy + '</span>' +
+          '<span class="weather-name">—</span></div>';
+      }
+      const meta = weatherMeta(w.code);
+      return '<div class="weather-box">' +
+        '<span class="weather-ico">' + meta.icon + '</span>' +
+        '<span class="weather-name">' + meta.name + '</span></div>';
     },
 
     /* 学期开始日期选择（导入识别失败时弹出） */
