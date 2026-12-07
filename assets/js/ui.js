@@ -105,18 +105,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.17.2';
+  const APP_VERSION = '1.18.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.17.2',
+      version: '1.18.0',
       date: '2026-12-07',
       items: [
-        '底栏图标下移、箭头动效与人物动画优化。',
-        '按键震动开关移至功能区域。',
-        '修复提醒权限申请与结果反馈。',
-        '今日页重新排版，展示今日节日与实时天气。'
+        '今日页日期布局优化，天气与日期同行并放大。',
+        '上课前 5 分钟触发灵动岛提醒，点击打开课程详情。',
+        '系统提醒默认提前 20 分钟。'
       ]
     }
   ];
@@ -437,7 +436,8 @@
       /* 视图切换（课表/今日/时钟等）给主容器加轻量淡入，缓解整页重建的闪烁感 */
       const viewChanged = this._lastView !== undefined && this._lastView !== this.state.view;
       this._lastView = this.state.view;
-      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
+      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop +
+        '<div class="dynamic-island" id="dynamic-island" data-act="island-open" hidden></div>';
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
         const el = $('.block[data-id="' + this.state.flashId + '"]');
@@ -648,13 +648,13 @@
           '</div>';
       }
       const meta = {
-        today: cnWeekday(new Date()) + ' · 第 ' + currentWeek(sem) + ' 周',
+        today: '',
         clock: '看着时间走',
         transfer: '',
         settings: esc(sem.name)
       }[this.state.view] || '';
       const title = { today: '今日', clock: '时钟', transfer: '导入导出', settings: '个人' }[this.state.view] || '';
-      return '<div class="page-title"><h1>' + title + '</h1><span>' + meta + '</span></div>';
+      return '<div class="page-title"><h1>' + title + '</h1>' + (meta ? '<span>' + meta + '</span>' : '') + '</div>';
     },
 
     tabbar() {
@@ -1060,7 +1060,13 @@
 
       return '<div class="hero">' +
         '<div class="hero-left">' +
-          '<div class="hero-date"><span class="num">' + (now.getMonth() + 1) + '.' + now.getDate() + '</span><span class="unit">' + cnWeekday(now) + '</span></div>' +
+          '<div class="hero-top">' +
+            '<div class="hero-date">' +
+              '<span class="unit">' + cnWeekday(now) + ' · 第 ' + week + ' 周</span>' +
+              '<span class="num">' + (now.getMonth() + 1) + '.' + now.getDate() + '</span>' +
+            '</div>' +
+            this.weatherHTML() +
+          '</div>' +
           '<div class="hero-meta">' +
             '<span>' + (list.length ? '今天 ' + list.length + ' 门 · ' + todaySections + ' 节'
               : (cancelled.length ? '今天的课都取消了' : '今天没有课')) + '</span>' +
@@ -1069,7 +1075,6 @@
           '</div>' +
         '</div>' +
         '<div class="hero-right">' +
-          this.weatherHTML() +
           card +
         '</div>' +
       '</div>' +
@@ -3149,6 +3154,13 @@
         }
         case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
         case 'open-detail': this.openDetail(el.dataset.id); break;
+        case 'island-open': {
+          this._islandDismissed = true;
+          const ii = $('#dynamic-island');
+          if (ii) { ii.hidden = true; ii.innerHTML = ''; }
+          if (el.dataset.id) this.openDetail(el.dataset.id);
+          break;
+        }
         case 'close': this.closeModal(); break;
         case 'perm-request-all': this.requestAllPermissions(); this.closeModal(); break;
         case 'open-search': this.openSearch(); break;
@@ -3669,6 +3681,29 @@
       if (sig !== this.state.lastSignature) {
         this.state.lastSignature = sig;
         if (this.state.view === 'today' || this.state.view === 'clock') this.render(true);
+      }
+      /* 灵动岛：上课前 5 分钟内显示课程提醒，点击打开课程详情 */
+      const island = $('#dynamic-island');
+      if (island) {
+        let c = null, mode = '';
+        if (st.kind === 'before' && st.next && st.minutesToNext != null && st.minutesToNext <= 5) {
+          c = st.next; mode = 'soon';
+        } else if (st.kind === 'class' && st.current) {
+          c = st.current; mode = 'live';
+        }
+        const key = c ? (c.course.id + '|' + mode) : '';
+        if (key !== this._islandKey) { this._islandKey = key; this._islandDismissed = false; }
+        if (c && !this._islandDismissed) {
+          const t = mode === 'soon' ? st.next.start : '上课中';
+          island.hidden = false;
+          island.dataset.id = c.course.id;
+          island.innerHTML = '<span class="island-ico">' + sakuraMark() + '</span>' +
+            '<span class="island-time">' + t + '</span>' +
+            '<span class="island-name">' + esc(c.course.name) + '</span>';
+        } else {
+          island.hidden = true;
+          island.innerHTML = '';
+        }
       }
       const clock = $('[data-clock]');
       if (clock) {

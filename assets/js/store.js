@@ -31,7 +31,7 @@
     showWeekend: true,      // 旧字段
     dimOtherWeeks: true,    // 旧字段
     reminder: false,
-    leadMinutes: 10,
+    leadMinutes: 20,
     endReminder: false,
     endLeadMinutes: 0,
     notifyPersistent: false,
@@ -220,7 +220,7 @@
     baseSettings.lang = ['auto', 'zh', 'en'].includes(baseSettings.lang) ? baseSettings.lang : 'auto';
     baseSettings.timeFormat = baseSettings.timeFormat === '12' ? '12' : '24';
     baseSettings.reminder = bool(baseSettings.reminder, false);
-    baseSettings.leadMinutes = num(baseSettings.leadMinutes, 10, 0, 60);
+    baseSettings.leadMinutes = num(baseSettings.leadMinutes, 20, 0, 60);
     baseSettings.endLeadMinutes = num(baseSettings.endLeadMinutes, 0, 0, 60);
     baseSettings.notifyPersistent = bool(baseSettings.notifyPersistent, false);
     baseSettings.notifyVibrate = bool(baseSettings.notifyVibrate, true);

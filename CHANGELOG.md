@@ -15,6 +15,14 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.18.0] - 2026-12-07
+
+### Added
+- 上课前 5 分钟触发「灵动岛」顶部胶囊提醒，点击打开对应课程详情。
+- 系统提醒默认提前 20 分钟（锁屏与通知栏）。
+### Changed
+- 今日页日期布局优化：星期与周数上移、删除标题栏重复信息、天气与日期同行并放大图标与文字。
+
 ## [1.17.2] - 2026-12-07
 
 ### Changed

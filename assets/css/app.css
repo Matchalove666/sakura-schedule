@@ -799,9 +799,9 @@ body.is-block-drag .block { cursor: grabbing; }
 .hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  gap: 28px;
-  padding: 26px 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 24px;
+  padding: 20px 24px;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background:
@@ -822,17 +822,23 @@ body.is-block-drag .block { cursor: grabbing; }
   border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
   pointer-events: none;
 }
-.hero-date { display: flex; align-items: baseline; gap: 12px; }
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.hero-date { display: flex; flex-direction: column; gap: 5px; }
 .hero-date .num {
   font-family: var(--font-display);
-  font-size: clamp(48px, 6vw, 64px);
-  line-height: .9;
+  font-size: clamp(44px, 5.5vw, 56px);
+  line-height: .95;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
 }
-.hero-date .unit { font-size: 13px; color: var(--ink-3); letter-spacing: .08em; }
+.hero-date .unit { font-size: 13px; color: var(--ink-3); letter-spacing: .04em; font-weight: 500; }
 .hero-meta {
-  margin-top: 14px;
+  margin-top: 10px;
   font-size: 12.5px;
   color: var(--ink-2);
   display: flex;
@@ -854,17 +860,17 @@ body.is-block-drag .block { cursor: grabbing; }
 
 /* 天气（今日页右上角）：图标为主视觉，下方小字标注名称 */
 .weather-box {
-  align-self: flex-end;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding: 2px 4px;
   color: var(--accent);
+  flex: none;
 }
 .weather-box .weather-ico { display: grid; place-items: center; }
-.weather-box .weather-ico svg { width: 28px; height: 28px; }
-.weather-box .weather-name { font-size: 11px; color: var(--ink-3); letter-spacing: .02em; line-height: 1; }
+.weather-box .weather-ico svg { width: 34px; height: 34px; }
+.weather-box .weather-name { font-size: 13px; color: var(--ink-3); letter-spacing: .02em; line-height: 1; }
 .weather-box.is-empty { color: var(--ink-3); opacity: .55; }
 
 .status-card {
@@ -3331,3 +3337,46 @@ thead button,
 .hol-tag.is-work { background: var(--warm); color: #fff; }
 .head-cell.is-holiday .dd { color: var(--danger); font-weight: 800; }
 .hol-day { color: var(--danger); font-weight: 700; }
+
+/* 灵动岛：顶部黑色胶囊，上课前 5 分钟内出现，点击打开课程详情 */
+.dynamic-island {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 15px;
+  border: 0;
+  border-radius: 999px;
+  background: #0A0A0C;
+  color: #fff;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .3);
+  cursor: pointer;
+  max-width: 80vw;
+  animation: islandIn .3s var(--ease-out);
+}
+.dynamic-island[hidden] { display: none; }
+.dynamic-island .island-ico { display: grid; place-items: center; color: #F5A8C0; flex: none; }
+.dynamic-island .island-ico svg { width: 15px; height: 15px; }
+.dynamic-island .island-time {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  flex: none;
+}
+.dynamic-island .island-name {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, .82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46vw;
+}
+@keyframes islandIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
