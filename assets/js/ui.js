@@ -105,19 +105,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.16.1';
+  const APP_VERSION = '1.16.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.16.1',
+      version: '1.16.2',
       date: '2026-12-07',
       items: [
-        '应用内品牌标志统一为樱花图标，替换旧的海浪 logo。',
-        '周视图滑动切换不再整表刷新，动画与内容连续、无闪烁。',
-        '「今日」列高亮加深、覆盖范围更大、过渡更平滑。',
-        '新增起始日设置，课表第一列可任选周几。',
-        '新增版本更新公告，升级后首次进入会提示本次更新内容。'
+        '「今日」列高亮更柔和，底部圆角与课程块一致。',
+        '修复切周后顶部周数不更新、箭头动画残留的问题。',
+        '应用内品牌标志统一为樱花图标。',
+        '周视图滑动切换更顺滑、无整表闪烁。',
+        '新增起始日设置，课表第一列可任选周几。'
       ]
     }
   ];
@@ -466,6 +466,9 @@
       const fresh = tmp.querySelector('.week-page');
       if (!page || !fresh) { this.render(true); return; }
       page.replaceWith(fresh);
+      /* 同步顶部周导航（第几周 / 日期 / 箭头禁用态），否则切周后周数不会变化 */
+      const slot = $('#topbar-slot');
+      if (slot) slot.innerHTML = this.topbarLeft(sem);
       if (global.TideI18n) global.TideI18n.apply($('#app'));
     },
 
@@ -3314,9 +3317,12 @@
       if (this.state.view !== 'week') { this.state.view = 'week'; this.render(); return; }
       /* 箭头/键盘切周：用同一套 transform 动画，滑到目标 pane 后无缝归位 */
       if (track) {
-        const target = delta > 0 ? -200 : 0;   /* 下一周 → next pane；上一周 → prev pane */
+        const w = track.clientWidth || (track.parentElement && track.parentElement.clientWidth) || 1;
+        const m = getComputedStyle(track).transform.match(/matrix\(([^)]+)\)/);
+        const curX = m ? (parseFloat(m[1].split(',')[4]) || 0) : 0;
+        const targetPx = curX - delta * w;   /* delta>0 下一周左移一格；delta<0 上一周右移一格 */
         track.style.transition = 'transform 300ms cubic-bezier(.22,.61,.36,1)';
-        track.style.transform = 'translateX(' + target + '%)';
+        track.style.transform = 'translateX(' + targetPx + 'px)';
         setTimeout(() => { this.settleWeekBoard(); }, 320);
         return;
       }

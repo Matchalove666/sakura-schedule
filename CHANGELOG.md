@@ -15,6 +15,13 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.16.2] - 2026-12-07
+
+### Changed
+- 「今日」列高亮更柔和，底部圆角与课程块一致。
+### Fixed
+- 修复滑动/箭头切周后顶部周数不更新、箭头动画残留的问题。
+
 ## [1.16.1] - 2026-12-07
 
 ### Changed
