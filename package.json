@@ -38,6 +38,7 @@
   "build": {
     "appId": "cn.sakura.schedule",
     "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
     "productName": "樱花课程表",
     "artifactName": "樱花课程表-${version}-${arch}.${ext}",
     "directories": {
