@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 
 /** 到点弹通知（高优先级渠道，会以横幅出现在锁屏/其他应用之上） */
