@@ -16,6 +16,9 @@ All notable changes to this project are recorded here. The format follows
   TideHolidays/TideUI/tideNative` → `Sakura*`、Android 桥 `AndroidTide` →
   `AndroidSakura`、`TideBridge` → `SakuraBridge`、事件名 `tide:*` → `sakura:*`、
   字体名 `Tide Script` → `Sakura Script`、浏览器通知 tag 等一并去 tide。
+- AI Key 安全存储：不再写 `localStorage`/备份。新增 `SakuraSecret` 三端路由——Android
+  用系统密钥库（Keystore AES/GCM，`SecretStore.java`）、Electron 用 `safeStorage`、
+  网页用 `sessionStorage`；旧版明文 Key 启动时一次性迁移到安全存储并清除。
 
 ### Planned
 - Calmer default sakura palette; finish palette/saturation tuning.

@@ -72,6 +72,21 @@ public class SakuraBridge {
     }
 
     @JavascriptInterface
+    public String secretGet() {
+        return SecretStore.get(activity);
+    }
+
+    @JavascriptInterface
+    public void secretSet(String value) {
+        SecretStore.set(activity, value);
+    }
+
+    @JavascriptInterface
+    public void secretDelete() {
+        SecretStore.delete(activity);
+    }
+
+    @JavascriptInterface
     public void requestNotifications() {
         activity.runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= 33 &&

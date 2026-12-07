@@ -13,16 +13,17 @@ issue. If a report involves an API key, revoke it first.
 
 ## AI assistant key handling
 
-- The AI assistant stores its base URL, model and API key in the browser's
-  `localStorage` (and in the Android WebView profile).
+- The API key is never written to `localStorage` and never exported in JSON backups.
+- Storage is platform-specific:
+  - Android: encrypted with Android Keystore (AES/GCM); only ciphertext is kept in app prefs.
+  - Electron desktop: encrypted with `safeStorage` (OS keychain / DPAPI).
+  - Web: held in `sessionStorage` (per-session, cleared when the browser closes),
+    because a web page has no OS keychain access.
 - The key is sent as a Bearer token only to the user-configured endpoint.
 - On Android, `AndroidSakura.aiRequest` performs the HTTP request from the Java
   side to avoid browser CORS.
 - On the web and Electron shells, requests are made with `fetch`; many providers
-  will reject them because of CORS. Electron has no AI bridge yet.
-- JSON backups strip `settings.ai.apiKey` by default (since v1.13.2); the undo
-  snapshot keeps it in memory only. Still, treat a backup as sensitive and do
-  not share one that was produced before that version.
+  will reject them because of CORS. Electron has no AI request bridge yet.
 - Use a dedicated, limited key. Do not use a long-lived key with broad account
   access.
 
@@ -36,7 +37,8 @@ that debug keystore for a production release.
 ## Electron shell
 
 `main.js` uses `contextIsolation: true` and `nodeIntegration: false`, and the
-preload exposes only `saveFile`. It does not restrict navigation schemes beyond
+preload exposes only `saveFile` and a `sakuraKeychain` bridge (backed by
+`safeStorage`). It does not restrict navigation schemes beyond
 `setWindowOpenHandler`; treat the desktop shell as WIP and do not load untrusted
 remote content in it.
 

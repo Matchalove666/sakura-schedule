@@ -1,6 +1,6 @@
 /* 樱花课程表 · 桌面壳（Electron）
    把同一个网页版装进桌面窗口，本地存储、提醒、导出都走系统能力 */
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -48,6 +48,46 @@ ipcMain.handle('save-file', async (event, payload) => {
     return { ok: true, path: filePath };
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) };
+  }
+});
+
+/* AI Key 保险箱：用系统钥匙串（safeStorage）加密后落盘，不写进网页 localStorage */
+const keyFile = () => path.join(app.getPath('userData'), 'sakura-key.bin');
+
+ipcMain.handle('sakura-keychain-get', () => {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return '';
+    const p = keyFile();
+    if (!fs.existsSync(p)) return '';
+    return safeStorage.decryptString(fs.readFileSync(p));
+  } catch (e) {
+    return '';
+  }
+});
+
+ipcMain.handle('sakura-keychain-set', (event, payload) => {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    const value = String((payload && payload.value) || '');
+    const p = keyFile();
+    if (!value) {
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+      return true;
+    }
+    fs.writeFileSync(p, safeStorage.encryptString(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
+});
+
+ipcMain.handle('sakura-keychain-delete', () => {
+  try {
+    const p = keyFile();
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+    return true;
+  } catch (e) {
+    return false;
   }
 });
 

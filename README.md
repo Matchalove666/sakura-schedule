@@ -126,7 +126,7 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 
 **请先读这几条：**
 
-- Key 存在本机 `localStorage`，是明文；不要用主账号的长期 Key，建议单独申请、限额。
+- Key 不进 `localStorage` / 备份：Android 用系统密钥库（Keystore）加密、桌面用系统钥匙串（safeStorage）、网页存会话级存储；仍建议单独申请、限额。
 - JSON 备份会自动剥离 API Key，不再随备份导出。
 - 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidSakura.aiRequest` 透传 HTTP；桌面壳没有 AI 桥。
 - 这是实验功能；模型输出不保证正确，确认清单再落库（已覆盖 JSON 解析、动作解析、apply/undo 的逻辑测试）。
@@ -184,6 +184,7 @@ sakura-schedule/
 │  └─ js/
 │     ├─ domain.js            周次/冲突/occurrence/CSV/ICS/分享码
 │     ├─ store.js             localStorage 仓储 + 每张课表的外观/范围
+│     ├─ secret.js            AI Key 等敏感信息的安全存储（三端路由）
 │     ├─ native.js            Android 桥（闹钟/日历/文件）
 │     ├─ i18n.js              中文 / English
 │     ├─ ai.js                AI 助手（实验）
@@ -236,7 +237,7 @@ sakura-schedule/
 
 - 已在 Android 真机上使用，但原生桥（精确闹钟、系统日历写入、高优先级通知）的真机表现仍需持续验证。
 - 默认樱花配色偏艳，主色色盘与饱和度还在调。
-- AI 助手已有逻辑测试；Key 明文存 localStorage；桌面端没有 AI 桥。
+- AI 助手已有逻辑测试；Key 已改系统密钥库/钥匙串加密（桌面端仍无 AI 桥）。
 - iOS 打包产物没有统一构建脚本；iOS 只有图标包。
 - PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标排版可能识别不全，需用 AI 助手兜底。
 - 背景图片、动态取色没有做。

@@ -113,15 +113,15 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 - 服务地址：OpenAI 兼容接口；默认 DeepSeek。
 - 模型默认 `deepseek-chat`。
-- Key 存 `localStorage`；Android 通过 `AndroidSakura.aiRequest` 从 Java 发请求绕 CORS；
+- Key 存系统密钥库/钥匙串（Android Keystore / 桌面 safeStorage / 网页会话级），不写
+  `localStorage` 与备份；Android 通过 `AndroidSakura.aiRequest` 从 Java 发请求绕 CORS；
   网页/桌面用 `fetch`。
 - 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
   支持撤销。
 - 已有逻辑测试（JSON 解析、动作解析、apply/undo、无 Key 判定），**无网络错误/超时/重试的自动化测试**；模型输出必须按「提案」看待。
 - **已知安全缺口**：
-  - Key 明文存储；
-  - JSON 备份包含 settings，可能带出 Key；
-  - 桌面端没有 AI 桥；
+  - 网页端 Key 仅为会话级存储（浏览器本身不提供系统钥匙串）；
+  - 桌面端没有 AI 请求桥；
   - 没有请求超时/重试/错误分类的完整测试。
 
 ## 6. 当前已知问题 / 优先级

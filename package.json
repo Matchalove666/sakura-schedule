@@ -21,7 +21,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win",
-    "test": "node tests/domain.test.js && node tests/ai.test.js && node tests/holidays.test.js && node tests/store.test.js && node tests/importer.test.js && node tests/i18n.test.js",
+    "test": "node tests/domain.test.js && node tests/ai.test.js && node tests/holidays.test.js && node tests/store.test.js && node tests/importer.test.js && node tests/i18n.test.js && node tests/secret.test.js",
     "test:ui": "EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs",
     "build": "node build.js",
     "build:pwa": "node tools/build-pwa.mjs",

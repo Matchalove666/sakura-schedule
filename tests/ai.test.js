@@ -13,7 +13,7 @@ async function t(name, fn) {
 /* ---- 最小 SakuraStore mock ---- */
 function makeStore() {
   return {
-    settings: { theme: 'sakura', ai: { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' } },
+    settings: { theme: 'sakura', ai: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' } },
     courses: [],
     calls: [],
     activeSchedule() {
@@ -32,6 +32,9 @@ function makeStore() {
 const store = makeStore();
 globalThis.SakuraDomain = D;
 globalThis.SakuraStore = store;
+/* AI 密钥现在从 SakuraSecret 读，这里用最小 mock 模拟 */
+let mockKey = '';
+globalThis.SakuraSecret = { getKey: () => mockKey };
 const AI = require('../assets/js/ai.js');
 
 const COURSE = {
@@ -63,11 +66,11 @@ const COURSE = {
 
   console.log('\n配置判定');
   await t('无 Key 视为未配置', () => {
-    store.settings.ai.apiKey = '';
+    mockKey = '';
     assert.equal(AI.configured(), false);
   });
   await t('有 Key 视为已配置', () => {
-    store.settings.ai.apiKey = 'sk-test';
+    mockKey = 'sk-test';
     assert.equal(AI.configured(), true);
   });
 

@@ -423,7 +423,7 @@ apksigner sign --ks debug.keystore
 ```
 
 - 配置在 `settings.ai`：`baseUrl`、`apiKey`、`model`；默认模型 `deepseek-chat`。
-- Key 只存本机 `localStorage`，请求时作为 `Authorization: Bearer` 发给用户配置的端点。
+- Key 存系统密钥库/钥匙串（Android Keystore / 桌面 safeStorage / 网页会话级），不写 `localStorage`；请求时作为 `Authorization: Bearer` 发给用户配置的端点。
 - Android：`AndroidSakura.aiRequest(id, url, body, auth)` 在 Java 后台线程发 POST，结果回
   `window.SakuraAI.onResult`；避免 WebView CORS。
 - Web/Electron：`fetch` 直发；很多厂商 CORS 会拒绝，属于已知限制。
@@ -475,6 +475,6 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 ### 10.7 当前已知缺口
 
 - 品牌：产品、包名 `cn.sakura.schedule`、构建产物、日历名均已统一为「樱花课程表」。
-- AI：Key 明文、备份可能带出、无测试、桌面无桥。
+- AI：Key 已改系统密钥库/钥匙串加密（网页仍会话级）；桌面无 AI 请求桥。
 - 打包：PWA/Electron/iOS 没有一键脚本；APK 仅 debug 签名；没有真机验证。
 - 功能：周日开头、背景图片、小组件、节假日、动态取色、防烧屏未做。

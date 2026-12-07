@@ -178,10 +178,9 @@ the store after confirmation, and it can be undone.
 
 **Please read before using:**
 
-- The key is stored in plain text in `localStorage`; don't use a long-lived key
-  from your main account — create a separate, limited one.
-- The JSON backup automatically strips the API key, so it is not exported with
-  a backup.
+- The key is never stored in `localStorage` or exported in backups: Android uses
+  the system Keystore, the desktop shell uses `safeStorage`, and the web build
+  keeps it in per-session storage. Still use a separate, limited key.
 - The web build is limited by browser CORS; the Android shell proxies HTTP via
   `AndroidSakura.aiRequest`; the desktop shell has no AI bridge.
 - This is experimental; model output is not guaranteed — review the list before
@@ -316,7 +315,7 @@ A few key decisions:
   calendar writes, high-priority notifications) still need ongoing verification.
 - The default sakura palette is too vivid; primary hue and saturation are being
   tuned.
-- The AI assistant now has logic tests; the key is plain text in localStorage;
+- The AI assistant now has logic tests; the key is stored via OS keychain/Keystore;
   no desktop AI bridge.
 - iOS packaging has no unified script; iOS is only an icon pack.
 - PDF/Word/Excel smart import parses “self-describing + grid” formats; scans

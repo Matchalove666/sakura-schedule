@@ -43,7 +43,7 @@
     haptics: false,
     hapticsLevel: 2,
     themeBoost: 50,
-    ai: { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' },
+    ai: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
     notifyAsked: false,
     features: defaultFeatures(),
     lastImportAt: null,

@@ -288,6 +288,22 @@
       window.addEventListener('sakura:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
       window.addEventListener('sakura:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
       S.init();
+      if (global.SakuraSecret) {
+        global.SakuraSecret.load().then(() => {
+          /* 迁移旧版本的明文 Key（如果还留在 settings.ai 里）到安全存储，并清除明文 */
+          const legacy = S.settings.ai && S.settings.ai.apiKey;
+          if (legacy) {
+            global.SakuraSecret.setKey(legacy).then(() => {
+              const ai = Object.assign({}, S.settings.ai || {});
+              delete ai.apiKey;
+              S.updateSettings({ ai });
+              this.render(true);
+            });
+          } else {
+            this.render(true);
+          }
+        });
+      }
       const sem = S.activeSchedule();
       this.state.week = currentWeek(sem);
       if (global.SakuraI18n) global.SakuraI18n.setLang();
@@ -1482,11 +1498,15 @@
         row('导入导出页', 'CSV、ICS、分享码、完整备份', '<button class="btn btn-sm" data-act="nav" data-view="transfer">打开</button>') +
         '</section>';
 
-      const aiConf = (st.ai && typeof st.ai === 'object') ? st.ai : { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' };
+      const aiConf = (st.ai && typeof st.ai === 'object') ? st.ai : { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' };
+      const aiKeyVal = (global.SakuraSecret && global.SakuraSecret.getKey()) || '';
+      const aiKeyHint = (global.SakuraSecret && global.SakuraSecret.hasSecure())
+        ? '系统密钥库加密保存，不进备份'
+        : '会话内保存，关闭浏览器即清';
       const aiPanel =
         '<section class="panel"><div class="panel-head"><div><h2>AI 助手 <span class="set-tag">实验功能</span></h2><p>接你自己的大模型接口，用聊天直接改课表。Key 只存这台设备。</p></div></div>' +
         row('服务地址', 'OpenAI 兼容接口', '<input class="input" data-ai="baseUrl" value="' + esc(aiConf.baseUrl) + '" placeholder="https://api.deepseek.com">') +
-        row('API Key', '只保存在本地', '<input class="input" type="password" data-ai="apiKey" value="' + esc(aiConf.apiKey) + '" placeholder="sk-…">') +
+        row('API Key', aiKeyHint, '<input class="input" type="password" data-ai="apiKey" value="' + esc(aiKeyVal) + '" placeholder="sk-…">') +
         row('模型', 'deepseek-chat / gpt-4o 等', '<input class="input" data-ai="model" value="' + esc(aiConf.model) + '" placeholder="deepseek-chat">') +
         row('测试连接', '发一条 ping 验证地址和 Key', '<button class="btn btn-sm" data-act="ai-test">测试连接</button><span id="ai-test-result" style="font-size:12px;color:var(--ink-3)"></span>') +
         '</section>' +
@@ -2719,7 +2739,13 @@
           return;
         }
         if (t.dataset.ai) {
+          if (t.dataset.ai === 'apiKey') {
+            /* API Key 只走安全存储，绝不写入 settings / localStorage / 备份 */
+            if (global.SakuraSecret) global.SakuraSecret.setKey(t.value);
+            return;
+          }
           const ai = Object.assign({}, S.settings.ai || {}, { [t.dataset.ai]: t.value });
+          delete ai.apiKey;
           S.updateSettings({ ai });
           return;
         }

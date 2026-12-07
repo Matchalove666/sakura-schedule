@@ -85,6 +85,7 @@ android/app/src/main/
 │  ├─ ReminderReceiver.java  发高优先级通知
 │  ├─ BootReceiver.java      开机/更新后重排
 │  ├─ CalendarSync.java      建本地日历、写事件、加 10 分钟提醒
+│  ├─ SecretStore.java       AI Key 用系统密钥库（Keystore AES/GCM）加密存储
 │  └─ Notifications.java     通知渠道
 ├─ res/                     主题、图标、通知小图标
 └─ assets/www/              从项目根目录复制来的页面

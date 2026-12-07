@@ -17,9 +17,10 @@
 
   function cfg() {
     const a = (S.settings && S.settings.ai) || {};
+    const key = (global.SakuraSecret && global.SakuraSecret.getKey()) || '';
     return {
       baseUrl: String(a.baseUrl || 'https://api.deepseek.com').replace(/\/$/, ''),
-      apiKey: String(a.apiKey || '').trim(),
+      apiKey: key,
       model: String(a.model || 'deepseek-chat').trim()
     };
   }

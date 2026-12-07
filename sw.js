@@ -13,6 +13,7 @@ const ASSETS = [
   './assets/css/app.css',
   './assets/js/domain.js',
   './assets/js/store.js',
+  './assets/js/secret.js',
   './assets/js/holidays.js',
   './assets/js/native.js',
   './assets/js/i18n.js',
