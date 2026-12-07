@@ -15,6 +15,14 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.17.2] - 2026-12-07
+
+### Changed
+- 底栏图标整体下移；导入箭头动效位移加大；人物图标动画更自然、修复穿模。
+- 按键震动开关与强度移至「功能」区域，与其他开关一致。
+### Fixed
+- 修复提醒权限申请时序与授权结果反馈：授权后自动同步闹钟，成功/拒绝有明确提示。
+
 ## [1.17.1] - 2026-12-07
 
 ### Changed

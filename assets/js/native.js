@@ -193,6 +193,10 @@
         pendingCalendar = false;
         syncCalendar();
       }
+      /* 通知授权成功后立即同步闹钟，保证提醒功能可用 */
+      if ((name === 'notification' || name === 'notifications') && granted) {
+        syncAlarms();
+      }
       global.dispatchEvent(new CustomEvent('tide:permission', { detail: { name, granted } }));
     },
     onCalendarResult(payload) {

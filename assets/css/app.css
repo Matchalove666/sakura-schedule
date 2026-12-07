@@ -1845,7 +1845,7 @@ body.is-block-drag .block { cursor: grabbing; }
     color: var(--ink-3);
     font-size: 11px;
     letter-spacing: .03em;
-    padding-top: 2px;
+    padding-top: 8px;
   }
   .tab svg { width: 23px; height: 23px; }
   .tab.is-active { color: var(--accent); }
@@ -1872,19 +1872,18 @@ body.is-block-drag .block { cursor: grabbing; }
   @keyframes tickRay { from { opacity: 0; } to { opacity: 1; } }
 
   .tab[data-view="settings"].is-anim .tick-head {
-    animation: tickHead .5s cubic-bezier(.34, 1.56, .64, 1);
+    animation: tickHead .55s cubic-bezier(.34, 1.56, .64, 1);
   }
   @keyframes tickHead {
     0% { transform: translateY(0); }
-    45% { transform: translateY(4px); }
-    72% { transform: translateY(2px); }
+    50% { transform: translateY(2px); }
     100% { transform: translateY(0); }
   }
 
-  .tab[data-view="transfer"].is-anim .tick-arrow-a { animation: tickArrowA .45s var(--ease) both; }
-  .tab[data-view="transfer"].is-anim .tick-arrow-b { animation: tickArrowB .45s var(--ease) both; animation-delay: .08s; }
-  @keyframes tickArrowA { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes tickArrowB { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .tab[data-view="transfer"].is-anim .tick-arrow-a { animation: tickArrowA .5s var(--ease) both; }
+  .tab[data-view="transfer"].is-anim .tick-arrow-b { animation: tickArrowB .5s var(--ease) both; animation-delay: .08s; }
+  @keyframes tickArrowA { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes tickArrowB { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 
   .tab[data-view="week"].is-anim .tick-highlight rect {
     animation: tickHighlight .7s var(--ease) both;

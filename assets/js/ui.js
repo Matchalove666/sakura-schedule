@@ -105,18 +105,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.17.1';
+  const APP_VERSION = '1.17.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.17.1',
+      version: '1.17.2',
       date: '2026-12-07',
       items: [
-        '今日页重新排版，展示今日节日与实时天气。',
-        '首次启动集中申请通知、日历等必要权限。',
-        '底部五个图标新增点击动画。',
-        '按键震动支持低 / 中 / 高三档强度。'
+        '底栏图标下移、箭头动效与人物动画优化。',
+        '按键震动开关移至功能区域。',
+        '修复提醒权限申请与结果反馈。',
+        '今日页重新排版，展示今日节日与实时天气。'
       ]
     }
   ];
@@ -1331,7 +1331,12 @@
         rows.map(([key, label]) => row(label, '', '<label class="switch"><input type="checkbox" data-feature="' + key + '"' +
           (this.feat(key) ? ' checked' : '') + '><i></i></label>')).join('') +
         '</section>'
-      ).join('');
+      ).join('') +
+        '<section class="panel"><div class="panel-head"><div><h2>震动反馈</h2><p>按键时的触感反馈，默认关闭。</p></div></div>' +
+        row('按键震动', '点按钮时轻轻震一下', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
+        row('震动强度', '低 / 中 / 高，开启后按此强度生效', '<select class="select" data-setting="hapticsLevel">' +
+          [['1', '低'], ['2', '中'], ['3', '高']].map(([v, t]) => '<option value="' + v + '"' + (Number(st.hapticsLevel) === Number(v) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
+        '</section>';
 
       const termPanel =
         '<section class="panel"><div class="panel-head"><div><h2>学期</h2><p>开学日期决定第几周，通常填第 1 周的周一。</p></div>' +
@@ -1451,9 +1456,6 @@
           '</select>') +
         row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
         row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
-        row('按键震动', '点按钮时轻轻震一下', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
-        row('震动强度', '低 / 中 / 高，开启后按此强度生效', '<select class="select" data-setting="hapticsLevel">' +
-          [['1', '低'], ['2', '中'], ['3', '高']].map(([v, t]) => '<option value="' + v + '"' + (Number(st.hapticsLevel) === Number(v) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
         '</section>';
 
       const langPanel =
@@ -1760,10 +1762,19 @@
         let st = null;
         try { st = nat.status(); } catch (e) { st = null; }
         if (!st || !st.notifications) nat.requestNotifications();
-        if (!st || !st.calendar) nat.requestCalendar();
+        if (!st || !st.calendar) {
+          /* 通知权限弹窗是模态的，日历权限延后请求，避免两个系统弹窗冲突 */
+          setTimeout(() => {
+            let st2 = null;
+            try { st2 = nat.status(); } catch (e) { st2 = null; }
+            if (!st2 || !st2.calendar) nat.requestCalendar();
+          }, 600);
+        }
         this.toast('请在系统弹窗里允许一下');
       } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        Notification.requestPermission();
+        Notification.requestPermission().then(p => {
+          this.toast(p === 'granted' ? '通知已开启' : '通知未开启，可在浏览器设置里打开', p !== 'granted');
+        });
       }
     },
 
@@ -2922,7 +2933,15 @@
         self.toast(data.message || (data.ok ? '日历同步好了' : '日历没写成'), !data.ok);
         if (self.state.view === 'settings') self.render(true);
       });
-      window.addEventListener('tide:permission', () => {
+      window.addEventListener('tide:permission', ev => {
+        const d = ev.detail || {};
+        const name = d.name;
+        const granted = !!d.granted;
+        if (name === 'notification' || name === 'notifications') {
+          self.toast(granted ? '通知权限已开启，到点会提醒你' : '通知权限未开启，需要时可在系统设置里打开', !granted);
+        } else if (name === 'calendar') {
+          self.toast(granted ? '日历权限已开启，可以同步课表' : '日历权限未开启', !granted);
+        }
         if (self.state.view === 'settings') self.render(true);
       });
       window.addEventListener('tide:resume', () => {
