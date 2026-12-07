@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.16.3] - 2026-12-07
+
+### Fixed
+- 设置页开关/滑杆切换不再整页刷新，只更新对应设置项，避免闪烁与状态丢失。
+
 ## [1.16.2] - 2026-12-07
 
 ### Changed

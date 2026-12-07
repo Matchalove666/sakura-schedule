@@ -105,18 +105,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.16.2';
+  const APP_VERSION = '1.16.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.16.2',
+      version: '1.16.3',
       date: '2026-12-07',
       items: [
+        '设置页开关切换不再整页刷新，避免闪烁。',
         '「今日」列高亮更柔和，底部圆角与课程块一致。',
         '修复切周后顶部周数不更新、箭头动画残留的问题。',
         '应用内品牌标志统一为樱花图标。',
-        '周视图滑动切换更顺滑、无整表闪烁。',
         '新增起始日设置，课表第一列可任选周几。'
       ]
     }
@@ -2553,40 +2553,35 @@
           const val = t.type === 'checkbox' ? t.checked : (isNaN(Number(t.value)) ? t.value : Number(t.value));
           S.updateSettings({ [key]: val });
           if (key === 'reminder' && val) self.askNotify(true);
-          if (key === 'lang' && global.TideI18n) global.TideI18n.setLang(val);
-          self.render(true);
+          if (key === 'lang') {
+            /* 语言切换需要重新生成整页文字，其余设置项只存值、不整页刷新 */
+            if (global.TideI18n) global.TideI18n.setLang(val);
+            self.render(true);
+          }
           return;
         }
         if (t.dataset.styleRange) {
-          const key = t.dataset.styleRange;
-          const val = Number(t.value);
-          S.updateStyle({ [key]: val });
-          self.render(true);
+          S.updateStyle({ [t.dataset.styleRange]: Number(t.value) });
           return;
         }
         if (t.dataset.styleColor) {
           S.updateStyle({ [t.dataset.styleColor]: t.value });
-          self.render(true);
           return;
         }
         if (t.dataset.styleToggle) {
           S.updateStyle({ [t.dataset.styleToggle]: t.checked });
-          self.render(true);
           return;
         }
         if (t.dataset.styleText) {
           S.updateStyle({ [t.dataset.styleText]: t.value });
-          self.render(true);
           return;
         }
         if (t.dataset.styleSelect) {
           S.updateStyle({ [t.dataset.styleSelect]: Number(t.value) });
-          self.render(true);
           return;
         }
         if (t.dataset.feature) {
           S.updateSettings({ features: { [t.dataset.feature]: t.checked } });
-          self.render(true);
           return;
         }
         if (t.dataset.sem) {
