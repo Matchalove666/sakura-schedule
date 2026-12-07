@@ -3,7 +3,7 @@
 这不是一个完整的原生课表 App，而是「樱花课程表」（历史名「潮汐课表」）的 Android 外壳：
 
 - 用 `WebView` 承载 `app/src/main/assets/www` 里的同一套页面；
-- 页面通过 `https://tide.local/` 加载资源，由 `MainActivity.shouldInterceptRequest` 从 assets 返回，所以 `localStorage` 有稳定 origin，也不依赖外网；
+- 页面通过 `https://sakura.local/` 加载资源，由 `MainActivity.shouldInterceptRequest` 从 assets 返回，所以 `localStorage` 有稳定 origin，也不依赖外网；
 - 网页做不到的几件事交给 Java：**精确闹钟**、**高优先级通知**、**写入系统日历**、**文件导入导出**；
 - 另外补了 WebView 的**文件选择器**、**通知文案**（中英由 JS 生成，Java 只负责发）。
 
@@ -13,11 +13,11 @@
 
 ## 装
 
-`dist/潮汐课表.apk`（显示名「樱花课程表」）：
+`dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.5.3`，`minSdk 24`，`targetSdk 34`；
-- debug 签名（`CN=Tide Debug`），适合自己/朋友安装；
-- 包名 `fun.tide.schedule`。
+- `v1.18.4`，`minSdk 24`，`targetSdk 34`；
+- debug 签名，适合自己/朋友安装；
+- 包名 `cn.sakura.schedule`。
 
 首次打开：
 
@@ -38,8 +38,8 @@
 | `SCHEDULE_EXACT_ALARM` | 准点触发（Android 12+ 需在系统设置里允许） |
 | `RECEIVE_BOOT_COMPLETED` | 开机后重排闹钟 |
 | `WAKE_LOCK` / `VIBRATE` | 唤醒与震动 |
-| `READ_CALENDAR` / `WRITE_CALENDAR` | 写入「潮汐课表」日历 |
-| `INTERNET` | 仅用于 `https://tide.local` 的本地资源拦截，不发外网请求 |
+| `READ_CALENDAR` / `WRITE_CALENDAR` | 写入「樱花课程表」日历 |
+| `INTERNET` | 仅用于 `https://sakura.local` 的本地资源拦截，不发外网请求 |
 
 ---
 
@@ -60,7 +60,7 @@ bash build.sh
 
 ```
 aapt2 compile → aapt2 link → javac → d8 → zip(assets + classes.dex)
-→ zipalign → apksigner → dist/潮汐课表.apk
+→ zipalign → apksigner → dist/樱花课程表.apk
 ```
 
 如果 SDK 不在默认位置，覆盖环境变量：
@@ -78,7 +78,7 @@ ANDROID_SDK=/path/to/sdk JAVA_HOME=/path/to/jdk bash build.sh
 ```
 android/app/src/main/
 ├─ AndroidManifest.xml
-├─ java/fun/tide/schedule/
+├─ java/cn/sakura/schedule/
 │  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器
 │  ├─ TideBridge.java        JS 桥：状态/权限/闹钟/日历/保存文件
 │  ├─ AlarmScheduler.java    精确闹钟排程、取消、开机恢复
@@ -105,7 +105,7 @@ Java 侧注册为 `AndroidTide`，JS 侧包装成 `window.TideNative`（`assets/
 | `openExactAlarmSettings()` / `openNotificationSettings()` | 跳系统设置 |
 | `openCalendarApp()` | 打开系统日历 |
 | `aiRequest(id, url, body, auth)` | 后台发 AI POST，结果回 `TideAI.onResult`（绕 CORS） |
-| `saveFile(name, mime, text)` | 写进 `下载/潮汐课表/` |
+| `saveFile(name, mime, text)` | 写进 `下载/樱花课程表/` |
 | `toast(msg)` | 原生 Toast |
 
 | Java → JS | 作用 |
@@ -122,7 +122,7 @@ Java 侧注册为 `AndroidTide`，JS 侧包装成 `window.TideNative`（`assets/
 ## 没做 / 注意
 
 - 没有桌面小组件（Glance/RemoteViews 未实现），用「今日」「时钟」页替代。
-- 日历只写不读，不会读你原有的日程；重新同步会替换「潮汐课表」日历里的课表事件。
+- 日历只写不读，不会读你原有的日程；重新同步会替换「樱花课程表」日历里的课表事件。
 - 提醒窗口 60 天；60 天内没打开 App，窗口外的课不会排。
 - 构建机没有可用真机/加速模拟器，APK 只做了签名、清单、Dex、资源与桥接参数的静态校验；真机首次运行如果异常，看 `adb logcat -s AndroidRuntime`。
 - 国产 ROM 可能限制后台精确闹钟；建议允许自启动、关闭电池优化。

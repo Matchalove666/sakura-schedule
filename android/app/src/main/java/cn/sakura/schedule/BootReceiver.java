@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

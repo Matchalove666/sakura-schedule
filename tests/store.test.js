@@ -28,16 +28,16 @@ console.log('\n初始化与保存');
 t('空存储首次初始化创建默认课表', () => {
   Store.init();
   assert.ok(Store.schedules.length >= 1);
-  assert.ok(mem['tide.db.v1']);
+  assert.ok(mem['sakura.db.v1']);
 });
 
 console.log('\n损坏数据处理');
 t('损坏数据重建并旁路保留原文、发出 tide:corrupt', () => {
   const garbage = '{{{{ 这不是合法 JSON';
-  mem['tide.db.v1'] = garbage;
+  mem['sakura.db.v1'] = garbage;
   const before = events.length;
   Store.init();
-  assert.equal(mem['tide.db.v1.corrupt'], garbage);
+  assert.equal(mem['sakura.db.v1.corrupt'], garbage);
   assert.ok(events.slice(before).includes('tide:corrupt'));
   assert.ok(Store.schedules.length >= 1);
 });

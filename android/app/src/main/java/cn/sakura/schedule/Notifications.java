@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -7,7 +7,7 @@ import android.os.Build;
 
 /** 通知渠道：高优先级，允许锁屏与悬浮横幅 */
 public final class Notifications {
-    static final String CHANNEL = "tide_class";
+    static final String CHANNEL = "sakura_class";
 
     private Notifications() {}
 

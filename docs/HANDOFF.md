@@ -85,7 +85,7 @@ bash build.sh
 - `build.sh` 会从根目录同步 `index.html`、`assets`、`icons`、`manifest.webmanifest` 到
   `android/app/src/main/assets/www`。
 - `android/debug.keystore` 是固定调试密钥（密码公开），已提交以让 CI 构建可复现、可覆盖安装；当前 APK 是 debug 签名，正式分发需换成自己的 keystore。
-- 显示名「樱花课程表」，输出文件名已统一为 `sakura-schedule.apk` / `樱花课程表.apk`；包名仍是 `fun.tide.schedule`（技术标识）。
+- 显示名「樱花课程表」，输出文件名已统一为 `sakura-schedule.apk` / `樱花课程表.apk`；包名已改为 `cn.sakura.schedule`。
 
 ### Electron
 
@@ -128,9 +128,9 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ### P0（接手先处理）
 
-1. **品牌统一（已大部分完成）**：UI/标题、系统日历名、下载目录、通知提示、构建产物、
-   图标 title 均已统一为「樱花课程表」/ `sakura-schedule`；仅代码包名 `fun.tide.schedule`
-   （技术标识，改动会导致卸载重装、数据无法迁移）尚未改，待产品决策。
+1. **品牌统一（已完成）**：UI/标题、系统日历名、下载目录、通知提示、构建产物、
+   图标 title、代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀
+   `SAKURA1-` 均已统一为樱花体系。
 2. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项。
 3. **AI Key**（已修复）：导出 JSON 已自动剥离 `settings.ai.apiKey`；加密/系统钥匙串可作为后续。
 4. **AI 测试**（部分完成）：已覆盖 JSON 解析、动作解析、apply/undo、无 Key 判定；网络错误/桌面桥待定。
@@ -172,8 +172,8 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 ## 10. 需要产品决策的问题
 
-- 最终产品名：樱花课程表 / Sakura Schedule / Tide Schedule？
-- 包名和 bundle id 是否改成 `cn.sakura.schedule`？（Electron 已是这个 appId）
+- 最终产品名：樱花课程表 / Sakura Schedule（已定，历史名 Tide Schedule 不再使用）。
+- 包名 / bundle id：已统一为 `cn.sakura.schedule`（Android 与 Electron 一致）。
 - 默认配色走柔和樱花还是高饱和？
 - AI 是否作为正式功能？如果是，Key 存哪里、是否支持代理/自定义 headers？
 - 是否公开发布 APK？debug 签名只适合朋友安装。

@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -13,7 +13,7 @@ import org.json.JSONObject;
 /** 精确闹钟排程：页面每次保存课表都会把未来 30 天的提醒重新交过来 */
 public final class AlarmScheduler {
 
-    static final String PREFS = "tide";
+    static final String PREFS = "sakura";
     static final String KEY = "alarms";
 
     private AlarmScheduler() {}

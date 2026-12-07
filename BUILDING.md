@@ -134,9 +134,9 @@ CHANGELOG 的版本条目需在运行前手动写好；脚本会同步全部 6 �
 
 ## 7. 数据与兼容
 
-- 存储键 `tide.db.v1`、分享码前缀 `TIDE1-`、包名 `fun.tide.schedule` 是历史技术标识，改动会破坏数据兼容或需要卸载重装，**不要随意改**。
+- 存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-`、包名 `cn.sakura.schedule` 是数据/应用身份标识，改动会破坏数据兼容或需要卸载重装，**不要随意改**。
 - JSON 备份会包含设置，可能连带导出 AI Key；提醒用户分享备份前先清掉 Key。
-- 导入导出的格式（CSV、ICS、JSON、`TIDE1-` 分享码）在 `domain.js`，改动要保证旧格式仍能读。
+- 导入导出的格式（CSV、ICS、JSON、`SAKURA1-` 分享码）在 `domain.js`，改动要保证旧格式仍能读。
 
 ---
 

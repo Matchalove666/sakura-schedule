@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.Manifest;
 import android.app.Activity;
@@ -249,7 +249,7 @@ public class TideBridge {
     public void setWidgetData(String json) {
         activity.runOnUiThread(() -> {
             try {
-                activity.getSharedPreferences("tide_widget", Context.MODE_PRIVATE)
+                activity.getSharedPreferences("sakura_widget", Context.MODE_PRIVATE)
                         .edit().putString("data", json == null ? "{}" : json).apply();
                 WidgetProvider.updateAll(activity);
             } catch (Throwable ignored) {

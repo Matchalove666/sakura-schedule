@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -14,7 +14,7 @@ import org.json.JSONObject;
 
 /**
  * 桌面小组件：展示今天的课 / 下一节 / 节假日。
- * 数据由页面 JS 通过 TideBridge.setWidgetData 写入 SharedPreferences("tide_widget")，
+ * 数据由页面 JS 通过 TideBridge.setWidgetData 写入 SharedPreferences("sakura_widget")，
  * 颜色跟随 App 四种主题（暮砂 / 樱花 / 素雅 / 深色）。
  */
 public class WidgetProvider extends AppWidgetProvider {
@@ -37,7 +37,7 @@ public class WidgetProvider extends AppWidgetProvider {
     private static void update(Context context, AppWidgetManager mgr, int id) {
         RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.widget_today);
 
-        SharedPreferences sp = context.getSharedPreferences("tide_widget", Context.MODE_PRIVATE);
+        SharedPreferences sp = context.getSharedPreferences("sakura_widget", Context.MODE_PRIVATE);
         JSONObject o = parse(sp.getString("data", ""));
         int[] c = themeColors(o.optString("theme", "sakura"));
 

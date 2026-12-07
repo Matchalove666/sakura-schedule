@@ -160,7 +160,7 @@ console.log('\n分享码 / ICS');
 const schedule = { name: '2026 秋', startDate: '2026-09-07', totalWeeks: 18, courses: parsed.courses };
 const code = D.encodeShare(schedule);
 t('编码是可粘贴的短码', () => {
-  assert.ok(code.startsWith('TIDE1-'));
+  assert.ok(code.startsWith('SAKURA1-'));
   assert.ok(code.length < 2000);
 });
 t('解码还原课程与周次', () => {
@@ -170,7 +170,7 @@ t('解码还原课程与周次', () => {
   assert.deepEqual(gaoshu.sessions[0].weeks, [1,3,5,7,9,11,13,15]);
 });
 t('坏码给明确错误', () => {
-  assert.throws(() => D.decodeShare('TIDE1-@@@', 18));
+  assert.throws(() => D.decodeShare('SAKURA1-@@@', 18));
 });
 t('ICS 含事件且转义', () => {
   const ics = D.toICS({ ...sems, name: '秋' }, [{ id:'z', name:'A, B; C', sessions:[{weeks:[1,2],day:1,start:1,end:2}] }]);

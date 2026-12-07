@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.app.Notification;
 import android.app.NotificationManager;
@@ -47,7 +47,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             b = new Notification.Builder(ctx);
         }
 
-        b.setSmallIcon(R.drawable.ic_stat_tide)
+        b.setSmallIcon(R.drawable.ic_stat_sakura)
                 .setContentTitle(head)
                 .setContentText(line)
                 .setStyle(new Notification.BigTextStyle().bigText(
@@ -78,7 +78,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             sx.putString("notification.superx.scene", "CLASS_REMINDER"); // 场景值（需 vivo 分配）
             Bundle baseInfo = new Bundle();
             baseInfo.putParcelable("notification.superx.baseInfos.icon",
-                    Icon.createWithResource(ctx, R.drawable.ic_stat_tide));
+                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura));
             baseInfo.putCharSequence("notification.superx.baseInfos.title", head);
             baseInfo.putCharSequence("notification.superx.baseInfos.content", line);
             sx.putBundle("notification.superx.baseInfos", baseInfo);
@@ -90,9 +90,9 @@ public class ReminderReceiver extends BroadcastReceiver {
         /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
         if (Build.VERSION.SDK_INT >= 23) {
             b.addAction(new Notification.Action.Builder(
-                    Icon.createWithResource(ctx, R.drawable.ic_stat_tide), "详情", pi).build());
+                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), "详情", pi).build());
         } else {
-            b.addAction(R.drawable.ic_stat_tide, "详情", pi);
+            b.addAction(R.drawable.ic_stat_sakura, "详情", pi);
         }
 
         if (persistent) b.setDeleteIntent(pi);

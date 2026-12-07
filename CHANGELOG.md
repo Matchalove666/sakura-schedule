@@ -6,9 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- 品牌统一：Android 包名 `fun.tide.schedule` → `cn.sakura.schedule`、WebView 资源
+  域名 `tide.local` → `sakura.local`、本地存储键 `tide.db.v1` → `sakura.db.v1`、
+  分享码前缀 `TIDE1-` → `SAKURA1-`、备份 `app` 字段 → `sakura-schedule`、系统日历
+  账户 `tide.schedule` → `sakura.schedule`。历史名 Tide / 潮汐课表仅在文档与历史
+  记录中保留。
+
 ### Planned
-- Branding cleanup: 樱花课程表 / `sakura-schedule` vs legacy `tide-schedule`,
-  `fun.tide.schedule`, `潮汐课表`.
 - Calmer default sakura palette; finish palette/saturation tuning.
 - AI hardening: request/response error tests, consider a desktop main-process
   request bridge.

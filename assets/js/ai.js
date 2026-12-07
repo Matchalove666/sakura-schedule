@@ -340,7 +340,7 @@
       lastSnapshot = S.exportJSON({ sanitize: false });
       let n = 0;
       (previewItems || []).forEach(it => {
-        try { it.apply(); n++; } catch (e) { console.warn('[tide-ai] 应用失败', e); }
+        try { it.apply(); n++; } catch (e) { console.warn('[sakura-ai] 应用失败', e); }
       });
       return n;
     },

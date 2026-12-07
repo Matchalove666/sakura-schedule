@@ -91,7 +91,7 @@
 
   function syncAlarms() {
     if (!bridge) return;
-    try { bridge.syncAlarms(JSON.stringify(alarmList())); } catch (e) { console.warn('[tide] 闹钟同步失败', e); }
+    try { bridge.syncAlarms(JSON.stringify(alarmList())); } catch (e) { console.warn('[sakura] 闹钟同步失败', e); }
     syncWidget();
   }
 
@@ -109,7 +109,7 @@
         end: new Date(o.dateStr + 'T' + o.end).getTime(),
         title: o.course.name,
         location: o.location || '',
-        description: ['[tide]', o.teacher, o.moved ? tr('临时调整') : '', o.override && o.override.note ? o.override.note : '']
+        description: ['[sakura]', o.teacher, o.moved ? tr('临时调整') : '', o.override && o.override.note ? o.override.note : '']
           .filter(Boolean).join(' · ')
       }));
   }

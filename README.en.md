@@ -33,10 +33,10 @@
 - **Tested on a phone**: the Android build has been used on a real device. The
   APK passes signing, manifest, dex, resource and bridge-parameter checks, with
   a fixed signature for clean over-the-air updates.
-- **Naming**: the product is now called “樱花课程表” (Sakura Schedule), while the
-  code, package name and build artifacts still use the historical
-  `tide-schedule`, `fun.tide.schedule` and `潮汐课表` names. This known
-  inconsistency is covered in HANDOFF.
+- **Naming**: the product is called “樱花课程表” (Sakura Schedule). The code
+  package `cn.sakura.schedule`, storage key `sakura.db.v1` and share-code prefix
+  `SAKURA1-` have all been unified under the sakura identity (the historical
+  Tide / 潮汐课表 names survive only in docs and history).
 
 The data model is inspired by the open-source `WakeUp课程表` (Apache-2.0) and by
 static analysis of the original APK 6.2.10 via REA / apktool / JADX; no original
@@ -72,7 +72,7 @@ code, resources, fonts or icons were copied. See
 - **AI assistant (experimental)**: connect your own OpenAI-compatible endpoint
   and edit the timetable in natural language; changes are listed, confirmed,
   then written, and can be undone.
-- **Import/export**: CSV, ICS, full JSON backup, `TIDE1-` share codes, and
+- **Import/export**: CSV, ICS, full JSON backup, `SAKURA1-` share codes, and
   PDF/Word/Excel smart recognition.
 - **Smart timetable recognition**: upload a PDF / Word / Excel timetable and it
   auto-detects courses, teachers, rooms, days, periods and weeks, plus the term
@@ -132,16 +132,16 @@ plus `zip`.
 ```bash
 cd android
 bash build.sh
-# output: android/tide-schedule.apk, dist/潮汐课表.apk
+# output: android/sakura-schedule.apk, dist/樱花课程表.apk
 ```
 
 - The build script syncs `index.html` / `assets` / `icons` from the repo root
   into `android/app/src/main/assets/www`; that directory is generated and not
   committed.
-- `android/debug.keystore` is generated locally and **not committed**; use your
-  own keystore for real distribution.
-- The current APK's display name is “樱花课程表”; the package name is still
-  `fun.tide.schedule`.
+- `android/debug.keystore` is a fixed debug keystore (public password) committed
+  so CI builds are reproducible; use your own keystore for real distribution.
+- The current APK's display name is “樱花课程表”; the package name is
+  `cn.sakura.schedule`.
 
 ### Desktop (Electron, WIP)
 
@@ -314,8 +314,6 @@ A few key decisions:
 
 - Used on a real Android phone, but the native bridges (exact alarms, system
   calendar writes, high-priority notifications) still need ongoing verification.
-- Inconsistent branding: product “樱花课程表” / package `fun.tide.schedule` /
-  artifact “潮汐课表”.
 - The default sakura palette is too vivid; primary hue and saturation are being
   tuned.
 - The AI assistant now has logic tests; the key is plain text in localStorage;

@@ -39,12 +39,12 @@
         notified.add('s|' + key);
         const left = Math.max(0, item.startMin - mins);
         sendNotification(left > 0 ? '还有 ' + left + ' 分钟上课' : '上课了',
-          item.course.name + ' · ' + item.start + ' · ' + (item.location || '地点未填'), 'tide-start-' + key);
+          item.course.name + ' · ' + item.start + ' · ' + (item.location || '地点未填'), 'sakura-start-' + key);
       }
       const endKey = 'e|' + key;
       if (mins >= item.endMin && mins <= item.endMin + 1 && !notified.has(endKey)) {
         notified.add(endKey);
-        sendNotification('下课了', item.course.name + ' · ' + item.end, 'tide-end-' + key);
+        sendNotification('下课了', item.course.name + ' · ' + item.end, 'sakura-end-' + key);
       }
     });
 
@@ -78,7 +78,7 @@
     try {
       UI.boot();
     } catch (err) {
-      console.error('[tide] 启动失败', err);
+      console.error('[sakura] 启动失败', err);
       const app = document.getElementById('app');
       if (app) {
         app.innerHTML = '<div style="padding:60px 24px;text-align:center;font-family:system-ui">' +

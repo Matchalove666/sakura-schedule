@@ -713,15 +713,15 @@
       ])
     };
     const bytes = new TextEncoder().encode(JSON.stringify(payload));
-    return 'TIDE1-' + b64urlEncode(bytes);
+    return 'SAKURA1-' + b64urlEncode(bytes);
   }
 
   function decodeShare(code, maxWeeks) {
     let raw = String(code || '').trim();
     if (!raw) throw new Error('分享码是空的');
     raw = raw.replace(/\s+/g, '');
-    const idx = raw.indexOf('TIDE1-');
-    if (idx >= 0) raw = raw.slice(idx + 6);
+    const idx = raw.indexOf('SAKURA1-');
+    if (idx >= 0) raw = raw.slice(idx + 8);
     const text = new TextDecoder().decode(b64urlDecode(raw));
     const data = JSON.parse(text);
     if (!data || !Array.isArray(data.c)) throw new Error('分享码内容不完整');
@@ -757,7 +757,7 @@
     const stamp = (now || new Date()).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const lines = [
       'BEGIN:VCALENDAR', 'VERSION:2.0',
-      'PRODID:-//Tide Schedule//ZH-CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'PRODID:-//Sakura Schedule//ZH-CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
       'X-WR-CALNAME:' + icsEscape(sem.name || '樱花课程表')
     ];
     (courses || []).forEach(course => {
@@ -768,7 +768,7 @@
           const endSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.end) || { end: '08:45' };
           lines.push(
             'BEGIN:VEVENT',
-            'UID:tide-' + w + '-' + String(course.id).replace(/[^a-zA-Z0-9]/g, '') + '-' + si + '@local',
+            'UID:sakura-' + w + '-' + String(course.id).replace(/[^a-zA-Z0-9]/g, '') + '-' + si + '@local',
             'DTSTAMP:' + stamp,
             'DTSTART:' + icsTime(ymd(d), startSec.start),
             'DTEND:' + icsTime(ymd(d), endSec.end),

@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.Manifest;
 import android.content.ContentResolver;
@@ -19,7 +19,7 @@ import java.util.TimeZone;
 
 /**
  * 把未来 8 周课表写进系统日历。
- * 优先建一个本地日历「樱花课程表」；建不了就退回主日历，只删除自己写的 [tide] 事件。
+ * 优先建一个本地日历「樱花课程表」；建不了就退回主日历，只删除自己写的 [sakura] 事件。
  */
 public final class CalendarSync {
 
@@ -50,7 +50,7 @@ public final class CalendarSync {
             }
         }
         ContentResolver cr = ctx.getContentResolver();
-        SharedPreferences sp = ctx.getSharedPreferences("tide", Context.MODE_PRIVATE);
+        SharedPreferences sp = ctx.getSharedPreferences("sakura", Context.MODE_PRIVATE);
         long calId = ensureCalendar(ctx, cr, sp);
         if (calId <= 0) {
             return "{\"ok\":false,\"message\":\"没有找到可写日历，去系统日历里建一个再来\"}";
@@ -63,7 +63,7 @@ public final class CalendarSync {
         } else {
             cr.delete(CalendarContract.Events.CONTENT_URI,
                     CalendarContract.Events.CALENDAR_ID + "=? AND " + CalendarContract.Events.DESCRIPTION + " LIKE ?",
-                    new String[]{String.valueOf(calId), "[tide]%"});
+                    new String[]{String.valueOf(calId), "[sakura]%"});
         }
 
         JSONArray arr = new JSONArray(json == null ? "[]" : json);
@@ -112,19 +112,19 @@ public final class CalendarSync {
 
         try {
             ContentValues cv = new ContentValues();
-            cv.put(CalendarContract.Calendars.ACCOUNT_NAME, "tide.schedule");
+            cv.put(CalendarContract.Calendars.ACCOUNT_NAME, "sakura.schedule");
             cv.put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL);
             cv.put(CalendarContract.Calendars.NAME, "樱花课程表");
             cv.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "樱花课程表");
             cv.put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF1D6573);
             cv.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
-            cv.put(CalendarContract.Calendars.OWNER_ACCOUNT, "tide.schedule");
+            cv.put(CalendarContract.Calendars.OWNER_ACCOUNT, "sakura.schedule");
             cv.put(CalendarContract.Calendars.VISIBLE, 1);
             cv.put(CalendarContract.Calendars.SYNC_EVENTS, 0);
 
             Uri target = CalendarContract.Calendars.CONTENT_URI.buildUpon()
                     .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
-                    .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, "tide.schedule")
+                    .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, "sakura.schedule")
                     .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
                     .build();
             Uri uri = cr.insert(target, cv);

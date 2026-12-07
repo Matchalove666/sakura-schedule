@@ -23,7 +23,7 @@
 - **能用的**：网页版、PWA、Android WebView 壳、单次临时调课、提醒/日历、导入导出、每张课表独立外观与范围、中英切换、四套主题（暮砂 / 樱花 / 全白 / 深色）。
 - **实验中的**：AI 助手（自然语言改课表）、PDF/Word/Excel 智能导入、主色色盘、Electron 桌面壳、iOS 图标包。
 - **在手机上测**：Android 版已在真机持续使用；APK 做了签名、清单、Dex、资源与桥接参数校验，签名固定，可直接覆盖安装。
-- **命名**：产品叫「樱花课程表」；用户可见的命名（系统日历名、下载目录、构建产物、图标、AI 自称）已统一，仅代码包名 `fun.tide.schedule`（技术标识）与存储键 `tide.db.v1`、分享码前缀 `TIDE1-` 仍沿用历史命名（改动会破坏数据兼容或需卸载重装）。
+- **命名**：产品叫「樱花课程表」；代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-` 等标识已全部统一为樱花体系（历史名 Tide / 潮汐课表仅存于文档记录）。
 
 参考 `WakeUp课程表` 的开源课表模型（Apache-2.0），以及 REA / apktool / JADX 对原 APK 6.2.10 的静态分析；没有复制原 APK 的代码、资源、字体或图标。逆向记录见 [`docs/REA-NOTES.md`](docs/REA-NOTES.md)。
 
@@ -41,7 +41,7 @@
 - **功能开关**：30 多项功能都能单独关掉，入口消失但数据不删。
 - **语言**：设置 → 语言，中文 / English / 跟随浏览器；12/24 小时制。
 - **AI 助手（实验）**：接自己的 OpenAI 兼容接口，用自然语言改课表；改动先列清单，确认后写入，可撤销。
-- **迁入迁出**：CSV、ICS、JSON 完整备份、`TIDE1-` 分享码、PDF/Word/Excel 智能识别。
+- **迁入迁出**：CSV、ICS、JSON 完整备份、`SAKURA1-` 分享码、PDF/Word/Excel 智能识别。
 - **智能识别课程表**：直接上传 PDF / Word / Excel 课表，自动认出课程、教师、教室、星期、节次、周次，并识别学期开始/结束日期。
 - **四个形态**：
   - 网页：双击 `index.html` 或 `node serve.js`。
@@ -91,12 +91,12 @@ node serve.js
 ```bash
 cd android
 bash build.sh
-# 输出：android/tide-schedule.apk、dist/潮汐课表.apk
+# 输出：android/sakura-schedule.apk、dist/樱花课程表.apk
 ```
 
 - 构建脚本会从仓库根目录同步 `index.html` / `assets` / `icons` 到 `android/app/src/main/assets/www`；这个目录是生成的，不提交。
 - `android/debug.keystore` 是固定调试密钥（密码公开），已提交以让 CI 构建可复现、可覆盖安装；**正式分发请换成自己的 keystore，不要使用该调试密钥**。
-- 当前 APK 的显示名是「樱花课程表」，包名仍是 `fun.tide.schedule`。
+- 当前 APK 显示名「樱花课程表」，包名 `cn.sakura.schedule`。
 
 ### 桌面（Electron，WIP）
 
@@ -235,7 +235,6 @@ sakura-schedule/
 ## 已知缺口
 
 - 已在 Android 真机上使用，但原生桥（精确闹钟、系统日历写入、高优先级通知）的真机表现仍需持续验证。
-- 品牌命名不统一：产品「樱花课程表」/包名 `fun.tide.schedule`/构建产物「潮汐课表」。
 - 默认樱花配色偏艳，主色色盘与饱和度还在调。
 - AI 助手已有逻辑测试；Key 明文存 localStorage；桌面端没有 AI 桥。
 - iOS 打包产物没有统一构建脚本；iOS 只有图标包。

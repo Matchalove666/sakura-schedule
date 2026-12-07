@@ -1,4 +1,4 @@
-package fun.tide.schedule;
+package cn.sakura.schedule;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -22,7 +22,7 @@ import java.io.InputStream;
 
 /**
  * 樱花课程表 · Android 壳
- * 用 WebView 承载离线页面；页面通过 https://tide.local/ 读取 assets/www，
+ * 用 WebView 承载离线页面；页面通过 https://sakura.local/ 读取 assets/www，
  * 这样 localStorage 有稳定 origin，也不依赖外网。
  */
 public class MainActivity extends Activity {
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri == null || !"tide.local".equals(uri.getHost())) return null;
+                if (uri == null || !"sakura.local".equals(uri.getHost())) return null;
                 String path = uri.getPath();
                 if (path == null || path.length() == 0 || "/".equals(path)) path = "/index.html";
                 try {
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (uri == null) return false;
-                if ("tide.local".equals(uri.getHost())) return false;
+                if ("sakura.local".equals(uri.getHost())) return false;
                 String scheme = uri.getScheme();
                 if ("http".equals(scheme) || "https".equals(scheme)) {
                     try {
@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         if (savedInstanceState == null) {
-            web.loadUrl("https://tide.local/index.html");
+            web.loadUrl("https://sakura.local/index.html");
         } else {
             web.restoreState(savedInstanceState);
         }

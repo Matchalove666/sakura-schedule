@@ -1,4 +1,4 @@
-# 潮汐课表 · 架构说明
+# 樱花课程表 · 架构说明
 
 这份文档给「要继续改它的人」看：数据怎么流、周次怎么算、格子怎么排、为什么这么分层，以及如果要搬到 Android 该怎么映射。
 
@@ -237,7 +237,7 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 
 ## 5. 存储与迁移
 
-- 单键 `tide.db.v1`，整体 JSON。
+- 单键 `sakura.db.v1`，整体 JSON。
 - `normalize()` 在每次 `init()` 时跑一遍：补默认设置、裁剪周数、重排节次编号、修正非法星期/节次、保证至少一张课表。
 - 版本升级时在 `normalize()` 里按 `version` 分支即可；所有读取都经过它，旧备份也能进。
 - 写入失败（配额/隐私模式）只 `console.warn`，不阻塞 UI。
@@ -251,7 +251,7 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 | CSV | ✅ | ✅ | 表头映射、引号转义、同课合并 |
 | JSON 备份 | ✅ 覆盖 | ✅ | 含全部课表与设置 |
 | ICS | ❌ | ✅ | 每个周次一个 VEVENT，浮点时间 |
-| 分享码 | ✅ | ✅ | `TIDE1-` + base64url(JSON) |
+| 分享码 | ✅ | ✅ | `SAKURA1-` + base64url(JSON) |
 | HTML / Excel / 教务抓取 | ❌ | ❌ | 二期 |
 
 CSV 解析是手写状态机（支持双引号转义与字段内逗号），因为一个正则很难正确处理跨行引号。
@@ -297,12 +297,12 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 不直接用 `file://`（localStorage 的 origin 不稳定），而是：
 
 ```java
-webView.loadUrl("https://tide.local/index.html");
+webView.loadUrl("https://sakura.local/index.html");
 // WebViewClient.shouldInterceptRequest:
-//   host == tide.local → getAssets().open("www" + path) → WebResourceResponse
+//   host == sakura.local → getAssets().open("www" + path) → WebResourceResponse
 ```
 
-这样 `localStorage` 有稳定的 `https://tide.local` origin，页面里所有相对路径都照常工作，也不需要外网。
+这样 `localStorage` 有稳定的 `https://sakura.local` origin，页面里所有相对路径都照常工作，也不需要外网。
 
 ### 8.3 线程规则（踩过就会崩）
 
@@ -345,16 +345,16 @@ JS 每次保存课表都会生成未来 60 天的 `occurrence`，映射成：
 
 ### 8.6 日历
 
-- 首次同步时找 `ACCOUNT_TYPE_LOCAL` + `NAME=潮汐课表` 的本地日历；没有就建一个，颜色 `#1D6573`；
-- 建不出来时退回主日历，并给每条事件加 `[tide]` 前缀；
-- 同步前删除自己生成的事件：自有日历按 `CALENDAR_ID` 删；退回主日历时按 `DESCRIPTION LIKE '[tide]%'` 删；
+- 首次同步时找 `ACCOUNT_TYPE_LOCAL` + `NAME=樱花课程表` 的本地日历；没有就建一个，颜色 `#1D6573`；
+- 建不出来时退回主日历，并给每条事件加 `[sakura]` 前缀；
+- 同步前删除自己生成的事件：自有日历按 `CALENDAR_ID` 删；退回主日历时按 `DESCRIPTION LIKE '[sakura]%'` 删；
 - 每条事件 `HAS_ALARM=1`，并插入 `Reminders` 10 分钟提醒；
 - **单向**：只写不读，不碰用户原有日程。
 
 ### 8.7 文件
 
 - 导出：`saveFile(name, mime, text)`
-  - Android 10+：`MediaStore.Downloads` 写入 `下载/潮汐课表/`；
+  - Android 10+：`MediaStore.Downloads` 写入 `下载/樱花课程表/`；
   - 24–28：App 专属外部下载目录。
 - 导入：`WebChromeClient.onShowFileChooser` + `onActivityResult`，让 `<input type=file>` 能打开系统文件选择器。
 
@@ -383,7 +383,7 @@ apksigner sign --ks debug.keystore
 | 闹钟 | 现有 `AlarmScheduler` 可以原样保留 |
 | 日历 | 现有 `CalendarSync` 可以原样保留 |
 | 小组件 | `GlanceAppWidget` 读 Room |
-| 分享码 | 同一套 `TIDE1-` + Base64 |
+| 分享码 | 同一套 `SAKURA1-` + Base64 |
 
 迁移顺序：周视图与编辑 → 今日/时钟 → 闹钟与小组件 → 导入导出。现在这套壳的好处是数据和交互已经验证过，原生化时只需要替换 UI 层。
 
@@ -474,8 +474,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 ### 10.7 当前已知缺口
 
-- 品牌：产品「樱花课程表」、包名 `fun.tide.schedule`、构建产物「潮汐课表」、日历名
-  「潮汐课表」混用。
+- 品牌：产品、包名 `cn.sakura.schedule`、构建产物、日历名均已统一为「樱花课程表」。
 - AI：Key 明文、备份可能带出、无测试、桌面无桥。
 - 打包：PWA/Electron/iOS 没有一键脚本；APK 仅 debug 签名；没有真机验证。
 - 功能：周日开头、背景图片、小组件、节假日、动态取色、防烧屏未做。

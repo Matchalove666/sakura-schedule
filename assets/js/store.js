@@ -6,7 +6,7 @@
   'use strict';
 
   const D = global.TideDomain;
-  const KEY = 'tide.db.v1';
+  const KEY = 'sakura.db.v1';
   const SCHEMA_VERSION = 2;
 
   const FEATURES = [
@@ -303,7 +303,7 @@
       try { global.dispatchEvent(new Event('tide:store')); } catch (e) { /* 无 DOM 环境 */ }
       return true;
     } catch (e) {
-      console.warn('[tide] 保存失败', e);
+      console.warn('[sakura] 保存失败', e);
       try { global.dispatchEvent(new Event('tide:save-error')); } catch (e2) { /* 无 DOM 环境 */ }
       return false;
     }
@@ -625,7 +625,7 @@
         }
       }
       return JSON.stringify({
-        app: 'tide-schedule',
+        app: 'sakura-schedule',
         exportedAt: new Date().toISOString(),
         db: snapshot
       }, null, 2);

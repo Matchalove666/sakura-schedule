@@ -6,7 +6,6 @@
   'use strict';
 
   const DICT = {
-    '潮汐': 'Tide',
     '课表': 'Timetable',
     '樱花课程表': 'Sakura Schedule',
     '樱花课程表 · Sakura Schedule': 'Sakura Schedule',
