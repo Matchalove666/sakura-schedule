@@ -15,6 +15,13 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.17.0] - 2026-12-07
+
+### Added
+- 首次启动集中申请通知、日历等必要权限，逐项说明用途，已授权不重复弹。
+- 底部五个图标新增点击动画（时钟指针转一圈、太阳射线逐根出现、人物头部下落回弹、导入双箭头渐显、日历荧光笔扫过）。
+- 按键震动支持低 / 中 / 高三档强度。
+
 ## [1.16.3] - 2026-12-07
 
 ### Fixed

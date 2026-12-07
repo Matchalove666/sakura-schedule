@@ -1448,6 +1448,43 @@ body.is-block-drag .block { cursor: grabbing; }
   background: var(--accent);
 }
 
+/* 首次启动权限申请弹窗 */
+.permissions-modal { width: min(460px, 100%); }
+.perm-list { display: grid; gap: 10px; }
+.perm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--surface-solid) 60%, transparent);
+}
+.perm-ico {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  flex: none;
+}
+.perm-ico svg { width: 19px; height: 19px; }
+.perm-txt { flex: 1; min-width: 0; }
+.perm-txt b { display: block; font-size: 13.5px; font-weight: 620; }
+.perm-txt span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
+.perm-state {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--ink-3);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.perm-state.is-on { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
 .close {
   width: 30px;
   height: 30px;
@@ -1787,6 +1824,58 @@ body.is-block-drag .block { cursor: grabbing; }
   }
   .tab svg { width: 23px; height: 23px; }
   .tab.is-active { color: var(--accent); }
+
+  /* 底部图标点击动画 */
+  .tab[data-view="clock"].is-anim .tick-hand {
+    animation: tickClock .7s var(--ease);
+    transform-box: view-box;
+    transform-origin: 50% 50%;
+  }
+  @keyframes tickClock { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .tab[data-view="today"].is-anim .tick-rays .ray {
+    animation: tickRay .42s var(--ease) both;
+  }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(1) { animation-delay: 0s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(2) { animation-delay: .045s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(3) { animation-delay: .09s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(4) { animation-delay: .135s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(5) { animation-delay: .18s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(6) { animation-delay: .225s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(7) { animation-delay: .27s; }
+  .tab[data-view="today"].is-anim .tick-rays .ray:nth-child(8) { animation-delay: .315s; }
+  @keyframes tickRay { from { opacity: 0; } to { opacity: 1; } }
+
+  .tab[data-view="settings"].is-anim .tick-head {
+    animation: tickHead .5s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  @keyframes tickHead {
+    0% { transform: translateY(0); }
+    45% { transform: translateY(4px); }
+    72% { transform: translateY(2px); }
+    100% { transform: translateY(0); }
+  }
+
+  .tab[data-view="transfer"].is-anim .tick-arrow-a { animation: tickArrowA .45s var(--ease) both; }
+  .tab[data-view="transfer"].is-anim .tick-arrow-b { animation: tickArrowB .45s var(--ease) both; animation-delay: .08s; }
+  @keyframes tickArrowA { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes tickArrowB { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .tab[data-view="week"].is-anim .tick-highlight rect {
+    animation: tickHighlight .7s var(--ease) both;
+    transform-box: fill-box;
+    transform-origin: left center;
+  }
+  @keyframes tickHighlight {
+    0% { opacity: 0; transform: scaleX(0); }
+    45% { opacity: .42; }
+    100% { opacity: 0; transform: scaleX(1); }
+  }
+  html.no-anim .tab.is-anim .tick-hand,
+  html.no-anim .tab.is-anim .tick-rays .ray,
+  html.no-anim .tab.is-anim .tick-head,
+  html.no-anim .tab.is-anim .tick-arrow,
+  html.no-anim .tab.is-anim .tick-highlight rect { animation: none; }
   .week-lead { align-items: flex-start; flex-direction: column; gap: 12px; }
   .focus-grid { grid-template-columns: minmax(0, 1fr); }
   .focus-ring { justify-items: start; }

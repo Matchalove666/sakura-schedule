@@ -105,30 +105,28 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.16.3';
+  const APP_VERSION = '1.17.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.16.3',
+      version: '1.17.0',
       date: '2026-12-07',
       items: [
-        '设置页开关切换不再整页刷新，避免闪烁。',
-        '「今日」列高亮更柔和，底部圆角与课程块一致。',
-        '修复切周后顶部周数不更新、箭头动画残留的问题。',
-        '应用内品牌标志统一为樱花图标。',
-        '新增起始日设置，课表第一列可任选周几。'
+        '首次启动集中申请通知、日历等必要权限。',
+        '底部五个图标新增点击动画。',
+        '按键震动支持低 / 中 / 高三档强度。'
       ]
     }
   ];
 
   const ICON = {
-    week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
-    transfer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V5M7 20l-3-3M7 20l3-3M17 4v15M17 4l-3 3M17 4l3 3"/></svg>',
+    week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><g class="tick-highlight"><rect x="5" y="12" width="14" height="5" rx="2.2" fill="currentColor" stroke="none" opacity="0"/></g></svg>',
+    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><g class="tick-rays"><path class="ray" d="M12 2.5v2"/><path class="ray" d="M12 19.5v2"/><path class="ray" d="M2.5 12h2"/><path class="ray" d="M19.5 12h2"/><path class="ray" d="M5.2 5.2l1.4 1.4"/><path class="ray" d="M17.4 17.4l1.4 1.4"/><path class="ray" d="M18.8 5.2l-1.4 1.4"/><path class="ray" d="M6.6 17.4l-1.4 1.4"/></g></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><g class="tick-hand"><path d="M12 7.5V12l3 2"/></g></svg>',
+    transfer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g class="tick-arrow tick-arrow-a"><path d="M7 20V5M7 20l-3-3M7 20l3-3"/></g><g class="tick-arrow tick-arrow-b"><path d="M17 4v15M17 4l-3 3M17 4l3 3"/></g></svg>',
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
-    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.2"/><path d="M5.6 19.2c.9-3.3 3.4-5.1 6.4-5.1s5.5 1.8 6.4 5.1"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g class="tick-head"><circle cx="12" cy="8.2" r="3.2"/></g><path d="M5.6 19.2c.9-3.3 3.4-5.1 6.4-5.1s5.5 1.8 6.4 5.1"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
@@ -269,7 +267,7 @@
       this.render();
       this.bind();
       this.tick();
-      this.showChangelog();
+      this.showPermissions();
     },
 
     applyTheme(theme) {
@@ -295,11 +293,11 @@
       const now = Date.now();
       if (now - (this._lastTap || 0) < 45) return;
       this._lastTap = now;
-      const lvl = level || 2;
-      /* 1 轻（列表行/切换）、2 中（普通按钮）、3 强（主按钮/危险操作） */
-      const ms = lvl === 3 ? 16 : lvl === 2 ? 10 : 6;
+      /* 强度由用户在设置里选择：1 低 / 2 中 / 3 高（默认中） */
+      const strength = Number(S.settings.hapticsLevel) || 2;
+      const ms = strength >= 3 ? 16 : strength <= 1 ? 6 : 10;
       if (global.AndroidTide && global.AndroidTide.tapLevel) {
-        try { global.AndroidTide.tapLevel(lvl); return; } catch (e) { /* 落到下面 */ }
+        try { global.AndroidTide.tapLevel(strength); return; } catch (e) { /* 落到下面 */ }
       } else if (global.AndroidTide && global.AndroidTide.tap) {
         try { global.AndroidTide.tap(); return; } catch (e) { /* 落到下面 */ }
       }
@@ -1414,7 +1412,9 @@
           '</select>') +
         row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
         row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
-        row('按键震动', '点按钮时轻轻震一下，默认关', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
+        row('按键震动', '点按钮时轻轻震一下', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
+        row('震动强度', '低 / 中 / 高，开启后按此强度生效', '<select class="select" data-setting="hapticsLevel">' +
+          [['1', '低'], ['2', '中'], ['3', '高']].map(([v, t]) => '<option value="' + v + '"' + (Number(st.hapticsLevel) === Number(v) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
         '</section>';
 
       const langPanel =
@@ -1605,6 +1605,7 @@
         case 'term-date': html = this.termDateModal(); break;
         case 'add-menu': html = this.addMenuModal(); break;
         case 'changelog': html = this.changelogModal(); break;
+        case 'permissions': html = this.permissionsModal(); break;
       }
       root.innerHTML = html;
       if (global.TideI18n) global.TideI18n.apply(root);
@@ -1624,12 +1625,18 @@
     },
 
     closeModal() {
-      if (this.state.modal && this.state.modal.type === 'changelog') {
+      const type = this.state.modal && this.state.modal.type;
+      if (type === 'changelog') {
         S.updateSettings({ lastSeenVersion: APP_VERSION });
+      }
+      if (type === 'permissions') {
+        S.updateSettings({ permissionsAsked: true });
       }
       this.state.modal = null;
       this.state.draft = null;
       this.renderModal();
+      /* 权限引导关闭后，若还有版本更新公告未读，接着弹 */
+      if (type === 'permissions') this.showChangelog();
     },
 
     /* 版本更新公告：新版本首次进入时弹出 */
@@ -1661,6 +1668,64 @@
 
     overlayWrap(inner, drawer) {
       return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay>' + inner + '</div>';
+    },
+
+    /* 首次启动：集中申请必要权限，逐项说明用途；已授权的系统不会重复弹 */
+    showPermissions() {
+      const nat = window.TideNative && window.TideNative.available;
+      const canNotify = nat || (typeof Notification !== 'undefined');
+      if (!S.settings.permissionsAsked && canNotify) {
+        this.state.modal = { type: 'permissions' };
+        this.renderModal();
+        return;
+      }
+      this.showChangelog();
+    },
+
+    permissionsModal() {
+      const nat = window.TideNative && window.TideNative.available;
+      let st = null;
+      if (nat) { try { st = window.TideNative.status(); } catch (e) { st = null; } }
+      const items = [];
+      const notifGranted = nat
+        ? (st && !!st.notifications)
+        : (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+      items.push({ key: 'notifications', name: '通知', desc: '上课前弹出提醒', granted: notifGranted, ico: ICON.bell });
+      if (nat) {
+        items.push({ key: 'calendar', name: '日历', desc: '把课表写进系统日历', granted: !!(st && st.calendar), ico: ICON.week });
+        items.push({ key: 'exact', name: '精确闹钟', desc: '准点提醒（需在系统设置开启）', granted: !!(st && st.exact), ico: ICON.clock });
+      }
+      const rows = items.map(it =>
+        '<div class="perm-row">' +
+          '<span class="perm-ico">' + it.ico + '</span>' +
+          '<div class="perm-txt"><b>' + it.name + '</b><span>' + it.desc + '</span></div>' +
+          '<span class="perm-state' + (it.granted ? ' is-on' : '') + '">' + (it.granted ? '已授权' : '未开启') + '</span>' +
+        '</div>'
+      ).join('');
+      return this.overlayWrap(
+        '<div class="modal permissions-modal">' +
+        '<div class="modal-head"><div><b>开启必要权限</b><span>为了正常提醒和同步，请允许以下权限</span></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body"><div class="perm-list">' + rows + '</div></div>' +
+        '<div class="modal-foot">' +
+          '<button class="btn btn-ghost" data-act="close">跳过</button>' +
+          '<button class="btn btn-primary" data-act="perm-request-all">全部开启</button>' +
+        '</div>' +
+        '</div>'
+      );
+    },
+
+    requestAllPermissions() {
+      const nat = window.TideNative;
+      if (nat && nat.available) {
+        let st = null;
+        try { st = nat.status(); } catch (e) { st = null; }
+        if (!st || !st.notifications) nat.requestNotifications();
+        if (!st || !st.calendar) nat.requestCalendar();
+        this.toast('请在系统弹窗里允许一下');
+      } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
     },
 
     /* 学期开始日期选择（导入识别失败时弹出） */
@@ -2812,14 +2877,25 @@
 
     action(act, el, e) {
       switch (act) {
-        case 'nav':
+        case 'nav': {
+          const view = el.dataset.view;
           this.closeModal();
-          this.state.view = el.dataset.view;
-          if (this.state.view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
-          if (this.state.view === 'week') this.state.week = currentWeek(S.activeSchedule());
+          this.state.view = view;
+          if (view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
+          if (view === 'week') this.state.week = currentWeek(S.activeSchedule());
           this.render();
           window.scrollTo(0, 0);
+          /* 底部图标点击动画：render 重建后给对应 tab 加 is-anim 触发 CSS 动画 */
+          const navView = view;
+          requestAnimationFrame(() => {
+            const tab = $('.tab[data-view="' + navView + '"]');
+            if (tab) {
+              tab.classList.add('is-anim');
+              setTimeout(() => tab.classList.remove('is-anim'), 820);
+            }
+          });
           break;
+        }
         case 'backtop': {
           window.scrollTo({ top: 0, behavior: 'smooth' });
           const sc = document.querySelector('.board-scroll');
@@ -2968,6 +3044,7 @@
         case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
         case 'open-detail': this.openDetail(el.dataset.id); break;
         case 'close': this.closeModal(); break;
+        case 'perm-request-all': this.requestAllPermissions(); this.closeModal(); break;
         case 'open-search': this.openSearch(); break;
         case 'open-schedules': this.openSchedules(); break;
         case 'open-schedule-new': this.state.modal = { type: 'schedule-new' }; this.renderModal(); break;

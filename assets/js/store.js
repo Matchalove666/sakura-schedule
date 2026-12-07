@@ -37,6 +37,7 @@
     notifyPersistent: false,
     notifyVibrate: true,
     haptics: false,
+    hapticsLevel: 2,
     themeBoost: 50,
     ai: { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' },
     notifyAsked: false,
@@ -224,6 +225,7 @@
     baseSettings.notifyPersistent = bool(baseSettings.notifyPersistent, false);
     baseSettings.notifyVibrate = bool(baseSettings.notifyVibrate, true);
     baseSettings.haptics = bool(baseSettings.haptics, false);
+    baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
     {
       const a = baseSettings.ai && typeof baseSettings.ai === 'object' ? baseSettings.ai : {};
