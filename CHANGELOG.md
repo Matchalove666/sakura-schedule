@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.18.4] - 2026-12-07
+
+### Changed
+- 移除时钟页入口（底部导航与功能开关），保留代码，可通过 `HIDDEN_FEATURES` 恢复。
+
 ## [1.18.3] - 2026-12-07
 
 ### Added

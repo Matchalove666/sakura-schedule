@@ -17,9 +17,13 @@
     'timeRail', 'emptySlot', 'themeToggle', 'ai', 'smart', 'holiday', 'burnIn'
   ];
 
+  /* 暂时隐藏的功能（保留代码，随时可恢复）：clock 时钟页。
+   * 恢复方式：把 'clock' 从数组移除即可。 */
+  const HIDDEN_FEATURES = ['clock'];
+
   function defaultFeatures() {
     const out = {};
-    FEATURES.forEach(k => { out[k] = true; });
+    FEATURES.forEach(k => { out[k] = !HIDDEN_FEATURES.includes(k); });
     return out;
   }
 
@@ -217,6 +221,8 @@
     if (!raw || !Array.isArray(raw.schedules) || !raw.schedules.length) return null;
     const baseSettings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
     baseSettings.features = { ...defaultFeatures(), ...((raw.settings && raw.settings.features) || {}) };
+    /* 迁移：隐藏的功能强制关闭（旧数据里可能是开启状态） */
+    HIDDEN_FEATURES.forEach(k => { baseSettings.features[k] = false; });
     baseSettings.lang = ['auto', 'zh', 'en'].includes(baseSettings.lang) ? baseSettings.lang : 'auto';
     baseSettings.timeFormat = baseSettings.timeFormat === '12' ? '12' : '24';
     baseSettings.reminder = bool(baseSettings.reminder, false);

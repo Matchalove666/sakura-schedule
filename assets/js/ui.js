@@ -105,15 +105,15 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.18.3';
+  const APP_VERSION = '1.18.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.18.3',
+      version: '1.18.4',
       date: '2026-12-07',
       items: [
-        '接入 vivo 原子岛（原子通知），课程提醒可显示在系统原子岛。'
+        '移除时钟页入口，界面更简洁。'
       ]
     }
   ];
@@ -1319,7 +1319,8 @@
         : '';
 
       const featureGroups = [
-        ['视图', [['today', '今日页'], ['clock', '时钟页'], ['transfer', '导入导出页']]],
+        /* 注：'clock' 时钟页已暂时隐藏（保留代码），恢复时把 ['clock', '时钟页'] 加回此行 */
+        ['视图', [['today', '今日页'], ['transfer', '导入导出页']]],
         ['编辑', [['addCourse', '添加课程'], ['editCourse', '编辑与删除课程'], ['tempOverride', '单次临时调课'], ['emptySlot', '空格子点击新增']]],
         ['课表', [['conflict', '冲突提示'], ['weekChanges', '临时变动条'], ['weeklyStats', '周统计'], ['todayStats', '今日节数']]],
         ['侧栏', [['sidebarProgress', '学期进度'], ['sidebarGlance', '本周节奏'], ['sidebarNext', '下一节课']]],
