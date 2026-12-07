@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Sunday-first week option, background image support, dynamic colors.
 
+## [1.14.1] - 2026-12-07
+
+### Fixed
+- 修复课程时段越界（如「第 11–13 节」超出课表节数）导致今日 / 时钟页把晚间课误判为「已结束」「没有课」的问题：节次现在会自动钳制到有效范围，取不到时间的课程也能正常显示。
+
 ## [1.14.0] - 2026-12-07
 
 ### Added

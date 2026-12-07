@@ -203,8 +203,13 @@
   }
 
   function sessionSpan(sections, session) {
-    const a = sectionTime(sections, session.start);
-    const b = sectionTime(sections, session.end);
+    const count = (sections || []).length;
+    if (!count) return { start: '', end: '', startMin: null, endMin: null };
+    // 越界节次夹回 [1, count]，避免 sectionTime 返回 null 导致今日/时钟状态误判
+    const s = Math.min(count, Math.max(1, Number(session.start) || 1));
+    const e = Math.min(count, Math.max(s, Number(session.end) || 1));
+    const a = sectionTime(sections, s);
+    const b = sectionTime(sections, e);
     if (!a || !b) return { start: '', end: '', startMin: null, endMin: null };
     return { start: a.start, end: b.end, startMin: a.startMin, endMin: b.endMin };
   }

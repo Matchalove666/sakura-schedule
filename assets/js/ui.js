@@ -105,7 +105,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.14.0';
+  const APP_VERSION = '1.14.1';
 
   const ICON = {
     week: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -958,9 +958,10 @@
         .sort((a, b) => (a.item.startMin || 0) - (b.item.startMin || 0));
 
       const rows = allRows.map(({ item, cancelled: isCancelled }) => {
-        const isLive = !isCancelled && mins >= item.startMin && mins < item.endMin;
-        const isPast = isCancelled || mins >= item.endMin;
-        const nextIdx = list.findIndex(x => mins < x.startMin);
+        const hasTime = item.startMin != null && item.endMin != null;
+        const isLive = !isCancelled && hasTime && mins >= item.startMin && mins < item.endMin;
+        const isPast = isCancelled || (hasTime && mins >= item.endMin);
+        const nextIdx = list.findIndex(x => x.startMin != null && mins < x.startMin);
         const isNext = !isCancelled && !isLive && !isPast && list.indexOf(item) === nextIdx;
         const cls = (isCancelled ? ' is-cancelled' : '') + (isLive ? ' is-live' : (isPast ? ' is-done' : ''));
         const chip = isCancelled ? '<span class="chip is-cancel">已取消</span>'
@@ -1018,7 +1019,7 @@
       const tomorrowList = D.dayOccurrences(sem, courses, tomorrow, overrides).list;
       const sectionCount = x => Math.max(1, x.session.end - x.session.start + 1);
       const todaySections = list.reduce((n, x) => n + sectionCount(x), 0);
-      const upcoming = list.filter(x => (x.startMin || 0) > mins);
+      const upcoming = list.filter(x => x.startMin != null && x.startMin > mins);
       const later = upcoming.length ? upcoming : tomorrowList;
       const laterLabel = upcoming.length ? '稍后' : '明天';
 

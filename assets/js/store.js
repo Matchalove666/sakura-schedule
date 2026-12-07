@@ -171,6 +171,8 @@
   }
 
   function makeCourse(scheduleId, data) {
+    const schedule = db ? db.schedules.find(x => x.id === scheduleId) : null;
+    const maxSec = Math.max(1, schedule ? (schedule.sections || []).length : 20);
     return {
       id: uid('crs'),
       scheduleId,
@@ -182,8 +184,8 @@
       sessions: (data.sessions || []).map(s => ({
         id: s.id || uid('ses'),
         day: Number(s.day) || 1,
-        start: Number(s.start) || 1,
-        end: Math.max(Number(s.start) || 1, Number(s.end) || 1),
+        start: clamp(Number(s.start) || 1, 1, maxSec),
+        end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
         weeks: D.parseWeeks(s.weeks || [], 30),
         location: s.location || '',
         teacher: s.teacher || ''
@@ -248,19 +250,25 @@
         style: normalizeStyle(s.style, sections, totalWeeks, legacy)
       };
     });
-    const courses = (Array.isArray(raw.courses) ? raw.courses : []).map(c => ({
-      ...c,
-      color: c.color || D.PALETTE[0],
-      sessions: (c.sessions || []).map(s => ({
-        id: s.id || uid('ses'),
-        day: Math.min(7, Math.max(1, Number(s.day) || 1)),
-        start: Math.max(1, Number(s.start) || 1),
-        end: Math.max(Number(s.start) || 1, Number(s.end) || 1),
-        weeks: D.parseWeeks(s.weeks || [], 30),
-        location: s.location || '',
-        teacher: s.teacher || ''
-      }))
-    }));
+    /* 每个课表自己的节数，课程时段越界时夹回有效范围，避免出现取不到时间的课程 */
+    const secCounts = {};
+    schedules.forEach(s => { secCounts[s.id] = (s.sections || []).length; });
+    const courses = (Array.isArray(raw.courses) ? raw.courses : []).map(c => {
+      const maxSec = Math.max(1, secCounts[c.scheduleId] || 20);
+      return {
+        ...c,
+        color: c.color || D.PALETTE[0],
+        sessions: (c.sessions || []).map(s => ({
+          id: s.id || uid('ses'),
+          day: Math.min(7, Math.max(1, Number(s.day) || 1)),
+          start: clamp(Number(s.start) || 1, 1, maxSec),
+          end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
+          weeks: D.parseWeeks(s.weeks || [], 30),
+          location: s.location || '',
+          teacher: s.teacher || ''
+        }))
+      };
+    });
     const active = schedules.some(s => s.id === raw.activeScheduleId) ? raw.activeScheduleId : schedules[0].id;
     const overrides = (Array.isArray(raw.overrides) ? raw.overrides : [])
       .filter(o => o && o.sessionId && o.date)
@@ -487,6 +495,7 @@
     upsertCourse(data) {
       const schedule = api.schedule(data.scheduleId || db.activeScheduleId);
       if (!schedule) return null;
+      const maxSec = Math.max(1, (schedule.sections || []).length);
       const clean = {
         name: String(data.name || '').trim() || '未命名课程',
         teacher: String(data.teacher || '').trim(),
@@ -496,8 +505,8 @@
         sessions: (data.sessions || []).map(s => ({
           id: s.id || uid('ses'),
           day: Math.min(7, Math.max(1, Number(s.day) || 1)),
-          start: Math.min(20, Math.max(1, Number(s.start) || 1)),
-          end: Math.min(20, Math.max(Number(s.start) || 1, Number(s.end) || 1)),
+          start: clamp(Number(s.start) || 1, 1, maxSec),
+          end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
           weeks: D.parseWeeks(s.weeks || [], Math.max(30, schedule.totalWeeks)),
           location: s.location || '',
           teacher: s.teacher || ''
