@@ -58,6 +58,14 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(pi);
 
+        /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
+        if (Build.VERSION.SDK_INT >= 23) {
+            b.addAction(new Notification.Action.Builder(
+                    Icon.createWithResource(ctx, R.drawable.ic_stat_tide), "详情", pi).build());
+        } else {
+            b.addAction(R.drawable.ic_stat_tide, "详情", pi);
+        }
+
         if (persistent) b.setDeleteIntent(pi);
         if (Build.VERSION.SDK_INT < 26) {
             b.setDefaults(vibrate ? Notification.DEFAULT_ALL : Notification.DEFAULT_SOUND);

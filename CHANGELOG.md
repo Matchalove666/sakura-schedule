@@ -15,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
 - Real-device Android testing; release signing.
 - Background image support, dynamic colors.
 
+## [1.18.1] - 2026-12-07
+
+### Fixed
+- 上课提醒改为系统级横幅通知（应用关闭、锁屏、其他应用上方均可见），点击「详情」打开本应用；移除原先仅在应用内可见的胶囊提醒。
+
 ## [1.18.0] - 2026-12-07
 
 ### Added

@@ -105,16 +105,16 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.18.0';
+  const APP_VERSION = '1.18.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
     {
-      version: '1.18.0',
+      version: '1.18.1',
       date: '2026-12-07',
       items: [
+        '上课提醒改为系统级横幅通知：应用关闭、锁屏、其他应用上方都能看到，点击「详情」打开本应用。',
         '今日页日期布局优化，天气与日期同行并放大。',
-        '上课前 5 分钟触发灵动岛提醒，点击打开课程详情。',
         '系统提醒默认提前 20 分钟。'
       ]
     }
@@ -436,8 +436,7 @@
       /* 视图切换（课表/今日/时钟等）给主容器加轻量淡入，缓解整页重建的闪烁感 */
       const viewChanged = this._lastView !== undefined && this._lastView !== this.state.view;
       this._lastView = this.state.view;
-      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop +
-        '<div class="dynamic-island" id="dynamic-island" data-act="island-open" hidden></div>';
+      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
         const el = $('.block[data-id="' + this.state.flashId + '"]');
@@ -3154,13 +3153,6 @@
         }
         case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
         case 'open-detail': this.openDetail(el.dataset.id); break;
-        case 'island-open': {
-          this._islandDismissed = true;
-          const ii = $('#dynamic-island');
-          if (ii) { ii.hidden = true; ii.innerHTML = ''; }
-          if (el.dataset.id) this.openDetail(el.dataset.id);
-          break;
-        }
         case 'close': this.closeModal(); break;
         case 'perm-request-all': this.requestAllPermissions(); this.closeModal(); break;
         case 'open-search': this.openSearch(); break;
@@ -3681,29 +3673,6 @@
       if (sig !== this.state.lastSignature) {
         this.state.lastSignature = sig;
         if (this.state.view === 'today' || this.state.view === 'clock') this.render(true);
-      }
-      /* 灵动岛：上课前 5 分钟内显示课程提醒，点击打开课程详情 */
-      const island = $('#dynamic-island');
-      if (island) {
-        let c = null, mode = '';
-        if (st.kind === 'before' && st.next && st.minutesToNext != null && st.minutesToNext <= 5) {
-          c = st.next; mode = 'soon';
-        } else if (st.kind === 'class' && st.current) {
-          c = st.current; mode = 'live';
-        }
-        const key = c ? (c.course.id + '|' + mode) : '';
-        if (key !== this._islandKey) { this._islandKey = key; this._islandDismissed = false; }
-        if (c && !this._islandDismissed) {
-          const t = mode === 'soon' ? st.next.start : '上课中';
-          island.hidden = false;
-          island.dataset.id = c.course.id;
-          island.innerHTML = '<span class="island-ico">' + sakuraMark() + '</span>' +
-            '<span class="island-time">' + t + '</span>' +
-            '<span class="island-name">' + esc(c.course.name) + '</span>';
-        } else {
-          island.hidden = true;
-          island.innerHTML = '';
-        }
       }
       const clock = $('[data-clock]');
       if (clock) {
