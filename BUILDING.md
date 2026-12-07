@@ -163,7 +163,7 @@ node serve.js              # 先起服务
 npm run test:ui            # 交互冒烟
 ```
 
-CI 只跑语法检查、domain 测试和单文件构建；UI、Android、Electron 不在 CI 里（需要桌面浏览器 / Android 工具链）。
+CI 跑语法检查、逻辑测试、单文件构建、Android APK 构建与 Electron 三平台桌面壳构建，并发布到 Release；UI 冒烟（桌面浏览器）与真机不在 CI。
 
 ---
 

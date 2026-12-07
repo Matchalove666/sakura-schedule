@@ -26,6 +26,9 @@
     "build": "node build.js",
     "build:pwa": "node tools/build-pwa.mjs",
     "build:desktop": "electron-builder --win",
+    "build:desktop:win": "electron-builder --win --x64",
+    "build:desktop:mac": "electron-builder --mac --x64 --arm64",
+    "build:desktop:linux": "electron-builder --linux",
     "serve": "node serve.js"
   },
   "devDependencies": {
@@ -66,6 +69,22 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "icons/icon-512.png"
+    },
+    "linux": {
+      "category": "Education",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icons/icon-512.png"
     }
   },
   "dependencies": {

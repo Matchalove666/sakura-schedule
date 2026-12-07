@@ -102,9 +102,13 @@ bash build.sh
 
 ```bash
 npm ci
-npm start        # 开发运行
-npm run dist     # Windows portable，输出到 release/（不提交）
+npm start                    # 开发运行
+npm run build:desktop:win    # Windows portable
+npm run build:desktop:mac    # macOS dmg / zip
+npm run build:desktop:linux  # Linux AppImage / deb
 ```
+
+CI 会在三平台（Windows/macOS/Linux）自动构建桌面壳并发布到 Release。
 
 `main.js` / `preload.js` 只提供了「另存为」桥；AI 请求没有走 Electron 主进程，网页端 CORS 会拦住一部分接口。
 
@@ -165,7 +169,7 @@ npm run test:ui                                 # 29 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）跑逻辑测试、语法检查和单文件构建，并构建 Android APK、自动发布到 GitHub Release；UI / Electron / 真机不在 CI 里，原因见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+CI（GitHub Actions）跑逻辑测试、语法检查和单文件构建，并构建 Android APK、Electron 三平台桌面壳（Windows/macOS/Linux），自动发布到 GitHub Release；UI 冒烟与真机不在 CI 里，原因见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ---
 

@@ -147,8 +147,10 @@ bash build.sh
 
 ```bash
 npm ci
-npm start        # development run
-npm run dist     # Windows portable, output to release/ (not committed)
+npm start                    # development run
+npm run build:desktop:win    # Windows portable
+npm run build:desktop:mac    # macOS dmg / zip
+npm run build:desktop:linux  # Linux AppImage / deb
 ```
 
 `main.js` / `preload.js` only provide a “save file” bridge; AI requests do not go
@@ -229,9 +231,10 @@ native bridge in a desktop browser:
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI (GitHub Actions) only runs logic tests, syntax checks and the single-file
-build; UI/Android/Electron are not in CI — see
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+CI (GitHub Actions) runs logic tests, syntax checks and the single-file build,
+then builds the Android APK and Electron desktop shells for Windows/macOS/Linux
+and publishes them to GitHub Releases; the UI smoke test and real devices are
+not in CI — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 

@@ -103,3 +103,79 @@ jobs:
               --latest
             echo "已创建 release $TAG"
           fi
+
+  build-desktop:
+    name: Build Electron (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build desktop shell
+        shell: bash
+        env:
+          # 无证书时不尝试自动签名（mac 未签名产物仍可构建）
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          case "${{ matrix.os }}" in
+            ubuntu-latest)   npx electron-builder --linux --publish never ;;
+            windows-latest)  npx electron-builder --win --x64 --publish never ;;
+            macos-latest)    npx electron-builder --mac --x64 --arm64 --publish never ;;
+          esac
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+
+  publish-desktop:
+    name: Publish desktop artifacts to Release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [build-android, build-desktop]
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Download desktop artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: desktop-artifacts
+          merge-multiple: true
+
+      - name: Upload to Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "樱花课程表 $TAG" --notes "自动构建产物。" --latest
+          fi
+          find desktop-artifacts -type f ! -name "*.blockmap" -print0 | while IFS= read -r -d '' f; do
+            echo "上传 $f"
+            gh release upload "$TAG" "$f" --clobber
+          done

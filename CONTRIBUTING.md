@@ -43,8 +43,9 @@ set EXPR_FILE=tests\ui-smoke.js
 node tools/cdp.mjs
 ```
 
-CI runs syntax checks, domain tests and the single-file build. UI, Android and
-Electron are not in CI because they need a desktop browser / Android toolchain.
+CI runs syntax checks, logic tests, the single-file build, the Android APK build
+and the Electron desktop builds for Windows/macOS/Linux. The UI smoke test (needs
+a desktop browser) and real-device testing are not in CI.
 
 ## Code notes
 

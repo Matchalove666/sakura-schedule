@@ -92,7 +92,9 @@ bash build.sh
 ```bash
 npm ci
 npm start
-npm run dist                  # Windows portable；输出 release/，忽略
+npm run build:desktop:win    # Windows portable
+npm run build:desktop:mac    # macOS dmg / zip
+npm run build:desktop:linux  # Linux AppImage / deb
 ```
 
 当前 `main.js` 只提供保存文件桥；AI 在桌面端没有主进程桥，受 CORS 影响。
@@ -168,7 +170,7 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 - `npm test`（domain 44 + AI 14 + 节假日 10）→ 68 通过。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
-- CI 跑语法、逻辑测试、单文件构建与 Android APK 构建 + Release 发布；不含 UI/Electron/真机。
+- CI 跑语法、逻辑测试、单文件构建、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含 UI 冒烟/真机。
 
 ## 10. 需要产品决策的问题
 

@@ -3,7 +3,7 @@
 /release/
 /android/build/
 /android/app/src/main/assets/www/
-/android/tide-schedule.apk
+/android/sakura-schedule.apk
 *.apk
 
 # Signing material — release keys must never be committed.

@@ -26,8 +26,8 @@
 
 ```bash
 npm ci
-npm start      # 开发运行
-npm run dist   # Windows portable，输出到 release/
+npm start                    # 开发运行
+npm run build:desktop:win    # Windows portable（mac/linux 有对应脚本，CI 自动构建三平台）
 ```
 
 ## 3. 数据与备份

@@ -456,7 +456,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - `main.js`：`BrowserWindow` + `contextIsolation: true`、`nodeIntegration: false`；
   只暴露保存文件 `ipcMain.handle('save-file')`。
 - `preload.js`：`contextBridge.exposeInMainWorld('electronSave', ...)`。
-- `npm start` 开发运行；`npm run dist` 用 electron-builder 打 Windows portable。
+- `npm start` 开发运行；`npm run build:desktop:{win,mac,linux}` 用 electron-builder 打对应平台包（Windows portable / macOS dmg+zip / Linux AppImage+deb）。
 - **没有 AI 主进程桥**，桌面端 AI 受 CORS；没有自动更新/通知原生集成。
 - `release/` 是构建产物，不提交。
 
@@ -468,13 +468,13 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 ### 10.6 当前测试
 
-- `node tests/domain.test.js`：34 通过。
+- `node tests/domain.test.js`：44 通过（全量 `npm test` 90 项）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js）。
-- CI 只跑语法、domain、单文件构建；UI/Android/Electron 不在 CI。
+- CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳；不含 UI 冒烟/真机。
 
 ### 10.7 当前已知缺口
 
 - 品牌：产品、包名 `cn.sakura.schedule`、构建产物、日历名均已统一为「樱花课程表」。
 - AI：Key 已改系统密钥库/钥匙串加密（网页仍会话级）；桌面无 AI 请求桥。
-- 打包：PWA/Electron/iOS 没有一键脚本；APK 仅 debug 签名；没有真机验证。
-- 功能：周日开头、背景图片、小组件、节假日、动态取色、防烧屏未做。
+- 打包：iOS 没有 Xcode 工程；APK 仅 debug 签名；没有真机验证。
+- 功能：周日开头未做（小组件、节假日、防烧屏等已做）。

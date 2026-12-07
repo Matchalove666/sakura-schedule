@@ -22,13 +22,15 @@ All notable changes to this project are recorded here. The format follows
 - 持久化与配额预警：新增 IndexedDB 为主存储（大容量、异步耐久），`localStorage` 保留
   作同步启动缓存与兜底，`sakura.db.rev` 版本号协调两者、启动时自动恢复较新副本；新增
   数据占用估算与分级预警（接近 5MB 上限时 toast 提示导出备份），设置→数据页显示占用。
+- Electron 多平台 CI：CI 新增三平台桌面壳构建矩阵（Windows portable / macOS dmg+zip /
+  Linux AppImage+deb），并发布到 Release；`package.json` 增加 `build:desktop:{win,mac,linux}`
+  与 `mac`/`linux` 打包配置。
 
 ### Planned
 - Calmer default sakura palette; finish palette/saturation tuning.
 - AI hardening: request/response error tests, consider a desktop main-process
   request bridge.
 - Real-device Android testing; release signing.
-- Background image support, dynamic colors.
 
 ## [1.18.4] - 2026-12-07
 
