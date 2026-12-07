@@ -85,7 +85,8 @@
         "AppImage",
         "deb"
       ],
-      "icon": "icons/icon-512.png"
+      "icon": "icons/icon-512.png",
+      "maintainer": "Matchalove666 <noreply@users.noreply.github.com>"
     }
   },
   "dependencies": {
