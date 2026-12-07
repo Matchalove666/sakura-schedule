@@ -113,7 +113,7 @@ npm run dist                  # Windows portable；输出 release/，忽略
 
 - 服务地址：OpenAI 兼容接口；默认 DeepSeek。
 - 模型默认 `deepseek-chat`。
-- Key 存 `localStorage`；Android 通过 `AndroidTide.aiRequest` 从 Java 发请求绕 CORS；
+- Key 存 `localStorage`；Android 通过 `AndroidSakura.aiRequest` 从 Java 发请求绕 CORS；
   网页/桌面用 `fetch`。
 - 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
   支持撤销。

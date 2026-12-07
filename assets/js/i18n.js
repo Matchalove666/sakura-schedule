@@ -542,7 +542,7 @@
   ];
 
   function currentLang() {
-    const l = (global.TideStore && global.TideStore.settings && global.TideStore.settings.lang) || 'auto';
+    const l = (global.SakuraStore && global.SakuraStore.settings && global.SakuraStore.settings.lang) || 'auto';
     if (l === 'zh' || l === 'en') return l;
     return String(navigator.language || 'zh').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
   }
@@ -590,7 +590,7 @@
     const en = lang === 'en';
     collect = en;
     if (en) missing.clear();
-    const twelve = global.TideStore && global.TideStore.settings.timeFormat === '12';
+    const twelve = global.SakuraStore && global.SakuraStore.settings.timeFormat === '12';
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
     let n;
@@ -625,7 +625,7 @@
     document.title = lang === 'en' ? 'Sakura Schedule' : '樱花课程表 · Sakura Schedule';
   }
 
-  global.TideI18n = {
+  global.SakuraI18n = {
     currentLang,
     translate,
     apply,
@@ -635,5 +635,5 @@
     missingKeys() { return [...missing]; },
     dict: DICT
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = global.TideI18n;
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraI18n;
 })(typeof window !== 'undefined' ? window : globalThis);

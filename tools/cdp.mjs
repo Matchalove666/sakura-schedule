@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9333;
-const profile = path.join(process.env.TEMP || '.', 'tide-cdp-' + Date.now());
+const profile = path.join(process.env.TEMP || '.', 'sakura-cdp-' + Date.now());
 const url = process.env.URL || 'http://127.0.0.1:5188/';
 const expression = process.env.EXPR_FILE
   ? fs.readFileSync(process.env.EXPR_FILE, 'utf8')

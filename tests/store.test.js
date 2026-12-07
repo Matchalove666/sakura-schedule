@@ -32,23 +32,23 @@ t('空存储首次初始化创建默认课表', () => {
 });
 
 console.log('\n损坏数据处理');
-t('损坏数据重建并旁路保留原文、发出 tide:corrupt', () => {
+t('损坏数据重建并旁路保留原文、发出 sakura:corrupt', () => {
   const garbage = '{{{{ 这不是合法 JSON';
   mem['sakura.db.v1'] = garbage;
   const before = events.length;
   Store.init();
   assert.equal(mem['sakura.db.v1.corrupt'], garbage);
-  assert.ok(events.slice(before).includes('tide:corrupt'));
+  assert.ok(events.slice(before).includes('sakura:corrupt'));
   assert.ok(Store.schedules.length >= 1);
 });
 
 console.log('\n保存失败');
-t('setItem 抛错时 save 返回 false 并发出 tide:save-error', () => {
+t('setItem 抛错时 save 返回 false 并发出 sakura:save-error', () => {
   failSet = true;
   const before = events.length;
   const ok = Store.save();
   assert.equal(ok, false);
-  assert.ok(events.slice(before).includes('tide:save-error'));
+  assert.ok(events.slice(before).includes('sakura:save-error'));
   failSet = false;
 });
 

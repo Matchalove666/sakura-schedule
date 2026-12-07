@@ -2,7 +2,7 @@
  * holidays.js — 法定节假日 / 调休数据与查询（纯数据层，不碰 DOM）
  * 数据来源：国务院办公厅《关于2026年部分节假日安排的通知》（2025-11-04 发布）。
  * 每年更新一次：把新一年的安排追加到 HOLIDAYS / MAKEUP 即可。
- * 暴露 global.TideHolidays
+ * 暴露 global.SakuraHolidays
  * ==========================================================================*/
 (function (global) {
   'use strict';
@@ -70,6 +70,6 @@
   const api = {
     HOLIDAYS, MAKEUP, ymd, holidayOf, makeupOf, nextHoliday, holidaysInWeek
   };
-  global.TideHolidays = api;
+  global.SakuraHolidays = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

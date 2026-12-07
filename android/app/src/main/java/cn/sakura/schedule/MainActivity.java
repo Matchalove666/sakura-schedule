@@ -28,7 +28,7 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
 
     private WebView web;
-    private TideBridge bridge;
+    private SakuraBridge bridge;
     private ValueCallback<Uri[]> fileCallback;
     private static final int REQ_FILE = 4001;
 
@@ -86,8 +86,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        bridge = new TideBridge(this, web);
-        web.addJavascriptInterface(bridge, "AndroidTide");
+        bridge = new SakuraBridge(this, web);
+        web.addJavascriptInterface(bridge, "AndroidSakura");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,

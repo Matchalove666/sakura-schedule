@@ -128,7 +128,7 @@ npm run dist     # Windows portable，输出到 release/（不提交）
 
 - Key 存在本机 `localStorage`，是明文；不要用主账号的长期 Key，建议单独申请、限额。
 - JSON 备份会自动剥离 API Key，不再随备份导出。
-- 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidTide.aiRequest` 透传 HTTP；桌面壳没有 AI 桥。
+- 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidSakura.aiRequest` 透传 HTTP；桌面壳没有 AI 桥。
 - 这是实验功能；模型输出不保证正确，确认清单再落库（已覆盖 JSON 解析、动作解析、apply/undo 的逻辑测试）。
 
 ---

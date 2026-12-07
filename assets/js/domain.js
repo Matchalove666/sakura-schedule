@@ -799,6 +799,6 @@
     encodeShare, decodeShare, toICS
   };
 
-  global.TideDomain = API;
+  global.SakuraDomain = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

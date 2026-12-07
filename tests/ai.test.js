@@ -1,6 +1,6 @@
 /* 樱花课程表 · AI 助手逻辑测试
  * 覆盖：意图解析、动作解析、无 Key 判定、apply/undo。
- * 依赖 domain.js 的纯逻辑；TideStore 用最小 mock（ai.js 只调用其少数几个方法）。 */
+ * 依赖 domain.js 的纯逻辑；SakuraStore 用最小 mock（ai.js 只调用其少数几个方法）。 */
 const assert = require('node:assert/strict');
 const D = require('../assets/js/domain.js');
 
@@ -10,7 +10,7 @@ async function t(name, fn) {
   catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message)); }
 }
 
-/* ---- 最小 TideStore mock ---- */
+/* ---- 最小 SakuraStore mock ---- */
 function makeStore() {
   return {
     settings: { theme: 'sakura', ai: { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' } },
@@ -30,8 +30,8 @@ function makeStore() {
 }
 
 const store = makeStore();
-globalThis.TideDomain = D;
-globalThis.TideStore = store;
+globalThis.SakuraDomain = D;
+globalThis.SakuraStore = store;
 const AI = require('../assets/js/ai.js');
 
 const COURSE = {

@@ -12,6 +12,10 @@ All notable changes to this project are recorded here. The format follows
   分享码前缀 `TIDE1-` → `SAKURA1-`、备份 `app` 字段 → `sakura-schedule`、系统日历
   账户 `tide.schedule` → `sakura.schedule`。历史名 Tide / 潮汐课表仅在文档与历史
   记录中保留。
+- 内部标识统一：JS 全局 `TideDomain/TideStore/TideI18n/TideAI/TideImport/TideNative/
+  TideHolidays/TideUI/tideNative` → `Sakura*`、Android 桥 `AndroidTide` →
+  `AndroidSakura`、`TideBridge` → `SakuraBridge`、事件名 `tide:*` → `sakura:*`、
+  字体名 `Tide Script` → `Sakura Script`、浏览器通知 tag 等一并去 tide。
 
 ### Planned
 - Calmer default sakura palette; finish palette/saturation tuning.

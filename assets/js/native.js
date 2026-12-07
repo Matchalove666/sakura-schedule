@@ -5,9 +5,9 @@
 (function (global) {
   'use strict';
 
-  const D = global.TideDomain;
-  const S = global.TideStore;
-  const bridge = global.AndroidTide || null;
+  const D = global.SakuraDomain;
+  const S = global.SakuraStore;
+  const bridge = global.AndroidSakura || null;
   const available = !!bridge;
   let pendingCalendar = false;
 
@@ -42,7 +42,7 @@
     const lead = Math.max(0, Number(S.settings.leadMinutes) || 0);
     const endOn = !!S.settings.endReminder;
     const endLead = Math.max(0, Number(S.settings.endLeadMinutes) || 0);
-    const tr = s => (global.TideI18n ? global.TideI18n.translate(s) : s);
+    const tr = s => (global.SakuraI18n ? global.SakuraI18n.translate(s) : s);
     const vibrate = !!S.settings.notifyVibrate;
     const persistent = !!S.settings.notifyPersistent;
     const list = [];
@@ -100,7 +100,7 @@
     const ctx = currentContext();
     const from = dayStart(new Date());
     const to = D.addDays(from, 56);
-    const tr = s => (global.TideI18n ? global.TideI18n.translate(s) : s);
+    const tr = s => (global.SakuraI18n ? global.SakuraI18n.translate(s) : s);
     return D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
       .filter(o => o.start && o.end && new Date(o.dateStr + 'T' + o.start).getTime() > Date.now())
       .slice(0, 260)
@@ -137,7 +137,7 @@
     const occ = D.dayOccurrences(sem, courses, now, overrides);
     const list = occ.list;
     const st = D.stateFromList(list, now, D.weekOf(sem, now), sem.totalWeeks);
-    const H = global.TideHolidays;
+    const H = global.SakuraHolidays;
     const hol = H ? H.holidayOf(now) : null;
     const minsNow = D.nowMinutes(now);
 
@@ -192,13 +192,13 @@
     toast(msg) { if (bridge) bridge.toast(String(msg || '')); }
   };
 
-  global.TideNative = api;
+  global.SakuraNative = api;
 
   /** 由 Android 壳调用 */
-  global.tideNative = {
+  global.sakuraNative = {
     onResume() {
       syncAlarms();
-      global.dispatchEvent(new Event('tide:resume'));
+      global.dispatchEvent(new Event('sakura:resume'));
     },
     onPermission(name, granted) {
       if (name === 'calendar' && granted && pendingCalendar) {
@@ -209,11 +209,11 @@
       if ((name === 'notification' || name === 'notifications') && granted) {
         syncAlarms();
       }
-      global.dispatchEvent(new CustomEvent('tide:permission', { detail: { name, granted } }));
+      global.dispatchEvent(new CustomEvent('sakura:permission', { detail: { name, granted } }));
     },
     onCalendarResult(payload) {
       const data = typeof payload === 'string' ? parse(payload, { ok: false, message: '返回内容看不懂' }) : payload;
-      global.dispatchEvent(new CustomEvent('tide:calendar', { detail: data }));
+      global.dispatchEvent(new CustomEvent('sakura:calendar', { detail: data }));
     }
   };
 })(window);

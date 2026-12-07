@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
 
-  const D = global.TideDomain;
+  const D = global.SakuraDomain;
   const KEY = 'sakura.db.v1';
   const SCHEMA_VERSION = 2;
 
@@ -300,11 +300,11 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
-      try { global.dispatchEvent(new Event('tide:store')); } catch (e) { /* 无 DOM 环境 */ }
+      try { global.dispatchEvent(new Event('sakura:store')); } catch (e) { /* 无 DOM 环境 */ }
       return true;
     } catch (e) {
       console.warn('[sakura] 保存失败', e);
-      try { global.dispatchEvent(new Event('tide:save-error')); } catch (e2) { /* 无 DOM 环境 */ }
+      try { global.dispatchEvent(new Event('sakura:save-error')); } catch (e2) { /* 无 DOM 环境 */ }
       return false;
     }
   }
@@ -325,7 +325,7 @@
       db = emptyData();
       save();
       if (corrupted) {
-        try { global.dispatchEvent(new Event('tide:corrupt')); } catch (e) { /* 无 DOM 环境 */ }
+        try { global.dispatchEvent(new Event('sakura:corrupt')); } catch (e) { /* 无 DOM 环境 */ }
       }
     }
     /* 一次性迁移：把还停在旧默认值（饱和度 100 / 浓度 55）的课表换成新的默认观感。
@@ -681,6 +681,6 @@
     DEFAULT_SETTINGS
   };
 
-  global.TideStore = api;
+  global.SakuraStore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

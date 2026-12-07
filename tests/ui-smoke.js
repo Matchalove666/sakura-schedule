@@ -1,5 +1,5 @@
 (async () => {
-  const U = window.TideUI, S = window.TideStore, D = window.TideDomain;
+  const U = window.SakuraUI, S = window.SakuraStore, D = window.SakuraDomain;
   const results = [];
   const ok = (name, cond, extra) => results.push({ name, pass: !!cond, extra: extra === undefined ? '' : extra });
   const click = sel => { const el = document.querySelector(sel); if (!el) throw new Error('找不到 ' + sel); el.click(); return el; };
@@ -138,13 +138,13 @@
 
   // 17. 语言与时间格式
   S.updateSettings({ lang: 'en' });
-  TideI18n.setLang(); U.render();
+  SakuraI18n.setLang(); U.render();
   ok('英文界面', document.body.innerText.indexOf('Timetable') >= 0);
   S.updateSettings({ timeFormat: '12' });
   U.render();
   ok('12 小时制', /AM|PM/.test(document.body.innerText));
   S.updateSettings({ lang: 'zh', timeFormat: '24' });
-  TideI18n.setLang(); U.render();
+  SakuraI18n.setLang(); U.render();
   ok('切回中文', document.body.innerText.indexOf('课表') >= 0);
 
   const failed = results.filter(r => !r.pass);

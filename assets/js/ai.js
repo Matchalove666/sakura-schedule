@@ -1,14 +1,14 @@
 /* ============================================================================
  * ai.js — AI 助手：让用户用自然语言调整课表
- * 依赖：TideDomain / TideStore；原生壳通过 AndroidTide.aiRequest 透传 HTTP（绕开 CORS）
+ * 依赖：SakuraDomain / SakuraStore；原生壳通过 AndroidSakura.aiRequest 透传 HTTP（绕开 CORS）
  * 流程：用户输入 → 构建 system prompt（含当前课表快照）→ 调用 LLM（严格 JSON 输出）
- *       → 解析成「改动清单」→ UI 预览 → 用户确认 → 落到 TideStore
+ *       → 解析成「改动清单」→ UI 预览 → 用户确认 → 落到 SakuraStore
  * ==========================================================================*/
 (function (global) {
   'use strict';
 
-  const D = global.TideDomain;
-  const S = global.TideStore;
+  const D = global.SakuraDomain;
+  const S = global.SakuraStore;
 
   const WD = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const pending = {};        // id -> { resolve, reject }
@@ -68,7 +68,7 @@
       const id = 'ai' + (++seq) + '_' + Math.random().toString(36).slice(2, 7);
       pending[id] = { resolve, reject };
 
-      const bridge = global.AndroidTide && global.AndroidTide.aiRequest;
+      const bridge = global.AndroidSakura && global.AndroidSakura.aiRequest;
       if (bridge) {
         try { bridge(id, url, body, auth); return; }
         catch (e) { delete pending[id]; reject(e); return; }
@@ -361,6 +361,6 @@
     }
   };
 
-  global.TideAI = api;
+  global.SakuraAI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

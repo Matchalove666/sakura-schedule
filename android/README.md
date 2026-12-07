@@ -80,7 +80,7 @@ android/app/src/main/
 ├─ AndroidManifest.xml
 ├─ java/cn/sakura/schedule/
 │  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器
-│  ├─ TideBridge.java        JS 桥：状态/权限/闹钟/日历/保存文件
+│  ├─ SakuraBridge.java        JS 桥：状态/权限/闹钟/日历/保存文件
 │  ├─ AlarmScheduler.java    精确闹钟排程、取消、开机恢复
 │  ├─ ReminderReceiver.java  发高优先级通知
 │  ├─ BootReceiver.java      开机/更新后重排
@@ -94,7 +94,7 @@ android/app/src/main/
 
 ## 桥接协议
 
-Java 侧注册为 `AndroidTide`，JS 侧包装成 `window.TideNative`（`assets/js/native.js`）。
+Java 侧注册为 `AndroidSakura`，JS 侧包装成 `window.SakuraNative`（`assets/js/native.js`）。
 
 | JS → Java | 作用 |
 |---|---|
@@ -104,16 +104,16 @@ Java 侧注册为 `AndroidTide`，JS 侧包装成 `window.TideNative`（`assets/
 | `requestNotifications()` / `requestCalendar()` | 申请运行时权限 |
 | `openExactAlarmSettings()` / `openNotificationSettings()` | 跳系统设置 |
 | `openCalendarApp()` | 打开系统日历 |
-| `aiRequest(id, url, body, auth)` | 后台发 AI POST，结果回 `TideAI.onResult`（绕 CORS） |
+| `aiRequest(id, url, body, auth)` | 后台发 AI POST，结果回 `SakuraAI.onResult`（绕 CORS） |
 | `saveFile(name, mime, text)` | 写进 `下载/樱花课程表/` |
 | `toast(msg)` | 原生 Toast |
 
 | Java → JS | 作用 |
 |---|---|
-| `tideNative.onResume()` | 回到前台：重排闹钟、刷新状态 |
-| `tideNative.onPermission(name, granted)` | 权限结果 |
-| `tideNative.onCalendarResult(json)` | 日历写入结果 |
-| `TideAI.onResult(id, payload)` | AI 请求结果回灌（`ai.js`） |
+| `sakuraNative.onResume()` | 回到前台：重排闹钟、刷新状态 |
+| `sakuraNative.onPermission(name, granted)` | 权限结果 |
+| `sakuraNative.onCalendarResult(json)` | 日历写入结果 |
+| `SakuraAI.onResult(id, payload)` | AI 请求结果回灌（`ai.js`） |
 
 闹钟的 `at` 是提醒目标时间的 epoch 毫秒，`lead` 是提前分钟数；Java 负责 `at - lead * 60000` 并在到点时弹通知。下课提醒的 `at` 是「下课时间 + 延后分钟」，`lead: 0`；`head`、`vibrate`、`persistent` 也由 JS 传过来。
 

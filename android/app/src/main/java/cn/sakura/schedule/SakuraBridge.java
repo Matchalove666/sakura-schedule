@@ -33,14 +33,14 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /** 页面与原生之间的桥：状态、权限、闹钟、日历 */
-public class TideBridge {
+public class SakuraBridge {
 
     private final Activity activity;
     private final WebView web;
     private static final int REQ_NOTIFICATION = 3001;
     private static final int REQ_CALENDAR = 3002;
 
-    TideBridge(Activity activity, WebView web) {
+    SakuraBridge(Activity activity, WebView web) {
         this.activity = activity;
         this.web = web;
     }
@@ -106,7 +106,7 @@ public class TideBridge {
     public void syncCalendar(String json) {
         CalendarSync.sync(activity, json, result -> web.post(() ->
                 web.evaluateJavascript(
-                        "window.tideNative&&tideNative.onCalendarResult(" + JSONObject.quote(result) + ")",
+                        "window.sakuraNative&&sakuraNative.onCalendarResult(" + JSONObject.quote(result) + ")",
                         null)));
     }
 
@@ -204,7 +204,7 @@ public class TideBridge {
         });
     }
 
-    /** 透传 AI 聊天请求：后台线程发 POST，结果回灌给 window.TideAI.onResult(id, json) */
+    /** 透传 AI 聊天请求：后台线程发 POST，结果回灌给 window.SakuraAI.onResult(id, json) */
     @JavascriptInterface
     public void aiRequest(final String id, final String url, final String body, final String authHeader) {
         new Thread(() -> {
@@ -233,7 +233,7 @@ public class TideBridge {
             final String r = result;
             activity.runOnUiThread(() -> {
                 if (web != null) {
-                    web.evaluateJavascript("window.TideAI&&window.TideAI.onResult(" + JSONObject.quote(id) + "," + r + ");", null);
+                    web.evaluateJavascript("window.SakuraAI&&window.SakuraAI.onResult(" + JSONObject.quote(id) + "," + r + ");", null);
                 }
             });
         }).start();
@@ -296,7 +296,7 @@ public class TideBridge {
     }
 
     void onHostResume() {
-        web.post(() -> web.evaluateJavascript("window.tideNative&&tideNative.onResume()", null));
+        web.post(() -> web.evaluateJavascript("window.sakuraNative&&sakuraNative.onResume()", null));
     }
 
     void onPermissionResult(int requestCode, int[] results) {
@@ -310,7 +310,7 @@ public class TideBridge {
 
     private void callback(String name, boolean granted) {
         web.post(() -> web.evaluateJavascript(
-                "window.tideNative&&tideNative.onPermission(" + JSONObject.quote(name) + "," + granted + ")",
+                "window.sakuraNative&&sakuraNative.onPermission(" + JSONObject.quote(name) + "," + granted + ")",
                 null));
     }
 }

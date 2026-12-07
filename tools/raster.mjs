@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9341;
-const profile = path.join(process.env.TEMP || '.', 'tide-rast-' + Date.now());
+const profile = path.join(process.env.TEMP || '.', 'sakura-rast-' + Date.now());
 const svgFile = process.argv[2];
 const sizeArg = String(process.argv[3] || '512');
 const [size, sizeH] = sizeArg.split('x').map(Number);

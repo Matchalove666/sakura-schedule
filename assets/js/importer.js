@@ -1,12 +1,12 @@
 /* ============================================================================
  * importer.js — 智能导入：PDF / Word(.docx) / Excel(.xlsx) → 识别课程表
- * 依赖：pdf.js(带 worker)、mammoth、SheetJS；解析复用 TideDomain.parseWeeks
- * 暴露：global.TideImport
+ * 依赖：pdf.js(带 worker)、mammoth、SheetJS；解析复用 SakuraDomain.parseWeeks
+ * 暴露：global.SakuraImport
  * ==========================================================================*/
 (function (global) {
   'use strict';
 
-  const D = global.TideDomain;
+  const D = global.SakuraDomain;
 
   /* ------------------------- 文本 → 课程（自描述格式） ------------------------- */
   /* 格式：`课程号-课程名[班号] 教师们 周次,星期D,S-E节,教室`，每个条目自带星期与节次 */
@@ -247,6 +247,6 @@
     return { courses, term: detectTermDates(text) };
   }
 
-  global.TideImport = { importFile, parseTimetableText, parseGrid };
-  if (typeof module !== 'undefined' && module.exports) module.exports = global.TideImport;
+  global.SakuraImport = { importFile, parseTimetableText, parseGrid };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

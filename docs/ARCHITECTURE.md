@@ -262,7 +262,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 - `tests/domain.test.js`：34 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ui-smoke.js`：29 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。
-- `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidTide`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
+- `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
 
 ```bash
@@ -285,7 +285,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 | 文件 | 职责 |
 |---|---|
 | `MainActivity` | WebView、本地资源服务器、文件选择器、状态栏 |
-| `TideBridge` | `@JavascriptInterface`：状态/权限/闹钟/日历/保存文件 |
+| `SakuraBridge` | `@JavascriptInterface`：状态/权限/闹钟/日历/保存文件 |
 | `AlarmScheduler` | 取消上一批、排新一批、开机恢复 |
 | `ReminderReceiver` | 到点发通知 |
 | `BootReceiver` | `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 重排 |
@@ -418,14 +418,14 @@ apksigner sign --ks debug.keystore
   → POST {baseUrl}/chat/completions（OpenAI 兼容，JSON object）
   → 解析 {reply, actions[]}
   → UI 展示变更清单（preview）
-  → 用户确认 → 应用到 TideStore
+  → 用户确认 → 应用到 SakuraStore
   → 可 undo（lastSnapshot）
 ```
 
 - 配置在 `settings.ai`：`baseUrl`、`apiKey`、`model`；默认模型 `deepseek-chat`。
 - Key 只存本机 `localStorage`，请求时作为 `Authorization: Bearer` 发给用户配置的端点。
-- Android：`AndroidTide.aiRequest(id, url, body, auth)` 在 Java 后台线程发 POST，结果回
-  `window.TideAI.onResult`；避免 WebView CORS。
+- Android：`AndroidSakura.aiRequest(id, url, body, auth)` 在 Java 后台线程发 POST，结果回
+  `window.SakuraAI.onResult`；避免 WebView CORS。
 - Web/Electron：`fetch` 直发；很多厂商 CORS 会拒绝，属于已知限制。
 - 改动不自动落库；必须先 preview + confirm。AI 没有自动化测试。
 

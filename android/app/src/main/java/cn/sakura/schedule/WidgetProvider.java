@@ -14,7 +14,7 @@ import org.json.JSONObject;
 
 /**
  * 桌面小组件：展示今天的课 / 下一节 / 节假日。
- * 数据由页面 JS 通过 TideBridge.setWidgetData 写入 SharedPreferences("sakura_widget")，
+ * 数据由页面 JS 通过 SakuraBridge.setWidgetData 写入 SharedPreferences("sakura_widget")，
  * 颜色跟随 App 四种主题（暮砂 / 樱花 / 素雅 / 深色）。
  */
 public class WidgetProvider extends AppWidgetProvider {

@@ -4,8 +4,8 @@
 (function (global) {
   'use strict';
 
-  const D = global.TideDomain;
-  const S = global.TideStore;
+  const D = global.SakuraDomain;
+  const S = global.SakuraStore;
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
@@ -234,8 +234,8 @@
       window.electronSave.saveFile(filename, text);
       return;
     }
-    if (window.TideNative && window.TideNative.available) {
-      window.TideNative.saveFile(filename, type || 'text/plain', text);
+    if (window.SakuraNative && window.SakuraNative.available) {
+      window.SakuraNative.saveFile(filename, type || 'text/plain', text);
       return;
     }
     const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
@@ -285,12 +285,12 @@
 
     /* 生命周期 */
     boot() {
-      window.addEventListener('tide:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
-      window.addEventListener('tide:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
+      window.addEventListener('sakura:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
+      window.addEventListener('sakura:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
       S.init();
       const sem = S.activeSchedule();
       this.state.week = currentWeek(sem);
-      if (global.TideI18n) global.TideI18n.setLang();
+      if (global.SakuraI18n) global.SakuraI18n.setLang();
       this.applyTheme(S.settings.theme);
       this.render();
       this.bind();
@@ -307,8 +307,8 @@
       /* 手机状态栏 / 底部导航条跟着主题一起换，别留一条别的颜色 */
       const bg = META_COLOR[theme] || META_COLOR.sakura;
       applyThemeBoost(document.documentElement, theme, Number((S.settings && S.settings.themeBoost) != null ? S.settings.themeBoost : 50));
-      if (global.AndroidTide && global.AndroidTide.setBars) {
-        try { global.AndroidTide.setBars(bg, theme !== 'night'); } catch (e) { /* 网页版忽略 */ }
+      if (global.AndroidSakura && global.AndroidSakura.setBars) {
+        try { global.AndroidSakura.setBars(bg, theme !== 'night'); } catch (e) { /* 网页版忽略 */ }
       }
     },
 
@@ -325,10 +325,10 @@
       /* 强度由用户在设置里选择：1 低 / 2 中 / 3 高（默认中） */
       const strength = Number(S.settings.hapticsLevel) || 2;
       const ms = strength >= 3 ? 16 : strength <= 1 ? 6 : 10;
-      if (global.AndroidTide && global.AndroidTide.tapLevel) {
-        try { global.AndroidTide.tapLevel(strength); return; } catch (e) { /* 落到下面 */ }
-      } else if (global.AndroidTide && global.AndroidTide.tap) {
-        try { global.AndroidTide.tap(); return; } catch (e) { /* 落到下面 */ }
+      if (global.AndroidSakura && global.AndroidSakura.tapLevel) {
+        try { global.AndroidSakura.tapLevel(strength); return; } catch (e) { /* 落到下面 */ }
+      } else if (global.AndroidSakura && global.AndroidSakura.tap) {
+        try { global.AndroidSakura.tap(); return; } catch (e) { /* 落到下面 */ }
       }
       if (navigator.vibrate) {
         try { navigator.vibrate(ms); } catch (e) { /* 没有就算了 */ }
@@ -402,7 +402,7 @@
       const root = $('#toast-root');
       const el = document.createElement('div');
       el.className = 'toast' + (warn ? ' is-warn' : '');
-      el.textContent = global.TideI18n ? global.TideI18n.translate(msg) : msg;
+      el.textContent = global.SakuraI18n ? global.SakuraI18n.translate(msg) : msg;
       root.appendChild(el);
       setTimeout(() => {
         el.style.transition = 'opacity .3s, transform .3s';
@@ -429,7 +429,7 @@
       /* 手机课表页固定一屏，禁止整页滚动（空课表/其它页照常滚） */
       const weekLock = this.state.view === 'week' && isPhone() && S.coursesOf(sem.id).length > 0;
       document.documentElement.classList.toggle('week-lock', weekLock);
-      const aiFab = (this.state.view === 'week' && this.feat('ai') && global.TideAI && global.TideAI.configured())
+      const aiFab = (this.state.view === 'week' && this.feat('ai') && global.SakuraAI && global.SakuraAI.configured())
         ? '<button class="ai-fab" data-act="open-ai" aria-label="AI 助手">' + ICON.ai + '</button>'
         : '';
       const backtop = '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
@@ -446,7 +446,7 @@
         }
         this.state.flashId = null;
       }
-      if (global.TideI18n) global.TideI18n.apply($('#app'));
+      if (global.SakuraI18n) global.SakuraI18n.apply($('#app'));
       if (this.state.view === 'transfer') this.pruneTransfer();
       if (this.state.view === 'settings' && !this.state.settingsPage) this.checkVersion();
     },
@@ -474,7 +474,7 @@
         grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><b>导入导出都关掉了</b>' +
           '<span>去 个人 → 功能 里重新打开。</span></div>';
       }
-      if (global.TideI18n) global.TideI18n.apply(grid);
+      if (global.SakuraI18n) global.SakuraI18n.apply(grid);
     },
 
     renderView() {
@@ -496,7 +496,7 @@
       /* 同步顶部周导航（第几周 / 日期 / 箭头禁用态），否则切周后周数不会变化 */
       const slot = $('#topbar-slot');
       if (slot) slot.innerHTML = this.topbarLeft(sem);
-      if (global.TideI18n) global.TideI18n.apply($('#app'));
+      if (global.SakuraI18n) global.SakuraI18n.apply($('#app'));
     },
 
     /* ----------------------------- 侧边栏 ----------------------------- */
@@ -771,7 +771,7 @@
 
       const dayEn = style.dayLabel === 'en';
       /* 表头：默认中文数字，外观里可切英文花体缩写；左侧时间栏保留；节日/调休加徽标 */
-      const Hol = global.TideHolidays;
+      const Hol = global.SakuraHolidays;
       let head = '<div class="head-gutter">节次</div>';
       days.forEach(d => {
         const isToday = isCurrent && d === todayDow;
@@ -882,8 +882,8 @@
       const boardCls = 'board no-grid' + (phone ? ' is-compact' : '');
 
       let holidayBanner = '';
-      if (feat('holiday') && global.TideHolidays) {
-        const Hh = global.TideHolidays;
+      if (feat('holiday') && global.SakuraHolidays) {
+        const Hh = global.SakuraHolidays;
         const weekNames = Hh.holidaysInWeek(dates);
         const upcoming = Hh.nextHoliday(today);
         if (weekNames.length) {
@@ -1016,7 +1016,7 @@
       }
 
       /* 今日节日信息：只用内置官方节假日表查当天（放假 / 补班），不显示未来 */
-      const Hol = global.TideHolidays;
+      const Hol = global.SakuraHolidays;
       let holidayText = '';
       if (Hol) {
         const h = Hol.holidayOf(now);
@@ -1150,8 +1150,8 @@
           '<div class="focus-eyebrow"><i class="live-dot"></i>' + esc(sem.name) + ' · 第 ' + Math.max(1, Math.min(sem.totalWeeks, week)) + ' 周</div>' +
           '<div class="focus-time" data-clock>' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '<small>' + pad2(now.getSeconds()) + '</small></div>' +
           '<div class="focus-date">' + now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + cnWeekday(now) +
-            (this.feat('holiday') && global.TideHolidays && global.TideHolidays.holidayOf(now)
-              ? ' · <b class="hol-day">' + global.TideHolidays.holidayOf(now) + ' 放假</b>' : '') + '</div>' +
+            (this.feat('holiday') && global.SakuraHolidays && global.SakuraHolidays.holidayOf(now)
+              ? ' · <b class="hol-day">' + global.SakuraHolidays.holidayOf(now) + ' 放假</b>' : '') + '</div>' +
         '</div>' +
         '<div class="focus-ring">' +
           '<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="ring-track" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="6"/>' +
@@ -1260,7 +1260,7 @@
       const style = sem.style || {};
       const courses = S.coursesOf(sem.id);
       const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-      const nat = (window.TideNative && window.TideNative.available) ? window.TideNative.status() : null;
+      const nat = (window.SakuraNative && window.SakuraNative.available) ? window.SakuraNative.status() : null;
 
       const row = (label, hint, control) =>
         '<div class="row"><div class="row-label"><b>' + label + '</b><span>' + hint + '</span></div>' +
@@ -1525,7 +1525,7 @@
       if (nat && this.feat('nativePanel')) entries.push({ group: '提醒与功能', page: 'phone', hint: '已连接' });
       entries.push({ group: '其他', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时' });
       entries.push({ group: '其他', page: 'data', hint: '' });
-      entries.push({ group: '其他', page: 'ai', tag: '实验功能', hint: (global.TideAI && global.TideAI.configured()) ? '已配置' : '未配置' });
+      entries.push({ group: '其他', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置' });
 
       const listHTML = q => {
         const key = String(q || '').trim().toLowerCase();
@@ -1556,7 +1556,7 @@
       this._setList = listHTML;
 
       const nSched = S.schedules.length;
-      const enUi = global.TideI18n && global.TideI18n.currentLang() === 'en';
+      const enUi = global.SakuraI18n && global.SakuraI18n.currentLang() === 'en';
       const schedUnit = enUi ? (nSched === 1 ? 'timetable' : 'timetables') : '张课表';
 
       return '<div class="settings-list-page">' +
@@ -1656,7 +1656,7 @@
         case 'permissions': html = this.permissionsModal(); break;
       }
       root.innerHTML = html;
-      if (global.TideI18n) global.TideI18n.apply(root);
+      if (global.SakuraI18n) global.SakuraI18n.apply(root);
       if (modal.type === 'ai') {
         this.aiRender();
         const input = $('#ai-text');
@@ -1729,7 +1729,7 @@
 
     /* 首次启动：集中申请必要权限，逐项说明用途；已授权的系统不会重复弹 */
     showPermissions() {
-      const nat = window.TideNative && window.TideNative.available;
+      const nat = window.SakuraNative && window.SakuraNative.available;
       const canNotify = nat || (typeof Notification !== 'undefined');
       if (!S.settings.permissionsAsked && canNotify) {
         this.state.modal = { type: 'permissions' };
@@ -1740,9 +1740,9 @@
     },
 
     permissionsModal() {
-      const nat = window.TideNative && window.TideNative.available;
+      const nat = window.SakuraNative && window.SakuraNative.available;
       let st = null;
-      if (nat) { try { st = window.TideNative.status(); } catch (e) { st = null; } }
+      if (nat) { try { st = window.SakuraNative.status(); } catch (e) { st = null; } }
       const items = [];
       const notifGranted = nat
         ? (st && !!st.notifications)
@@ -1773,7 +1773,7 @@
     },
 
     requestAllPermissions() {
-      const nat = window.TideNative;
+      const nat = window.SakuraNative;
       if (nat && nat.available) {
         let st = null;
         try { st = nat.status(); } catch (e) { st = null; }
@@ -2681,14 +2681,14 @@
           const box = $('#set-list');
           if (box && typeof self._setList === 'function') {
             box.innerHTML = self._setList(t.value);
-            if (global.TideI18n) global.TideI18n.apply(box);
+            if (global.SakuraI18n) global.SakuraI18n.apply(box);
           }
         } else if (t.id === 'search-input') {
           self.state.search = t.value;
           const box = $('#search-results');
           if (box) {
             box.innerHTML = self.searchResults(t.value);
-            if (global.TideI18n) global.TideI18n.apply(box);
+            if (global.SakuraI18n) global.SakuraI18n.apply(box);
           }
         } else if (t.dataset.tr) {
           self.state.transfer[t.dataset.tr] = t.value;
@@ -2734,7 +2734,7 @@
           if (key === 'reminder' && val) self.askNotify(true);
           if (key === 'lang') {
             /* 语言切换需要重新生成整页文字，其余设置项只存值、不整页刷新 */
-            if (global.TideI18n) global.TideI18n.setLang(val);
+            if (global.SakuraI18n) global.SakuraI18n.setLang(val);
             self.render(true);
           }
           return;
@@ -2795,7 +2795,7 @@
           if (!file) return;
           const kind = t.dataset.file;
           if (kind === 'smart') {
-            const TI = window.TideImport;
+            const TI = window.SakuraImport;
             if (!TI) { self.toast('识别组件没加载好', true); return; }
             self.toast('正在识别 ' + file.name + '…');
             TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
@@ -2913,7 +2913,7 @@
         const file = e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
         if (drop.dataset.target === 'smart') {
-          const TI = window.TideImport;
+          const TI = window.SakuraImport;
           if (TI) {
             TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
               const courses = (result && result.courses) || [];
@@ -2955,12 +2955,12 @@
         });
       });
 
-      window.addEventListener('tide:calendar', ev => {
+      window.addEventListener('sakura:calendar', ev => {
         const data = ev.detail || {};
         self.toast(data.message || (data.ok ? '日历同步好了' : '日历没写成'), !data.ok);
         if (self.state.view === 'settings') self.render(true);
       });
-      window.addEventListener('tide:permission', ev => {
+      window.addEventListener('sakura:permission', ev => {
         const d = ev.detail || {};
         const name = d.name;
         const granted = !!d.granted;
@@ -2971,7 +2971,7 @@
         }
         if (self.state.view === 'settings') self.render(true);
       });
-      window.addEventListener('tide:resume', () => {
+      window.addEventListener('sakura:resume', () => {
         self.tick();
         if (self.state.view === 'week') {
           self.state.week = currentWeek(S.activeSchedule());
@@ -3036,7 +3036,7 @@
           break;
         }
         case 'open-ai': {
-          const AI = global.TideAI;
+          const AI = global.SakuraAI;
           if (!AI || !AI.configured()) {
             this.toast('先去「个人 → AI 助手」填好 API Key');
             this.state.view = 'settings';
@@ -3055,7 +3055,7 @@
           const t = $('#ai-text');
           const text = t ? String(t.value || '').trim() : '';
           if (!text) return;
-          const AI = global.TideAI;
+          const AI = global.SakuraAI;
           if (!AI) return;
           const st = this.state.aiChat || (this.state.aiChat = { history: [], reply: '', preview: [], errors: [], busy: false, applied: 0 });
           st.history.push({ role: 'user', content: text });
@@ -3081,7 +3081,7 @@
         }
         case 'ai-confirm': {
           const st = this.state.aiChat;
-          const AI = global.TideAI;
+          const AI = global.SakuraAI;
           if (!st || !AI || !st.preview.length) return;
           const n = AI.apply(st.preview);
           st.applied = n;
@@ -3098,7 +3098,7 @@
           break;
         }
         case 'ai-undo': {
-          const AI = global.TideAI;
+          const AI = global.SakuraAI;
           const ok = AI && AI.undo();
           this.toast(ok ? '已撤销本次改动' : '撤销失败');
           const st = this.state.aiChat;
@@ -3109,7 +3109,7 @@
         }
         case 'ai-test': {
           const out = $('#ai-test-result');
-          const AI = global.TideAI;
+          const AI = global.SakuraAI;
           if (!AI) return;
           if (out) out.textContent = '测试中…';
           AI.test()
@@ -3388,17 +3388,17 @@
           });
           break;
         case 'ask-notify': this.askNotify(true); break;
-        case 'native-notify': if (window.TideNative) window.TideNative.requestNotifications(); break;
-        case 'native-notify-settings': if (window.TideNative) window.TideNative.openNotificationSettings(); break;
-        case 'native-exact': if (window.TideNative) window.TideNative.openExactAlarmSettings(); break;
-        case 'native-calendar': if (window.TideNative) window.TideNative.requestCalendar(); break;
+        case 'native-notify': if (window.SakuraNative) window.SakuraNative.requestNotifications(); break;
+        case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
+        case 'native-exact': if (window.SakuraNative) window.SakuraNative.openExactAlarmSettings(); break;
+        case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'sync-calendar': {
-          if (!window.TideNative) break;
-          const r = window.TideNative.syncCalendar();
+          if (!window.SakuraNative) break;
+          const r = window.SakuraNative.syncCalendar();
           this.toast(r.message || '正在同步…');
           break;
         }
-        case 'open-calendar': if (window.TideNative) window.TideNative.openCalendarApp(); break;
+        case 'open-calendar': if (window.SakuraNative) window.SakuraNative.openCalendarApp(); break;
 
         /* 导入导出 */
         case 'parse-csv': {
@@ -3670,8 +3670,8 @@
     },
 
     askNotify(force) {
-      if (window.TideNative && window.TideNative.available) {
-        window.TideNative.requestNotifications();
+      if (window.SakuraNative && window.SakuraNative.available) {
+        window.SakuraNative.requestNotifications();
         this.toast('在系统弹窗里允许一下通知');
         return;
       }
@@ -3713,5 +3713,5 @@
     }
   };
 
-  global.TideUI = UI;
+  global.SakuraUI = UI;
 })(window);

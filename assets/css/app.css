@@ -2545,7 +2545,7 @@ html[data-theme="night"] .nav-item.is-active { background: rgba(36, 58, 64, .72)
 .week-page .board .head-cell { padding: 16px 0 12px; }
 .week-page .board .head-cell .wd {
   display: block;
-  font-family: "Tide Script", "Great Vibes", "Snell Roundhand", "Segoe Script", var(--font-ui), var(--font-display), cursive;
+  font-family: "Sakura Script", "Great Vibes", "Snell Roundhand", "Segoe Script", var(--font-ui), var(--font-display), cursive;
   font-size: 26px;
   font-weight: 400;
   line-height: 1.3;
@@ -2699,7 +2699,7 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
 .week-page .board .head-cell.is-today .wd { color: var(--accent); }
 
 .week-page .board .head-cell .wd.is-en {
-  font-family: "Tide Script", "Great Vibes", "Snell Roundhand", "Segoe Script", var(--font-ui), var(--font-display), cursive;
+  font-family: "Sakura Script", "Great Vibes", "Snell Roundhand", "Segoe Script", var(--font-ui), var(--font-display), cursive;
   font-size: 23px;
   font-weight: 400;
   line-height: 1.3;

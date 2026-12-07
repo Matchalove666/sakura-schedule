@@ -16,7 +16,7 @@ issue. If a report involves an API key, revoke it first.
 - The AI assistant stores its base URL, model and API key in the browser's
   `localStorage` (and in the Android WebView profile).
 - The key is sent as a Bearer token only to the user-configured endpoint.
-- On Android, `AndroidTide.aiRequest` performs the HTTP request from the Java
+- On Android, `AndroidSakura.aiRequest` performs the HTTP request from the Java
   side to avoid browser CORS.
 - On the web and Electron shells, requests are made with `fetch`; many providers
   will reject them because of CORS. Electron has no AI bridge yet.

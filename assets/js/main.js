@@ -4,9 +4,9 @@
 (function () {
   'use strict';
 
-  const UI = window.TideUI;
-  const S = window.TideStore;
-  const D = window.TideDomain;
+  const UI = window.SakuraUI;
+  const S = window.SakuraStore;
+  const D = window.SakuraDomain;
 
   const notified = new Set();
 
@@ -21,7 +21,7 @@
   }
 
   function checkReminder() {
-    if (window.TideNative && window.TideNative.available) return;
+    if (window.SakuraNative && window.SakuraNative.available) return;
     if (!S.settings.reminder) return;
     const sem = S.activeSchedule();
     const courses = S.coursesOf(sem.id);
@@ -53,7 +53,7 @@
   }
 
   function registerSW() {
-    if (window.TideNative && window.TideNative.available) return;
+    if (window.SakuraNative && window.SakuraNative.available) return;
     if (!('serviceWorker' in navigator)) return;
     if (!/^https?:$/.test(location.protocol)) return;
     navigator.serviceWorker.register('sw.js').catch(() => { /* 离线缓存失败不影响使用 */ });
@@ -65,8 +65,8 @@
       if (on) {
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', '#FFFFFF');
-        if (window.AndroidTide && window.AndroidTide.setBars) {
-          window.AndroidTide.setBars('#FFFFFF', true);
+        if (window.AndroidSakura && window.AndroidSakura.setBars) {
+          window.AndroidSakura.setBars('#FFFFFF', true);
         }
       } else {
         UI.applyTheme(S.settings.theme);
@@ -111,8 +111,8 @@
       }));
     }
 
-    if (window.TideNative && window.TideNative.available) {
-      const native = window.TideNative;
+    if (window.SakuraNative && window.SakuraNative.available) {
+      const native = window.SakuraNative;
       if (!S.settings.reminderInitialized) {
         S.updateSettings({ reminder: true, reminderInitialized: true });
       }
@@ -122,8 +122,8 @@
       }
       native.syncAlarms();
       let syncTimer = null;
-      window.addEventListener('tide:store', () => {
-        if (window.TideI18n) window.TideI18n.setLang();
+      window.addEventListener('sakura:store', () => {
+        if (window.SakuraI18n) window.SakuraI18n.setLang();
         clearTimeout(syncTimer);
         syncTimer = setTimeout(() => native.syncAlarms(), 500);
       });

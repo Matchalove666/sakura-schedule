@@ -9,7 +9,7 @@ window.__nativeCalls = {
   toast: ''
 };
 
-window.AndroidTide = {
+window.AndroidSakura = {
   status() {
     return JSON.stringify({ native: true, notifications: true, exact: true, calendar: true });
   },
@@ -20,8 +20,8 @@ window.AndroidTide = {
     window.__nativeCalls.calendar = JSON.parse(json || '[]');
     const count = window.__nativeCalls.calendar.length;
     setTimeout(() => {
-      if (window.tideNative) {
-        window.tideNative.onCalendarResult(JSON.stringify({
+      if (window.sakuraNative) {
+        window.sakuraNative.onCalendarResult(JSON.stringify({
           ok: true,
           count,
           message: '已写入 ' + count + ' 个课表事件（模拟）'

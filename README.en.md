@@ -183,7 +183,7 @@ the store after confirmation, and it can be undone.
 - The JSON backup automatically strips the API key, so it is not exported with
   a backup.
 - The web build is limited by browser CORS; the Android shell proxies HTTP via
-  `AndroidTide.aiRequest`; the desktop shell has no AI bridge.
+  `AndroidSakura.aiRequest`; the desktop shell has no AI bridge.
 - This is experimental; model output is not guaranteed — review the list before
   confirming (JSON parse / action resolve / apply-undo are covered by logic tests).
 
