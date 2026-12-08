@@ -7,6 +7,11 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Changed
+- 三语支持：新增繁體中文（`zh-TW`），语言可选「自动 / 简体 / 繁体 / English」；
+  自动模式按系统语言判定（简中→简体、繁中→繁体、其余→英文）。繁体用内置简繁
+  字表逐字转换，用户自己写的课程名/教室不动。
+- 消除中英混杂：浏览器实测后补齐 80+ 条漏网界面文案（设置页、AI 面板、权限弹窗等），
+  英文模式下未翻译词条归零。
 - 品牌统一：Android 包名 `fun.tide.schedule` → `cn.sakura.schedule`、WebView 资源
   域名 `tide.local` → `sakura.local`、本地存储键 `tide.db.v1` → `sakura.db.v1`、
   分享码前缀 `TIDE1-` → `SAKURA1-`、备份 `app` 字段 → `sakura-schedule`、系统日历

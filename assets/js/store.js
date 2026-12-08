@@ -555,7 +555,7 @@
         next.features = { ...db.settings.features, ...patch.features };
       }
       if (patch && patch.lang) {
-        next.lang = ['auto', 'zh', 'en'].includes(patch.lang) ? patch.lang : db.settings.lang;
+        next.lang = ['auto', 'zh', 'zh-TW', 'en'].includes(patch.lang) ? patch.lang : db.settings.lang;
       }
       db.settings = next;
       save();

@@ -1498,9 +1498,10 @@
 
       const langPanel =
         '<section class="panel"><div class="panel-head"><div><h2>语言</h2><p>界面文字会立刻切换；课程名、教室这些你自己写的内容不翻译。</p></div></div>' +
-        row('语言', '自动会跟随浏览器', '<select class="select" data-setting="lang">' +
-          '<option value="auto"' + (st.lang === 'auto' ? ' selected' : '') + '>自动</option>' +
-          '<option value="zh"' + (st.lang === 'zh' ? ' selected' : '') + '>中文</option>' +
+        row('语言', '自动跟随系统语言', '<select class="select" data-setting="lang">' +
+          '<option value="auto"' + ((st.lang || 'auto') === 'auto' ? ' selected' : '') + '>自动（跟随系统）</option>' +
+          '<option value="zh"' + (st.lang === 'zh' ? ' selected' : '') + '>简体中文</option>' +
+          '<option value="zh-TW"' + (st.lang === 'zh-TW' ? ' selected' : '') + '>繁體中文</option>' +
           '<option value="en"' + (st.lang === 'en' ? ' selected' : '') + '>English</option></select>') +
         row('时间格式', '只影响显示，不改存储', '<select class="select" data-setting="timeFormat">' +
           '<option value="24"' + (st.timeFormat === '24' ? ' selected' : '') + '>24 小时 · 19:00</option>' +
