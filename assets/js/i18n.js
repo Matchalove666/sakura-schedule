@@ -788,12 +788,24 @@
     collect = false;
   }
 
+  /* 软件名三语：app 内标题、启动页、浏览器保存到桌面的名字都跟着变 */
+  const APP_NAMES = {
+    'zh': { short: '樱花课程表', full: '樱花课程表 · Sakura Schedule', desc: '本地优先的大学课表：周视图、今日、上课提醒、CSV / ICS / 分享码导入导出。无账号、无广告、无云端。' },
+    'zh-TW': { short: '櫻花課程表', full: '櫻花課程表 · Sakura Schedule', desc: '在地優先的大學課表：週視圖、今日、上課提醒、CSV / ICS / 分享碼匯入匯出。無帳號、無廣告、無雲端。' },
+    'en': { short: 'Sakura Schedule', full: 'Sakura Schedule', desc: 'A local-first university timetable: week view, today, class reminders, CSV / ICS / share-code import and export. No account, no ads, no cloud.' }
+  };
+
   function setLang() {
     const lang = currentLang();
+    const name = APP_NAMES[lang] || APP_NAMES.zh;
     document.documentElement.lang = lang === 'en' ? 'en' : (lang === 'zh-TW' ? 'zh-Hant' : 'zh-CN');
-    document.title = lang === 'en' ? 'Sakura Schedule'
-      : lang === 'zh-TW' ? '櫻花課程表 · Sakura Schedule'
-      : '樱花课程表 · Sakura Schedule';
+    document.title = name.full;
+    const splash = document.querySelector('#splash .title');
+    if (splash) splash.textContent = name.short;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute('content', name.desc);
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitle) appleTitle.setAttribute('content', name.short);
   }
 
   global.SakuraI18n = {
