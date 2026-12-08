@@ -288,6 +288,7 @@
       window.addEventListener('sakura:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
       window.addEventListener('sakura:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
       window.addEventListener('sakura:quota', ev => this.warnQuota(ev && ev.detail));
+      window.addEventListener('sakura:permission', () => this.nextPermission());
       S.init();
       if (S.hydrate) S.hydrate().then(restored => { if (restored) this.render(true); });
       if (global.SakuraSecret) {
@@ -1824,20 +1825,33 @@
       if (nat && nat.available) {
         let st = null;
         try { st = nat.status(); } catch (e) { st = null; }
-        if (!st || !st.notifications) nat.requestNotifications();
-        if (!st || !st.calendar) {
-          /* 通知权限弹窗是模态的，日历权限延后请求，避免两个系统弹窗冲突 */
-          setTimeout(() => {
-            let st2 = null;
-            try { st2 = nat.status(); } catch (e) { st2 = null; }
-            if (!st2 || !st2.calendar) nat.requestCalendar();
-          }, 600);
-        }
+        /* 串行请求：通知 → 日历 → 精确闹钟，等每个结果回调再继续，避免系统弹窗被吞 */
+        this._permQueue = [];
+        if (!st || !st.notifications) this._permQueue.push('notifications');
+        if (!st || !st.calendar) this._permQueue.push('calendar');
+        this._permExact = !!(st && !st.exact);
+        this.nextPermission();
         this.toast('请在系统弹窗里允许一下');
       } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
         Notification.requestPermission().then(p => {
           this.toast(p === 'granted' ? '通知已开启' : '通知未开启，可在浏览器设置里打开', p !== 'granted');
         });
+      }
+    },
+
+    /* 逐个请求权限：每个系统弹窗处理完（sakura:permission 回调）再弹下一个 */
+    nextPermission() {
+      const nat = window.SakuraNative;
+      if (!nat || !nat.available) return;
+      const q = this._permQueue || [];
+      if (q.length) {
+        const next = q.shift();
+        if (next === 'notifications') nat.requestNotifications();
+        else if (next === 'calendar') nat.requestCalendar();
+      } else if (this._permExact) {
+        /* 通知、日历都处理完后，精确闹钟跳系统设置页（Android 12+ 无权限弹窗，只能跳转） */
+        this._permExact = false;
+        nat.openExactAlarmSettings();
       }
     },
 
