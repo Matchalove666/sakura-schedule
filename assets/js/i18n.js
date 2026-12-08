@@ -323,6 +323,9 @@
     '时间格式': 'Time format',
     '没有云端，删了就真没了。定期导出备份。':
       'No cloud. Deleted means gone. Export backups regularly.',
+    '换新手机？数据只存在这台设备，先导出备份，到新设备再导入。':
+      'Switching phones? Data lives only here — export a backup first, then import on the new device.',
+    '先导出备份': 'Export first',
     '备份与恢复': 'Backup & restore',
     'JSON 含全部课表与设置': 'JSON with all timetables and settings',
     '导出备份': 'Export backup',

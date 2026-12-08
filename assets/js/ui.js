@@ -1515,6 +1515,9 @@
       const dataPanel =
         '<section class="panel danger-zone"><div class="panel-head"><div><h2>数据</h2><p>没有云端，删了就真没了。定期导出备份。</p></div></div>' +
         row('存储占用', usageText, '约 ' + usageKb + ' KB') +
+        '<div class="row is-stack"><div class="row-control" style="grid-column:1/-1;font-size:12px;color:var(--ink-3);line-height:1.8">' +
+        '换新手机？数据只存在这台设备，先导出备份，到新设备再导入。' +
+        '<button class="btn btn-sm" data-act="export-json" style="margin-left:8px">先导出备份</button></div></div>' +
         row('备份与恢复', 'JSON 含全部课表与设置', '<button class="btn btn-sm" data-act="export-json">导出备份</button>' +
           '<button class="btn btn-sm" data-act="nav" data-view="transfer">去导入页</button>') +
         row('清空当前课表', '只删这门课表的课程，学期设置保留', '<button class="btn btn-sm btn-danger" data-act="confirm-clear">清空课程</button>') +
