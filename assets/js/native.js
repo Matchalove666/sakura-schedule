@@ -187,6 +187,8 @@
     requestNotifications() { if (bridge) bridge.requestNotifications(); },
     requestCalendar() { if (bridge) bridge.requestCalendar(); },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
+    downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
+    installApk(path) { if (bridge) bridge.installApk(path); },
     openCalendarApp() { if (bridge) bridge.openCalendarApp(); },
     saveFile(filename, mime, text) {
       if (bridge) bridge.saveFile(filename, String(mime || 'text/plain').split(';')[0], text);
@@ -216,6 +218,12 @@
     onCalendarResult(payload) {
       const data = typeof payload === 'string' ? parse(payload, { ok: false, message: '返回内容看不懂' }) : payload;
       global.dispatchEvent(new CustomEvent('sakura:calendar', { detail: data }));
+    },
+    onUpdateDownloaded(path) {
+      global.dispatchEvent(new CustomEvent('sakura:update-downloaded', { detail: { path } }));
+    },
+    onUpdateDownloadFailed(message) {
+      global.dispatchEvent(new CustomEvent('sakura:update-error', { detail: { message } }));
     }
   };
 })(window);

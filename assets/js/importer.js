@@ -201,6 +201,35 @@
     return { rows, text: rows.map(r => r.map(c => (c == null ? '' : String(c))).join(' ')).join('\n') };
   }
 
+  /* ------------------------- 节次时间识别 ------------------------- */
+  /* 从导入文本里提取「HH:MM–HH:MM」这类时间区间，识别出课表内部写的节次时间表。
+     至少识别到 5 节才视为有效；否则返回 null（由调用方回退默认节次）。 */
+  function detectSectionTimes(text) {
+    const t = String(text || '');
+    const re = /(\d{1,2}):(\d{2})\s*[-–—~～至]\s*(\d{1,2}):(\d{2})/g;
+    const found = [];
+    let m;
+    while ((m = re.exec(t))) {
+      const s = +m[1] * 60 + +m[2];
+      const e = +m[3] * 60 + +m[4];
+      if (e > s && e - s <= 180) {
+        found.push({
+          start: String(m[1]).padStart(2, '0') + ':' + m[2],
+          end: String(m[3]).padStart(2, '0') + ':' + m[4],
+          startMin: s
+        });
+      }
+    }
+    const seen = new Set();
+    const uniq = found.filter(x => {
+      const k = x.start + '-' + x.end;
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    }).sort((a, b) => a.startMin - b.startMin);
+    if (uniq.length < 5) return null;
+    return uniq.map((x, i) => ({ no: i + 1, start: x.start, end: x.end }));
+  }
+
   /* ------------------------- 学期日期识别 ------------------------- */
   /* 从导入文本里找「学期开始 / 结束」日期；找不到返回 null */
   function detectTermDates(text) {
@@ -244,9 +273,9 @@
       if (!courses.length) courses = parseGrid(r.rows, totalWeeks);
     }
     if (!courses.length) throw new Error('没能识别出课程，试试换个文件，或用 AI 助手粘贴文字');
-    return { courses, term: detectTermDates(text) };
+    return { courses, term: detectTermDates(text), sections: detectSectionTimes(text) };
   }
 
-  global.SakuraImport = { importFile, parseTimetableText, parseGrid };
+  global.SakuraImport = { importFile, parseTimetableText, parseGrid, detectSectionTimes };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

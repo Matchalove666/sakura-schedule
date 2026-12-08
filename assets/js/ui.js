@@ -280,6 +280,7 @@
       setQuery: '',
       flashId: null,
       weather: null,
+      update: null,
       transfer: { csv: '', code: '', pending: null, message: null, warn: false }
     },
 
@@ -315,6 +316,8 @@
       this.tick();
       this.showPermissions();
       this.loadWeather();
+      /* 启动时自动检测更新（异步，不会打断权限引导） */
+      this.checkVersion(true);
     },
 
     applyTheme(theme) {
@@ -1639,7 +1642,7 @@
         '</section>';
     },
 
-    /* 版本比较与检测：对比 GitHub 最新 release */
+    /* 版本比较与检测：对比 GitHub 最新 release；autoPopup=true 时若发现新版本直接弹更新框 */
     versionNewer(a, b) {
       const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
       const pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
@@ -1650,15 +1653,15 @@
       return false;
     },
 
-    checkVersion() {
+    checkVersion(autoPopup) {
       const el = $('#version-status');
-      if (!el) return;
       const done = txt => { const e = $('#version-status'); if (e) { e.textContent = txt; e.classList.remove('is-new'); e.dataset.url = ''; } };
       fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=1', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(arr => {
           if (!arr || !arr.length) { done('暂无发布版本'); return; }
-          const tag = String(arr[0].tag_name || '');
+          const rel = arr[0];
+          const tag = String(rel.tag_name || '');
           const latest = tag.replace(/^v/i, '');
           if (this.versionNewer(latest, APP_VERSION)) {
             const e = $('#version-status');
@@ -1666,6 +1669,19 @@
               e.textContent = '发现新版本 v' + latest;
               e.classList.add('is-new');
               e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
+            }
+            /* 启动时自动弹更新框；用户取消过本次版本就不再打扰 */
+            if (autoPopup && (S.settings.dismissedUpdateVersion || '') !== latest) {
+              const apkAsset = ((rel.assets || []).find(a => /\.apk$/i.test(a.name || ''))) || null;
+              this.state.update = {
+                version: latest,
+                body: rel.body || '',
+                apkUrl: apkAsset ? apkAsset.browser_download_url : '',
+                pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
+                phase: 'idle'
+              };
+              this.state.modal = { type: 'update' };
+              this.renderModal();
             }
           } else {
             done('已是最新版本');
@@ -1698,9 +1714,13 @@
         case 'add-menu': html = this.addMenuModal(); break;
         case 'changelog': html = this.changelogModal(); break;
         case 'permissions': html = this.permissionsModal(); break;
+        case 'update': html = this.updateModal(); break;
       }
       root.innerHTML = html;
       if (global.SakuraI18n) global.SakuraI18n.apply(root);
+      if (modal.type === 'term-date') {
+        this.initTermWheels(root);
+      }
       if (modal.type === 'ai') {
         this.aiRender();
         const input = $('#ai-text');
@@ -1728,6 +1748,12 @@
       }
       if (type === 'permissions') {
         S.updateSettings({ permissionsAsked: true });
+      }
+      /* 关闭更新弹窗即视为「本次版本不再推荐」 */
+      if (type === 'update') {
+        const u = this.state.update;
+        if (u && u.version) S.updateSettings({ dismissedUpdateVersion: u.version });
+        this.state.update = null;
       }
       this.state.modal = null;
       this.state.draft = null;
@@ -1885,17 +1911,19 @@
       const years = [year - 1, year, year + 1];
       const defMonth = now.getMonth() >= 6 ? 9 : 2;
       const endMonth = defMonth >= 9 ? 1 : 7;
-      const wheel = (prefix, selMonth, selDay, selYear) =>
+      const lang = (global.SakuraI18n && global.SakuraI18n.currentLang()) || 'zh';
+      const L = lang === 'en' ? ['Month', 'Day', 'Year'] : ['月', '日', '年'];
+      const wheel = (prefix, kind, list, sel, label) =>
+        '<div class="wheel" data-wheel="' + prefix + kind + '" data-value="' + sel + '">' +
+        '<label data-no-i18n>' + label + '</label>' +
+        '<div class="wheel-scroll"><div class="wheel-list">' +
+        list.map(v => '<div class="wheel-item' + (v === sel ? ' is-sel' : '') + '" data-v="' + v + '">' + v + '</div>').join('') +
+        '</div></div></div>';
+      const row = (prefix, selMonth, selDay, selYear) =>
         '<div class="wheel-row">' +
-        '<div class="wheel"><label>月</label><select class="wheel-select" data-term="' + prefix + 'month">' +
-        months.map(m => '<option value="' + m + '"' + (m === selMonth ? ' selected' : '') + '>' + m + ' 月</option>').join('') +
-        '</select></div>' +
-        '<div class="wheel"><label>日</label><select class="wheel-select" data-term="' + prefix + 'day">' +
-        days.map(d => '<option value="' + d + '"' + (d === selDay ? ' selected' : '') + '>' + d + ' 日</option>').join('') +
-        '</select></div>' +
-        '<div class="wheel"><label>年</label><select class="wheel-select" data-term="' + prefix + 'year">' +
-        years.map(y => '<option value="' + y + '"' + (y === selYear ? ' selected' : '') + '>' + y + ' 年</option>').join('') +
-        '</select></div>' +
+        wheel(prefix, 'month', months, selMonth, L[0]) +
+        wheel(prefix, 'day', days, selDay, L[1]) +
+        wheel(prefix, 'year', years, selYear, L[2]) +
         '</div>';
       return this.overlayWrap(
         '<div class="modal term-date-modal">' +
@@ -1904,12 +1932,12 @@
         '<div class="modal-body">' +
         '<div class="term-block">' +
         '<div class="term-block-label">学期开始 · 必填</div>' +
-        wheel('', defMonth, 1, year) +
+        row('', defMonth, 1, year) +
         '</div>' +
         '<div class="term-block">' +
         '<div class="term-block-label"><span>学期结束 · 选填</span>' +
         '<label class="term-end-switch"><input type="checkbox" data-term-end-toggle><i></i></label></div>' +
-        '<div class="term-end-row is-hidden">' + wheel('e', endMonth, 1, year) + '</div>' +
+        '<div class="term-end-row is-hidden">' + row('e', endMonth, 1, year) + '</div>' +
         '</div>' +
         '<p class="term-date-hint">选第 1 周的周一日期（通常就是开学那周）。结束日期不填也能正常使用。</p>' +
         '</div>' +
@@ -1917,6 +1945,93 @@
         '<button class="btn btn-ghost" data-act="close">取消</button>' +
         '<button class="btn btn-primary" data-act="term-date-confirm">确认</button>' +
         '</div>' +
+        '</div>'
+      );
+    },
+
+    /* 日期滚轮：上下滑动选数，滚到中间即选中，松手吸附到最近项 */
+    initTermWheels(root) {
+      const wheels = (root || document).querySelectorAll('.wheel-scroll');
+      const ITEM = 44; /* 与 CSS 中 .wheel-item 高度一致 */
+      const pad = ITEM * 2; /* 上下各留两格空白，让首尾项也能滚到中间 */
+      wheels.forEach(scroll => {
+        const list = scroll.querySelector('.wheel-list');
+        if (!list) return;
+        const wheel = scroll.closest('.wheel');
+        if (list.__wheelInit) return;
+        list.__wheelInit = true;
+        const items = Array.from(list.querySelectorAll('.wheel-item'));
+        if (!items.length) return;
+        /* 初始滚动到选中项居中 */
+        const sel = items.find(it => it.classList.contains('is-sel')) || items[0];
+        list.style.paddingTop = pad + 'px';
+        list.style.paddingBottom = pad + 'px';
+        const pos = () => sel.offsetTop + ITEM / 2 - scroll.clientHeight / 2;
+        scroll.scrollTop = pos();
+        let raf = null;
+        const settle = () => {
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            raf = null;
+            const center = scroll.scrollTop + scroll.clientHeight / 2;
+            let best = items[0], bd = Infinity;
+            items.forEach(it => {
+              const d = Math.abs(it.offsetTop + ITEM / 2 - center);
+              if (d < bd) { bd = d; best = it; }
+            });
+            items.forEach(it => it.classList.toggle('is-sel', it === best));
+            if (wheel) wheel.dataset.value = best.dataset.v;
+          });
+        };
+        let settleTimer = null;
+        scroll.addEventListener('scroll', () => {
+          settle();
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(() => {
+            const center = scroll.scrollTop + scroll.clientHeight / 2;
+            let best = items[0], bd = Infinity;
+            items.forEach(it => {
+              const d = Math.abs(it.offsetTop + ITEM / 2 - center);
+              if (d < bd) { bd = d; best = it; }
+            });
+            scroll.scrollTo({ top: best.offsetTop + ITEM / 2 - scroll.clientHeight / 2, behavior: 'smooth' });
+          }, 90);
+        }, { passive: true });
+      });
+    },
+
+    /* 应用内更新：显示更新内容，支持直接下载安装（APK 内）或跳到发布页（网页版） */
+    updateModal() {
+      const u = this.state.update || {};
+      const body = String(u.body || '').trim();
+      const lines = body.split(/\r?\n/).map(s => s.trim())
+        .filter(s => s && !/^[-#*>]+$/.test(s))
+        .map(s => s.replace(/^[-*#>\s]+/, ''))
+        .slice(0, 12);
+      const nativeOk = !!(window.SakuraNative && window.SakuraNative.available);
+      const phase = u.phase || 'idle';
+      let foot;
+      if (phase === 'downloading') {
+        foot = '<button class="btn btn-primary" disabled>正在下载…</button>';
+      } else if (nativeOk && u.apkUrl) {
+        foot = '<button class="btn btn-ghost" data-act="update-later">暂不更新</button>' +
+               '<button class="btn btn-primary" data-act="update-download">下载更新</button>';
+      } else {
+        foot = '<button class="btn btn-ghost" data-act="update-later">暂不更新</button>' +
+               '<a class="btn btn-primary" href="' + esc(u.pageUrl || '') + '" target="_blank" rel="noopener">去下载页</a>';
+      }
+      return this.overlayWrap(
+        '<div class="modal update-modal">' +
+        '<div class="changelog-hero">' +
+          '<span class="changelog-mark">' + sakuraMark() + '</span>' +
+          '<div class="changelog-title"><b>樱花课程表</b><span>发现新版本 v' + esc(u.version || '') + '</span></div>' +
+        '</div>' +
+        '<div class="modal-head"><div><b>更新内容</b><span>更新到 v' + esc(u.version || '') + '</span></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body"><ul class="changelog-list">' +
+          (lines.length ? lines.map(t => '<li>' + esc(t) + '</li>').join('') : '<li>优化与问题修复</li>') +
+        '</ul></div>' +
+        '<div class="modal-foot">' + foot + '</div>' +
         '</div>'
       );
     },
@@ -2849,6 +2964,11 @@
               const sem = S.createSchedule(baseName, { copySections: true });
               const term = (result && result.term) || {};
               let needTerm = false;
+              /* 若文件里写了节次时间，直接采用，避免套用错误的默认节次 */
+              const recSections = (result && result.sections) || null;
+              if (recSections && recSections.length) {
+                S.updateSchedule(sem.id, { sections: recSections });
+              }
               if (term.start) {
                 S.updateSchedule(sem.id, { startDate: term.start });
                 if (term.end) {
@@ -2962,6 +3082,11 @@
               const sem = S.createSchedule(baseName, { copySections: true });
               const term = (result && result.term) || {};
               let needTerm = false;
+              /* 若文件里写了节次时间，直接采用，避免套用错误的默认节次 */
+              const recSections = (result && result.sections) || null;
+              if (recSections && recSections.length) {
+                S.updateSchedule(sem.id, { sections: recSections });
+              }
               if (term.start) {
                 S.updateSchedule(sem.id, { startDate: term.start });
                 if (term.end) {
@@ -2999,6 +3124,19 @@
         const data = ev.detail || {};
         self.toast(data.message || (data.ok ? '日历同步好了' : '日历没写成'), !data.ok);
         if (self.state.view === 'settings') self.render(true);
+      });
+      window.addEventListener('sakura:update-downloaded', ev => {
+        const path = ev.detail && ev.detail.path;
+        const nat = window.SakuraNative;
+        if (nat && nat.available && path) {
+          nat.installApk(path);
+        }
+      });
+      window.addEventListener('sakura:update-error', ev => {
+        const msg = (ev.detail && ev.detail.message) || '下载失败';
+        self.toast('更新下载失败：' + msg, true);
+        if (self.state.update) { self.state.update.phase = 'idle'; }
+        if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
       });
       window.addEventListener('sakura:permission', ev => {
         const d = ev.detail || {};
@@ -3191,7 +3329,7 @@
         case 'open-add': this.openCourse(); break;
         case 'open-add-menu': this.state.modal = { type: 'add-menu' }; this.renderModal(); break;
         case 'term-date-confirm': {
-          const get = key => { const s = $('[data-term="' + key + '"]'); return s ? Number(s.value) : NaN; };
+          const get = key => { const s = $('[data-wheel="' + key + '"]'); return s ? Number(s.dataset.value) : NaN; };
           const month = Math.min(12, Math.max(1, get('month') || 9));
           const day = Math.min(31, Math.max(1, get('day') || 1));
           const year = get('year') || new Date().getFullYear();
@@ -3212,6 +3350,9 @@
           S.updateSchedule(S.activeSchedule().id, patch);
           this.toast('开学日期设为 ' + startDate);
           this.closeModal();
+          /* 设置完开学日期后立即按新日期刷新当前周，避免停留在导入时的第 1 周 */
+          this.state.week = currentWeek(S.activeSchedule());
+          if (this.state.view === 'week') this.render();
           break;
         }
         case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
@@ -3431,6 +3572,23 @@
         case 'native-notify': if (window.SakuraNative) window.SakuraNative.requestNotifications(); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
+        case 'update-download': {
+          const u = this.state.update;
+          if (!u || !u.apkUrl) break;
+          const nat = window.SakuraNative;
+          if (nat && nat.available) {
+            u.phase = 'downloading';
+            this.renderModal();
+            nat.downloadUpdate(u.apkUrl, '樱花课程表-v' + u.version + '.apk');
+          }
+          break;
+        }
+        case 'update-later': {
+          const u = this.state.update;
+          if (u && u.version) S.updateSettings({ dismissedUpdateVersion: u.version });
+          this.closeModal();
+          break;
+        }
         case 'sync-calendar': {
           if (!window.SakuraNative) break;
           const r = window.SakuraNative.syncCalendar();

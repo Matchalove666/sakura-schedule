@@ -3276,6 +3276,42 @@ thead button,
 .wheel-row { display: flex; gap: 10px; justify-content: center; }
 .wheel { flex: 1; display: flex; flex-direction: column; gap: 6px; align-items: center; min-width: 0; }
 .wheel label { font-size: 10.5px; color: var(--ink-3); letter-spacing: .08em; }
+.wheel-scroll {
+  position: relative;
+  width: 100%;
+  height: 154px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+.wheel-scroll::-webkit-scrollbar { display: none; }
+.wheel-list { display: flex; flex-direction: column; }
+.wheel-item {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-3);
+  cursor: pointer;
+  user-select: none;
+  transition: color .12s ease, transform .12s ease;
+}
+.wheel-item.is-sel { color: var(--ink); transform: scale(1.12); }
+.wheel-scroll::before, .wheel-scroll::after {
+  content: '';
+  position: sticky;
+  display: block;
+  height: 55px;
+  pointer-events: none;
+  z-index: 1;
+}
+.wheel-scroll::before { top: 0; background: linear-gradient(var(--surface-solid), transparent); }
+.wheel-scroll::after { bottom: 0; background: linear-gradient(transparent, var(--surface-solid)); }
 .wheel-select {
   width: 100%;
   height: 46px;

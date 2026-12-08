@@ -286,6 +286,67 @@ public class SakuraBridge {
         }).start();
     }
 
+    /** 下载更新 APK 到 cache/apk/，完成后回调 onUpdateDownloaded(path) / onUpdateDownloadFailed(msg) */
+    @JavascriptInterface
+    public void downloadUpdate(String url, String filename) {
+        new Thread(() -> {
+            try {
+                File dir = new File(activity.getCacheDir(), "apk");
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建缓存目录");
+                File file = new File(dir, filename);
+                java.net.URL u = new java.net.URL(url);
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) u.openConnection();
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(120000);
+                conn.setInstanceFollowRedirects(true);
+                conn.connect();
+                if (conn.getResponseCode() != 200) throw new Exception("下载失败 HTTP " + conn.getResponseCode());
+                java.io.InputStream in = conn.getInputStream();
+                java.io.FileOutputStream out = new java.io.FileOutputStream(file);
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.close();
+                in.close();
+                conn.disconnect();
+                final String path = file.getAbsolutePath();
+                web.post(() -> web.evaluateJavascript(
+                        "window.sakuraNative&&sakuraNative.onUpdateDownloaded(" + JSONObject.quote(path) + ")", null));
+            } catch (Exception e) {
+                final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                web.post(() -> web.evaluateJavascript(
+                        "window.sakuraNative&&sakuraNative.onUpdateDownloadFailed(" + JSONObject.quote(msg) + ")", null));
+            }
+        }).start();
+    }
+
+    /** 用系统安装器安装已下载的 APK */
+    @JavascriptInterface
+    public void installApk(String path) {
+        activity.runOnUiThread(() -> {
+            try {
+                File file = new File(path);
+                if (!file.exists()) { toast("安装包还没下好"); return; }
+                if (Build.VERSION.SDK_INT >= 26) {
+                    if (!activity.getPackageManager().canRequestPackageInstalls()) {
+                        Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                        i.setData(Uri.parse("package:" + activity.getPackageName()));
+                        activity.startActivity(i);
+                        toast("请允许「安装未知应用」后再试");
+                        return;
+                    }
+                }
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(ApkProvider.uriFor(activity, file), "application/vnd.android.package-archive");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(intent);
+            } catch (Exception e) {
+                toast("无法安装：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            }
+        });
+    }
+
     void onHostResume() {
         web.post(() -> web.evaluateJavascript("window.sakuraNative&&sakuraNative.onResume()", null));
     }

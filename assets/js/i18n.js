@@ -39,6 +39,8 @@
     '从 PDF / 表格 / 分享码导入': 'Import from PDF / spreadsheet / share code',
     '学期日期': 'Term dates',
     '开学日期必填，结束日期可不填': 'Start date required, end date optional',
+    '选第 1 周的周一日期（通常就是开学那周）。结束日期不填也能正常使用。': 'Pick the Monday of week 1 (usually the first week). You can leave the end date empty.',
+    '确认': 'Confirm',
     '学期开始 · 必填': 'Term start · required',
     '学期结束 · 选填': 'Term end · optional',
     '我的课表': 'My timetables',
@@ -530,7 +532,16 @@
     '确认一下': 'Please confirm',
     '第 1–18 周': 'Weeks 1–18',
     '自动跟随系统语言': 'Follows your system language',
-    'Chinese 一 二 三': 'Chinese numerals 一 二 三'
+    'Chinese 一 二 三': 'Chinese numerals 一 二 三',
+    '发现新版本 v': 'New version v',
+    '更新内容': "What's new",
+    '更新到 v': 'Update to v',
+    '下载更新': 'Download update',
+    '暂不更新': 'Not now',
+    '去下载页': 'Download page',
+    '正在下载…': 'Downloading…',
+    '优化与问题修复': 'Improvements and bug fixes',
+    '更新下载失败：': 'Update download failed: '
   };
 
   const W = {

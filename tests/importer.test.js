@@ -47,5 +47,26 @@ t('行=节次、列=星期的网格表可解析', () => {
   assert.equal(eng.sessions[0].day, 3);
 });
 
+console.log('\n节次时间识别');
+t('从文本提取 13 节时间表', () => {
+  const text = '第1节 08:00-08:45 第2节 08:55-09:40 第3节 10:00-10:45 第4节 10:55-11:40 ' +
+    '第5节 14:00-14:45 第6节 14:55-15:40 第7节 15:55-16:40 第8节 16:50-17:35 ' +
+    '第9节 17:45-18:30 第10节 19:00-19:45 第11节 19:55-20:40 第12节 20:50-21:35 第13节 21:45-22:20';
+  const s = T.detectSectionTimes(text);
+  assert.ok(s, '应识别出节次时间');
+  assert.equal(s.length, 13);
+  assert.equal(s[0].start, '08:00');
+  assert.equal(s[12].end, '22:20');
+});
+t('时间不足 5 节时返回 null', () => {
+  const s = T.detectSectionTimes('第1节 08:00-08:45 第2节 08:55-09:40');
+  assert.equal(s, null);
+});
+t('去重并排序', () => {
+  const s = T.detectSectionTimes('10:00-10:45 08:00-08:45 08:55-09:40 10:00-10:45 14:00-14:45 14:55-15:40');
+  assert.equal(s.length, 5);
+  assert.equal(s[0].start, '08:00');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

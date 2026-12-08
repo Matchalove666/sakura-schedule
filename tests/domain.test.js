@@ -100,8 +100,8 @@ const oMove = [{ sessionId: 'os1', date: '2026-11-19', kind: 'move', start: '19:
 const oWeek = D.weekOccurrences(oSem, [oCourse], 11, oMove, { includeAll: false });
 t('改时间：映射到 19:00 的节次坐标', () => {
   assert.equal(oWeek.list.length, 1);
-  assert.equal(oWeek.list[0].posStart, 8);
-  assert.equal(oWeek.list[0].posEnd, 10);
+  assert.equal(oWeek.list[0].posStart, 9);
+  assert.equal(oWeek.list[0].posEnd, 11);
   assert.equal(oWeek.list[0].location, 'B-203');
   assert.equal(oWeek.list[0].moved, true);
 });
@@ -182,19 +182,19 @@ t('ICS 含事件且转义', () => {
 console.log('\n节次越界钳制');
 t('sessionSpan 越界节次夹到最后一节', () => {
   const sp = D.sessionSpan(D.DEFAULT_SECTIONS, { start: 11, end: 13 });
-  assert.equal(sp.start, '20:50');
-  assert.equal(sp.end, '22:30');
-  assert.equal(sp.startMin, 1250);
-  assert.equal(sp.endMin, 1350);
+  assert.equal(sp.start, '19:55');
+  assert.equal(sp.end, '22:20');
+  assert.equal(sp.startMin, 1195);
+  assert.equal(sp.endMin, 1340);
 });
 t('越界课程的 occurrence 仍有有效时间', () => {
   const c = { id: 'cx', scheduleId: 'sch', name: '晚间课', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'sx', day: 1, start: 11, end: 13, weeks: [1], location: '', teacher: '' }] };
   const w = D.weekOccurrences({ startDate: '2026-09-07', totalWeeks: 18, sections: D.DEFAULT_SECTIONS }, [c], 1, [], { includeAll: false });
   assert.equal(w.list.length, 1);
-  assert.equal(w.list[0].startMin, 1250);
-  assert.equal(w.list[0].endMin, 1350);
-  assert.equal(w.list[0].start, '20:50');
-  assert.equal(w.list[0].end, '22:30');
+  assert.equal(w.list[0].startMin, 1195);
+  assert.equal(w.list[0].endMin, 1340);
+  assert.equal(w.list[0].start, '19:55');
+  assert.equal(w.list[0].end, '22:20');
 });
 
 console.log('\n调课不淡化');
