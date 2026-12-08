@@ -5,12 +5,10 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Build;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-/** 精确闹钟排程：页面每次保存课表都会把未来 30 天的提醒重新交过来 */
+/** 非精确闹钟排程：页面每次保存课表都会把未来 30 天的提醒重新交过来 */
 public final class AlarmScheduler {
 
     static final String PREFS = "sakura";
@@ -80,15 +78,8 @@ public final class AlarmScheduler {
         i.putExtra("end", end);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        try {
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
-            } else {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
-            }
-        } catch (SecurityException e) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
-        }
+        /* 不要求精确闹钟权限，统一用非精确调度（可能晚几分钟，但无需 SCHEDULE_EXACT_ALARM） */
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
     }
 
     private static void cancel(Context ctx, AlarmManager am, String id) {

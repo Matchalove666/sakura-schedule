@@ -18,8 +18,8 @@
   }
 
   function status() {
-    if (!bridge) return { native: false, notifications: false, exact: false, calendar: false };
-    return parse(bridge.status(), { native: true, notifications: false, exact: false, calendar: false });
+    if (!bridge) return { native: false, notifications: false, calendar: false };
+    return parse(bridge.status(), { native: true, notifications: false, calendar: false });
   }
 
   function dayStart(d) {
@@ -186,7 +186,6 @@
     syncWidget,
     requestNotifications() { if (bridge) bridge.requestNotifications(); },
     requestCalendar() { if (bridge) bridge.requestCalendar(); },
-    openExactAlarmSettings() { if (bridge) bridge.openExactAlarmSettings(); },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
     openCalendarApp() { if (bridge) bridge.openCalendarApp(); },
     saveFile(filename, mime, text) {

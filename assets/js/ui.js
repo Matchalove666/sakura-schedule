@@ -288,7 +288,6 @@
       window.addEventListener('sakura:corrupt', () => this.toast('检测到本地数据损坏，已保留原数据副本并重建。', true));
       window.addEventListener('sakura:save-error', () => this.toast('保存失败，可能是存储空间不足，请及时导出备份。', true));
       window.addEventListener('sakura:quota', ev => this.warnQuota(ev && ev.detail));
-      window.addEventListener('sakura:permission', () => this.nextPermission());
       S.init();
       if (S.hydrate) S.hydrate().then(restored => { if (restored) this.render(true); });
       if (global.SakuraSecret) {
@@ -1340,9 +1339,6 @@
             '<span class="stat"><b>' + (nat.notifications ? '已允许' : '未允许') + '</b></span>' +
             '<button class="btn btn-sm" data-act="native-notify">' + (nat.notifications ? '再检查一次' : '申请通知权限') + '</button>' +
             (nat.notifications ? '' : '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>')) +
-          row('精确闹钟', 'Android 12 起要单独允许，否则可能晚几分钟',
-            '<span class="stat"><b>' + (nat.exact ? '可以精确响铃' : '受系统限制') + '</b></span>' +
-            '<button class="btn btn-sm" data-act="native-exact">去系统设置</button>') +
           (this.feat('calendar') ? row('系统日历', '写进「樱花课程表」日历，并自带提前 10 分钟的日历提醒',
             '<span class="stat"><b>' + (nat.calendar ? '可写入' : '未授权') + '</b></span>' +
             '<button class="btn btn-sm' + (nat.calendar ? ' btn-ghost' : '') + '" data-act="native-calendar">' + (nat.calendar ? '已授权' : '授权日历') + '</button>' +
@@ -1559,7 +1555,7 @@
         features: '功能 开关 视图 编辑 侧栏 冲突 时间线 统计 今日 时钟',
         lang: '语言 中文 english 时间格式 24 12',
         data: '数据 备份 导出 导入 清空 存储 存储空间',
-        phone: '手机 系统 通知权限 精确闹钟 日历 授权',
+        phone: '手机 系统 通知权限 日历 授权',
         ai: 'AI 助手 大模型 接口 key 模型 聊天 调课 生成 智能'
       };
       const curTheme = (THEMES.find(t => t.id === st.theme) || THEMES[0]).name;
@@ -1796,10 +1792,7 @@
         ? (st && !!st.notifications)
         : (typeof Notification !== 'undefined' && Notification.permission === 'granted');
       items.push({ key: 'notifications', name: '通知', desc: '上课前弹出提醒', granted: notifGranted, ico: ICON.bell });
-      if (nat) {
-        items.push({ key: 'calendar', name: '日历', desc: '把课表写进系统日历', granted: !!(st && st.calendar), ico: ICON.week });
-        items.push({ key: 'exact', name: '精确闹钟', desc: '准点提醒（需在系统设置开启）', granted: !!(st && st.exact), ico: ICON.clock });
-      }
+      /* 首次引导只留通知这一个系统弹窗；日历可在设置页手动授权，精确闹钟已取消 */
       const rows = items.map(it =>
         '<div class="perm-row">' +
           '<span class="perm-ico">' + it.ico + '</span>' +
@@ -1823,35 +1816,15 @@
     requestAllPermissions() {
       const nat = window.SakuraNative;
       if (nat && nat.available) {
+        /* 只请求通知这一个系统弹窗权限 */
         let st = null;
         try { st = nat.status(); } catch (e) { st = null; }
-        /* 串行请求：通知 → 日历 → 精确闹钟，等每个结果回调再继续，避免系统弹窗被吞 */
-        this._permQueue = [];
-        if (!st || !st.notifications) this._permQueue.push('notifications');
-        if (!st || !st.calendar) this._permQueue.push('calendar');
-        this._permExact = !!(st && !st.exact);
-        this.nextPermission();
+        if (!st || !st.notifications) nat.requestNotifications();
         this.toast('请在系统弹窗里允许一下');
       } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
         Notification.requestPermission().then(p => {
           this.toast(p === 'granted' ? '通知已开启' : '通知未开启，可在浏览器设置里打开', p !== 'granted');
         });
-      }
-    },
-
-    /* 逐个请求权限：每个系统弹窗处理完（sakura:permission 回调）再弹下一个 */
-    nextPermission() {
-      const nat = window.SakuraNative;
-      if (!nat || !nat.available) return;
-      const q = this._permQueue || [];
-      if (q.length) {
-        const next = q.shift();
-        if (next === 'notifications') nat.requestNotifications();
-        else if (next === 'calendar') nat.requestCalendar();
-      } else if (this._permExact) {
-        /* 通知、日历都处理完后，精确闹钟跳系统设置页（Android 12+ 无权限弹窗，只能跳转） */
-        this._permExact = false;
-        nat.openExactAlarmSettings();
       }
     },
 
@@ -3457,7 +3430,6 @@
         case 'ask-notify': this.askNotify(true); break;
         case 'native-notify': if (window.SakuraNative) window.SakuraNative.requestNotifications(); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
-        case 'native-exact': if (window.SakuraNative) window.SakuraNative.openExactAlarmSettings(); break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'sync-calendar': {
           if (!window.SakuraNative) break;

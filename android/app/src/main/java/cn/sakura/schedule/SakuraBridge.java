@@ -2,7 +2,6 @@ package cn.sakura.schedule;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlarmManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.Context;
@@ -52,18 +51,12 @@ public class SakuraBridge {
             notifications = activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     == PackageManager.PERMISSION_GRANTED;
         }
-        boolean exact = true;
-        if (Build.VERSION.SDK_INT >= 31) {
-            AlarmManager am = (AlarmManager) activity.getSystemService(Activity.ALARM_SERVICE);
-            exact = am != null && am.canScheduleExactAlarms();
-        }
         boolean calendar = activity.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
                 && activity.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED;
         try {
             JSONObject o = new JSONObject();
             o.put("native", true);
             o.put("notifications", notifications);
-            o.put("exact", exact);
             o.put("calendar", calendar);
             return o.toString();
         } catch (Exception e) {
@@ -123,23 +116,6 @@ public class SakuraBridge {
                 web.evaluateJavascript(
                         "window.sakuraNative&&sakuraNative.onCalendarResult(" + JSONObject.quote(result) + ")",
                         null)));
-    }
-
-    @JavascriptInterface
-    public void openExactAlarmSettings() {
-        activity.runOnUiThread(() -> {
-            if (Build.VERSION.SDK_INT < 31) {
-                toast("这个系统不需要单独开精确闹钟");
-                return;
-            }
-            try {
-                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
-                i.setData(Uri.parse("package:" + activity.getPackageName()));
-                activity.startActivity(i);
-            } catch (Exception e) {
-                toast("找不到系统设置，手动在「应用信息 → 闹钟和提醒」里打开");
-            }
-        });
     }
 
     @JavascriptInterface
