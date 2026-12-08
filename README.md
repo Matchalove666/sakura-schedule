@@ -62,8 +62,6 @@
   <img src="docs/screenshots/mobile.png" alt="手机周视图" width="280">
 </p>
 
-> 默认樱花配色的饱和度目前偏高，仍在调整中；详见 HANDOFF 的「下一步」。
-
 ---
 
 ## 快速开始
