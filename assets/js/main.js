@@ -116,10 +116,7 @@
       if (!S.settings.reminderInitialized) {
         S.updateSettings({ reminder: true, reminderInitialized: true });
       }
-      if (!S.settings.notifyAsked) {
-        S.updateSettings({ notifyAsked: true });
-        setTimeout(() => native.requestNotifications(), 900);
-      }
+      /* 通知授权由 UI 的权限引导框统一触发（基于实时授权状态，避免双弹窗），这里只同步闹钟 */
       native.syncAlarms();
       let syncTimer = null;
       window.addEventListener('sakura:store', () => {

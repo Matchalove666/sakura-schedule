@@ -314,7 +314,7 @@
     baseSettings.features = { ...defaultFeatures(), ...((raw.settings && raw.settings.features) || {}) };
     /* 迁移：隐藏的功能强制关闭（旧数据里可能是开启状态） */
     HIDDEN_FEATURES.forEach(k => { baseSettings.features[k] = false; });
-    baseSettings.lang = ['auto', 'zh', 'en'].includes(baseSettings.lang) ? baseSettings.lang : 'auto';
+    baseSettings.lang = ['auto', 'zh', 'zh-TW', 'en'].includes(baseSettings.lang) ? baseSettings.lang : 'auto';
     baseSettings.timeFormat = baseSettings.timeFormat === '12' ? '12' : '24';
     baseSettings.reminder = bool(baseSettings.reminder, false);
     baseSettings.leadMinutes = num(baseSettings.leadMinutes, 20, 0, 60);

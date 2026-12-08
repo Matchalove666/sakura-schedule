@@ -1747,7 +1747,8 @@
         S.updateSettings({ lastSeenVersion: APP_VERSION });
       }
       if (type === 'permissions') {
-        S.updateSettings({ permissionsAsked: true });
+        /* 点「跳过」仅本次会话不再弹；下次进入若仍未授权会再次提示 */
+        this._permSkipped = true;
       }
       /* 关闭更新弹窗即视为「本次版本不再推荐」 */
       if (type === 'update') {
@@ -1801,7 +1802,17 @@
     showPermissions() {
       const nat = window.SakuraNative && window.SakuraNative.available;
       const canNotify = nat || (typeof Notification !== 'undefined');
-      if (!S.settings.permissionsAsked && canNotify) {
+      /* 通知是否已授权（实时判断，不再用持久化一次性标志） */
+      let granted = false;
+      if (nat) {
+        let st = null;
+        try { st = window.SakuraNative.status(); } catch (e) { st = null; }
+        granted = !!(st && st.notifications);
+      } else if (typeof Notification !== 'undefined') {
+        granted = Notification.permission === 'granted';
+      }
+      /* 通知未授权就弹引导框（每次进入都会提示，直到用户授权；点跳过仅本次会话不再弹） */
+      if (canNotify && !granted && !this._permSkipped) {
         this.state.modal = { type: 'permissions' };
         this.renderModal();
         return;
