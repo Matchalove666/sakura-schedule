@@ -79,6 +79,50 @@
     }));
   }
 
+  /* ------------------------- PDF 坐标 → 网格 ------------------------- */
+  /* 用文本项的 y 坐标聚类成行、x 坐标排序成列，重建二维网格，再交给 parseGrid。
+     解决 PDF 文本按内部顺序拼接导致「第几节」映射错乱的问题。 */
+  function pdfToGrid(items) {
+    const clean = (items || [])
+      .filter(it => it && String(it.str || '').trim())
+      .map(it => ({ str: String(it.str).trim(), x: Number(it.x) || 0, y: Number(it.y) || 0, page: it.page || 1 }));
+    if (clean.length < 6) return null;
+
+    /* 多页时按页分别处理，避免页间 y 坐标不可比 */
+    const pages = [...new Set(clean.map(it => it.page))].sort((a, b) => a - b);
+    const allRows = [];
+    for (const pg of pages) {
+      const items = clean.filter(it => it.page === pg);
+      /* 按 y 降序（PDF 坐标 y 向上，越大越靠上）聚类成行 */
+      items.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+      const rows = [];
+      const TOL = 3.5; // 同一行文本的 y 波动容差
+      for (const it of items) {
+        let placed = false;
+        for (const r of rows) {
+          if (Math.abs(r.y - it.y) <= TOL) { r.cells.push(it); placed = true; break; }
+        }
+        if (!placed) rows.push({ y: it.y, cells: [it] });
+      }
+      /* 每行内按 x 升序 */
+      for (const r of rows) r.cells.sort((a, b) => a.x - b.x);
+      /* 相邻「非节次行」合并到上一行：课程单元格内的换行（教师/教室）y 接近但没有节次标签 */
+      const merged = [];
+      for (const r of rows) {
+        const text = r.cells.map(c => c.str).join(' ');
+        const isPeriodRow = /(^|\s)(第?\d+[-–—~]+\d+节?|\d+:\d{2})(\s|$)/.test(text);
+        if (!isPeriodRow && merged.length && (merged[merged.length - 1].y - r.y) < 14) {
+          merged[merged.length - 1].cells.push(...r.cells);
+          merged[merged.length - 1].cells.sort((a, b) => a.x - b.x);
+        } else {
+          merged.push({ y: r.y, cells: r.cells.slice() });
+        }
+      }
+      allRows.push(...merged.map(r => r.cells.map(c => c.str)));
+    }
+    return allRows;
+  }
+
   /* ------------------------- Excel 网格 → 课程 ------------------------- */
   /* 行=节次、列=星期，单元格内是「课程名/教师/周次/教室」 */
   function parseGrid(rows, totalWeeks) {
@@ -99,41 +143,72 @@
     if (headerRow < 0) return [];
     const dayIdx = {}; for (const d in dayCols) dayIdx[d] = dayCols[d];
 
-    // 找节次列：第一列里形如「N-M节」或「第N-M节」
+    /* 找节次列：支持「N-M节」「第N节」「N」（单节）、以及带时间的「N 08:00」形式 */
     let periodCol = -1;
     for (let c = 0; c < 3; c++) {
       for (let r = headerRow + 1; r < rows.length; r++) {
         const v = String((rows[r] || [])[c] == null ? '' : (rows[r] || [])[c]).replace(/\s+/g, '');
-        if (/^\d+[-–—~]+\d+节$/.test(v) || /^第\d+[-–—~]+\d+节$/.test(v) || /^\d+[-–—~]+\d+$/.test(v)) { periodCol = c; break; }
+        if (/^\d+[-–—~]+\d+节$/.test(v) || /^第\d+[-–—~]+\d+节$/.test(v) || /^\d+[-–—~]+\d+$/.test(v) ||
+            /^第?\d+节?$/.test(v)) { periodCol = c; break; }
       }
       if (periodCol >= 0) break;
     }
     if (periodCol < 0) return [];
 
+    /* 从节次单元格文本提取 (start, end)：单节则 start=end */
+    const periodRange = cell => {
+      let v = String(cell == null ? '' : cell).replace(/\s+/g, '').replace(/^第/, '').replace(/节$/, '');
+      const mm = v.match(/^(\d+)[-–—~]+(\d+)$/);
+      if (mm) return { start: Number(mm[1]), end: Number(mm[2]) };
+      const sm = v.match(/^(\d+)/);
+      if (sm) return { start: Number(sm[1]), end: Number(sm[1]) };
+      return null;
+    };
+
     const courses = [];
     for (let r = headerRow + 1; r < rows.length; r++) {
       const row = rows[r] || [];
-      const pv = String(row[periodCol] == null ? '' : row[periodCol]).replace(/\s+/g, '').replace(/^第/, '').replace(/节$/, '');
-      const pm = pv.match(/^(\d+)[-–—~]+(\d+)$/);
-      if (!pm) continue;
-      const start = Number(pm[1]), end = Number(pm[2]);
+      const pr = periodRange(row[periodCol]);
+      if (!pr) continue;
       for (const d in dayCols) {
         const cell = row[dayCols[d]];
         if (!cell || !String(cell).trim()) continue;
-        const info = parseCell(String(cell), Number(d) + 1, start, end, maxWeeks);
+        const info = parseCell(String(cell), Number(d) + 1, pr.start, pr.end, maxWeeks);
         if (info) courses.push(info);
       }
     }
-    // 归并
+    /* 相邻同课程同星期、节次连续则合并时段（网格里跨节的课程常被拆到多行） */
+    const mergeSame = list => {
+      const byKey = new Map();
+      for (const c of list) {
+        const s = c.sessions[0];
+        const key = c.name + '|' + s.day + '|' + (c.location || '');
+        if (!byKey.has(key)) { byKey.set(key, c); continue; }
+        const prev = byKey.get(key);
+        const ps = prev.sessions;
+        const last = ps[ps.length - 1];
+        if (s.start === last.end + 1 || s.start === last.end) {
+          last.end = s.end;
+        } else {
+          ps.push({ ...s });
+        }
+      }
+      return [...byKey.values()];
+    };
+    const mergedCourses = mergeSame(courses);
+
+    // 归并（跨星期同课程）
     const map = new Map();
-    for (const c of courses) {
+    for (const c of mergedCourses) {
       const key = c.name;
       if (!map.has(key)) map.set(key, { name: c.name, teacher: c.teacher, location: c.location, sessions: [] });
       const m = map.get(key);
       if (c.teacher && !m.teacher) m.teacher = c.teacher;
       if (c.location && !m.location) m.location = c.location;
-      if (!m.sessions.some(s => s.day === c.sessions[0].day && s.start === c.sessions[0].start && s.end === c.sessions[0].end))
-        m.sessions.push(c.sessions[0]);
+      c.sessions.forEach(s => {
+        if (!m.sessions.some(x => x.day === s.day && x.start === s.start && x.end === s.end))
+          m.sessions.push(s);
+      });
     }
     return [...map.values()];
   }
@@ -178,13 +253,20 @@
     }
     const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
     let text = '';
+    /* 保留每个文本项的坐标（PDF 坐标系，y 向上），供网格重建用 */
+    const items = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
       const content = await page.getTextContent();
-      content.items.forEach(it => { text += it.str + ' '; });
+      content.items.forEach(it => {
+        const str = String(it.str || '');
+        const tr = it.transform || [];
+        items.push({ str, x: Number(tr[4]) || 0, y: Number(tr[5]) || 0, page: i });
+        text += str + ' ';
+      });
       text += '\n';
     }
-    return text;
+    return { text, items };
   }
 
   async function extractDocx(arrayBuffer) {
@@ -260,22 +342,32 @@
     const buf = await file.arrayBuffer();
     let courses = [];
     let text = '';
+    let sections = null;
     if (type === 'pdf') {
-      text = await extractPdf(buf);
+      const r = await extractPdf(buf);
+      text = r.text;
       courses = parseTimetableText(text, totalWeeks);
+      /* 自描述格式解析不出（网格课表）时，用坐标重建网格再解析 */
+      if (!courses.length) {
+        const grid = pdfToGrid(r.items);
+        if (grid && grid.length) courses = parseGrid(grid, totalWeeks);
+      }
+      sections = detectSectionTimes(text);
     } else if (type === 'docx') {
       text = await extractDocx(buf);
       courses = parseTimetableText(text, totalWeeks);
+      sections = detectSectionTimes(text);
     } else if (type === 'xlsx') {
       const r = extractXlsx(buf);
       text = r.text;
       courses = parseTimetableText(text, totalWeeks);
       if (!courses.length) courses = parseGrid(r.rows, totalWeeks);
+      sections = detectSectionTimes(text);
     }
     if (!courses.length) throw new Error('没能识别出课程，试试换个文件，或用 AI 助手粘贴文字');
-    return { courses, term: detectTermDates(text), sections: detectSectionTimes(text) };
+    return { courses, term: detectTermDates(text), sections };
   }
 
-  global.SakuraImport = { importFile, parseTimetableText, parseGrid, detectSectionTimes };
+  global.SakuraImport = { importFile, parseTimetableText, parseGrid, pdfToGrid, detectSectionTimes };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

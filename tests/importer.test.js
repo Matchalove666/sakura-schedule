@@ -68,5 +68,48 @@ t('去重并排序', () => {
   assert.equal(s[0].start, '08:00');
 });
 
+console.log('\nPDF 坐标网格重建');
+t('pdfToGrid 按 y 分行、x 排序列', () => {
+  // 模拟 PDF 文本项（y 向上：越靠上越大）；左侧节次、顶部星期、中间课程
+  const items = [
+    { str: '星期一', x: 60, y: 500 }, { str: '星期二', x: 160, y: 500 }, { str: '星期三', x: 260, y: 500 },
+    { str: '1', x: 20, y: 460 }, { str: '08:00', x: 20, y: 440 },
+    { str: '高等数学', x: 60, y: 460 }, { str: '大学英语', x: 160, y: 460 },
+    { str: '2', x: 20, y: 400 }, { str: '08:55', x: 20, y: 380 },
+    { str: '线性代数', x: 60, y: 400 }, { str: '物理', x: 260, y: 400 }
+  ];
+  const rows = T.pdfToGrid(items);
+  assert.ok(rows && rows.length, '应重建出网格行');
+  // 表头行 + 至少两节
+  assert.ok(rows.some(r => r.join('').indexOf('星期一') >= 0), '含星期表头');
+});
+t('单节次网格可解析出正确节次', () => {
+  const rows = [
+    ['', '星期一', '星期二', '星期三'],
+    ['1', '高等数学\n1-16周\n教A101', '', '大学英语\n1-8周\n教B202'],
+    ['2', '线性代数\n1-16周\n教A102', '物理\n1-16周\n教C303', '']
+  ];
+  const out = T.parseGrid(rows, 18);
+  assert.ok(out.length >= 2, '至少两门课');
+  const gs = out.find(c => c.name === '高等数学');
+  assert.ok(gs, '识别高等数学');
+  assert.equal(gs.sessions[0].start, 1);
+  assert.equal(gs.sessions[0].end, 1);
+  const xx = out.find(c => c.name === '线性代数');
+  assert.equal(xx.sessions[0].start, 2);
+});
+t('第N节 与 N-M节 混合网格', () => {
+  const rows = [
+    ['', '星期一', '星期二', '星期三', '星期四', '星期五'],
+    ['第1节', '数学\n1-16周', '英语\n1-16周', '', '', ''],
+    ['2-3节', '物理\n1-16周', '化学\n1-16周', '生物\n1-16周', '', '']
+  ];
+  const out = T.parseGrid(rows, 18);
+  const wl = out.find(c => c.name === '物理');
+  assert.ok(wl, '识别物理');
+  assert.equal(wl.sessions[0].start, 2);
+  assert.equal(wl.sessions[0].end, 3);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
