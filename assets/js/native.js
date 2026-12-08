@@ -10,6 +10,8 @@
   const bridge = global.AndroidSakura || null;
   const available = !!bridge;
   let pendingCalendar = false;
+  /* 桌面小组件临时禁用（保留代码）：恢复时改为 true 即可 */
+  const WIDGET_ENABLED = false;
 
   function parse(text, fallback) {
     try { return JSON.parse(text); } catch (e) { return fallback; }
@@ -171,6 +173,7 @@
   }
 
   function syncWidget() {
+    if (!WIDGET_ENABLED) return;
     if (!bridge || !bridge.setWidgetData) return;
     try { bridge.setWidgetData(JSON.stringify(widgetData())); } catch (e) { /* 小组件不可用时忽略 */ }
   }

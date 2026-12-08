@@ -43,7 +43,8 @@
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".WidgetProvider" android:exported="false">
+        <!-- 桌面小组件临时禁用（保留代码）：恢复时把 enabled 改成 true 或删掉该属性即可 -->
+        <receiver android:name=".WidgetProvider" android:exported="false" android:enabled="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
