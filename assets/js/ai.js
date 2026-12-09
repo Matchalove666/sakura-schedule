@@ -54,16 +54,18 @@
   }
 
   /* ------------------------- 请求 ------------------------- */
-  function request(messages) {
+  function request(messages, opts) {
     const c = cfg();
     const url = c.baseUrl + '/chat/completions';
-    const body = JSON.stringify({
+    const payload = {
       model: c.model,
       messages: messages,
       temperature: 0.2,
-      stream: false,
-      response_format: { type: 'json_object' }
-    });
+      stream: false
+    };
+    /* 视觉模型不一定支持 response_format，识别图片时关掉 */
+    if (!opts || opts.json !== false) payload.response_format = { type: 'json_object' };
+    const body = JSON.stringify(payload);
     const auth = 'Bearer ' + c.apiKey;
     return new Promise((resolve, reject) => {
       const id = 'ai' + (++seq) + '_' + Math.random().toString(36).slice(2, 7);
@@ -359,6 +361,30 @@
       ]);
       const parsed = parseIntent(extractContent(resp));
       return { ok: true, reply: parsed.reply || '连接成功' };
+    },
+
+    /* 识别课程表图片：把 dataURL 交给用户配置的视觉模型，返回结构化课表 */
+    async recognizeImage(dataUrl, totalWeeks) {
+      if (!configured()) throw new Error('先在「设置 → AI 助手」里配置接口和 API Key');
+      const TI = global.SakuraImport;
+      if (!TI || !TI.parseTimetableJson) throw new Error('识别模块没加载');
+      const prompt = TI.visionPrompt ? TI.visionPrompt(totalWeeks) : '请把课程表图片识别成 JSON。';
+      const resp = await request([
+        { role: 'system', content: prompt },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: '请识别这张课程表图片，按约定只输出 JSON。' },
+            { type: 'image_url', image_url: { url: dataUrl } }
+          ]
+        }
+      ], { json: false });
+      try {
+        return TI.parseTimetableJson(extractContent(resp), totalWeeks);
+      } catch (e) {
+        const hint = e && e.message ? e.message : '识别失败';
+        throw new Error(hint + '（当前模型可能不支持图片，换用视觉模型如 gpt-4o-mini / qwen-vl-plus / glm-4v）');
+      }
     }
   };
 

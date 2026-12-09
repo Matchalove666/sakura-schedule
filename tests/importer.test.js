@@ -68,6 +68,57 @@ t('去重并排序', () => {
   assert.equal(s[0].start, '08:00');
 });
 
+console.log('\n图片识别（视觉模型 JSON）');
+t('解析课程 / 节次 / 学期 / 警告', () => {
+  const json = JSON.stringify({
+    courses: [
+      { name: '高等数学', teacher: '张明', location: '教A302', sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3] }] },
+      { name: '大学英语', sessions: [{ day: 3, start: 3, end: 4, weeks: '1-16' }] }
+    ],
+    sections: [
+      { start: '08:00', end: '08:45' }, { start: '08:55', end: '09:40' },
+      { start: '10:00', end: '10:45' }, { start: '10:55', end: '11:40' }
+    ],
+    term: { startDate: '2026-09-07' },
+    warnings: ['周三课程的教室没写']
+  });
+  const r = T.parseTimetableJson(json, 18);
+  assert.equal(r.courses.length, 2);
+  assert.equal(r.courses[0].teacher, '张明');
+  assert.equal(r.courses[0].sessions[0].weeks.length, 3);
+  assert.equal(r.courses[1].sessions[0].weeks.length, 16);
+  assert.equal(r.sections.length, 4);
+  assert.equal(r.sections[0].start, '08:00');
+  assert.equal(r.term.start, '2026-09-07');
+  assert.equal(r.warnings.length, 1);
+});
+
+t('容忍 markdown 包裹，越界节次与星期被钳制', () => {
+  const text = '```json\n' + JSON.stringify({
+    courses: [{ name: 'A', sessions: [{ day: 9, start: 0, end: 99 }] }],
+    sections: [{ start: '8:00', end: '8:45' }, { start: '08:55', end: '09:40' }]
+  }) + '\n```';
+  const r = T.parseTimetableJson(text, 18);
+  assert.equal(r.courses[0].sessions[0].day, 7);
+  assert.equal(r.courses[0].sessions[0].start, 1);
+  assert.equal(r.courses[0].sessions[0].end, 2);
+  assert.equal(r.sections.length, 2);
+  assert.equal(r.sections[0].start, '08:00');
+});
+
+t('节次时间不足 2 条时视为没给', () => {
+  const r = T.parseTimetableJson(JSON.stringify({
+    courses: [{ name: 'A', sessions: [{ day: 1, start: 1, end: 2 }] }],
+    sections: [{ start: '25:00', end: 'abc' }]
+  }));
+  assert.equal(r.sections, null);
+});
+
+t('没有课程时抛错', () => {
+  assert.throws(() => T.parseTimetableJson('{"courses":[]}'));
+  assert.throws(() => T.parseTimetableJson('不是 JSON'));
+});
+
 console.log('\nPDF 坐标网格重建');
 t('pdfToGrid 按 y 分行、x 排序列', () => {
   // 模拟 PDF 文本项（y 向上：越靠上越大）；左侧节次、顶部星期、中间课程

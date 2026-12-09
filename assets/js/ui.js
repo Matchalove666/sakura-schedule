@@ -58,6 +58,7 @@
 
   const SETTINGS_PAGES = {
     term: '学期与课表',
+    timetable: '课程时间',
     look: '外观与配色',
     range: '显示范围',
     remind: '提醒与通知',
@@ -105,10 +106,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.20.1';
+  const APP_VERSION = '1.21.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.21.0',
+      date: '2026-12-09',
+      items: [
+        '新增「课程时间」设置：用滚轮调整一天几节、每节几点上课，保存后立刻应用到课表、提醒和日历。',
+        '新增课程表图片识别：上传截图或照片，自动认出课程、老师、教室、星期、节次和时间。',
+        '导入的图片或文件里带作息时间时，会自动采用那套节次时间，课程与时间对应得上。'
+      ]
+    },
     {
       version: '1.20.1',
       date: '2026-12-09',
@@ -328,7 +338,8 @@
       flashId: null,
       weather: null,
       update: null,
-      transfer: { csv: '', code: '', pending: null, message: null, warn: false }
+      transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null },
+      secDraft: null,
     },
 
     /* 生命周期 */
@@ -1278,10 +1289,20 @@
           '<div style="margin-top:9px;display:flex;gap:7px"><button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>' +
           '<button class="btn btn-sm btn-ghost" data-act="cancel-csv">算了</button></div></div>'
         : '';
+      const img = t.imagePending;
+      const imgNote = img
+        ? '<div class="result-note">图片识别到 <b>' + img.courses.length + '</b> 门课、' +
+          img.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' +
+          (img.sections ? '<br>同时认出 <b>' + img.sections.length + '</b> 节作息时间，会一并应用到新卡表。' : '') +
+          (img.term ? '<br>学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') : '') +
+          (img.warnings.length ? '<br>' + esc(img.warnings.slice(0, 3).join(' ')) : '') +
+          '<div style="margin-top:9px;display:flex;gap:7px"><button class="btn btn-sm btn-primary" data-act="confirm-image">写入新课表</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="cancel-image">算了</button></div></div>'
+        : '';
 
       return '<div class="stat-row" style="margin:0 2px 14px"><span class="stat"><b>' + courses.length + '</b> 门课</span>' +
         '<span class="stat"><b>' + courses.reduce((n, c) => n + c.sessions.length, 0) + '</b> 个时间段</span></div>' +
-        note + pendingNote +
+        note + pendingNote + imgNote +
 
         '<div class="tool-grid">' +
           '<section class="tool" data-feature-card="smart">' +
@@ -1289,6 +1310,14 @@
             '<p>上传 PDF / Word / Excel，自动认出课程、时间、周次和教室。</p></div></div>' +
             '<div class="drop" data-act="pick-file" data-target="smart"><b>选择 PDF / Word / Excel 文件</b>支持 .pdf .docx .xlsx，识别完先预览再写入</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件识别</button></div>' +
+          '</section>' +
+
+          '<section class="tool" data-feature-card="smart">' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>识别课表图片</h3>' +
+            '<p>上传课程表截图或照片，自动认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
+            '<div class="drop" data-act="pick-file" data-target="image"><b>选择课程表图片</b>支持 JPG / PNG，识别完先预览再写入</div>' +
+            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="image">' + ICON.upload + ' 选图片识别</button>' +
+            (global.SakuraAI && global.SakuraAI.configured() ? '' : '<span class="tool-hint">需先配置 AI 助手</span>') + '</div>' +
           '</section>' +
 
           '<section class="tool" data-feature-card="csv">' +
@@ -1333,7 +1362,141 @@
         '所有解析都在浏览器里完成，没有请求离开这台机器。</p>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
-        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls" data-file="smart" hidden>';
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls" data-file="smart" hidden>' +
+        '<input type="file" accept="image/*" data-file="image" hidden>';
+    },
+
+    /* ---------------------- 课程时间（滚轮编辑） ---------------------- */
+
+    ensureSectionDraft() {
+      const sem = S.activeSchedule();
+      const cur = this.state.secDraft;
+      if (!cur || cur.id !== sem.id) {
+        this.state.secDraft = {
+          id: sem.id,
+          sections: sem.sections.map(s => ({ no: s.no, start: s.start, end: s.end }))
+        };
+      }
+      return this.state.secDraft;
+    },
+
+    /* 图片压缩：长边不超过 1600，统一转 JPEG，减少上传体积 */
+    compressImage(file, maxSide, quality) {
+      return new Promise((resolve, reject) => {
+        if (!file || !/^image\//.test(file.type || '')) {
+          reject(new Error('请选择图片文件'));
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const sw = img.naturalWidth || 1;
+            const sh = img.naturalHeight || 1;
+            const scale = Math.min(1, (maxSide || 1600) / Math.max(sw, sh));
+            const w = Math.max(1, Math.round(sw * scale));
+            const h = Math.max(1, Math.round(sh * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            /* 透明 PNG 转 JPEG 会变黑，先铺白底 */
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL('image/jpeg', quality || 0.82));
+          } catch (e) {
+            URL.revokeObjectURL(url);
+            reject(e);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('图片读不出来，换 JPG / PNG 试试'));
+        };
+        img.src = url;
+      });
+    },
+
+    timetablePanel() {
+      const d = this.ensureSectionDraft();
+      const first = d.sections[0] || { start: '08:00', end: '08:45' };
+      const last = d.sections[d.sections.length - 1] || first;
+      const rows = d.sections.map((s, i) =>
+        '<div class="row sec-row"><div class="row-label"><b>第 ' + (i + 1) + ' 节</b>' +
+        '<em class="sec-time">' + esc(s.start) + ' – ' + esc(s.end) + '</em></div>' +
+        '<div class="row-control"><button class="btn btn-sm" data-act="open-section-time" data-i="' + i + '">调整</button></div></div>'
+      ).join('');
+      return '<section class="panel"><div class="panel-head"><div><h2>课程时间</h2>' +
+        '<p>调整总节数与每节起止时间，保存后立刻应用到课表、提醒和日历。</p></div></div>' +
+        '<div class="row sec-row"><div class="row-label"><b>一天 ' + d.sections.length + ' 节</b>' +
+        '<em class="sec-time">' + esc(first.start) + ' 开始 · ' + esc(last.end) + ' 结束</em></div>' +
+        '<div class="row-control"><button class="btn btn-sm btn-primary" data-act="open-section-count">调整节数</button></div></div>' +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>每节时间</h2><p>点「调整」用滚轮选择开始和结束的时、分。</p></div></div>' +
+        rows + '</section>' +
+        '<div class="timetable-foot">' +
+        '<button class="btn btn-primary" data-act="save-sections">保存并应用</button>' +
+        '<button class="btn btn-ghost" data-act="reset-draft-sections">恢复默认</button>' +
+        '</div>';
+    },
+
+    sectionCountModal() {
+      const m = this.state.modal || {};
+      const d = this.ensureSectionDraft();
+      const cur = Math.max(5, Math.min(20, Number(m.value) || d.sections.length));
+      const list = Array.from({ length: 16 }, (_, i) => i + 5);
+      return this.overlayWrap(
+        '<div class="modal term-date-modal">' +
+        '<div class="modal-head"><div><b>一天几节课</b><span>5–20 节，只影响当前这张课表</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body"><div class="wheel-row">' +
+        '<div class="wheel" data-wheel="count" data-value="' + cur + '">' +
+        '<label data-no-i18n>节数</label><div class="wheel-scroll"><div class="wheel-list">' +
+        list.map(v => '<div class="wheel-item' + (v === cur ? ' is-sel' : '') + '" data-v="' + v + '">' + v + '</div>').join('') +
+        '</div></div></div>' +
+        '</div><p class="term-date-hint">增加节数会按上一节的时长顺延，减少会从末尾截掉。</p></div>' +
+        '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">取消</button>' +
+        '<button class="btn btn-primary" data-act="apply-section-count">确认</button></div>' +
+        '</div>'
+      );
+    },
+
+    sectionTimeModal() {
+      const m = this.state.modal || {};
+      const d = this.ensureSectionDraft();
+      const idx = Math.max(0, Math.min(d.sections.length - 1, Number(m.index) || 0));
+      const cur = d.sections[idx] || { start: '08:00', end: '08:45' };
+      const parse = v => {
+        const p = String(v || '').split(':');
+        return [Math.max(0, Math.min(23, Number(p[0]) || 0)), Math.max(0, Math.min(59, Number(p[1]) || 0))];
+      };
+      const [sh, sm] = parse(cur.start);
+      const [eh, em] = parse(cur.end);
+      const hours = Array.from({ length: 24 }, (_, i) => i);
+      const mins = Array.from({ length: 60 }, (_, i) => i);
+      const wheel = (key, list, sel, label) =>
+        '<div class="wheel" data-wheel="' + key + '" data-value="' + sel + '">' +
+        '<label data-no-i18n>' + label + '</label>' +
+        '<div class="wheel-scroll"><div class="wheel-list">' +
+        list.map(v => '<div class="wheel-item' + (v === sel ? ' is-sel' : '') + '" data-v="' + v + '">' +
+          String(v).padStart(2, '0') + '</div>').join('') +
+        '</div></div></div>';
+      return this.overlayWrap(
+        '<div class="modal term-date-modal">' +
+        '<div class="modal-head"><div><b>第 ' + (idx + 1) + ' 节</b><span>上下滑动选择时和分，滚到中间即选中</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body">' +
+        '<div class="term-block"><div class="term-block-label">开始</div>' +
+        '<div class="wheel-row">' + wheel('sh', hours, sh, '时') + wheel('sm', mins, sm, '分') + '</div></div>' +
+        '<div class="term-block"><div class="term-block-label">结束</div>' +
+        '<div class="wheel-row">' + wheel('eh', hours, eh, '时') + wheel('em', mins, em, '分') + '</div></div>' +
+        '</div>' +
+        '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">取消</button>' +
+        '<button class="btn btn-primary" data-act="apply-section-time" data-i="' + idx + '">确认</button></div>' +
+        '</div>'
+      );
     },
 
     /* ----------------------------- 设置 ----------------------------- */
@@ -1373,13 +1536,6 @@
         '<button class="theme-card' + (t.id === st.theme ? ' is-active' : '') + '" data-act="set-theme" data-theme="' + t.id + '">' +
         '<div class="theme-swatch" data-swatch="' + t.id + '"><i></i><i></i></div>' +
         '<b>' + t.name + '</b><span>' + t.note + '</span></button>'
-      ).join('');
-
-      const sectionRows = sem.sections.map((s, i) =>
-        '<div class="section-line"><b>' + (i + 1) + '</b>' +
-        '<input class="input" type="time" value="' + esc(s.start) + '" data-sec="' + i + '" data-secf="start" aria-label="第 ' + (i + 1) + ' 节开始">' +
-        '<input class="input" type="time" value="' + esc(s.end) + '" data-sec="' + i + '" data-secf="end" aria-label="第 ' + (i + 1) + ' 节结束">' +
-        '<button class="rm" data-act="remove-section" data-i="' + i + '" aria-label="删除这一节">' + ICON.x + '</button></div>'
       ).join('');
 
       const nativePanel = nat
@@ -1442,11 +1598,10 @@
           '<button class="btn btn-sm" data-act="copy-schedule">复制当前</button>' +
           '<button class="btn btn-sm btn-danger" data-act="confirm-delete-schedule"' + (S.schedules.length <= 1 ? ' disabled' : '') + '>删除当前</button>') +
         '</section>' +
-        '<section class="panel"><div class="panel-head"><div><h2>节次时间</h2><p>每套课表可以有自己的作息，改动会立刻应用到周视图。</p></div>' +
-        '<button class="btn btn-sm btn-ghost" data-act="reset-sections">恢复默认</button></div>' +
-        '<div class="row is-top"><div class="row-label"><b>一天 ' + sem.sections.length + ' 节</b><span>结束时间可以早于下一节的开始，留出课间</span></div>' +
-        '<div class="row-control" style="display:block"><div class="section-editor">' + sectionRows + '</div>' +
-        '<button class="btn btn-sm btn-ghost" data-act="add-section" style="margin-top:8px">' + ICON.plus + ' 加一节</button></div></div>' +
+        '<section class="panel"><div class="panel-head"><div><h2>课程时间</h2><p>用滚轮调整一天几节、每节什么时候上课；保存后立刻应用到周视图与提醒。</p></div></div>' +
+        '<div class="row"><div class="row-label"><b>一天 ' + sem.sections.length + ' 节</b><span>' +
+          esc((sem.sections[0] || {}).start || '') + ' 开始 · ' + esc((sem.sections[sem.sections.length - 1] || {}).end || '') + ' 结束</span></div>' +
+        '<div class="row-control"><button class="btn btn-sm btn-primary" data-act="open-timetable">用滚轮调整</button></div></div>' +
         '</section>';
 
       const hueVal = style.colorHue == null ? 205 : Number(style.colorHue);
@@ -1594,11 +1749,13 @@
       /* 二级页：点列表里的条目进来，顶栏会变成「返回 + 页名」 */
       const page = SETTINGS_PAGES[this.state.settingsPage] ? this.state.settingsPage : null;
       if (page) {
-        return '<div class="settings-detail">' + (panels[page] || lookPanel) + '</div>';
+        const html = page === 'timetable' ? this.timetablePanel() : (panels[page] || lookPanel);
+        return '<div class="settings-detail">' + html + '</div>';
       }
 
       const KW = {
         term: '学期 名称 开学 日期 周数 当前周 复制 删除 节次 作息 时间 课表',
+        timetable: '课程时间 节次 作息 上下课 时间 节数 滚轮 课间 一天几节',
         look: '外观 主题 配色 色盘 主色 颜色 饱和度 浓度 字号 表头 圆角 透明度 地点 教师 备注 居中 留白 深色',
         range: '显示 范围 周次 节次 星期 工作日 周末 只显示',
         remind: '提醒 通知 振动 提前 下课 闹钟 常驻',
@@ -1611,6 +1768,7 @@
       const curTheme = (THEMES.find(t => t.id === st.theme) || THEMES[0]).name;
       const entries = [
         { group: '课表', page: 'term', hint: sem.name },
+        { group: '课表', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节' },
         { group: '外观', page: 'look', hint: curTheme },
         { group: '外观', page: 'range', hint: '第 ' + (Number(style.weekFrom) || 1) + '–' + (Number(style.weekTo) || sem.totalWeeks) + ' 周' },
         { group: '提醒与功能', page: 'remind', hint: st.reminder ? '已开启' : '已关闭' },
@@ -1758,6 +1916,8 @@
         case 'confirm': html = this.confirmModal(); break;
         case 'ai': html = this.aiModal(); break;
         case 'term-date': html = this.termDateModal(); break;
+        case 'section-count': html = this.sectionCountModal(); break;
+        case 'section-time': html = this.sectionTimeModal(); break;
         case 'add-menu': html = this.addMenuModal(); break;
         case 'changelog': html = this.changelogModal(); break;
         case 'permissions': html = this.permissionsModal(); break;
@@ -1765,7 +1925,7 @@
       }
       root.innerHTML = html;
       if (global.SakuraI18n) global.SakuraI18n.apply(root);
-      if (modal.type === 'term-date') {
+      if (modal.type === 'term-date' || modal.type === 'section-count' || modal.type === 'section-time') {
         this.initTermWheels(root);
       }
       if (modal.type === 'ai') {
@@ -3010,6 +3170,33 @@
           const file = t.files && t.files[0];
           if (!file) return;
           const kind = t.dataset.file;
+          if (kind === 'image') {
+            t.value = '';
+            const AI = window.SakuraAI;
+            if (!AI || !AI.configured()) {
+              self.toast('先在「个人 → AI 助手」里配置接口和 Key', true);
+              return;
+            }
+            self.state.transfer.message = '正在识别图片…';
+            self.state.transfer.warn = false;
+            self.state.transfer.imagePending = null;
+            if (self.state.view === 'transfer') self.render(true);
+            self.compressImage(file)
+              .then(dataUrl => AI.recognizeImage(dataUrl, S.activeSchedule().totalWeeks))
+              .then(result => {
+                self.state.transfer.imagePending = result;
+                self.state.transfer.message = null;
+                if (self.state.view === 'transfer') self.render(true);
+                self.toast('识别到 ' + result.courses.length + ' 门课');
+              })
+              .catch(err => {
+                self.state.transfer.imagePending = null;
+                self.state.transfer.message = (err && err.message) || '识别失败';
+                self.state.transfer.warn = true;
+                if (self.state.view === 'transfer') self.render(true);
+              });
+            return;
+          }
           if (kind === 'smart') {
             const TI = window.SakuraImport;
             if (!TI) { self.toast('识别组件没加载好', true); return; }
@@ -3609,9 +3796,117 @@
             sections: D.DEFAULT_SECTIONS.map(s => ({ ...s })),
             sectionsPreset: D.SECTIONS_REV
           });
+          this.state.secDraft = null;
           this.render(true);
           this.toast('节次时间已恢复默认');
           break;
+        case 'confirm-image': {
+          const p = this.state.transfer.imagePending;
+          if (!p) break;
+          const sem = S.createSchedule('图片识别课表', { copySections: !p.sections });
+          if (p.sections && p.sections.length) {
+            S.updateSchedule(sem.id, { sections: p.sections, sectionsPreset: 0 });
+          }
+          let needTerm = false;
+          if (p.term && p.term.start) {
+            S.updateSchedule(sem.id, { startDate: p.term.start });
+            if (p.term.end) {
+              const sd = D.parseYMD(p.term.start);
+              const ed = D.parseYMD(p.term.end);
+              if (sd && ed) {
+                const w = Math.round(D.daysBetween(sd, ed) / 7);
+                if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
+              }
+            }
+          } else {
+            needTerm = true;
+          }
+          const n = S.addCourses(sem.id, p.courses);
+          this.state.transfer.imagePending = null;
+          this.state.view = 'week';
+          this.state.week = currentWeek(S.activeSchedule());
+          this.render();
+          this.toast('导入完成，' + n + ' 门课');
+          if (needTerm) { this.state.modal = { type: 'term-date' }; this.renderModal(); }
+          break;
+        }
+        case 'cancel-image':
+          this.state.transfer.imagePending = null;
+          this.render(true);
+          break;
+        case 'open-timetable':
+          this.state.settingsPage = 'timetable';
+          this.state.secDraft = null;
+          this.render();
+          break;
+        case 'open-section-count':
+          this.state.modal = { type: 'section-count', value: this.ensureSectionDraft().sections.length };
+          this.renderModal();
+          break;
+        case 'open-section-time':
+          this.state.modal = { type: 'section-time', index: Number(el.dataset.i) || 0 };
+          this.renderModal();
+          break;
+        case 'apply-section-count': {
+          const w = $('#modal-root').querySelector('[data-wheel="count"]');
+          const n = Number(w && w.dataset.value) || 0;
+          const d = this.ensureSectionDraft();
+          if (n) d.sections = D.resizeSections(d.sections, n);
+          this.state.modal = null;
+          this.renderModal();
+          this.render(true);
+          break;
+        }
+        case 'apply-section-time': {
+          const root = $('#modal-root');
+          const val = k => {
+            const w = root.querySelector('[data-wheel="' + k + '"]');
+            return w ? Number(w.dataset.value) : 0;
+          };
+          const pad = n => String(n).padStart(2, '0');
+          const i = Number(el.dataset.i) || 0;
+          const start = pad(val('sh')) + ':' + pad(val('sm'));
+          const end = pad(val('eh')) + ':' + pad(val('em'));
+          const toMin = t => {
+            const p = t.split(':');
+            return Number(p[0]) * 60 + Number(p[1]);
+          };
+          if (toMin(end) <= toMin(start)) {
+            this.toast('结束时间要晚于开始时间', true);
+            break;
+          }
+          const d = this.ensureSectionDraft();
+          if (d.sections[i]) d.sections[i] = { no: i + 1, start, end };
+          this.state.modal = null;
+          this.renderModal();
+          this.render(true);
+          break;
+        }
+        case 'reset-draft-sections': {
+          const d = this.ensureSectionDraft();
+          d.sections = D.DEFAULT_SECTIONS.map(s => ({ ...s }));
+          this.render(true);
+          this.toast('已恢复默认，记得点「保存并应用」');
+          break;
+        }
+        case 'save-sections': {
+          const d = this.ensureSectionDraft();
+          const sections = d.sections.map((s, i) => ({ no: i + 1, start: s.start, end: s.end }));
+          /* 软校验：时间不递增时不阻止，只提醒，避免课表块的坐标错乱 */
+          let badIdx = -1;
+          for (let i = 1; i < sections.length; i++) {
+            if (D.hmToMin(sections[i].start) < D.hmToMin(sections[i - 1].start)) { badIdx = i; break; }
+          }
+          S.updateSchedule(S.activeSchedule().id, { sections, sectionsPreset: 0 });
+          this.state.secDraft = null;
+          if (badIdx > 0) {
+            this.toast('已保存，但第 ' + (badIdx + 1) + ' 节早于上一节，课表可能显示异常', true);
+          } else {
+            this.toast('课程时间已更新');
+          }
+          this.render(true);
+          break;
+        }
         case 'copy-schedule':
           S.copySchedule(S.activeSchedule().id);
           this.state.week = currentWeek(S.activeSchedule());

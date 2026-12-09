@@ -471,6 +471,115 @@
     return { start: fmt(start), end: fmt(end) };
   }
 
+  /* ------------------------- 图片识别（视觉大模型返回 JSON） ------------------------- */
+
+  function normTime(v) {
+    const m = String(v == null ? '' : v).trim().match(/^(\d{1,2}):(\d{1,2})$/);
+    if (!m) return '';
+    const h = Number(m[1]);
+    const mi = Number(m[2]);
+    if (h > 23 || mi > 59) return '';
+    return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+  }
+
+  /** 规范化模型返回的节次时间表；不足 2 节视为没给（返回 null） */
+  function normalizeSections(raw) {
+    if (!Array.isArray(raw)) return null;
+    const out = [];
+    raw.forEach(x => {
+      const s = x && (x.start || x.startTime || x.begin);
+      const e = x && (x.end || x.endTime || x.finish);
+      const start = normTime(s);
+      const end = normTime(e);
+      if (start && end) out.push({ no: out.length + 1, start, end });
+    });
+    return out.length >= 2 ? out.slice(0, 20) : null;
+  }
+
+  function visionPrompt(totalWeeks) {
+    const maxWeeks = Math.max(1, Math.min(30, Number(totalWeeks) || 18));
+    return [
+      '你是课程表识别器。用户会给一张课程表图片（截图或拍照）。只输出一个 JSON 对象，不要 markdown、不要解释。',
+      'JSON 结构：',
+      '{"courses":[{"name":"课程名","teacher":"教师","location":"上课地点","sessions":[{"day":1,"start":1,"end":2,"weeks":[1,2,3]}]}],"sections":[{"start":"08:00","end":"08:45"}],"term":{"startDate":"2026-09-07"},"warnings":["不确定的地方"]}',
+      '规则：',
+      '1. day：1=周一 … 7=周日。',
+      '2. start/end：节次编号，从 1 开始。图片若只写具体时间（如 08:00-09:40），请换算成节次编号。',
+      '3. sections：图片里有节次时间列/时间表时，按第 1 节到最后一节的顺序完整输出；没有就输出 []。',
+      '4. weeks：周次整数数组。"1-16周"→[1,2,...,16]；"单周"取奇数；"双周"取偶数；看不到周次用 1-' + maxWeeks + '。',
+      '5. teacher / location 看不清就留空字符串，不要编造。',
+      '6. term.startDate：只有图片明确写了开学日期才填 YYYY-MM-DD，否则留空。',
+      '7. 同一门课的多个时间段合并到同一个 sessions 数组里。',
+      '8. warnings 用中文简短列出不确定或漏掉的内容，没有就给空数组。'
+    ].join('\n');
+  }
+
+  /** 解析视觉模型返回的课表 JSON，做边界规范化 */
+  function parseTimetableJson(text, totalWeeks) {
+    const maxWeeks = Math.max(30, Number(totalWeeks) || 18);
+    let obj = null;
+    try {
+      obj = JSON.parse(String(text || '').trim());
+    } catch (e) {
+      const m = String(text || '').match(/\{[\s\S]*\}/);
+      if (m) { try { obj = JSON.parse(m[0]); } catch (e2) { obj = null; } }
+    }
+    if (!obj || typeof obj !== 'object') throw new Error('模型没有返回可解析的课表');
+    if (!Array.isArray(obj.courses)) throw new Error('返回内容里没有 courses');
+
+    const sections = normalizeSections(obj.sections);
+    const maxSec = sections ? sections.length : 20;
+    const courses = [];
+
+    obj.courses.forEach(c => {
+      if (!c || typeof c !== 'object') return;
+      const name = String(c.name || c.course || c.title || '').trim();
+      if (!name) return;
+      const sessions = (Array.isArray(c.sessions) ? c.sessions : []).map(s => {
+        if (!s || typeof s !== 'object') return null;
+        const day = Math.min(7, Math.max(1, Math.round(Number(s.day) || 1)));
+        let start = Math.round(Number(s.start));
+        let end = Math.round(Number(s.end));
+        if (!isFinite(start) || start < 1) start = 1;
+        if (!isFinite(end) || end < start) end = start;
+        start = Math.min(maxSec, start);
+        end = Math.min(maxSec, Math.max(start, end));
+        let weeks = D.parseWeeks(s.weeks == null ? ('1-' + Math.min(maxWeeks, 18)) : s.weeks, maxWeeks);
+        if (!weeks.length) weeks = D.parseWeeks('1-' + Math.min(maxWeeks, 18), maxWeeks);
+        return {
+          day, start, end, weeks,
+          location: String(s.location || '').trim(),
+          teacher: String(s.teacher || '').trim()
+        };
+      }).filter(Boolean);
+      if (!sessions.length) return;
+      courses.push({
+        name,
+        teacher: String(c.teacher || '').trim(),
+        location: String(c.location || '').trim(),
+        note: String(c.note || '').trim(),
+        sessions
+      });
+    });
+
+    if (!courses.length) throw new Error('没有识别出课程，换一张更清楚的图片试试');
+
+    let term = null;
+    if (obj.term && typeof obj.term === 'object') {
+      const start = String(obj.term.startDate || obj.term.start || '').trim();
+      const end = String(obj.term.endDate || obj.term.end || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+        term = { start, end: /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : '' };
+      }
+    }
+
+    const warnings = Array.isArray(obj.warnings)
+      ? obj.warnings.map(w => String(w || '').trim()).filter(Boolean).slice(0, 5)
+      : [];
+
+    return { courses, sections, term, warnings };
+  }
+
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
@@ -510,6 +619,9 @@
     return { courses, term: detectTermDates(text), sections };
   }
 
-  global.SakuraImport = { importFile, parseTimetableText, parseGrid, pdfToColumnText, pdfToGrid, pdfItemsToText, detectSectionTimes };
+  global.SakuraImport = {
+    importFile, parseTimetableText, parseGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
+    detectSectionTimes, parseTimetableJson, normalizeSections, normTime, visionPrompt
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

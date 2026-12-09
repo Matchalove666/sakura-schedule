@@ -77,6 +77,36 @@
     );
   }
 
+  /** 调整一天的总节数：增加时按最后一节的时长 + 10 分钟课间顺延，减少时截断 */
+  function resizeSections(sections, count) {
+    const list = (Array.isArray(sections) ? sections : []).map((s, i) => ({
+      no: i + 1,
+      start: (s && s.start) || '08:00',
+      end: (s && s.end) || '08:45'
+    }));
+    const target = Math.max(1, Math.min(20, Number(count) || list.length || 1));
+    if (!list.length) {
+      const out = [];
+      for (let i = 0; i < target; i++) {
+        const start = 8 * 60 + i * 55;
+        out.push({ no: i + 1, start: minToHM(start), end: minToHM(start + 45) });
+      }
+      return out;
+    }
+    if (target <= list.length) {
+      return list.slice(0, target).map((s, i) => ({ ...s, no: i + 1 }));
+    }
+    const out = list.slice();
+    while (out.length < target) {
+      const last = out[out.length - 1];
+      const dur = Math.max(30, hmToMin(last.end) - hmToMin(last.start) || 45);
+      const start = Math.min(hmToMin(last.end) + 10, 23 * 60 + 30);
+      const end = Math.min(start + dur, 23 * 60 + 55);
+      out.push({ no: out.length + 1, start: minToHM(start), end: minToHM(end) });
+    }
+    return out;
+  }
+
   const pad = n => String(n).padStart(2, '0');
 
   function ymd(d) {
@@ -827,7 +857,7 @@
 
   const API = {
     WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, SECTIONS_REV,
-    sectionsEqual, matchesLegacySectionPreset, CSV_HEADER,
+    sectionsEqual, matchesLegacySectionPreset, resizeSections, CSV_HEADER,
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,
     clampWeek, weekOf, weekDates, semesterProgress, reorderDays,

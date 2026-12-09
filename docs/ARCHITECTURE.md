@@ -264,13 +264,13 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **109 项**，分 7 个套件：
+`npm test` 共 **117 项**，分 7 个套件：
 
-- `tests/domain.test.js`：46 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
+- `tests/domain.test.js`：50 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：14 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
-- `tests/importer.test.js`：10 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本。
+- `tests/importer.test.js`：14 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析。
 - `tests/i18n.test.js`：7 项，简中/繁中/英文词条与系统语言检测。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/ui-smoke.js`：29 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。不在 CI 中。
@@ -480,13 +480,13 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.19.1）
+### 10.6 当前测试（v1.21.0）
 
-- `npm test`：109 通过（domain 46 + AI 14 + 节假日 10 + store 14 + importer 10 + i18n 7 + secret 8）。
+- `npm test`：117 通过（domain 50 + AI 14 + 节假日 10 + store 14 + importer 14 + i18n 7 + secret 8）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
-### 10.7 当前已知缺口（v1.19.1）
+### 10.7 当前已知缺口（v1.21.0）
 
 - 品牌：产品、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-`、构建产物、日历名均已统一为「樱花课程表」（v1.19.0）。
 - 持久化：IndexedDB 为主 + localStorage 兜底 + `sakura.db.rev` 协调恢复 + 配额预警。
@@ -494,3 +494,30 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - 打包：iOS 没有 Xcode 工程；APK 仅 debug 签名；Android 已在真机使用但仍需持续验证。
 - 功能：周日开头未做；小组件代码保留但临时禁用；默认樱花配色仍偏艳。
 - 版本：应用内更新检测 + APK 下载安装（v1.19.0，v1.19.1 修复下载后卡住）；默认 13 节；PDF 导入改为按星期列重建文本。
+
+### 10.8 课程时间（滚轮）与图片识别（v1.21.0）
+
+**课程时间页**：`state.secDraft = { id, sections[] }` 是编辑草稿，进入「设置 → 课程时间」时从当前课表深拷贝；滚轮只改草稿，点「保存并应用」才 `updateSchedule({ sections, sectionsPreset: 0 })`。
+
+- 节数：`D.resizeSections(sections, count)` 增减——增加按上一节时长 + 10 分钟课间顺延，减少从末尾截断；上限 20 节。
+- 每节：弹层内 4 个滚轮（开始时/分、结束时/分），复用日期滚轮的 `initTermWheels()`（44px 项高、居中吸附、`data-value` 回读）；确认时校验 `end > start`。
+- 保存时对「开始时间早于上一节」做软校验：只提示，不阻止（允许用户自由排布）。
+- 手机端 `.settings-detail .row-label span` 会被隐藏，所以起止时间用 `em.sec-time` 而不是 `span`。
+
+**图片识别管道**：
+
+```
+<input type=file accept=image/*>
+  → ui.compressImage(file)：canvas 缩到长边 ≤1600、铺白底、JPEG 0.82
+  → SakuraAI.recognizeImage(dataURL)
+      → POST /chat/completions（messages 含 image_url，data:image/jpeg;base64,…）
+      → 关闭 response_format（视觉模型不一定支持）
+      → SakuraImport.parseTimetableJson(content)
+  → state.transfer.imagePending → 预览 → 「写入新课表」
+  → createSchedule + updateSchedule({ sections, sectionsPreset: 0 }) + addCourses
+```
+
+- `parseTimetableJson` 负责兜底：容忍 markdown 包裹、`day` 钳到 1–7、`start/end` 钳到有效节次、`weeks` 交给 `D.parseWeeks`；节次时间不足 2 条视为没给。
+- 图片与文件（PDF/Word/Excel）解析到节次时间时，都会写入新卡表的 `sections`，课程按节次编号对应时间；这与 `sectionsPreset` 机制兼容——导入后的课表视为「自定义作息」，升级默认表不会覆盖它。
+- 视觉能力取决于用户配置的模型；不支持图片的模型会在解析阶段抛错，UI 提示换用视觉模型。
+

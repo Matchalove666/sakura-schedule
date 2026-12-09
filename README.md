@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.20.1`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.21.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -35,11 +35,13 @@
 - **多课表**：按学期分别建表，支持复制、重命名与删除；每张课表拥有独立的外观与显示范围。
 - **显示范围**：周次、节次、星期均可限定区间；可仅保留工作日。
 - **外观**：多套主题；每张课表可独立配置格子高度、圆角、透明度、课程字号、表头字号、文字 / 课程 / 线条颜色、颜色叠加、居中对齐、网格与虚线、显示时间 / 地点 / 教师 / 备注、`@` 前缀、非本周透明度、详情时间条、底部留白、深色覆盖；另提供主色色盘、跟随比例、课程饱和度、色块浓度与花体星期标签。
+- **课程时间**：设置 → 课程时间，用滚轮调整一天几节（5–20）和每节的起止时间；保存后立即应用到课表、提醒与日历。
 - **功能开关**：三十余项功能可单独关闭，关闭后入口隐藏而数据保留。
 - **语言**：简体中文 / 繁體中文 / English，支持跟随系统语言；软件名与 Android 桌面图标名同步切换；12 / 24 小时制。
 - **AI 助手（实验）**：接入自有的 OpenAI 兼容接口，以自然语言修改课表；改动先展示变更清单，确认后写入，支持撤销。
-- **数据导入导出**：CSV、ICS、JSON 完整备份、`SAKURA1-` 分享码，以及 PDF/Word/Excel 智能识别。
-- **智能识别**：上传 PDF / Word / Excel 课表，自动提取课程、教师、教室、星期、节次与周次，并识别学期起止日期。
+- **数据导入导出**：CSV、ICS、JSON 完整备份、`SAKURA1-` 分享码，以及 PDF/Word/Excel/图片智能识别。
+- **智能识别**：上传 PDF / Word / Excel 课表或课程表截图，自动提取课程、教师、教室、星期、节次、周次与上课时间，并识别学期起止日期。
+- **作息自动对齐**：识别结果里带节次时间时，会把那套作息写入课表，课程与上课时间一一对应。
 - **运行形态**：
   - 网页：直接打开 `index.html`，或 `node serve.js`。
   - PWA：`manifest.webmanifest` + `sw.js`，通过 HTTP 访问后可安装。
@@ -148,9 +150,9 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：109 项
-                                                # domain 46 + AI 14 + 节假日 10 + store 14
-                                                # + importer 10 + i18n 7 + secret 8
+npm test                                        # 逻辑测试：117 项
+                                                # domain 50 + AI 14 + 节假日 10 + store 14
+                                                # + importer 14 + i18n 7 + secret 8
 npm run build                                   # 单文件 HTML
 ```
 
@@ -189,7 +191,7 @@ sakura-schedule/
 │     ├─ native.js            Android 桥（闹钟/日历/文件）
 │     ├─ i18n.js              简体 / 繁体 / English
 │     ├─ ai.js                AI 助手（实验）
-│     ├─ importer.js          PDF/Word/Excel 智能导入
+│     ├─ importer.js          PDF/Word/Excel/图片 智能导入
 │     ├─ ui.js                渲染 + 交互 + 设置
 │     ├─ main.js              启动/提醒/原生同步
 │     └─ vendor/              pdf.js / mammoth / SheetJS（本地化）

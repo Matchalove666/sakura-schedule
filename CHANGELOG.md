@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.21.0] - 2026-12-09
+
+### Added
+- **课程时间设置（滚轮）**：设置 → 课程时间，用滚轮调整一天总节数（5–20）和每节的
+  起止时、分。改动先存草稿，点「保存并应用」才写入；新增 `D.resizeSections()` 负责
+  按上一节时长 + 10 分钟课间顺延、减少时截断。保存时对「时间倒序」做软校验并提示。
+- **课程表图片识别**：导入页新增「识别课表图片」，支持 JPG / PNG。图片在本地压到长边
+  ≤1600 后交给用户配置的视觉模型（OpenAI 兼容 `image_url`），返回课程名、教师、教室、
+  星期、节次、周次与学期起止；识别结果先预览、「写入新课表」才落库。
+- **导入自带作息时自动对齐**：图片识别或 PDF / Word / Excel 解析到节次时间表时，会把
+  这套时间写入新卡表的 `sections`（`sectionsPreset = 0`），课程按节次编号与时间对应。
+- `importer.js` 新增 `parseTimetableJson` / `normalizeSections` / `visionPrompt`；
+  `ai.js` 新增 `recognizeImage()`，请求支持关闭 `response_format` 以兼容视觉模型。
+- 测试：domain 46 → 50，importer 10 → 14，总数 109 → **117**。
+
+### Changed
+- 「学期与课表」里的节次编辑改为跳转「课程时间」页，不再逐行用时间输入框。
+- 手机端设置页的 `.row-label span` 会被隐藏，课程时间行改用 `.sec-time` 显示起止时间。
+
 ## [1.20.1] - 2026-12-09
 
 ### Fixed
@@ -444,7 +463,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.20.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.0
 [1.20.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.1
 [1.20.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.0
 [1.19.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.3

@@ -126,6 +126,36 @@ t('日期不同不会串', () => {
   assert.equal(d.list.length, 0);
 });
 
+console.log('\n节次调整');
+t('增加节数：按上一节时长 + 10 分钟课间顺延', () => {
+  const base = [
+    { no: 1, start: '08:00', end: '08:45' },
+    { no: 2, start: '08:55', end: '09:40' }
+  ];
+  const out = D.resizeSections(base, 4);
+  assert.equal(out.length, 4);
+  assert.equal(out[2].start, '09:50');
+  assert.equal(out[2].end, '10:35');
+  assert.equal(out[3].no, 4);
+});
+t('减少节数：截断并重排编号', () => {
+  const out = D.resizeSections(D.DEFAULT_SECTIONS, 5);
+  assert.equal(out.length, 5);
+  assert.equal(out[4].no, 5);
+  assert.equal(out[4].start, D.DEFAULT_SECTIONS[4].start);
+});
+t('数量不变时返回独立副本，不改原数组', () => {
+  const out = D.resizeSections(D.DEFAULT_SECTIONS, D.DEFAULT_SECTIONS.length);
+  assert.equal(out.length, D.DEFAULT_SECTIONS.length);
+  assert.notEqual(out, D.DEFAULT_SECTIONS);
+  assert.notEqual(out[0], D.DEFAULT_SECTIONS[0]);
+});
+t('空数组也能生成指定节数', () => {
+  const out = D.resizeSections([], 3);
+  assert.equal(out.length, 3);
+  assert.equal(out[0].start, '08:00');
+});
+
 console.log('\nCSV');
 const csv = [
   '课程,教师,教室,星期,开始节次,结束节次,周次,备注',
