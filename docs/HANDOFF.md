@@ -170,7 +170,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 3. `cd android && bash build.sh`，检查 APK 签名/资源/桥接参数。
 4. 更新 `docs/screenshots/`（当前截图已改为暮砂主题；若有新 UI 变化需重截）。
 5. 提交；打 tag `vX.Y.Z`；GitHub Release 上传 APK/单文件 HTML（如需要）。
-6. Release notes 明确：debug 签名、未真机验证、AI 实验、已知缺口。
+6. Release notes 由 CI 从 `CHANGELOG.md` 自动生成（`tools/release-notes.mjs`），所以**发布前必须先写好 CHANGELOG 条目**；底注会自动说明 debug 签名与覆盖安装。
 
 ## 9. 当前测试基线
 

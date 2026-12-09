@@ -98,10 +98,17 @@ bash build.sh
 
 `.github/workflows/ci.yml` 在 `main` 分支 push 时自动执行：
 
-1. `test`：语法检查 + domain 测试 + 单文件构建。
+1. `test`：语法检查 + 全部逻辑测试 + 单文件构建。
 2. `build-android`：构建 APK，并调用 `gh release` 把 APK 发布到 GitHub Release。
+3. `build-desktop` / `publish-desktop`：Windows / macOS / Linux 三平台桌面壳，产物同样发布到 Release。
 
-发布逻辑按版本号走：`tag = v{version}` 已存在就更新该 Release，不存在就新建。所以**版本号不变时不重复建 Release，版本号递增时自动出新 Release**。
+发布逻辑按版本号走：`tag = v{version}` 已存在就覆盖 APK 并刷新说明，不存在就新建 Release。所以**版本号不变时不重复建 Release，版本号递增时自动出新 Release**。
+
+**Release 说明自动生成**：CI 调用 `node tools/release-notes.mjs` 从 `CHANGELOG.md` 提取当前版本条目，写入 Release notes（并自动附上 debug 签名底注）。因此：
+
+- `CHANGELOG.md` 必须先写好当前版本的条目，否则 Release 会显示「本版本暂无详细说明」；
+- 不要再往 CI 里写死 notes 文案——这曾导致 v1.19.1–v1.19.3 的 Release 页面只有一句「自动构建的 debug APK」，看起来像没更新；
+- 只在本地验证时可直接运行 `node tools/release-notes.mjs 1.19.3` 查看输出。
 
 ### 4.6 一键发布脚本（可选）
 
