@@ -79,52 +79,104 @@
     }));
   }
 
-  /* ------------------------- PDF 坐标 → 网格 ------------------------- */
-  /* 用文本项的 y 坐标聚类成行、x 坐标排序成列，重建二维网格，再交给 parseGrid。
-     解决 PDF 文本按内部顺序拼接导致「第几节」映射错乱的问题。 */
+  /* ------------------------- PDF 坐标 → 按列文本 ------------------------- */
+  /* 网格课表里每门课自带「星期X,N-M节」自描述信息，因此只需把文本项按 x 坐标
+     聚类成「星期列」，每列内按 y 从上到下排序，得到连续的线性文本交给 parseTimetableText。
+     列边界由表头「星期X」的 x 坐标确定。 */
+  function pdfToColumnText(items) {
+    const clean = (items || [])
+      .filter(it => it && String(it.str || '').trim())
+      .map(it => ({ str: String(it.str).trim(), x: Number(it.x) || 0, y: Number(it.y) || 0, page: it.page || 1 }));
+    if (clean.length < 8) return null;
+
+    /* 找表头「星期X」的 x 坐标，确定列边界 */
+    const dayCols = [];
+    for (const it of clean) {
+      const m = it.str.match(/星期([一二三四五六日天])/);
+      if (m) dayCols.push({ x: it.x, day: m[1] });
+    }
+    if (dayCols.length < 4) return null;
+    dayCols.sort((a, b) => a.x - b.x);
+    /* 去重（同一个星期可能多段文本） */
+    const uniq = [];
+    for (const d of dayCols) {
+      if (!uniq.some(u => Math.abs(u.x - d.x) < 20)) uniq.push(d);
+    }
+    if (uniq.length < 4) return null;
+    /* 列边界：相邻表头 x 的中点 */
+    const bounds = [];
+    for (let i = 0; i < uniq.length - 1; i++) bounds.push((uniq[i].x + uniq[i + 1].x) / 2);
+
+    /* 按页处理 */
+    const pages = [...new Set(clean.map(it => it.page))].sort((a, b) => a - b);
+    const colTexts = [];
+    for (const pg of pages) {
+      const pgItems = clean.filter(it => it.page === pg);
+      const maxY = Math.max(...pgItems.map(x => x.y));
+      /* 每列收集 items */
+      const cols = uniq.map(() => []);
+      for (const it of pgItems) {
+        const s = it.str;
+        /* 跳过顶部非课程内容（表头「星期/节次」、标题「课表/时间表」等），
+           但不误伤顶部紧邻表头的课程号行（含 8 位数字-） */
+        const isTop = it.y > maxY - 52;
+        if (isTop && /星期|节次|课表|时间表|课程表|schedule|timetable/i.test(s) && !/\d{8}-/.test(s)) continue;
+        /* 跳过左侧「节次标签」列（如 1-2节、3-4节）：x 明显小于第一列 */
+        if (/^\d+(-\d+)?节$/.test(s) && it.x < uniq[0].x - 20) continue;
+        let ci = uniq.length - 1;
+        for (let i = 0; i < bounds.length; i++) {
+          if (it.x < bounds[i]) { ci = i; break; }
+        }
+        cols[ci].push(it);
+      }
+      /* 每列内按 y 降序、x 升序排序 */
+      for (const col of cols) {
+        col.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+        /* 同一视觉行（y 相近）内的 items 直接拼接，行间换行 */
+        let text = '';
+        let prevY = null, line = '';
+        for (const it of col) {
+          if (prevY == null || Math.abs(prevY - it.y) <= 3.5) {
+            line += it.str;
+          } else {
+            text += line + '\n';
+            line = it.str;
+          }
+          prevY = it.y;
+        }
+        text += line;
+        colTexts.push(text.trim());
+      }
+    }
+    return colTexts.filter(t => t).join('\n');
+  }
+
+  /* 兜底：按 y 聚类成视觉行、行内按 x 排序，重建二维网格（供 parseGrid 使用） */
   function pdfToGrid(items) {
     const clean = (items || [])
       .filter(it => it && String(it.str || '').trim())
       .map(it => ({ str: String(it.str).trim(), x: Number(it.x) || 0, y: Number(it.y) || 0, page: it.page || 1 }));
     if (clean.length < 6) return null;
-
-    /* 多页时按页分别处理，避免页间 y 坐标不可比 */
     const pages = [...new Set(clean.map(it => it.page))].sort((a, b) => a - b);
     const allRows = [];
     for (const pg of pages) {
-      const items = clean.filter(it => it.page === pg);
-      /* 按 y 降序（PDF 坐标 y 向上，越大越靠上）聚类成行 */
-      items.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+      const pgItems = clean.filter(it => it.page === pg).sort((a, b) => (b.y - a.y) || (a.x - b.x));
       const rows = [];
-      const TOL = 3.5; // 同一行文本的 y 波动容差
-      for (const it of items) {
+      const TOL = 3.5;
+      for (const it of pgItems) {
         let placed = false;
         for (const r of rows) {
           if (Math.abs(r.y - it.y) <= TOL) { r.cells.push(it); placed = true; break; }
         }
         if (!placed) rows.push({ y: it.y, cells: [it] });
       }
-      /* 每行内按 x 升序 */
       for (const r of rows) r.cells.sort((a, b) => a.x - b.x);
-      /* 相邻「非节次行」合并到上一行：课程单元格内的换行（教师/教室）y 接近但没有节次标签 */
-      const merged = [];
-      for (const r of rows) {
-        const text = r.cells.map(c => c.str).join(' ');
-        const isPeriodRow = /(^|\s)(第?\d+[-–—~]+\d+节?|\d+:\d{2})(\s|$)/.test(text);
-        if (!isPeriodRow && merged.length && (merged[merged.length - 1].y - r.y) < 14) {
-          merged[merged.length - 1].cells.push(...r.cells);
-          merged[merged.length - 1].cells.sort((a, b) => a.x - b.x);
-        } else {
-          merged.push({ y: r.y, cells: r.cells.slice() });
-        }
-      }
-      allRows.push(...merged.map(r => r.cells.map(c => c.str)));
+      allRows.push(...rows.map(r => r.cells.map(c => c.str)));
     }
     return allRows;
   }
 
   /* ------------------------- Excel 网格 → 课程 ------------------------- */
-  /* 行=节次、列=星期，单元格内是「课程名/教师/周次/教室」 */
   function parseGrid(rows, totalWeeks) {
     const maxWeeks = Math.max(30, Number(totalWeeks) || 18);
     const WD = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
@@ -214,22 +266,61 @@
   }
 
   function parseCell(text, day, start, end, maxWeeks) {
-    const lines = String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    /* 单元格典型内容（换行分隔），两种常见格式：
+       A. 课程号-课程名[班号] / 教师 / 周次,星期X,N-M节 / 教室
+       B. 课程名 / 周次 / 教室（简单网格）
+       按行解析，逐行判断角色。 */
+    const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (!lines.length) return null;
-    let name = lines[0].replace(/\s+/g, '');
-    name = name.replace(/\[.*?\]$/, ''); // 去掉 [班号]
-    if (!name) return null;
-    let teacher = '', location = '', weeks = null;
-    for (let i = 1; i < lines.length; i++) {
-      const ln = lines[i].replace(/\s+/g, '');
-      if (!ln) continue;
-      if (weeks == null && /^\d/.test(ln) && /周$/.test(ln)) weeks = ln;
-      else if (/[\u4e00-\u9fa5]/.test(ln) && !/[，,、]/.test(ln) && location === '') location = ln;
-      else if (location === '' && /^[A-Za-z0-9]/.test(ln)) location = ln;
-      else teacher += (teacher ? ',' : '') + ln;
+
+    /* 周次行：含「N周」或「N-M周」的行（可能逗号分隔多段） */
+    let weeksStr = null, weeksLineIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/\d+(?:-\d+)?周(?:[,，]\s*\d+(?:-\d+)?周)*/);
+      if (m) { weeksStr = m[0]; weeksLineIdx = i; break; }
     }
-    const wk = weeks ? D.parseWeeks(weeks, maxWeeks) : [];
+    const wk = weeksStr ? D.parseWeeks(weeksStr, maxWeeks) : [];
     if (!wk.length) return null;
+
+    /* 课程名：周次行之前的内容里，找含课程号或纯课程名的行 */
+    let name = '';
+    for (let i = 0; i < weeksLineIdx; i++) {
+      const ln = lines[i];
+      /* 去掉课程号前缀（8位数字-）和 [班号] */
+      let cand = ln.replace(/^\s*\d{8}-/, '').replace(/\[\s*\d{1,3}\s*\]/g, '');
+      cand = cand.replace(/[，,、].*$/, '').trim();
+      if (cand && !/^\d+[-–—~]+\d+节?$/.test(cand)) { name = cand; break; }
+    }
+    if (!name) return null;
+
+    /* 教师：周次行之前的、含逗号分隔人名的行；或周次行之前的非课程名行 */
+    let teacher = '';
+    for (let i = 0; i < weeksLineIdx; i++) {
+      const ln = lines[i];
+      if (/[，,]/.test(ln) && !/\d{8}-/.test(ln)) { teacher = ln.replace(/\s+/g, ''); break; }
+    }
+
+    /* 教室：周次行之后的行；若周次行本身含「N-M节,教室」则取节后内容 */
+    let location = '';
+    for (let i = weeksLineIdx; i < lines.length; i++) {
+      const ln = lines[i];
+      const lm = ln.match(/\d+-\d+节\s*[,，]?\s*(.+)$/);
+      if (lm) {
+        const cand = lm[1].trim();
+        if (cand && cand !== '无' && cand !== '无教室' && cand !== '待定') { location = cand; break; }
+      } else {
+        const cand = ln.replace(/\s+/g, '');
+        if (cand && !/\d+周/.test(cand) && !/星期/.test(cand) && !/\d+-\d+节/.test(cand) && cand !== '无') { location = cand; break; }
+      }
+    }
+    if (!location) {
+      /* 兜底：教室特征词开头 */
+      for (let i = weeksLineIdx; i < lines.length; i++) {
+        const m = lines[i].match(/(实|教|楼|馆|栋|区|层|场|园|珠)[A-Za-z0-9\u4e00-\u9fa5]*$/);
+        if (m) { location = m[0]; break; }
+      }
+    }
+
     return { name, teacher, location, sessions: [{ day, start, end, weeks: wk }] };
   }
 
@@ -252,8 +343,6 @@
       } catch (e) { /* 走主线程 */ }
     }
     const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
-    let text = '';
-    /* 保留每个文本项的坐标（PDF 坐标系，y 向上），供网格重建用 */
     const items = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
@@ -261,12 +350,59 @@
       content.items.forEach(it => {
         const str = String(it.str || '');
         const tr = it.transform || [];
-        items.push({ str, x: Number(tr[4]) || 0, y: Number(tr[5]) || 0, page: i });
-        text += str + ' ';
+        if (str.trim()) items.push({ str, x: Number(tr[4]) || 0, y: Number(tr[5]) || 0, page: i });
       });
-      text += '\n';
     }
+    /* 用坐标重建阅读顺序：按 y 聚类成视觉行（PDF 坐标 y 向上），行内按 x 排序，行间换行 */
+    const text = pdfItemsToText(items);
     return { text, items };
+  }
+
+  /* 把带坐标的 PDF 文本项重建成可读文本：
+     y 相邻的归为同一视觉行，行内按 x 排序；
+     同一行内相邻项若属于同一「词」则直接拼接（中文/数字逐字拆分要还原），
+     词与词之间用空格隔开（靠 x 间距判断）。 */
+  function pdfItemsToText(items) {
+    const list = (items || []).slice().sort((a, b) => (a.page - b.page) || (b.y - a.y) || (a.x - b.x));
+    const lines = []; // 每行 { y, cells:[{str,x,w}] }
+    const ROW_TOL = 4; // 同一视觉行的 y 波动容差
+    for (const it of list) {
+      let row = null;
+      for (let i = lines.length - 1; i >= 0 && i >= lines.length - 3; i--) {
+        if (lines[i].page === it.page && Math.abs(lines[i].y - it.y) <= ROW_TOL) { row = lines[i]; break; }
+      }
+      if (!row) { row = { page: it.page, y: it.y, cells: [] }; lines.push(row); }
+      row.cells.push(it);
+    }
+    /* 每行按 x 排序，估算每个 item 的宽度，据此决定拼接还是空格 */
+    const out = [];
+    for (const row of lines) {
+      row.cells.sort((a, b) => a.x - b.x);
+      let line = '';
+      let prevEnd = null;
+      for (const c of row.cells) {
+        const w = estimateWidth(c.str);
+        const gap = prevEnd == null ? 999 : c.x - prevEnd;
+        /* 字间距小于半个字符宽 → 属于同一词，直接拼接；否则加空格 */
+        if (prevEnd != null && gap > 1.6) line += ' ';
+        line += c.str;
+        prevEnd = c.x + w;
+      }
+      out.push(line.trim());
+    }
+    return out.join('\n');
+  }
+
+  /* 粗略估算文本片段宽度（PDF 单位），用于判断词间距 */
+  function estimateWidth(str) {
+    let w = 0;
+    for (const ch of String(str)) {
+      const code = ch.codePointAt(0);
+      if (ch >= '0' && ch <= '9') w += 6.5;
+      else if (/[a-zA-Z]/.test(ch)) w += 7;
+      else w += 10; // 中文/全角
+    }
+    return w;
   }
 
   async function extractDocx(arrayBuffer) {
@@ -346,11 +482,17 @@
     if (type === 'pdf') {
       const r = await extractPdf(buf);
       text = r.text;
-      courses = parseTimetableText(text, totalWeeks);
-      /* 自描述格式解析不出（网格课表）时，用坐标重建网格再解析 */
+      /* 网格课表是主流：优先用坐标按列重建文本解析，再回退线性自描述/网格 */
+      let colCourses = [];
+      const colText = pdfToColumnText(r.items);
+      if (colText) colCourses = parseTimetableText(colText, totalWeeks);
+      courses = colCourses;
       if (!courses.length) {
-        const grid = pdfToGrid(r.items);
-        if (grid && grid.length) courses = parseGrid(grid, totalWeeks);
+        courses = parseTimetableText(text, totalWeeks);
+        if (!courses.length) {
+          const grid = pdfToGrid(r.items);
+          if (grid && grid.length) courses = parseGrid(grid, totalWeeks);
+        }
       }
       sections = detectSectionTimes(text);
     } else if (type === 'docx') {
@@ -368,6 +510,6 @@
     return { courses, term: detectTermDates(text), sections };
   }
 
-  global.SakuraImport = { importFile, parseTimetableText, parseGrid, pdfToGrid, detectSectionTimes };
+  global.SakuraImport = { importFile, parseTimetableText, parseGrid, pdfToColumnText, pdfToGrid, pdfItemsToText, detectSectionTimes };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

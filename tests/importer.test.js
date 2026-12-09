@@ -111,5 +111,42 @@ t('第N节 与 N-M节 混合网格', () => {
   assert.equal(wl.sessions[0].end, 3);
 });
 
+console.log('\nPDF 按列重建文本');
+t('pdfToColumnText 按星期列重建线性文本并正确解析', () => {
+  // 模拟真实网格 PDF：表头「星期X」在最上、左侧「节次标签」、课程卡片分行（课程号/教师/周次星期节次/教室）
+  const items = [
+    { str: '2026-2027学年第1学期课表', x: 300, y: 557, page: 1 },
+    { str: '星期一', x: 182, y: 516, page: 1 }, { str: '星期二', x: 273, y: 516, page: 1 },
+    { str: '星期三', x: 363, y: 516, page: 1 }, { str: '星期四', x: 454, y: 516, page: 1 },
+    { str: '节次', x: 91, y: 514, page: 1 },
+    { str: '1-2节', x: 91, y: 495, page: 1 },
+    { str: '12345678-高等数学[01]', x: 153, y: 495, page: 1 },
+    { str: '张老师', x: 153, y: 484, page: 1 },
+    { str: '1-16周,星期1,1-2节,', x: 153, y: 440, page: 1 },
+    { str: '教A101', x: 153, y: 428, page: 1 },
+    { str: '23456789-大学英语[02]', x: 334, y: 495, page: 1 },
+    { str: '李老师', x: 334, y: 484, page: 1 },
+    { str: '1-8周,星期3,1-2节,', x: 334, y: 440, page: 1 },
+    { str: '教B202', x: 334, y: 428, page: 1 }
+  ];
+  const colText = T.pdfToColumnText(items);
+  assert.ok(colText, '应重建出列文本');
+  assert.ok(colText.indexOf('12345678-高等数学') >= 0, '含高等数学课程号');
+  assert.ok(colText.indexOf('23456789-大学英语') >= 0, '含大学英语课程号');
+  const out = T.parseTimetableText(colText, 18);
+  assert.equal(out.length, 2, '解析出 2 门课');
+  const gs = out.find(c => c.name === '高等数学');
+  assert.ok(gs, '识别高等数学');
+  assert.equal(gs.sessions[0].day, 1);
+  assert.equal(gs.sessions[0].start, 1);
+  assert.equal(gs.sessions[0].end, 2);
+  assert.equal(gs.location, '教A101');
+  assert.equal(gs.sessions[0].weeks.length, 16);
+  const eng = out.find(c => c.name === '大学英语');
+  assert.ok(eng, '识别大学英语');
+  assert.equal(eng.sessions[0].day, 3);
+  assert.equal(eng.location, '教B202');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
