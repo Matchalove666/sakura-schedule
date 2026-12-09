@@ -105,10 +105,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.19.0';
+  const APP_VERSION = '1.19.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.19.1',
+      date: '2026-12-09',
+      items: [
+        '修复应用内更新：下载完成后界面卡在「正在下载」、无法继续安装的问题。'
+      ]
+    },
     {
       version: '1.19.0',
       date: '2026-12-09',

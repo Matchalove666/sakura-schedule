@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.19.0`，`minSdk 24`，`targetSdk 34`；
+- `v1.19.1`，`minSdk 24`，`targetSdk 34`；
 - debug 签名，适合自己/朋友安装；
 - 包名 `cn.sakura.schedule`。
 

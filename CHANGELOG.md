@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.19.1] - 2026-12-09
+
+### Fixed
+- 应用内更新：下载完成后界面卡在「正在下载」无法继续安装。改为下载完成推进到
+  「已下载」并显示「安装更新」按钮，无「安装未知应用」权限时跳系统权限页后仍可
+  回来再点安装。
+
 ## [1.19.0] - 2026-12-09
 
 ### Changed
