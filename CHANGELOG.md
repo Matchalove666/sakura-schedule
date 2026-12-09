@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.20.0] - 2026-12-09
+
+### Added
+- 默认节次预设的版本迁移：修改默认节次时间后，已存在的课表会在下次启动时**自动
+  跟随**新预设，不再只影响新建课表。每张课表新增 `sectionsPreset` 标记——来自默认
+  预设的会随 `SECTIONS_REV` 升级，用户手动改过节次的（`sectionsPreset = 0`）永不
+  被覆盖；老数据通过与历史预设表比对判断是否「从未自定义」。
+- 覆盖 12 节 / 13 节（v1.19.0–1.19.1）/ 13 节（v1.19.2）三版历史预设的迁移判断。
+- `tests/store.test.js` 新增 6 项迁移回归测试（总数 103 → 109）。
+
+### Changed
+- `docs/BUILDING.md` 增加规则：改 `DEFAULT_SECTIONS` 必须同步 `SECTIONS_REV` +1，
+  并把旧表加入 `LEGACY_SECTION_PRESETS`。
+
 ## [1.19.3] - 2026-12-09
 
 ### Changed
@@ -414,7 +428,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.19.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.0
 [1.19.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.3
 [1.19.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.2
 [1.19.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.1

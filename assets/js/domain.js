@@ -31,12 +31,51 @@
     return arr;
   }
 
+  /* 默认节次预设的版本号。改动 DEFAULT_SECTIONS 时必须同步 +1，
+   * 老课表才会在下次启动时自动跟随（用户手动改过节次的除外）。 */
+  const SECTIONS_REV = 3;
+
   const DEFAULT_SECTIONS = [
     ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
     ['13:30', '14:15'], ['14:30', '15:15'], ['15:25', '16:10'], ['16:20', '17:05'],
     ['17:15', '18:00'], ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'],
     ['21:45', '22:20']
   ].map((t, i) => ({ no: i + 1, start: t[0], end: t[1] }));
+
+  /* 历史默认预设：只用于判断老数据「从未自定义过节次」，不参与渲染 */
+  const LEGACY_SECTION_PRESETS = [
+    /* 12 节（v1.19.0 之前） */
+    [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+     ['14:00', '14:45'], ['14:55', '15:40'], ['16:00', '16:45'], ['16:55', '17:40'],
+     ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'], ['21:45', '22:30']],
+    /* 13 节（v1.19.0–v1.19.1） */
+    [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+     ['14:00', '14:45'], ['14:55', '15:40'], ['15:55', '16:40'], ['16:50', '17:35'],
+     ['17:45', '18:30'], ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'],
+     ['21:45', '22:20']],
+    /* 13 节（v1.19.2） */
+    [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+     ['13:30', '14:15'], ['14:25', '15:10'], ['15:25', '16:10'], ['16:20', '17:05'],
+     ['17:15', '18:00'], ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'],
+     ['21:45', '22:20']]
+  ];
+
+  function sectionsEqual(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i] || {};
+      const y = b[i] || {};
+      if (String(x.start) !== String(y.start) || String(x.end) !== String(y.end)) return false;
+    }
+    return true;
+  }
+
+  /** 这段节次是否等于某一版历史默认预设（等于说明用户没手动改过） */
+  function matchesLegacySectionPreset(sections) {
+    return LEGACY_SECTION_PRESETS.some(p =>
+      sectionsEqual(sections, p.map((t, i) => ({ no: i + 1, start: t[0], end: t[1] })))
+    );
+  }
 
   const pad = n => String(n).padStart(2, '0');
 
@@ -787,7 +826,8 @@
   }
 
   const API = {
-    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, CSV_HEADER,
+    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, SECTIONS_REV,
+    sectionsEqual, matchesLegacySectionPreset, CSV_HEADER,
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,
     clampWeek, weekOf, weekDates, semesterProgress, reorderDays,

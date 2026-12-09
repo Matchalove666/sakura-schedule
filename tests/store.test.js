@@ -56,6 +56,7 @@ async function t(name, fn) {
 }
 
 require('../assets/js/domain.js');
+const D = globalThis.SakuraDomain;
 const Store = require('../assets/js/store.js');
 
 (async () => {
@@ -123,6 +124,81 @@ const Store = require('../assets/js/store.js');
     assert.equal(u.quotaBytes, 5 * 1024 * 1024);
     assert.ok(u.ratio > 0 && u.ratio < 0.01);
     assert.ok(Store.sizeBytes() > 0);
+  });
+
+  console.log('\n节次预设迁移');
+  const LEGACY_12 = [
+    ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+    ['14:00', '14:45'], ['14:55', '15:40'], ['16:00', '16:45'], ['16:55', '17:40'],
+    ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'], ['21:45', '22:30']
+  ];
+  const LEGACY_13 = [
+    ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+    ['14:00', '14:45'], ['14:55', '15:40'], ['15:55', '16:40'], ['16:50', '17:35'],
+    ['17:45', '18:30'], ['19:00', '19:45'], ['19:55', '20:40'], ['20:50', '21:35'],
+    ['21:45', '22:20']
+  ];
+  const toSecs = list => list.map((t, i) => ({ no: i + 1, start: t[0], end: t[1] }));
+  const seedDb = (sections, extra) => {
+    mem['sakura.db.v1'] = JSON.stringify({
+      version: 1,
+      activeScheduleId: 's1',
+      schedules: [Object.assign({
+        id: 's1', name: '测试', startDate: '2026-09-07', totalWeeks: 18,
+        sections, createdAt: 1, updatedAt: 1
+      }, extra || {})],
+      courses: [], overrides: [], settings: {}
+    });
+    mem['sakura.db.rev'] = '1';
+    Store.init();
+    return Store.activeSchedule();
+  };
+
+  await t('老数据的 13 节历史预设自动升级（第5节13:30、第6节14:30、第9节18:00结束）', () => {
+    const s = seedDb(toSecs(LEGACY_13));
+    assert.equal(s.sections.length, 13);
+    assert.equal(s.sections[4].start, '13:30');
+    assert.equal(s.sections[5].start, '14:30');
+    assert.equal(s.sections[8].end, '18:00');
+    assert.equal(s.sectionsPreset, D.SECTIONS_REV);
+  });
+  await t('老数据的 12 节历史预设也自动升级到 13 节', () => {
+    const s = seedDb(toSecs(LEGACY_12));
+    assert.equal(s.sections.length, 13);
+    assert.equal(s.sections[4].start, '13:30');
+    assert.equal(s.sectionsPreset, D.SECTIONS_REV);
+  });
+  await t('用户自定义节次保持不变并标记为自定义', () => {
+    const custom = toSecs(LEGACY_13);
+    custom[5] = { no: 6, start: '15:00', end: '15:45' };
+    const s = seedDb(custom);
+    assert.equal(s.sections[5].start, '15:00');
+    assert.equal(s.sectionsPreset, 0);
+  });
+  await t('sectionsPreset=2 的课表升级到当前预设', () => {
+    const v2 = toSecs(LEGACY_13);
+    v2[4] = { no: 5, start: '13:30', end: '14:15' };
+    v2[5] = { no: 6, start: '14:25', end: '15:10' };
+    v2[6] = { no: 7, start: '15:25', end: '16:10' };
+    v2[7] = { no: 8, start: '16:20', end: '17:05' };
+    v2[8] = { no: 9, start: '17:15', end: '18:00' };
+    const s = seedDb(v2, { sectionsPreset: 2 });
+    assert.equal(s.sections[5].start, '14:30');
+    assert.equal(s.sectionsPreset, D.SECTIONS_REV);
+  });
+  await t('sectionsPreset=0 的课表即使节次等于旧预设也不被覆盖', () => {
+    const s = seedDb(toSecs(LEGACY_13), { sectionsPreset: 0 });
+    assert.equal(s.sections[5].start, '14:55');
+    assert.equal(s.sectionsPreset, 0);
+  });
+  await t('恢复默认节次后预设标记回当前版本', () => {
+    const s = seedDb(toSecs(LEGACY_13), { sectionsPreset: 0 });
+    Store.updateSchedule(s.id, {
+      sections: D.DEFAULT_SECTIONS.map(x => ({ ...x })),
+      sectionsPreset: D.SECTIONS_REV
+    });
+    assert.equal(Store.activeSchedule().sectionsPreset, D.SECTIONS_REV);
+    assert.equal(Store.activeSchedule().sections[5].start, '14:30');
   });
 
   console.log('\nIndexedDB 协调恢复');

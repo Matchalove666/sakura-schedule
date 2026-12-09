@@ -30,6 +30,7 @@ db = {
   schedules: [{
     id, name, startDate: 'YYYY-MM-DD', totalWeeks: 18, weekOverride: 0,
     sections: [{ no, start: '08:00', end: '08:45' }],   // 1..n
+    sectionsPreset,        // >0 = 跟随该版默认预设（D.SECTIONS_REV）；0 = 用户自定义过，不自动覆盖
     style: {
       itemHeight, itemAlpha, itemTextSize, headerTextSize, radius,
       textColor, courseTextColor, strokeColor,
@@ -238,7 +239,10 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 ## 5. 存储与迁移
 
 - 主存储 IndexedDB（`sakura-schedule` / `kv`，大容量、异步耐久）；localStorage 单键 `sakura.db.v1` 作为同步启动缓存与兜底；另存 `sakura.db.rev` 版本号用于两者协调恢复。整体 JSON。
-- `normalize()` 在每次 `init()` 时跑一遍：补默认设置、裁剪周数、重排节次编号、修正非法星期/节次、保证至少一张课表。
+- `normalize()` 在每次 `init()` 时跑一遍：补默认设置、裁剪周数、重排节次编号、修正非法星期/节次、保证至少一张课表；并按 `sectionsPreset` 迁移默认节次（见下）。
+- **节次预设迁移**：`migrateSections()` 判断每张课表的节次是否仍等于某一版默认预设（`LEGACY_SECTION_PRESETS`），
+  是则替换为当前 `DEFAULT_SECTIONS` 并把 `sectionsPreset` 升到 `SECTIONS_REV`；`sectionsPreset = 0` 表示用户
+  手动改过，永不覆盖。老数据没有该字段，靠与历史预设表比对推断；对不上就按自定义处理（保守）。
 - 版本升级时在 `normalize()` 里按 `version` 分支即可；所有读取都经过它，旧备份也能进。
 - 写入失败（配额/隐私模式）只 `console.warn`，不阻塞 UI。
 
@@ -260,12 +264,12 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **103 项**，分 7 个套件：
+`npm test` 共 **109 项**，分 7 个套件：
 
 - `tests/domain.test.js`：46 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
-- `tests/store.test.js`：8 项，IndexedDB/localStorage 协调恢复、配额失败兜底。
+- `tests/store.test.js`：14 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：10 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本。
 - `tests/i18n.test.js`：7 项，简中/繁中/英文词条与系统语言检测。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
@@ -478,7 +482,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 ### 10.6 当前测试（v1.19.1）
 
-- `npm test`：103 通过（domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）。
+- `npm test`：109 通过（domain 46 + AI 14 + 节假日 10 + store 14 + importer 10 + i18n 7 + secret 8）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 

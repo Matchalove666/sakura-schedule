@@ -160,6 +160,31 @@
     return D.DEFAULT_SECTIONS.map(s => ({ ...s }));
   }
 
+  /* 节次预设迁移：
+   *   sectionsPreset > 0 → 节次来自该版默认预设，未被手动改过，可随版本升级自动跟随；
+   *   sectionsPreset = 0 → 用户自定义过，永不自动覆盖；
+   *   老数据没有该字段 → 与历史默认预设比对，能对上就视为「从未自定义」。
+   * 返回 { sections, sectionsPreset }。 */
+  function migrateSections(rawSchedule, sections) {
+    const preset = rawSchedule.sectionsPreset;
+    const rev = D.SECTIONS_REV;
+
+    if (preset === 0) return { sections, sectionsPreset: 0 };
+
+    if (typeof preset === 'number' && preset > 0) {
+      if (preset === rev) return { sections, sectionsPreset: rev };
+      if (preset < rev) return { sections: defaultSections(), sectionsPreset: rev };
+      /* 来自更新版本的预设：不降级、不覆盖 */
+      return { sections, sectionsPreset: preset };
+    }
+
+    /* 老数据：比对历史预设 */
+    if (D.matchesLegacySectionPreset(sections)) {
+      return { sections: defaultSections(), sectionsPreset: rev };
+    }
+    return { sections, sectionsPreset: 0 };
+  }
+
   function makeSchedule(name, startDate, totalWeeks) {
     const now = Date.now();
     const weeks = Math.max(1, Math.min(30, totalWeeks || 18));
@@ -170,6 +195,7 @@
       startDate: startDate || D.ymd(D.mondayOf(new Date())),
       totalWeeks: weeks,
       sections,
+      sectionsPreset: D.SECTIONS_REV,
       weekOverride: 0,
       style: defaultStyle(sections, weeks),
       createdAt: now,
@@ -340,13 +366,16 @@
     };
     const schedules = raw.schedules.map(s => {
       const totalWeeks = Math.max(1, Math.min(30, Number(s.totalWeeks) || 18));
-      const sections = Array.isArray(s.sections) && s.sections.length
+      const rawSections = Array.isArray(s.sections) && s.sections.length
         ? s.sections.map((x, i) => ({ no: i + 1, start: x.start || '08:00', end: x.end || '08:45' }))
         : defaultSections();
+      const migrated = migrateSections(s, rawSections);
+      const sections = migrated.sections;
       return {
         ...s,
         totalWeeks,
         sections,
+        sectionsPreset: migrated.sectionsPreset,
         weekOverride: num(s.weekOverride, 0, 0, 30),
         style: normalizeStyle(s.style, sections, totalWeeks, legacy)
       };
@@ -573,9 +602,16 @@
     updateSchedule(id, patch) {
       const s = api.schedule(id);
       if (!s) return null;
+      const before = s.sections ? JSON.stringify(s.sections) : '';
       Object.assign(s, patch, { updatedAt: Date.now() });
       if (patch.sections) {
         s.sections = patch.sections.map((x, i) => ({ no: i + 1, start: x.start, end: x.end })).slice(0, 20);
+      }
+      /* 节次变了但调用方没声明预设来源 → 视为用户自定义，以后不再自动跟随默认表 */
+      if ('sectionsPreset' in patch) {
+        s.sectionsPreset = patch.sectionsPreset;
+      } else if (s.sections && JSON.stringify(s.sections) !== before) {
+        s.sectionsPreset = 0;
       }
       s.totalWeeks = clamp(Number(s.totalWeeks) || 18, 1, 30);
       s.style = normalizeStyle(s.style, s.sections, s.totalWeeks);
@@ -588,6 +624,7 @@
       const s = makeSchedule(name, opts && opts.startDate, opts && opts.totalWeeks);
       if (opts && opts.copySections && base) {
         s.sections = base.sections.map(x => ({ ...x }));
+        s.sectionsPreset = base.sectionsPreset;
         s.style = normalizeStyle({ ...s.style, sectionTo: s.sections.length }, s.sections, s.totalWeeks);
       }
       db.schedules.push(s);

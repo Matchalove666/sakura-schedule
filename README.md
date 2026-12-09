@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.19.3`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.20.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -148,8 +148,8 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：103 项
-                                                # domain 46 + AI 14 + 节假日 10 + store 8
+npm test                                        # 逻辑测试：109 项
+                                                # domain 46 + AI 14 + 节假日 10 + store 14
                                                 # + importer 10 + i18n 7 + secret 8
 npm run build                                   # 单文件 HTML
 ```

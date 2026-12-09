@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.19.3，2026-12-09**。这是一个 WIP，不是完整版。
+> 快照：**v1.20.0，2026-12-09**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **103 项**（domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`，不在 CI）。
+- 测试：`npm test` **109 项**（domain 46 + AI 14 + 节假日 10 + store 14 + importer 10 + i18n 7 + secret 8）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`，不在 CI）。
 - 当前最大缺口：默认樱花配色偏艳、AI 助手未硬化（无桌面桥 / 无网络错误测试）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加。
 
 ## 1. 先读什么
@@ -50,7 +50,7 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（103 项：domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）
+# 逻辑（109 项：domain 46 + AI 14 + 节假日 10 + store 14 + importer 10 + i18n 7 + secret 8）
 npm test
 
 # UI（Windows + Edge；先起 serve.js）
@@ -145,7 +145,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 7. 背景图片；动态取色。
 8. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.19.1、103 项测试。
+9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.20.0、109 项测试。
 
 ### 已完成（原 P0/P1，供对照）
 
@@ -174,7 +174,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **103 通过**（domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）。
+- `npm test` → **109 通过**（domain 46 + AI 14 + 节假日 10 + store 14 + importer 10 + i18n 7 + secret 8）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含 UI 冒烟/真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。

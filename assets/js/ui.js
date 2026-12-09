@@ -105,10 +105,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.19.3';
+  const APP_VERSION = '1.20.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.20.0',
+      date: '2026-12-09',
+      items: [
+        '默认节次时间现在会自动应用到已存在的课表：升级后首次打开即生效，无需手动「恢复默认」。',
+        '只影响从未手动改过节次的课表；自己改过的节次会原样保留。'
+      ]
+    },
     {
       version: '1.19.3',
       date: '2026-12-09',
@@ -3588,7 +3596,10 @@
           break;
         }
         case 'reset-sections':
-          S.updateSchedule(S.activeSchedule().id, { sections: D.DEFAULT_SECTIONS.map(s => ({ ...s })) });
+          S.updateSchedule(S.activeSchedule().id, {
+            sections: D.DEFAULT_SECTIONS.map(s => ({ ...s })),
+            sectionsPreset: D.SECTIONS_REV
+          });
           this.render(true);
           this.toast('节次时间已恢复默认');
           break;

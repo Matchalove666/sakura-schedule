@@ -147,6 +147,11 @@ CHANGELOG 的版本条目需在运行前手动写好；脚本会同步全部 6 �
 - 存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-`、包名 `cn.sakura.schedule` 是数据/应用身份标识，改动会破坏数据兼容或需要卸载重装，**不要随意改**。
 - JSON 备份会包含设置，可能连带导出 AI Key；提醒用户分享备份前先清掉 Key。
 - 导入导出的格式（CSV、ICS、JSON、`SAKURA1-` 分享码）在 `domain.js`，改动要保证旧格式仍能读。
+- **默认节次表 `DEFAULT_SECTIONS` 与 `SECTIONS_REV` 必须成对修改**（`domain.js`）：改了默认节次时间，
+  `SECTIONS_REV` 要 +1，并把被替换的旧表加入 `LEGACY_SECTION_PRESETS`。这样已有课表会在下次
+  启动时自动跟随新预设（`sectionsPreset > 0`），而用户手动改过节次的课表（`sectionsPreset = 0`）
+  不会被覆盖。只改 `DEFAULT_SECTIONS` 而不升 `SECTIONS_REV`，老用户升级后会看不到任何变化。
+  改动后补 `tests/store.test.js` 的迁移用例。
 
 ---
 
