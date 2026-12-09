@@ -812,6 +812,8 @@
     const name = APP_NAMES[lang] || APP_NAMES.zh;
     document.documentElement.lang = lang === 'en' ? 'en' : (lang === 'zh-TW' ? 'zh-Hant' : 'zh-CN');
     document.title = name.full;
+    const splashEl = document.getElementById('splash');
+    if (splashEl) splashEl.setAttribute('data-lang', lang);
     const splash = document.querySelector('#splash .title');
     if (splash) splash.textContent = name.short;
     const metaDesc = document.querySelector('meta[name="description"]');

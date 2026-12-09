@@ -105,10 +105,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.20.0';
+  const APP_VERSION = '1.20.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.20.1',
+      date: '2026-12-09',
+      items: [
+        '入场页按语言直接显示：简体 / 繁體 / English 一次到位，不再先闪一下简体中文。',
+        '修正入场页文字的位置、字距、对齐与换行，英文与繁体不再拥挤或溢出。',
+        '入场页顶部新增白色渐变遮罩，与状态栏衔接更自然。'
+      ]
+    },
     {
       version: '1.20.0',
       date: '2026-12-09',

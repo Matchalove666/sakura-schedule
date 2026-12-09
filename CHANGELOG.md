@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.20.1] - 2026-12-09
+
+### Fixed
+- **入场页语言闪烁**：此前 `#splash .title` 在 HTML 里写死「樱花课程表」，等 `i18n.setLang()`
+  执行后才替换成当前语言，非简体环境会先看到一瞬简体中文。现在标题初始为空，由
+  `index.html` 内的同步脚本在首帧前按「已保存设置 → 系统语言」判定并写入，简体 / 繁體 /
+  English 一次到位；判定规则与 `i18n.js` 的 `currentLang()` 保持一致。
+- **入场页文字排版**：标题补 `line-height`、`max-width`、`text-align` 与换行控制，按语言
+  区分字距与字体——繁体 `.34em`、英文 `.12em` 且改用衬线英文字体，窄屏（≤380px）再降字号，
+  确保不溢出、不与图标/分隔线重叠。
+- `#splash` 增加 `data-lang`，`i18n.setLang()` 同步更新，语言切换时样式跟随。
+
+### Added
+- 入场页顶部白色渐变遮罩（`#splash::after`，纯白 → 透明，最高 300px），位于文字层之下、
+  背景与花瓣之上，与白色状态栏衔接更自然。
+
 ## [1.20.0] - 2026-12-09
 
 ### Added
@@ -428,7 +444,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.20.1...HEAD
+[1.20.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.1
 [1.20.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.0
 [1.19.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.3
 [1.19.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.2
