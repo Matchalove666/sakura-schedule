@@ -497,7 +497,7 @@
     '深色': 'Dark',
     '未选主色': 'No primary color selected',
     '给整张课表定一个主色，课程色跟着它换。': 'Set a primary color; course colors follow it.',
-    '之后还要上的才淡化显示，上完的隐藏': 'Fade upcoming classes; hide finished ones',
+    '仅下周还会上的才淡化显示，其余隐藏': 'Fade only classes that resume next week; hide the rest',
     '课表从这一节往下排': 'The grid starts from this period',
     '表头文字': 'Header text',
     '中文 一 二 三': 'Chinese 一 二 三',

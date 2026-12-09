@@ -452,8 +452,9 @@
         /* 调课（move/cancel）显式指定了这一天：按「本周」处理，不淡化，也不因「无未来周」隐藏 */
         if (!inWeek && !isMove && !isCancel) {
           if (!includeAll) return;
-          /* 非本周：之后还要上的淡化显示，已经上完的直接不显示 */
-          if (!weeks.some(w => w > week)) return;
+          /* 非本周：仅当「紧邻下周」还会上时才淡化预览，更远的未来周不显示。
+             否则分散周次课表（每周都不一样/几乎不一样）翻到任意一周都会堆满半透明块。 */
+          if (weeks.indexOf(week + 1) < 0) return;
         }
         const span = sessionSpan(sem.sections, session);
         const base = {

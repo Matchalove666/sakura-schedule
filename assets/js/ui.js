@@ -1454,7 +1454,7 @@
         styleSwitch('地点前加 @', '像 @教 A-302 这样', 'showRoomPrefix', style.showRoomPrefix) +
         styleSwitch('文字水平居中', '默认靠左', 'centerH', style.centerH) +
         styleSwitch('文字竖直居中', '默认贴着顶部', 'centerV', style.centerV) +
-        styleSwitch('显示非本周课程', '之后还要上的才淡化显示，上完的隐藏', 'showOtherWeek', style.showOtherWeek) +
+        styleSwitch('显示非本周课程', '仅下周还会上的才淡化显示，其余隐藏', 'showOtherWeek', style.showOtherWeek) +
         styleRange('非本周不透明度', '0 完全看不见，100 和不淡化一样', 'otherWeekAlpha', style.otherWeekAlpha, 0, 100, 1, '%') +
         styleSwitch('详情里显示时间条', '课程详情顶部的时间范围', 'showTimeBar', style.showTimeBar) +
         '</section>';

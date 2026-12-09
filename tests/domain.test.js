@@ -221,6 +221,19 @@ t('无调课时单周课在偶数周仍淡化', () => {
   assert.equal(w.list[0].start, '08:00');
 });
 
+console.log('\n分散周次淡化收窄（避免堆满半透明块）');
+t('分散课翻到非紧邻周：下周不上则隐藏', () => {
+  const c = { id: 'sc', scheduleId: 'sch', name: '分散课', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'ss1', day: 1, start: 1, end: 2, weeks: [1, 4, 7, 10], location: '', teacher: '' }] };
+  const w = D.weekOccurrences(mSem, [c], 2, [], { includeAll: true });
+  assert.equal(w.list.length, 0, '第2周：下周(3)不上，不应显示');
+});
+t('分散课翻到紧邻上一周：下周会上则淡化预览', () => {
+  const c = { id: 'sc2', scheduleId: 'sch', name: '分散课2', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'ss2', day: 1, start: 1, end: 2, weeks: [1, 4, 7, 10], location: '', teacher: '' }] };
+  const w = D.weekOccurrences(mSem, [c], 3, [], { includeAll: true });
+  assert.equal(w.list.length, 1);
+  assert.equal(w.list[0].dim, true);
+});
+
 t('起始日默认周一保持原顺序', () => {
   assert.deepEqual(D.reorderDays(1, 7, 1), [1, 2, 3, 4, 5, 6, 7]);
 });
