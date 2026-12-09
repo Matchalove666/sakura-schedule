@@ -2,7 +2,7 @@
 
 > Live your week like sakura season.
 >
-> A local-first university timetable: week view, today, clock, one-off temporary
+> A local-first university timetable: week view, today, one-off temporary
 > changes, system reminders, system calendar, and CSV / ICS / share-code
 > import-export. No account, no ads, no cloud.
 
@@ -26,13 +26,15 @@
 
 - **Working**: web, PWA, Android WebView shell, one-off temporary changes,
   reminders / calendar, import-export, per-schedule appearance and range,
-  Chinese / English switching.
+  Simplified Chinese / Traditional Chinese / English (including the app name and
+  Android launcher label), IndexedDB persistence with quota warnings, and
+  in-app update detection with APK download/install.
 - **Experimental**: AI assistant (natural-language schedule edits),
-  PDF/Word/Excel smart import, sakura theme and primary-hue palette, Electron
-  desktop shell, iOS icon pack.
+  PDF/Word/Excel smart import, primary-hue palette, Electron desktop shell,
+  iOS icon pack.
 - **Tested on a phone**: the Android build has been used on a real device. The
   APK passes signing, manifest, dex, resource and bridge-parameter checks, with
-  a fixed signature for clean over-the-air updates.
+  a fixed signature for clean over-the-air updates. It is debug-signed.
 - **Naming**: the product is called “樱花课程表” (Sakura Schedule). The code
   package `cn.sakura.schedule`, storage key `sakura.db.v1` and share-code prefix
   `SAKURA1-` have all been unified under the sakura identity (the historical
@@ -47,11 +49,11 @@ code, resources, fonts or icons were copied. See
 
 ## Highlights
 
-- **Week view**: Monday–Sunday × 12 periods; a course can span multiple periods,
-  conflicts split into lanes with a red dot; non-current-week courses are faded;
-  today has a live time rail.
-- **Today / Clock**: current class, next-class countdown, today's progress ring,
-  tomorrow preview.
+- **Week view**: Monday–Sunday × 13 periods by default (period times are
+  editable); a course can span multiple periods, conflicts split into lanes with
+  a red dot; non-current-week courses are faded; today has a live time rail.
+- **Today**: current class, next-class countdown, today's progress ring,
+  tomorrow preview. The clock page's entry is hidden but the code is kept.
 - **Courses**: one course can have multiple time slots; weeks support `1-16`,
   odd weeks, even weeks and discrete weeks.
 - **Change it just this once**: cancel, move room, or postpone a class for only
@@ -67,7 +69,8 @@ code, resources, fonts or icons were copied. See
   fill, and script day labels.
 - **Feature toggles**: 30+ features can be individually disabled — the entry
   disappears but the data stays.
-- **Language**: Settings → Language, Chinese / English / follow browser;
+- **Language**: Settings → Language, Simplified Chinese / Traditional Chinese /
+  English / follow system; the app name and launcher label switch too;
   12/24-hour clock.
 - **AI assistant (experimental)**: connect your own OpenAI-compatible endpoint
   and edit the timetable in natural language; changes are listed, confirmed,
@@ -80,9 +83,10 @@ code, resources, fonts or icons were copied. See
 - **Four forms**:
   - Web: double-click `index.html` or run `node serve.js`.
   - PWA: `manifest.webmanifest` + `sw.js`, installable over HTTP.
-  - APK: WebView shell + native bridge; exact alarms, high-priority
-    notifications, end-of-class reminders, write to system calendar, reschedule
-    on boot.
+  - APK: WebView shell + native bridge; inexact alarm scheduling (the exact-alarm
+    permission was removed), high-priority system banner notifications,
+    end-of-class reminders, write to system calendar, reschedule on boot, and
+    in-app update download/install.
   - Desktop: Electron shell (WIP); only a save-file bridge — AI requests may hit
     CORS limits on desktop.
 
@@ -101,9 +105,6 @@ Screenshots of the current working tree (not design mockups):
 <p align="center">
   <img src="docs/screenshots/mobile.png" alt="Mobile week view" width="280">
 </p>
-
-> The default sakura palette is currently too vivid and pending tuning; see the
-> "Next steps" section in HANDOFF.
 
 ---
 
@@ -214,7 +215,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # pure logic: 58 items (domain 34 + AI 14 + holidays 10)
+npm test                                        # logic tests: 103 items
+                                                # domain 46 + AI 14 + holidays 10 + store 8
+                                                # + importer 10 + i18n 7 + secret 8
 npm run build                                   # single-file HTML
 ```
 
@@ -252,9 +255,11 @@ sakura-schedule/
 │  ├─ css/                    tokens / day-font / app
 │  └─ js/
 │     ├─ domain.js            weeks/conflicts/occurrence/CSV/ICS/share code
-│     ├─ store.js             localStorage store + per-schedule style/range
-│     ├─ native.js            Android bridge (alarms/calendar/files)
-│     ├─ i18n.js              Chinese / English
+│     ├─ store.js             IndexedDB + localStorage store; per-schedule style/range
+│     ├─ secret.js            key storage routing (Keystore / safeStorage / session)
+│     ├─ native.js            Android bridge (alarms/calendar/files/update)
+│     ├─ i18n.js              Simplified / Traditional Chinese + English
+│     ├─ holidays.js          public holidays and make-up working days
 │     ├─ ai.js                AI assistant (experimental)
 │     ├─ importer.js          PDF/Word/Excel smart import
 │     ├─ ui.js                rendering + interaction + settings
@@ -294,15 +299,20 @@ sakura-schedule/
   Android shell, threading rules.
 - [`docs/REA-NOTES.md`](docs/REA-NOTES.md): original APK 6.2.10 settings fields,
   resource text, adopted/skipped list.
+- [`BUILDING.md`](BUILDING.md) §10 / [`CONTRIBUTING.md`](CONTRIBUTING.md):
+  **documentation sync is mandatory** — when a change affects features,
+  version, test counts or runtime forms, update every related document in the
+  same commit, including both READMEs.
 
 A few key decisions:
 
 - **WebView shell rather than native Compose**: web, PWA, Android and desktop
   share one HTML/CSS/JS codebase; only alarms, calendar, files and AI proxying
   go native.
-- **localStorage rather than Room/SQLite**: zero backend, zero dependencies,
-  migrate via JSON backup; the cost is data loss on uninstall and no
-  transactions.
+- **IndexedDB with a localStorage fallback rather than Room/SQLite**: zero
+  backend, zero dependencies, migrate via JSON backup; the cost is data loss on
+  uninstall and no transactions. A revision key reconciles the two stores on
+  startup, and quota warnings prompt a backup export.
 - **AI proposes, never auto-commits**: every change is previewed, confirmed, then
   applied, with undo.
 - **One-off changes via an override table**: `sessionId + date` overrides a single
@@ -314,19 +324,23 @@ A few key decisions:
 
 ## Known gaps
 
-- Used on a real Android phone, but the native bridges (exact alarms, system
-  calendar writes, high-priority notifications) still need ongoing verification.
-- The default sakura palette is too vivid; primary hue and saturation are being
-  tuned.
-- The AI assistant now has logic tests; the key is stored via OS keychain/Keystore;
-  no desktop AI bridge.
-- iOS packaging has no unified script; iOS is only an icon pack.
+- Used on a real Android phone, but the native bridges (system calendar writes,
+  high-priority notifications) still need ongoing verification. The exact-alarm
+  permission was removed; alarms now use inexact scheduling.
+- The AI assistant has logic tests; the key uses OS keychain/Keystore. There is
+  no desktop AI bridge, no request/timeout/retry tests, and the web build is
+  CORS-limited.
+- iOS packaging has no unified script; iOS is only an icon pack, with no Xcode
+  project.
+- The desktop widget's code is kept but temporarily disabled (`android:enabled="false"`
+  in the manifest).
 - PDF/Word/Excel smart import parses “self-describing + grid” formats; scans
   (no text layer) and unusual layouts may not parse — fall back to the AI
   assistant.
 - Background images and dynamic theming are not implemented.
 - Calendar is write-only; reminder window is 60 days; OEM ROM background limits.
-- Settings/docs iterate quickly and may lag behind the code.
+- Documentation sync is now mandatory (`BUILDING.md` §10); report any stale text
+  via Issues.
 
 ---
 

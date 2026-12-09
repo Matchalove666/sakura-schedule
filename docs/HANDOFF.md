@@ -1,15 +1,16 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.18.4，2026-12-07**。这是一个 WIP，不是完整版。
+> 快照：**v1.19.1，2026-12-09**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
+> 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
 ## 0. TL;DR
 
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` 68 项（domain 44 + AI 14 + 节假日 10）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`）。
-- 当前最大缺口：品牌命名不统一、默认樱花配色偏艳、AI 助手未硬化、没有真机验证、PWA/Electron/iOS 打包不完整、APK 仅 debug 签名。
+- 测试：`npm test` **103 项**（domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`，不在 CI）。
+- 当前最大缺口：默认樱花配色偏艳、AI 助手未硬化（无桌面桥 / 无网络错误测试）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加。
 
 ## 1. 先读什么
 
@@ -49,8 +50,8 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑
-npm test                      # 34
+# 逻辑（103 项：domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）
+npm test
 
 # UI（Windows + Edge；先起 serve.js）
 npm run test:ui               # 29
@@ -130,24 +131,29 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ### P0（接手先处理）
 
-1. **品牌统一（已完成）**：UI/标题、系统日历名、下载目录、通知提示、构建产物、
-   图标 title、代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀
-   `SAKURA1-` 均已统一为樱花体系。
-2. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项。
-3. **AI Key**（已修复）：导出 JSON 已自动剥离 `settings.ai.apiKey`；加密/系统钥匙串可作为后续。
-4. **AI 测试**（部分完成）：已覆盖 JSON 解析、动作解析、apply/undo、无 Key 判定；网络错误/桌面桥待定。
+1. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项；截图已改用暮砂主题。
+2. **AI 硬化**：已覆盖 JSON 解析、动作解析、apply/undo、无 Key 判定；网络错误/超时/重试无自动化测试，桌面无 AI 请求桥，网页受 CORS 限制。
 
 ### P1
 
-5. PWA/Electron 一键构建（已加 `npm run build:pwa` / `build:desktop`）。
-6. Android 真机跑一遍：通知、精确闹钟、日历、文件、AI 桥；补 `adb logcat` 记录。
-7. APK release 签名与版本流程；当前只有 debug keystore。
-8. UI 测试纳入 CI 的可行方案（Windows runner / Playwright）或明确不在 CI。
+3. Android 真机持续验证：通知、日历、文件、AI 桥、应用内更新下载安装；补 `adb logcat` 记录。精确闹钟权限已取消，统一为非精确调度（v1.19.0）。
+4. APK release 签名与版本流程；当前只有 debug keystore。
+5. UI 测试纳入 CI 的可行方案（Windows runner / Playwright）或明确不在 CI（当前明确不在）。
+6. iOS 原生 App：目前只有图标包与启动图，无 Xcode 工程。
 
 ### P2
 
-9. 背景图片；动态取色。
-10. 设置页/README 与代码继续对齐（快速迭代期容易落后）。
+7. 背景图片；动态取色。
+8. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
+9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.19.1、103 项测试。
+
+### 已完成（原 P0/P1，供对照）
+
+- 品牌统一（v1.19.0）：UI/标题、系统日历名、下载目录、通知提示、构建产物、图标 title、代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-` 均已统一。
+- AI Key（v1.19.0）：导出 JSON 自动剥离 `settings.ai.apiKey`；Android Keystore / 桌面 safeStorage / 网页会话级存储。
+- 持久化（v1.19.0）：IndexedDB 为主 + localStorage 兜底 + 配额预警。
+- PWA/Electron 一键构建、三平台 CI 桌面壳构建并发布 Release。
+- 13 节默认课表、应用内更新、日期滚轮、PDF 导入按星期列重建文本。
 
 ## 7. 不要提交 / 不要做
 
@@ -162,20 +168,22 @@ npm run build:desktop:linux  # Linux AppImage / deb
 1. 更新 `package.json` / `android/AndroidManifest.xml` / `CHANGELOG.md` 版本。
 2. `npm test`、`npm run build`。
 3. `cd android && bash build.sh`，检查 APK 签名/资源/桥接参数。
-4. 更新 `docs/screenshots/`（当前截图是 v1.6.0 的 WIP 状态）。
+4. 更新 `docs/screenshots/`（当前截图已改为暮砂主题；若有新 UI 变化需重截）。
 5. 提交；打 tag `vX.Y.Z`；GitHub Release 上传 APK/单文件 HTML（如需要）。
 6. Release notes 明确：debug 签名、未真机验证、AI 实验、已知缺口。
 
 ## 9. 当前测试基线
 
-- `npm test`（domain 44 + AI 14 + 节假日 10）→ 68 通过。
+- `npm test` → **103 通过**（domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含 UI 冒烟/真机。
+- 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 
 ## 10. 需要产品决策的问题
 
 - 最终产品名：樱花课程表 / Sakura Schedule（已定，历史名 Tide Schedule 不再使用）。
 - 包名 / bundle id：已统一为 `cn.sakura.schedule`（Android 与 Electron 一致）。
-- 默认配色走柔和樱花还是高饱和？
-- AI 是否作为正式功能？如果是，Key 存哪里、是否支持代理/自定义 headers？
-- 是否公开发布 APK？debug 签名只适合朋友安装。
+- 默认配色走柔和樱花还是高饱和？（未决，当前偏艳）
+- AI 是否作为正式功能？是否补桌面请求桥与代理/自定义 headers？（未决，当前为实验功能）
+- 是否公开发布 APK？是否换 release keystore？（未决，当前 debug 签名只适合朋友安装）
+- iOS 是否要做原生 App，还是维持图标包？（未决）

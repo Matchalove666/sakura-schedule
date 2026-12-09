@@ -131,8 +131,14 @@ rea inspect-apktool-client --format json
 
 - `sundayFirst` / 任意周起始日：会连带改 `weekOf` 与所有日期换算，这一版仍以周一为一周开始。
 - 背景图片（只做了纯色背景；没有做图片裁切与本地存储）。
-- 桌面小组件、节假日调休表、动态取色、防烧屏/AOD、内置浏览器、账号/云同步、会员/广告/支付/推送。
+- 动态取色、AOD、内置浏览器、账号/云同步、会员/广告/支付/推送。
 - 原 APK 的 `setting_schedule_config_default`（把一张课表的配置设为新建默认）没有做。
+
+**后来补做（v1.14.0 起）**
+
+- 节假日 / 调休表（2026 官方放假安排）、防烧屏（时钟页微移）已做。
+- 桌面小组件代码已写（`WidgetProvider`），但 Manifest 中 `android:enabled="false"` 临时禁用。
+- AI 助手、PDF/Word/Excel 智能导入、应用内更新为原 APK 没有的新增能力。
 
 ---
 
@@ -141,7 +147,8 @@ rea inspect-apktool-client --format json
 - 原 APK 是 Kotlin + Compose；这里是 WebView 壳 + 同一套网页，外观/数据/提醒逻辑用 JS，系统闹钟/日历/文件用 Java。
 - 原 APK 的外观设置存在 SharedPreferences；这里存在 localStorage 的 `schedule.style`，并且**复制课表会连外观一起复制**。
 - 原 APK 的部分设置（更新检查、启动页、WebView 缓存、VIP 皮肤）属于商业化或平台功能，没有搬。
-- 这里额外做了：单次临时调课、功能总开关、中英切换、12 小时制、周次/节次/星期范围、下课提醒。
+- 这里额外做了：单次临时调课、功能总开关、简中/繁中/English 三语切换、12 小时制、周次/节次/星期范围、下课提醒。
+- 本文件记录历史逆向事实；采用/未采用清单随功能变化更新，其余事实（哈希、字段表、复现命令）保持不变。
 
 ---
 

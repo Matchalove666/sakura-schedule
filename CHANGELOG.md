@@ -58,11 +58,16 @@ All notable changes to this project are recorded here. The format follows
 - 课程块淡化收窄：非本周课的淡化窗口由「任意未来周」收窄为「紧邻下周」，分散周次课表
   （每周都不一样/几乎不一样）不再堆满半透明块。
 
-### Planned
-- Calmer default sakura palette; finish palette/saturation tuning.
-- AI hardening: request/response error tests, consider a desktop main-process
-  request bridge.
-- Real-device Android testing; release signing.
+### Known issues (as of v1.19.1)
+- Default sakura palette still being tuned; screenshots now use the calmer dusk
+  theme, and the saturation note was removed from the README.
+- AI hardening: request/response error tests and a desktop main-process request
+  bridge are not done; the web build remains CORS-limited.
+- Android: real-device testing is ongoing (the build is in daily use); release
+  signing still pending — APK is debug-signed.
+- iOS: icon pack only, no Xcode project / native app.
+- Docs had drifted on version and test counts; see `BUILDING.md` §10 for the
+  mandatory documentation-sync rule adopted afterwards.
 
 ## [1.18.4] - 2026-12-07
 
@@ -396,7 +401,41 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.5.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.1
+[1.19.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.0
+[1.18.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.18.4
+[1.18.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.18.3
+[1.18.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.18.2
+[1.18.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.18.1
+[1.18.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.18.0
+[1.17.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.17.2
+[1.17.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.17.1
+[1.17.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.17.0
+[1.16.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.16.3
+[1.16.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.16.2
+[1.16.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.16.1
+[1.16.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.16.0
+[1.15.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.15.0
+[1.14.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.14.2
+[1.14.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.14.1
+[1.14.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.14.0
+[1.13.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.13.2
+[1.13.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.13.1
+[1.13.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.13.0
+[1.12.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.12.2
+[1.12.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.12.1
+[1.12.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.12.0
+[1.11.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.11.2
+[1.11.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.11.1
+[1.11.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.11.0
+[1.10.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.10.0
+[1.9.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.9.0
+[1.8.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.8.0
+[1.7.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.7.0
+[1.6.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.6.2
+[1.6.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.6.1
+[1.6.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.6.0
 [1.5.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.5.3
 [1.1.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.0.0

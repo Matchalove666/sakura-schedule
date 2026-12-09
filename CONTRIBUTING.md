@@ -24,7 +24,9 @@ npm start
 ## Test
 
 ```bash
-npm test          # domain + AI logic tests: 48
+npm test          # logic tests: 103
+                  # domain 46 + AI 14 + holidays 10 + store 8
+                  # + importer 10 + i18n 7 + secret 8
 npm run build     # single-file HTML
 ```
 
@@ -72,10 +74,29 @@ a desktop browser) and real-device testing are not in CI.
 - Keep the change scoped; explain what user-visible behavior changes.
 - Run `npm test` and `npm run build`. If you touched UI, include a screenshot
   or describe the manual check.
-- Update `CHANGELOG.md` for notable changes and `docs/` when behavior/architecture
-  changes.
+- **Sync all relevant documentation in the same commit.** This is mandatory,
+  not optional. See the table below; `README.md` and `README.en.md` are always
+  included when user-visible behavior changes. Numbers and status in docs must
+  come from the actual code / `npm test` output, never from the previous doc.
 - Do not include private course data in screenshots; the demo timetable is
   fictional on purpose.
+
+### Documentation sync checklist
+
+| Change | Documents to update |
+|---|---|
+| User-visible behavior | `README.md`, `README.en.md`, `CHANGELOG.md`, `docs/USER_GUIDE.md` |
+| Architecture / data model / storage | `docs/ARCHITECTURE.md`, `docs/HANDOFF.md` |
+| Version bump | the 7 places listed in `BUILDING.md` §2, plus `docs/HANDOFF.md`, `docs/DEVLOG.md` |
+| Test count / suite change | every number in `README.md`, `README.en.md`, this file, `docs/HANDOFF.md`, `docs/ARCHITECTURE.md`, `docs/DEVLOG.md` |
+| Android permissions / bridge / native classes | `android/README.md`, `docs/ARCHITECTURE.md`, both READMEs |
+| Security (key storage, signing, Electron bridge) | `SECURITY.md`, `docs/HANDOFF.md`, both READMEs |
+| Dependencies | `THIRD_PARTY_NOTICES.md`, `LICENSES/`, both READMEs |
+| Reverse-engineering conclusions | `docs/REA-NOTES.md`, `docs/ARCHITECTURE.md` |
+| Build / release process | `BUILDING.md`, this file, `docs/HANDOFF.md` |
+
+Before commit, grep for stale versions and counts:
+`grep -rn "1\.18\.4\|94 项\|68 项\|48 项\|58 items" --include="*.md" .`
 
 ## License
 

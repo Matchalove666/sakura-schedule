@@ -7,7 +7,7 @@
 ## 1. 分层与依赖方向
 
 ```
-ui.js ──▶ store.js ──▶ localStorage
+ui.js ──▶ store.js ──▶ IndexedDB（主）+ localStorage（同步缓存/兜底）
   │            │
   └──────────▶ domain.js（纯函数，无 DOM、无存储）
 ```
@@ -229,7 +229,7 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 - 弹层分两种：居中的 `modal` 和右侧的 `drawer`；Esc / 点遮罩关闭。
 - 设置页分 8 个分区（学期 / 外观 / 范围 / 提醒 / 功能 / 语言 / 数据 / 手机），`state.settingsTab` 记住当前分区；外观与范围直接改当前课表的 `style`。
 - 功能开关在 `settings.features`，渲染前用 `feat(key)` 判断；导航、顶栏、侧栏、格子、统计、导入导出卡片都会按开关隐藏，数据不删。
-- 中英切换是「先渲染中文，再后处理」：`i18n.js` 遍历文本节点与 `placeholder/title/aria-label`，用词典 + 句式替换；课程名、教室、备注这些用户内容带 `data-no-i18n`，不翻译。
+- 简中 / 繁中 / English 切换是「先渲染中文，再后处理」：`i18n.js` 遍历文本节点与 `placeholder/title/aria-label`，用词典 + 句式替换（繁体由内置简繁字表逐字转换）；课程名、教室、备注这些用户内容带 `data-no-i18n`，不翻译。
 - 12 小时制在 `applyI18n` 的文本节点阶段做，输入框仍存 24 小时；中英两种语言都生效。
 - 键盘：`← →` 翻周、`T` 回本周、`Ctrl/⌘+K` 搜索、`Esc` 关弹层；`keyboard` 关闭后全部失效。
 
@@ -260,10 +260,20 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-- `tests/domain.test.js`：34 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
-- `tests/ui-smoke.js`：29 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。
+`npm test` 共 **103 项**，分 7 个套件：
+
+- `tests/domain.test.js`：46 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
+- `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
+- `tests/holidays.test.js`：10 项，节假日与调休识别。
+- `tests/store.test.js`：8 项，IndexedDB/localStorage 协调恢复、配额失败兜底。
+- `tests/importer.test.js`：10 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本。
+- `tests/i18n.test.js`：7 项，简中/繁中/英文词条与系统语言检测。
+- `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
+- `tests/ui-smoke.js`：29 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。不在 CI 中。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
+
+修改测试数量时须同步更新全部文档（见 `BUILDING.md` §10.2）。
 
 ```bash
 node serve.js &
@@ -278,7 +288,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 
 这不是 Compose 原生移植，而是一个极薄的 Java 壳 + WebView。
 
-原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳只负责网页做不到的四件事——精确闹钟、高优先级通知、系统日历、文件导入导出。整套 Java 代码 6 个类，没有 AndroidX / Gradle 依赖。
+原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——非精确闹钟调度、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 10 个类（约 1200 行），没有 AndroidX / Gradle 依赖。
 
 ### 8.1 结构
 
@@ -328,7 +338,7 @@ JS 每次保存课表都会生成未来 60 天的 `occurrence`，映射成：
 - 开启下课提醒时，同一节课再多一条 `id|end`：`at = 下课时间 + endLead*60000`，`lead: 0`，`head: 下课了`。
 - Java 侧：
   - `trigger = at - lead * 60000`；
-  - 有精确闹钟权限 → `setExactAndAllowWhileIdle`；没有 → `setAndAllowWhileIdle` 并提示去系统设置；
+  - v1.19.0 起统一用 `setAndAllowWhileIdle`（非精确调度，不再申请 `SCHEDULE_EXACT_ALARM`）；
   - 上一批按 `id` 取消，新的 JSON 写进 SharedPreferences；
   - 开机 / 包更新后从 SharedPreferences 重排（已经过去的跳过）。
 
@@ -392,14 +402,14 @@ apksigner sign --ks debug.keystore
 ## 9. 已知取舍
 
 - APK 使用 debug 签名，适合自己与朋友；正式分发要换 keystore 和包名。
-- 构建环境没有可用真机/硬件加速模拟器，APK 做了签名、清单、Dex、资源与桥接参数校验，但没有真机运行记录。
+- Android 版本已在真机持续使用；精确闹钟权限已取消（v1.19.0），统一用非精确调度，系统日历/高优先级通知/应用内更新的真机表现仍需持续验证。
 - 日历是单向写入；不读回系统日程。
 - 提醒窗口 60 天；超过窗口且一直没打开 App，不会自动排新的。
 - 网页版的通知只在页面开着时有效；这是浏览器的限制。
 - 周日开头 / 任意周起始日没有实现，仍以周一为一周开始；背景只支持纯色，不支持图片。
-- 节假日调休、桌面小组件、动态取色、防烧屏/AOD 没有搬。
-- 中英切换是渲染后替换：用户自己写的课程名/教室/备注不翻译；未覆盖的界面文案会保留中文，发现后补词典即可。
-- 没有原生小组件；用「今日」与「时钟」页替代。
+- 节假日调休、动态取色已做；防烧屏（时钟页微移）已做但时钟页入口隐藏；桌面小组件代码保留但 Manifest 中 `android:enabled="false"` 临时禁用。
+- 三语切换是渲染后替换：简中 / 繁中 / English，用户自己写的课程名/教室/备注不翻译；未覆盖的界面文案会保留中文，发现后补词典即可。
+- 用「今日」页替代小组件；时钟页入口隐藏但代码保留（可从 `HIDDEN_FEATURES` 恢复）。
 - 分享码不画二维码（避免引入编码库）；2 KB 的文本适合粘贴。
 - 没有云同步；多人分享靠分享码/备份文件。
 - 示例课表固定以 2026 秋季学期为背景，改开学日期即可变成自己的学期。
@@ -466,15 +476,17 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试
+### 10.6 当前测试（v1.19.1）
 
-- `node tests/domain.test.js`：44 通过（全量 `npm test` 90 项）。
-- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js）。
-- CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳；不含 UI 冒烟/真机。
+- `npm test`：103 通过（domain 46 + AI 14 + 节假日 10 + store 8 + importer 10 + i18n 7 + secret 8）。
+- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js，不在 CI）。
+- CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
-### 10.7 当前已知缺口
+### 10.7 当前已知缺口（v1.19.1）
 
-- 品牌：产品、包名 `cn.sakura.schedule`、构建产物、日历名均已统一为「樱花课程表」。
-- AI：Key 已改系统密钥库/钥匙串加密（网页仍会话级）；桌面无 AI 请求桥。
-- 打包：iOS 没有 Xcode 工程；APK 仅 debug 签名；没有真机验证。
-- 功能：周日开头未做（小组件、节假日、防烧屏等已做）。
+- 品牌：产品、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-`、构建产物、日历名均已统一为「樱花课程表」（v1.19.0）。
+- 持久化：IndexedDB 为主 + localStorage 兜底 + `sakura.db.rev` 协调恢复 + 配额预警。
+- AI：Key 已改系统密钥库/钥匙串加密（网页仍会话级）；桌面无 AI 请求桥，网页受 CORS 限制，无网络错误/超时/重试测试。
+- 打包：iOS 没有 Xcode 工程；APK 仅 debug 签名；Android 已在真机使用但仍需持续验证。
+- 功能：周日开头未做；小组件代码保留但临时禁用；默认樱花配色仍偏艳。
+- 版本：应用内更新检测 + APK 下载安装（v1.19.0，v1.19.1 修复下载后卡住）；默认 13 节；PDF 导入改为按星期列重建文本。

@@ -29,10 +29,11 @@ issue. If a report involves an API key, revoke it first.
 
 ## APK signing
 
-The APK is debug-signed (`CN=Tide Debug`) for sideloading. It is not a Play Store
-or production release. A fixed debug keystore (public password) is committed so
-CI builds are reproducible and can be installed over previous builds; never use
-that debug keystore for a production release.
+The APK is debug-signed for sideloading. It is not a Play Store or production
+release. A fixed debug keystore (public password) is committed so CI builds are
+reproducible and can be installed over previous builds; never use that debug
+keystore for a production release. In-app updates download the debug APK from
+GitHub Releases and require the "install unknown apps" permission.
 
 ## Electron shell
 
@@ -46,7 +47,8 @@ remote content in it.
 
 - No account, no analytics, no cloud sync, no server component.
 - Calendar writes are one-way into a local “樱花课程表” calendar.
-- `localStorage` is origin-scoped and is removed on uninstall/clear.
+- Data lives in IndexedDB with a `localStorage` fallback; both are origin-scoped
+  and removed on uninstall/clear. A revision key reconciles the two on startup.
 
 ## Supported versions
 

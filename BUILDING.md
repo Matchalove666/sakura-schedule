@@ -34,8 +34,11 @@ Android 的 `versionCode` 每次发版**递增 1**，与 `versionName` 一一对
 2. `package-lock.json` 的 `version`（两处）
 3. `android/app/src/main/AndroidManifest.xml` 的 `android:versionCode` 与 `android:versionName`
 4. `assets/js/ui.js` 顶部的 `APP_VERSION` 常量
-5. `CHANGELOG.md`（新增对应版本条目）
+5. `CHANGELOG.md`（新增对应版本条目，含底部链接定义）
 6. `README.md` / `README.en.md` 顶部「当前版本」
+7. `docs/HANDOFF.md` 顶部快照版本行、`docs/DEVLOG.md` 的版本小节
+
+以上任一处遗漏都视为版本同步未完成。详见第 10 节「文档同步（强制）」。
 
 ---
 
@@ -167,8 +170,40 @@ CI 跑语法检查、逻辑测试、单文件构建、Android APK 构建与 Elec
 
 ---
 
-## 10. 文档同步
+## 10. 文档同步（强制）
 
-- 功能或架构变化，同步更新 `CHANGELOG.md` 与 `docs/` 下的相关文档。
-- 改了用户可见的行为，更新 `README.md` / `README.en.md` 的对应说明。
-- 截图放在 `docs/screenshots/`，不要夹带真实课程数据（演示课表是虚构的）。
+**规则：任何一次代码改动，只要影响了功能、状态、版本号、测试数量、构建方式或运行形态，必须在同一次提交里同步更新所有相关文档，尤其是 `README.md` 与 `README.en.md`。不允许把文档更新推迟到「以后再说」。**
+
+为什么是强制的：本仓库曾经出现 README 写 94 项测试、CONTRIBUTING 写 48、HANDOFF 写 68、ARCHITECTURE 写 44/90，而实际是 103 项；HANDOFF 快照停留在 v1.18.4，而代码已是 v1.19.1。接手者会按过期文档做出错误决策，这类 drift 比代码 bug 更隐蔽。
+
+### 10.1 单一事实来源
+
+文档里的数字与状态必须来自实际代码或实际运行结果，不得抄写上一版文档：
+
+- **版本号**：`package.json` 的 `version`（Android 看 `AndroidManifest.xml` 的 `versionName` / `versionCode`）。
+- **测试数量**：实际运行 `npm test`，按每个套件的「结果：N 通过」求和；UI 冒烟单独按 `npm run test:ui` 的结果写。
+- **功能状态**：以源码为准（`store.js` 的 `FEATURES` / `HIDDEN_FEATURES`、`ui.js` 的 `THEMES`、原生桥方法清单、`AndroidManifest.xml` 的权限与 `android:enabled`）。
+- **运行形态**：可用 / 实验 / 未实现三档，以是否能构建、是否有源码、是否真机验证为准。
+
+### 10.2 同步清单
+
+| 触发的改动 | 必须同步的文档 |
+|---|---|
+| 任何用户可见功能或行为变化 | `README.md`、`README.en.md`、`CHANGELOG.md`、`docs/USER_GUIDE.md` |
+| 架构、数据模型、分层、存储变化 | `docs/ARCHITECTURE.md`、`docs/HANDOFF.md` |
+| 版本升级 | 第 2 节列出的 7 处（已含 CHANGELOG / 两份 README / HANDOFF / DEVLOG） |
+| 测试数量或测试套件变化 | `README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/HANDOFF.md`、`docs/ARCHITECTURE.md`、`docs/DEVLOG.md` 中所有出现测试数字的地方 |
+| Android 权限 / 桥接 / 原生类变化 | `android/README.md`、`docs/ARCHITECTURE.md`、`README.md`、`README.en.md` |
+| 安全实现变化（Key 存储、签名、Electron 桥） | `SECURITY.md`、`docs/HANDOFF.md`、`README.md`、`README.en.md` |
+| 第三方依赖变化 | `THIRD_PARTY_NOTICES.md`、`LICENSES/`、`README.md`、`README.en.md` |
+| 逆向结论或采用 / 未采用清单变化 | `docs/REA-NOTES.md`、`docs/ARCHITECTURE.md` |
+| 构建 / 发布流程变化 | 本文档、`CONTRIBUTING.md`、`docs/HANDOFF.md` |
+
+`docs/REA-NOTES.md` 是历史分析记录，事实部分（APK 哈希、字段表、复现命令）不改；只有「采用 / 没采用」随功能变化更新。
+
+### 10.3 提交前自检
+
+1. `grep` 全仓库的旧版本号与旧测试数字，确认没有遗漏：`grep -rn "1\.18\.4\|94 项\|68 项\|48 项\|58 items" --include="*.md" .`
+2. `README.md` 与 `README.en.md` 的状态、数字、功能清单逐条对照，中英必须一致。
+3. `CHANGELOG.md` 有对应版本条目，底部链接定义指向该版本。
+4. 截图放在 `docs/screenshots/`，不要夹带真实课程数据（演示课表是虚构的）。
