@@ -2,7 +2,7 @@
    策略：先给缓存，后台再更新（stale-while-revalidate）
    VERSION 在发布时由 npm run build:pwa 注入为 package.json 的版本号，
    保证每次升级都会生成新缓存名，避免旧资源残留。 */
-const VERSION = '1.18.4';
+const VERSION = '1.19.0';
 const CACHE = 'sakura-schedule-v' + VERSION;
 const ASSETS = [
   './',

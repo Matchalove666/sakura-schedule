@@ -105,10 +105,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.18.4';
+  const APP_VERSION = '1.19.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.19.0',
+      date: '2026-12-09',
+      items: [
+        '修复 PDF 课表导入识别：按坐标精确还原网格课表，课程名/教师/教室/节次/周次不再错乱。',
+        '课程块淡化收窄为「仅下周会上」，分散周次课表不再堆满半透明块。',
+        '新增 13 节默认课表、应用内更新检测与下载、日期滚轮滑动选择。'
+      ]
+    },
     {
       version: '1.18.4',
       date: '2026-12-07',

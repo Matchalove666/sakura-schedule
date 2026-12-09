@@ -523,7 +523,7 @@
     '未配置': 'Not configured',
     '未选主色': 'No primary selected',
     '检测中…': 'Checking…',
-    '版本 v1.18.4': 'Version v1.18.4',
+    '版本 v1.19.0': 'Version v1.19.0',
     '开启必要权限': 'Enable required permissions',
     '为了正常提醒和同步，请允许以下权限': 'Allow the following for reminders and sync to work',
     '上课前弹出提醒': 'Pop up a reminder before class',

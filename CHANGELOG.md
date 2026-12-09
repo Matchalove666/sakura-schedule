@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
-## [Unreleased]
+## [1.19.0] - 2026-12-09
 
 ### Changed
 - 三语支持：新增繁體中文（`zh-TW`），语言可选「自动 / 简体 / 繁体 / English」；
@@ -32,6 +32,24 @@ All notable changes to this project are recorded here. The format follows
 - Electron 多平台 CI：CI 新增三平台桌面壳构建矩阵（Windows portable / macOS dmg+zip /
   Linux AppImage+deb），并发布到 Release；`package.json` 增加 `build:desktop:{win,mac,linux}`
   与 `mac`/`linux` 打包配置。
+- 13 节默认课表：默认节次改为 13 节（08:00 起 22:20 止），节次时间可在
+  「个人 → 学期与课表 → 节次时间」增删改；智能导入会读取课表文件内部写的节次时间
+  （不足 5 节则回退默认）。
+- 导入后周次修正：设置开学日期后立即刷新当前周，不再停留在第 1 周。
+- 应用内更新：启动自动检测 GitHub 最新 Release，非最新弹更新框（含更新内容），
+  取消一次后本次版本不再推荐；APK 内可直接下载并调起系统安装器（新增 `ApkProvider`
+  + `file_paths.xml` + `REQUEST_INSTALL_PACKAGES`），网页版跳发布页。
+- 日期滚轮：学期日期选择由下拉框改为上下滑动滚轮，滚到中间即选中、松手自动吸附；
+  修复「月/日/年」标签英文翻译（此前「日」被周日缩写覆盖）。
+- 通知权限：改为按通知实时授权状态决定是否弹引导框，修复覆盖升级后「问过一次」导致
+  系统通知弹窗不再弹出的问题；「跳过」仅本次会话不再弹。
+- 取消精确闹钟：统一用非精确调度，移除 `SCHEDULE_EXACT_ALARM` 权限与「精确闹钟」入口，
+  权限引导只留通知一项（日历仍可在设置页手动授权）。
+- PDF 课表导入重写：按坐标「按星期列」重建文本（`pdfToColumnText`），`parseCell` 按行识别
+  课程名/教师/周次/教室，兼容「课程号-课程名[班号]」卡片式单元格；修复此前 PDF 逐字拆分
+  导致课程号分割失败、解析出 0 门课的问题。
+- 课程块淡化收窄：非本周课的淡化窗口由「任意未来周」收窄为「紧邻下周」，分散周次课表
+  （每周都不一样/几乎不一样）不再堆满半透明块。
 
 ### Planned
 - Calmer default sakura palette; finish palette/saturation tuning.
