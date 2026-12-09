@@ -106,10 +106,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.21.1';
+  const APP_VERSION = '1.21.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.21.2',
+      date: '2026-12-10',
+      items: [
+        '连堂课（比如周一第 1–3 节）现在只在第一节开始时提醒一次，不再一节弹一条。',
+        '下课提醒也只在整段课结束时响一次，课间不会误报下课。',
+        '同一天上午、下午分开上的同一门课仍然各自提醒，不会漏。'
+      ]
+    },
     {
       version: '1.21.1',
       date: '2026-12-09',

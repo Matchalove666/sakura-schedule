@@ -264,9 +264,9 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **120 项**，分 7 个套件：
+`npm test` 共 **126 项**，分 7 个套件：
 
-- `tests/domain.test.js`：51 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
+- `tests/domain.test.js`：57 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：14 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
@@ -482,7 +482,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 ### 10.6 当前测试（v1.21.1）
 
-- `npm test`：120 通过（domain 51 + AI 14 + 节假日 10 + store 14 + importer 16 + i18n 7 + secret 8）。
+- `npm test`：126 通过（domain 57 + AI 14 + 节假日 10 + store 14 + importer 16 + i18n 7 + secret 8）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
@@ -520,4 +520,17 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - `parseTimetableJson` 负责兜底：容忍 markdown 包裹、`day` 钳到 1–7、`start/end` 钳到有效节次、`weeks` 交给 `D.parseWeeks`；节次时间不足 2 条视为没给。
 - 图片与文件（PDF/Word/Excel）解析到节次时间时，都会写入新卡表的 `sections`，课程按节次编号对应时间；这与 `sectionsPreset` 机制兼容——导入后的课表视为「自定义作息」，升级默认表不会覆盖它。
 - 视觉能力取决于用户配置的模型；不支持图片的模型会在解析阶段抛错，UI 提示换用视觉模型。
+
+### 10.9 连堂课合并提醒（v1.21.2）
+
+同一门课如果被录成多段相邻节次（第 1、2、3 节各一条 session，导入与分段录入时常见），
+每条 occurrence 会各排一个闹钟，一天连弹三遍。提醒前统一过一遍 `D.mergeAdjacentSessions()`：
+
+- 分组键：`dateStr + course.id`；组内按 `startMin` 排序。
+- 合并条件：下一段 `startMin <= 当前段 endMin + 45 分钟`。45 分钟大于任何课间、小于上下午间隔，
+  所以「1–2 节 + 3–4 节」并成一段，「上午一门 + 下午同一门」仍是两段。
+- 合并结果沿用首段的 `start`（提醒锚点）与 `session.id`，把 `end`/`endMin` 延到末段，
+  另记 `mergedCount`、`lastSession`。
+- 两个入口都走它：`native.js` 的 `alarmList()`（Android 闹钟）与 `main.js` 的 `checkReminder()`（网页通知）。
+- 只影响提醒；周视图、今日视图、系统日历的写入仍按原 occurrence，不做合并。
 

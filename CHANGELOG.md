@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.21.2] - 2026-12-10
+
+### Changed
+- **连堂课只提醒一次**：同一门课如果被录成多段相邻节次（例如第 1、2、3 节各一条，
+  导入或分段录入时常见），提醒会把它们合并成一个「课段」，只在第一节开始时提醒一次，
+  `下课提醒` 也只在整段结束时响，课间不会误报。上午、下午分开的两段仍各自提醒。
+- 新增 `D.mergeAdjacentSessions()`：按「同一天 + 同一门课 + 间隔 ≤ 45 分钟」合并，
+  保留首节开始时间作为提醒锚点、末节结束时间作为下课锚点，不改变周视图与日历。
+- 测试：domain 51 → 57，总数 120 → **126**。
+
 ## [1.21.1] - 2026-12-09
 
 ### Fixed
@@ -483,7 +493,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.21.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.21.2...HEAD
+[1.21.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.2
 [1.21.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.1
 [1.21.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.0
 [1.20.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.1

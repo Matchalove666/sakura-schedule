@@ -27,7 +27,8 @@
     const courses = S.coursesOf(sem.id);
     const now = new Date();
     const week = D.weekOf(sem, now);
-    const list = D.sessionsOnDate(courses, sem.sections, week, now);
+    /* 连堂课合并成一段：只提醒一次，避免同一门课连弹好几条 */
+    const list = D.mergeAdjacentSessions(D.sessionsOnDate(courses, sem.sections, week, now));
     const mins = D.nowMinutes(now);
     const lead = Math.max(0, Number(S.settings.leadMinutes) || 0);
 

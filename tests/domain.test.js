@@ -292,5 +292,78 @@ t('裁剪范围内起始日生效', () => {
   assert.deepEqual(D.reorderDays(2, 6, 4), [4, 5, 6, 2, 3]);
 });
 
+console.log('\n连堂课提醒合并');
+
+function mkRemindItems(list) {
+  return list.map(x => ({
+    course: { id: x.cid, name: x.cid },
+    session: { id: x.sid || (x.cid + '-' + x.startMin), day: x.day, start: 1, end: 1 },
+    day: x.day,
+    dateStr: x.dateStr,
+    start: D.minToHM(x.startMin),
+    end: D.minToHM(x.endMin),
+    startMin: x.startMin,
+    endMin: x.endMin
+  }));
+}
+
+t('同一门课拆成 3 节，合并为一段（只在第一节提醒）', () => {
+  const out = D.mergeAdjacentSessions(mkRemindItems([
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 480, endMin: 525 },
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 535, endMin: 580 },
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 600, endMin: 645 }
+  ]));
+  assert.equal(out.length, 1);
+  assert.equal(out[0].startMin, 480, '开始时间应取第一节');
+  assert.equal(out[0].endMin, 645, '结束时间应取最后一节');
+  assert.equal(out[0].mergedCount, 3);
+});
+
+t('整段一条课不合并，保持原样', () => {
+  const out = D.mergeAdjacentSessions(mkRemindItems([
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 480, endMin: 645 }
+  ]));
+  assert.equal(out.length, 1);
+  assert.equal(out[0].mergedCount, 1);
+  assert.equal(out[0].endMin, 645);
+});
+
+t('相邻但不同课程不合并', () => {
+  const out = D.mergeAdjacentSessions(mkRemindItems([
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 480, endMin: 525 },
+    { cid: 'B', day: 1, dateStr: '2026-12-07', startMin: 535, endMin: 580 }
+  ]));
+  assert.equal(out.length, 2);
+});
+
+t('同一门课上午与下午相隔很远，不合并', () => {
+  const out = D.mergeAdjacentSessions(mkRemindItems([
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 480, endMin: 580 },
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 900, endMin: 990 }
+  ]));
+  assert.equal(out.length, 2);
+});
+
+t('同一门课不同天不合并', () => {
+  const out = D.mergeAdjacentSessions(mkRemindItems([
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 480, endMin: 525 },
+    { cid: 'A', day: 3, dateStr: '2026-12-09', startMin: 535, endMin: 580 }
+  ]));
+  assert.equal(out.length, 2);
+});
+
+t('合并后按日期与时间排序', () => {
+  const out = D.mergeAdjacentSessions(mkRemindItems([
+    { cid: 'A', day: 3, dateStr: '2026-12-09', startMin: 600, endMin: 645 },
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 535, endMin: 580 },
+    { cid: 'A', day: 1, dateStr: '2026-12-07', startMin: 480, endMin: 525 }
+  ]));
+  assert.equal(out.length, 2);
+  assert.equal(out[0].dateStr, '2026-12-07');
+  assert.equal(out[0].startMin, 480);
+  assert.equal(out[0].endMin, 580, '同一天相邻两条应合并');
+  assert.equal(out[1].dateStr, '2026-12-09');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
 process.exit(fail ? 1 : 0);

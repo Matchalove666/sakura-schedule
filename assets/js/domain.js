@@ -425,13 +425,60 @@
         if ((session.weeks || []).indexOf(week) < 0) return;
         const span = sessionSpan(sections, session);
         list.push({
-          course, session, start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
+          course, session, day, start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
           location: session.location || course.location || '',
           teacher: session.teacher || course.teacher || ''
         });
       });
     });
     return list.sort((a, b) => (a.startMin || 0) - (b.startMin || 0));
+  }
+
+  /**
+   * 把同一天、同一门课、时间相接的多个时段合并成一个「课段」。
+   *
+   * 一门连堂课如果被录成 1 节、2 节、3 节三条 session（导入或手动分段常见），
+   * 提醒会连弹三次。合并后只保留整段的开始与结束：
+   * 第一节开始时提醒一次，整段结束时才提醒下课。
+   *
+   * gapMinutes 是允许的最大间隔，默认 45 分钟（大于任何课间，小于上下午之间）。
+   */
+  function mergeAdjacentSessions(items, gapMinutes) {
+    const gap = gapMinutes == null ? 45 : Math.max(0, Number(gapMinutes) || 0);
+    const groups = new Map();
+    (items || []).forEach(item => {
+      if (!item || !item.course || item.startMin == null || item.endMin == null) return;
+      const dateKey = item.dateStr || ('d' + item.day);
+      const key = dateKey + '|' + item.course.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    });
+
+    const out = [];
+    groups.forEach(group => {
+      const sorted = group.slice().sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+      let cur = null;
+      sorted.forEach(item => {
+        if (cur && item.startMin <= cur.endMin + gap) {
+          /* 只延长结束时间；开始时间沿用第一节，提醒锚点不会变 */
+          if (item.endMin > cur.endMin) {
+            cur.endMin = item.endMin;
+            cur.end = item.end;
+            cur.lastSession = item.session;
+          }
+          cur.mergedCount += 1;
+          return;
+        }
+        cur = Object.assign({}, item, { mergedCount: 1, lastSession: item.session });
+        out.push(cur);
+      });
+    });
+
+    return out.sort((a, b) => {
+      const da = a.dateStr || '', db = b.dateStr || '';
+      if (da && db && da !== db) return da < db ? -1 : 1;
+      return (a.day - b.day) || (a.startMin - b.startMin);
+    });
   }
 
   /**
@@ -872,7 +919,7 @@
     parseWeeks, weeksToRanges, summarizeWeeks,
     hmToMin, minToHM, nowMinutes, sectionTime, sessionSpan,
     sessionsOverlap, findConflicts, weekBlocks, layoutLanes,
-    todaySessions, sessionsOnDate, nowState, stateFromList,
+    todaySessions, sessionsOnDate, mergeAdjacentSessions, nowState, stateFromList,
     dateOfWeek, timeToPos, findOverride, weekOccurrences, layoutOccurrences,
     occurrenceConflicts, occurrencesBetween, dayOccurrences,
     coursesToCSV, parseCSVText, csvToCourses, parseWeekday,

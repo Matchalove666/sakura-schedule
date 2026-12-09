@@ -48,8 +48,11 @@
     const vibrate = !!S.settings.notifyVibrate;
     const persistent = !!S.settings.notifyPersistent;
     const list = [];
-    D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
-      .filter(o => o.start && o.end && new Date(o.dateStr + 'T' + o.start).getTime() > Date.now())
+    /* 连堂课（同一天同一门课被录成多条节次）合并成一段：只在第一节提醒，整段结束才提醒下课 */
+    D.mergeAdjacentSessions(
+      D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
+        .filter(o => o.start && o.end && new Date(o.dateStr + 'T' + o.start).getTime() > Date.now())
+    )
       .forEach(o => {
         const at = new Date(o.dateStr + 'T' + o.start).getTime();
         const end = new Date(o.dateStr + 'T' + o.end).getTime();
