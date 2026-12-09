@@ -332,7 +332,7 @@ public class SakuraBridge {
                         Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
                         i.setData(Uri.parse("package:" + activity.getPackageName()));
                         activity.startActivity(i);
-                        toast("请允许「安装未知应用」后再试");
+                        toast("请在系统里允许「安装未知应用」，回来再点一次安装");
                         return;
                     }
                 }

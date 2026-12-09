@@ -2033,6 +2033,9 @@
       let foot;
       if (phase === 'downloading') {
         foot = '<button class="btn btn-primary" disabled>正在下载…</button>';
+      } else if (phase === 'downloaded') {
+        foot = '<button class="btn btn-ghost" data-act="update-later">暂不更新</button>' +
+               '<button class="btn btn-primary" data-act="update-install">安装更新</button>';
       } else if (nativeOk && u.apkUrl) {
         foot = '<button class="btn btn-ghost" data-act="update-later">暂不更新</button>' +
                '<button class="btn btn-primary" data-act="update-download">下载更新</button>';
@@ -3147,9 +3150,12 @@
       });
       window.addEventListener('sakura:update-downloaded', ev => {
         const path = ev.detail && ev.detail.path;
-        const nat = window.SakuraNative;
-        if (nat && nat.available && path) {
-          nat.installApk(path);
+        if (self.state.update && path) {
+          /* 下载完成：不立即安装，推进到「已下载」让用户点安装。
+             避免无「安装未知应用」权限时跳系统权限页后界面卡在「正在下载」。 */
+          self.state.update.apkPath = path;
+          self.state.update.phase = 'downloaded';
+          if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
         }
       });
       window.addEventListener('sakura:update-error', ev => {
@@ -3600,6 +3606,14 @@
             u.phase = 'downloading';
             this.renderModal();
             nat.downloadUpdate(u.apkUrl, '樱花课程表-v' + u.version + '.apk');
+          }
+          break;
+        }
+        case 'update-install': {
+          const u = this.state.update;
+          const nat = window.SakuraNative;
+          if (u && u.apkPath && nat && nat.available) {
+            nat.installApk(u.apkPath);
           }
           break;
         }

@@ -540,6 +540,7 @@
     '暂不更新': 'Not now',
     '去下载页': 'Download page',
     '正在下载…': 'Downloading…',
+    '安装更新': 'Install update',
     '优化与问题修复': 'Improvements and bug fixes',
     '更新下载失败：': 'Update download failed: '
   };
