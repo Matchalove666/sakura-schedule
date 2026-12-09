@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.21.0`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.21.1`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -68,7 +68,7 @@ code, resources, fonts or icons were copied. See
   overlay; plus a primary-hue palette, follow ratio, course saturation, block
   fill, and script day labels.
 - **Period times**: Settings → Period times; scroll wheels set how many periods a day
-  (5–20) and each period's start/end. Saving applies to the grid, reminders and calendar.
+  (1–20) and each period's start/end. Saving applies to the grid, reminders and calendar.
 - **Feature toggles**: 30+ features can be individually disabled — the entry
   disappears but the data stays.
 - **Language**: Settings → Language, Simplified Chinese / Traditional Chinese /
@@ -217,9 +217,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 117 items
-                                                # domain 50 + AI 14 + holidays 10 + store 14
-                                                # + importer 14 + i18n 7 + secret 8
+npm test                                        # logic tests: 120 items
+                                                # domain 51 + AI 14 + holidays 10 + store 14
+                                                # + importer 16 + i18n 7 + secret 8
 npm run build                                   # single-file HTML
 ```
 

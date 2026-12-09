@@ -106,10 +106,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.21.0';
+  const APP_VERSION = '1.21.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.21.1',
+      date: '2026-12-09',
+      items: [
+        '修正课程时间：节数加到当天排不下时不再出现时间重叠或倒序。',
+        '调整节数后，超出新节数的课程会自动夹到最后一节，并给出提示。',
+        '补全「课程时间」「识别课表图片」等新界面的英文翻译。'
+      ]
+    },
     {
       version: '1.21.0',
       date: '2026-12-09',
@@ -1445,15 +1454,15 @@
     sectionCountModal() {
       const m = this.state.modal || {};
       const d = this.ensureSectionDraft();
-      const cur = Math.max(5, Math.min(20, Number(m.value) || d.sections.length));
-      const list = Array.from({ length: 16 }, (_, i) => i + 5);
+      const cur = Math.max(1, Math.min(20, Number(m.value) || d.sections.length));
+      const list = Array.from({ length: 20 }, (_, i) => i + 1);
       return this.overlayWrap(
         '<div class="modal term-date-modal">' +
-        '<div class="modal-head"><div><b>一天几节课</b><span>5–20 节，只影响当前这张课表</span></div>' +
+        '<div class="modal-head"><div><b>一天几节课</b><span>1–20 节，只影响当前这张课表</span></div>' +
         '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
         '<div class="modal-body"><div class="wheel-row">' +
         '<div class="wheel" data-wheel="count" data-value="' + cur + '">' +
-        '<label data-no-i18n>节数</label><div class="wheel-scroll"><div class="wheel-list">' +
+        '<label>节数</label><div class="wheel-scroll"><div class="wheel-list">' +
         list.map(v => '<div class="wheel-item' + (v === cur ? ' is-sel' : '') + '" data-v="' + v + '">' + v + '</div>').join('') +
         '</div></div></div>' +
         '</div><p class="term-date-hint">增加节数会按上一节的时长顺延，减少会从末尾截掉。</p></div>' +
@@ -1478,7 +1487,7 @@
       const mins = Array.from({ length: 60 }, (_, i) => i);
       const wheel = (key, list, sel, label) =>
         '<div class="wheel" data-wheel="' + key + '" data-value="' + sel + '">' +
-        '<label data-no-i18n>' + label + '</label>' +
+        '<label>' + label + '</label>' +
         '<div class="wheel-scroll"><div class="wheel-list">' +
         list.map(v => '<div class="wheel-item' + (v === sel ? ' is-sel' : '') + '" data-v="' + v + '">' +
           String(v).padStart(2, '0') + '</div>').join('') +
@@ -2133,7 +2142,7 @@
       const L = lang === 'en' ? ['Month', 'Day', 'Year'] : ['月', '日', '年'];
       const wheel = (prefix, kind, list, sel, label) =>
         '<div class="wheel" data-wheel="' + prefix + kind + '" data-value="' + sel + '">' +
-        '<label data-no-i18n>' + label + '</label>' +
+        '<label>' + label + '</label>' +
         '<div class="wheel-scroll"><div class="wheel-list">' +
         list.map(v => '<div class="wheel-item' + (v === sel ? ' is-sel' : '') + '" data-v="' + v + '">' + v + '</div>').join('') +
         '</div></div></div>';
@@ -3641,7 +3650,11 @@
           this.render(true);
           break;
         case 'settings-open':
-          if (this.state.view === 'settings') this.state.settingsPage = el.dataset.page || null;
+          if (this.state.view === 'settings') {
+            this.state.settingsPage = el.dataset.page || null;
+            /* 每次从列表进入课程时间都从当前课表重建草稿，避免显示上一次没保存的改动 */
+            if (this.state.settingsPage === 'timetable') this.state.secDraft = null;
+          }
           this.render();
           window.scrollTo(0, 0);
           break;
@@ -3852,9 +3865,11 @@
           const n = Number(w && w.dataset.value) || 0;
           const d = this.ensureSectionDraft();
           if (n) d.sections = D.resizeSections(d.sections, n);
+          const short = n && d.sections.length < n ? d.sections.length : 0;
           this.state.modal = null;
           this.renderModal();
           this.render(true);
+          if (short) this.toast('时间排不下，最多 ' + short + ' 节', true);
           break;
         }
         case 'apply-section-time': {
@@ -3897,10 +3912,30 @@
           for (let i = 1; i < sections.length; i++) {
             if (D.hmToMin(sections[i].start) < D.hmToMin(sections[i - 1].start)) { badIdx = i; break; }
           }
-          S.updateSchedule(S.activeSchedule().id, { sections, sectionsPreset: 0 });
+          const semId = S.activeSchedule().id;
+          S.updateSchedule(semId, { sections, sectionsPreset: 0 });
+          /* 节数变少时，把越界的课程时段夹回有效范围，避免它们全堆在最后一节 */
+          let clamped = 0;
+          S.coursesOf(semId).forEach(c => {
+            const beyond = c.sessions.some(s => Number(s.start) > sections.length || Number(s.end) > sections.length);
+            if (!beyond) return;
+            S.upsertCourse({
+              id: c.id,
+              scheduleId: c.scheduleId,
+              name: c.name,
+              teacher: c.teacher,
+              location: c.location,
+              color: c.color,
+              note: c.note,
+              sessions: c.sessions
+            });
+            clamped++;
+          });
           this.state.secDraft = null;
           if (badIdx > 0) {
             this.toast('已保存，但第 ' + (badIdx + 1) + ' 节早于上一节，课表可能显示异常', true);
+          } else if (clamped) {
+            this.toast('课程时间已更新，' + clamped + ' 门课超出新节数，已夹到最后一节', true);
           } else {
             this.toast('课程时间已更新');
           }

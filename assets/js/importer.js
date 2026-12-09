@@ -516,7 +516,8 @@
 
   /** 解析视觉模型返回的课表 JSON，做边界规范化 */
   function parseTimetableJson(text, totalWeeks) {
-    const maxWeeks = Math.max(30, Number(totalWeeks) || 18);
+    const weeksMax = Math.max(30, Number(totalWeeks) || 18);
+    const defWeeks = Math.max(1, Math.min(weeksMax, Number(totalWeeks) || 18));
     let obj = null;
     try {
       obj = JSON.parse(String(text || '').trim());
@@ -527,10 +528,8 @@
     if (!obj || typeof obj !== 'object') throw new Error('模型没有返回可解析的课表');
     if (!Array.isArray(obj.courses)) throw new Error('返回内容里没有 courses');
 
-    const sections = normalizeSections(obj.sections);
-    const maxSec = sections ? sections.length : 20;
-    const courses = [];
-
+    /* 先按原始节次解析，判断作息表能不能覆盖所有课程，再决定采不采用它 */
+    const raw = [];
     obj.courses.forEach(c => {
       if (!c || typeof c !== 'object') return;
       const name = String(c.name || c.course || c.title || '').trim();
@@ -542,10 +541,8 @@
         let end = Math.round(Number(s.end));
         if (!isFinite(start) || start < 1) start = 1;
         if (!isFinite(end) || end < start) end = start;
-        start = Math.min(maxSec, start);
-        end = Math.min(maxSec, Math.max(start, end));
-        let weeks = D.parseWeeks(s.weeks == null ? ('1-' + Math.min(maxWeeks, 18)) : s.weeks, maxWeeks);
-        if (!weeks.length) weeks = D.parseWeeks('1-' + Math.min(maxWeeks, 18), maxWeeks);
+        let weeks = D.parseWeeks(s.weeks == null ? ('1-' + defWeeks) : s.weeks, weeksMax);
+        if (!weeks.length) weeks = D.parseWeeks('1-' + defWeeks, weeksMax);
         return {
           day, start, end, weeks,
           location: String(s.location || '').trim(),
@@ -553,7 +550,7 @@
         };
       }).filter(Boolean);
       if (!sessions.length) return;
-      courses.push({
+      raw.push({
         name,
         teacher: String(c.teacher || '').trim(),
         location: String(c.location || '').trim(),
@@ -561,8 +558,33 @@
         sessions
       });
     });
+    if (!raw.length) throw new Error('没有识别出课程，换一张更清楚的图片试试');
 
-    if (!courses.length) throw new Error('没有识别出课程，换一张更清楚的图片试试');
+    const warnings = Array.isArray(obj.warnings)
+      ? obj.warnings.map(w => String(w || '').trim()).filter(Boolean).slice(0, 5)
+      : [];
+
+    let sections = normalizeSections(obj.sections);
+    const maxEnd = raw.reduce((m, c) => c.sessions.reduce((n, s) => Math.max(n, s.end), m), 0);
+
+    /* 作息表只到第 N 节、课程却排到更后面：时间表不完整，宁可用默认节次 */
+    if (sections && maxEnd > sections.length) {
+      warnings.unshift('图片里的作息时间只到第 ' + sections.length + ' 节，已改用默认节次');
+      sections = null;
+    }
+
+    const maxSec = sections ? sections.length : 20;
+    const courses = raw.map(c => ({
+      name: c.name,
+      teacher: c.teacher,
+      location: c.location,
+      note: c.note,
+      sessions: c.sessions.map(s => ({
+        ...s,
+        start: Math.min(maxSec, s.start),
+        end: Math.min(maxSec, Math.max(s.start, s.end))
+      }))
+    }));
 
     let term = null;
     if (obj.term && typeof obj.term === 'object') {
@@ -572,10 +594,6 @@
         term = { start, end: /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : '' };
       }
     }
-
-    const warnings = Array.isArray(obj.warnings)
-      ? obj.warnings.map(w => String(w || '').trim()).filter(Boolean).slice(0, 5)
-      : [];
 
     return { courses, sections, term, warnings };
   }

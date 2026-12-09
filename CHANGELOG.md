@@ -4,6 +4,26 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.21.1] - 2026-12-09
+
+### Fixed
+- **节数加太多时时间倒序**：`D.resizeSections()` 在当天排不下时会给新节一个早于上一节
+  结束的开始时间。改为「排不下就停」，宁可少几节也不产生重叠；UI 提示「时间排不下，
+  最多 N 节」。
+- **减少节数后课程越界**：保存节次时把超出新节数的课程时段夹回有效范围（复用
+  `upsertCourse` 的节次钳制），并提示夹了几门，避免所有越界课程堆在最后一节。
+- **图片识别作息表覆盖不足**：模型返回的 `sections` 只覆盖到第 N 节、但课程排到更后面时，
+  原先会把课程硬钳到 N 节导致时间全错。现在弃用该作息表、回退默认节次，并写入 warning。
+- **图片识别默认周次**：未给 `weeks` 时改用当前学期周数（原先固定 18 周），学期 20 周时
+  不再少 2 周。
+- **英文界面残留中文**：补全「课程时间」页、节数/时间滚轮、图片识别卡片与相关提示的
+  英文词典与句式；滚轮里的「节数 / 时 / 分」误加了 `data-no-i18n`，已去掉。
+- **未保存草稿残留**：从设置列表重新进入「课程时间」时重建草稿，不再显示上次未保存的改动。
+
+### Changed
+- 节数滚轮范围从 5–20 放宽到 1–20，少于 5 节的课表不会被强行改成 5 节。
+- 测试：domain 50 → 51，importer 14 → 16，总数 117 → **120**。
+
 ## [1.21.0] - 2026-12-09
 
 ### Added
@@ -463,7 +483,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.21.1...HEAD
+[1.21.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.1
 [1.21.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.0
 [1.20.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.1
 [1.20.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.20.0

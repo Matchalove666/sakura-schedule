@@ -97,11 +97,19 @@
       return list.slice(0, target).map((s, i) => ({ ...s, no: i + 1 }));
     }
     const out = list.slice();
+    const dayEnd = 23 * 60 + 55;
     while (out.length < target) {
       const last = out[out.length - 1];
       const dur = Math.max(30, hmToMin(last.end) - hmToMin(last.start) || 45);
-      const start = Math.min(hmToMin(last.end) + 10, 23 * 60 + 30);
-      const end = Math.min(start + dur, 23 * 60 + 55);
+      const lastEnd = hmToMin(last.end);
+      /* 正常往后再排；当天排不下就停，宁可少几节也不产生重叠或倒序 */
+      let start = lastEnd + 10;
+      let end = start + dur;
+      if (end > dayEnd) {
+        start = lastEnd;
+        end = Math.min(start + dur, dayEnd);
+      }
+      if (end <= start || start < lastEnd) break;
       out.push({ no: out.length + 1, start: minToHM(start), end: minToHM(end) });
     }
     return out;

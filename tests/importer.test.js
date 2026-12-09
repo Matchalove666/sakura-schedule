@@ -95,7 +95,7 @@ t('解析课程 / 节次 / 学期 / 警告', () => {
 
 t('容忍 markdown 包裹，越界节次与星期被钳制', () => {
   const text = '```json\n' + JSON.stringify({
-    courses: [{ name: 'A', sessions: [{ day: 9, start: 0, end: 99 }] }],
+    courses: [{ name: 'A', sessions: [{ day: 9, start: 0, end: 2 }] }],
     sections: [{ start: '8:00', end: '8:45' }, { start: '08:55', end: '09:40' }]
   }) + '\n```';
   const r = T.parseTimetableJson(text, 18);
@@ -104,6 +104,24 @@ t('容忍 markdown 包裹，越界节次与星期被钳制', () => {
   assert.equal(r.courses[0].sessions[0].end, 2);
   assert.equal(r.sections.length, 2);
   assert.equal(r.sections[0].start, '08:00');
+});
+
+t('作息表覆盖不足时弃用并给提示', () => {
+  const r = T.parseTimetableJson(JSON.stringify({
+    courses: [{ name: 'A', sessions: [{ day: 1, start: 1, end: 9 }] }],
+    sections: [{ start: '08:00', end: '08:45' }, { start: '08:55', end: '09:40' }]
+  }));
+  assert.equal(r.sections, null);
+  assert.ok(r.warnings.some(w => w.indexOf('作息时间只到第 2 节') >= 0));
+});
+
+t('没有作息表时按 20 节上限钳制', () => {
+  const r = T.parseTimetableJson(JSON.stringify({
+    courses: [{ name: 'A', sessions: [{ day: 1, start: 1, end: 99 }] }],
+    sections: []
+  }));
+  assert.equal(r.sections, null);
+  assert.equal(r.courses[0].sessions[0].end, 20);
 });
 
 t('节次时间不足 2 条时视为没给', () => {

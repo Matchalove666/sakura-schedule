@@ -155,6 +155,18 @@ t('空数组也能生成指定节数', () => {
   assert.equal(out.length, 3);
   assert.equal(out[0].start, '08:00');
 });
+t('加到很多节时时间不重叠、不倒序（排不下则少几节）', () => {
+  const out = D.resizeSections(D.DEFAULT_SECTIONS, 20);
+  assert.ok(out.length >= D.DEFAULT_SECTIONS.length);
+  assert.ok(out.length <= 20);
+  for (let i = 1; i < out.length; i++) {
+    assert.ok(
+      D.hmToMin(out[i].start) >= D.hmToMin(out[i - 1].end),
+      '第 ' + (i + 1) + ' 节开始早于上一节结束：' + out[i].start + ' < ' + out[i - 1].end
+    );
+    assert.ok(D.hmToMin(out[i].end) > D.hmToMin(out[i].start), '第 ' + (i + 1) + ' 节时长为 0');
+  }
+});
 
 console.log('\nCSV');
 const csv = [

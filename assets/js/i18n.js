@@ -542,7 +542,47 @@
     '正在下载…': 'Downloading…',
     '安装更新': 'Install update',
     '优化与问题修复': 'Improvements and bug fixes',
-    '更新下载失败：': 'Update download failed: '
+    '更新下载失败：': 'Update download failed: ',
+    /* 课程时间（滚轮） */
+    '课程时间': 'Period times',
+    '调整': 'Edit',
+    '调整节数': 'Period count',
+    '每节时间': 'Each period',
+    '一天几节课': 'Periods per day',
+    '1–20 节，只影响当前这张课表': '1–20 periods, this timetable only',
+    '节数': 'Periods',
+    '时': 'Hour',
+    '分': 'Min',
+    '上下滑动选择时和分，滚到中间即选中': 'Scroll to pick hour and minute; the centered value is selected',
+    '增加节数会按上一节的时长顺延，减少会从末尾截掉。': 'Adding extends from the last period; reducing trims from the end.',
+    '调整总节数与每节起止时间，保存后立刻应用到课表、提醒和日历。':
+      'Set how many periods a day and when each starts and ends. Saving applies to the grid, reminders and calendar.',
+    '点「调整」用滚轮选择开始和结束的时、分。': 'Tap Edit to pick the start and end hour/minute with the wheel.',
+    '保存并应用': 'Save & apply',
+    '恢复默认': 'Restore defaults',
+    '用滚轮调整': 'Adjust with wheel',
+    '结束时间要晚于开始时间': 'End time must be later than start time',
+    '已恢复默认，记得点「保存并应用」': 'Defaults restored — tap Save & apply',
+    '课程时间已更新': 'Period times updated',
+    /* 图片识别 */
+    '识别课表图片': 'Scan timetable photo',
+    '上传课程表截图或照片，自动认出课程、老师、教室、星期、节次与上课时间。':
+      'Upload a screenshot or photo of your timetable; it recognizes courses, teachers, rooms, weekdays, periods and times.',
+    '选择课程表图片': 'Choose a timetable image',
+    '支持 JPG / PNG，识别完先预览再写入': 'JPG / PNG; preview before writing',
+    '选图片识别': 'Pick an image',
+    '需先配置 AI 助手': 'Configure the AI assistant first',
+    '写入新课表': 'Write to new timetable',
+    '正在识别图片…': 'Recognizing image…',
+    '图片读不出来，换 JPG / PNG 试试': 'Cannot read this image — try JPG / PNG',
+    '请选择图片文件': 'Please choose an image file',
+    '图片识别课表': 'Scanned timetable',
+    '先在「个人 → AI 助手」里配置接口和 Key': 'Set the endpoint and key in Settings → AI assistant first',
+    '先在「设置 → AI 助手」里配置接口和 API Key': 'Set the endpoint and API key in Settings → AI assistant first',
+    '模型没有返回可解析的课表': 'The model did not return a parseable timetable',
+    '返回内容里没有 courses': 'The response contains no courses',
+    '没有识别出课程，换一张更清楚的图片试试': 'No courses recognized — try a clearer image',
+    '识别模块没加载': 'Import module is not loaded'
   };
 
   const W = {
@@ -694,7 +734,23 @@
     [/^(.+)段$/, (m) => m[1] + ' blocks'],
     [/^(\d+)门$/, (m) => m[1] + ' courses'],
     [/^(\d+)节$/, (m) => m[1] + ' periods'],
-    [/^(\d+)周$/, (m) => m[1] + ' wks']
+    [/^(\d+)周$/, (m) => m[1] + ' wks'],
+    /* 课程时间（滚轮） */
+    [/^(\d{2}:\d{2}) 开始 · (\d{2}:\d{2}) 结束$/, (m) => m[1] + ' – ' + m[2]],
+    [/^已保存，但第 (\d+) 节早于上一节，课表可能显示异常$/,
+      (m) => 'Saved, but period ' + m[1] + ' starts before the previous one; the grid may look wrong'],
+    [/^时间排不下，最多 (\d+) 节$/, (m) => 'Not enough time in a day — at most ' + m[1] + ' periods'],
+    [/^课程时间已更新，(\d+) 门课超出新节数，已夹到最后一节$/,
+      (m) => 'Period times updated; ' + m[1] + ' courses exceeded the new count and were clamped to the last period'],
+    /* 图片识别 */
+    [/^图片识别到 (\d+) 门课、(\d+) 个时间段。$/, (m) => 'Recognized ' + m[1] + ' courses, ' + m[2] + ' slots from the image.'],
+    [/^同时认出 (\d+) 节作息时间，会一并应用到新卡表。$/,
+      (m) => 'Also recognized ' + m[1] + ' period times; they will be applied to the new timetable.'],
+    [/^识别到 (\d+) 门课$/, (m) => m[1] + ' courses recognized'],
+    [/^图片里的作息时间只到第 (\d+) 节，已改用默认节次$/,
+      (m) => 'The image only had period times up to period ' + m[1] + '; using the default periods instead'],
+    [/^学期开始：(.+) · 结束：(.+)$/, (m) => 'Term: ' + m[1] + ' – ' + m[2]],
+    [/^学期开始：(.+)$/, (m) => 'Term starts: ' + m[1]]
   ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */
