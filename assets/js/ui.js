@@ -105,10 +105,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.19.1';
+  const APP_VERSION = '1.19.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.19.2',
+      date: '2026-12-09',
+      items: [
+        '默认节次时间调整：下午第 5–9 节整体提前 30 分钟（第 5 节 13:30 开始、第 9 节 18:00 结束）。'
+      ]
+    },
     {
       version: '1.19.1',
       date: '2026-12-09',

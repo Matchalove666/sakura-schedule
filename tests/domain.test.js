@@ -114,7 +114,7 @@ t('别的周不受影响', () => {
   const o = D.weekOccurrences(oSem, [oCourse], 12, oMove, { includeAll: false });
   assert.equal(o.list.length, 1);
   assert.equal(o.list[0].moved, false);
-  assert.equal(o.list[0].start, '14:00');
+  assert.equal(o.list[0].start, '13:30');
 });
 t('改时间后今日状态认新时间', () => {
   const st = D.stateFromList(oWeek.list, new Date(2026, 10, 19, 19, 10), 11, 18);
