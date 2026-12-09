@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.19.3] - 2026-12-09
+
+### Changed
+- 第 6 节课调整为 14:30 开始（14:30–15:15，仍 45 分钟）；第 5 节 13:30–14:15、
+  第 7–9 节与第 10 节 19:00 均不变，第 9 节仍 18:00 结束。
+
 ## [1.19.2] - 2026-12-09
 
 ### Changed
@@ -408,7 +414,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.19.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.19.3...HEAD
+[1.19.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.3
 [1.19.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.2
 [1.19.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.1
 [1.19.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.19.0

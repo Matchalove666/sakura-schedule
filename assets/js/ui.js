@@ -105,10 +105,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.19.2';
+  const APP_VERSION = '1.19.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.19.3',
+      date: '2026-12-09',
+      items: [
+        '第 6 节课调整为 14:30 开始（14:30–15:15），第 7–9 节不变。'
+      ]
+    },
     {
       version: '1.19.2',
       date: '2026-12-09',
