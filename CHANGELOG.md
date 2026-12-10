@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [Unreleased]
+
+### Fixed
+- **UI 验证把系统 Temp 撑爆**：`tools/cdp.mjs` 每次启动 Edge 都会新建一个
+  `sakura-cdp-<时间戳>` 配置目录（上百 MB），结束只调了 `child.kill()`——Windows 上
+  它仅终止父进程，渲染进程仍占着文件，目录于是永久留在 Temp 里。历史累计约 400 个、
+  20 GB 以上。现在改为：启动时扫掉两小时前的遗留 profile（含改名前 `tide-cdp-*`），
+  结束时用 `taskkill /T /F` 杀进程树并删除本次目录，`Ctrl+C` / 未捕获异常也走同一套清理；
+  需要现场排查时可用 `KEEP_PROFILE=1` 保留。
+- 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
+
 ## [1.22.0] - 2026-12-10
 
 ### Added

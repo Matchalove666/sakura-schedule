@@ -1,12 +1,55 @@
 /* 本地 QA：无头 Edge + CDP，量布局 / 截图 / 收集控制台错误
    用法：node tools/cdp.mjs "表达式" [截图路径] */
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9333;
-const profile = path.join(process.env.TEMP || '.', 'sakura-cdp-' + Date.now());
+const profile = path.join(os.tmpdir(), 'sakura-cdp-' + Date.now());
+
+/* ---------------------------------------------------------------------------
+ * 临时目录卫生：Edge 的 --user-data-dir 每次都有上百 MB（缓存 / GPUCache /
+ * Crashpad），用完必须删。以前只调了 child.kill()，Windows 上它只杀父进程，
+ * 子进程还占着文件，目录就永远留在 Temp 里。这里做两件事：
+ *   1. 启动时扫掉两小时前的遗留 profile（含改名前 tide-cdp-* 前缀）
+ *   2. 结束时杀进程树并删除本次目录；异常退出也走同一套清理
+ * -------------------------------------------------------------------------*/
+const PROFILE_PREFIX = /^(sakura-cdp|tide-cdp)-\d+$/;
+
+function killTree(pid) {
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    else process.kill(pid, 'SIGKILL');
+  } catch (e) { /* 已经退出 */ }
+}
+
+function removeProfile(dir) {
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* 下次扫描再删 */ }
+}
+
+function sweepOldProfiles(maxAgeMs) {
+  const tmp = os.tmpdir();
+  let removed = 0;
+  let bytes = 0;
+  let names = [];
+  try { names = fs.readdirSync(tmp); } catch (e) { return 0; }
+  for (const name of names) {
+    if (!PROFILE_PREFIX.test(name)) continue;
+    const full = path.join(tmp, name);
+    try {
+      const st = fs.statSync(full);
+      if (Date.now() - st.mtimeMs < maxAgeMs) continue;
+      fs.rmSync(full, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      removed++;
+    } catch (e) { /* 被占用就留给下一次 */ }
+  }
+  return removed;
+}
+
+const sweptProfiles = sweepOldProfiles(2 * 3600 * 1000);
+if (sweptProfiles) console.log('已清理 ' + sweptProfiles + ' 个旧浏览器临时目录');
 const url = process.env.URL || 'http://127.0.0.1:5188/';
 const expression = process.env.EXPR_FILE
   ? fs.readFileSync(process.env.EXPR_FILE, 'utf8')
@@ -25,6 +68,18 @@ const child = spawn(EDGE, [
 ], { stdio: 'ignore' });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* 异常退出（Ctrl+C / 未捕获错误）也要收尾，避免再攒目录 */
+let cleanedUp = false;
+function cleanup() {
+  if (cleanedUp) return;
+  cleanedUp = true;
+  try { killTree(child.pid); } catch (e) { /* ignore */ }
+  if (process.env.KEEP_PROFILE !== '1') removeProfile(profile);
+}
+process.on('exit', cleanup);
+process.on('SIGINT', () => { cleanup(); process.exit(130); });
+process.on('SIGTERM', () => { cleanup(); process.exit(143); });
 
 async function list() {
   for (let i = 0; i < 60; i++) {
@@ -98,4 +153,10 @@ if (shot) {
 if (logs.length) console.log('\n--- console ---\n' + logs.join('\n'));
 
 ws.close();
-child.kill();
+killTree(child.pid);
+await sleep(400);
+if (process.env.KEEP_PROFILE === '1') {
+  console.log('profile 保留在 ' + profile);
+} else {
+  removeProfile(profile);
+}
