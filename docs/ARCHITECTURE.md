@@ -264,7 +264,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **126 项**，分 7 个套件：
+`npm test` 共 **159 项**，分 9 个套件：
 
 - `tests/domain.test.js`：57 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
@@ -272,6 +272,8 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/store.test.js`：14 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：16 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析。
 - `tests/i18n.test.js`：7 项，简中/繁中/英文词条与系统语言检测。
+- `tests/sync.test.js`：13 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
+- `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/ui-smoke.js`：29 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。不在 CI 中。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
@@ -482,7 +484,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 ### 10.6 当前测试（v1.21.1）
 
-- `npm test`：126 通过（domain 57 + AI 14 + 节假日 10 + store 14 + importer 16 + i18n 7 + secret 8）。
+- `npm test`：159 通过（domain 57 + AI 14 + 节假日 10 + store 14 + importer 16 + i18n 7 + secret 8 + sync 13 + sync-server 20）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
@@ -533,4 +535,33 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   另记 `mergedCount`、`lastSession`。
 - 两个入口都走它：`native.js` 的 `alarmList()`（Android 闹钟）与 `main.js` 的 `checkReminder()`（网页通知）。
 - 只影响提醒；周视图、今日视图、系统日历的写入仍按原 occurrence，不做合并。
+
+### 10.10 账号与同步（v1.22.0，可选）
+
+**为什么派生在客户端**：Workers 免费版单请求 10 ms CPU，服务端跑 PBKDF2 会超时。把派生放到
+客户端后顺手得到端到端加密。实现见 `assets/js/sync-crypto.js`（纯函数）与 `sync.js`（网络）。
+
+```
+密码 ──PBKDF2-SHA256(100k, salt)──▶ 64B
+                                     ├─ authKey(32) ──SHA-256──▶ verifier ──▶ 服务端
+                                     └─ encKey (32)  ───────────▶ 只留本机
+
+备份 = AES-GCM(encKey, exportJSON, AAD=name)
+恢复码(20 位 Crockford) ──SHA-256──▶ recoveryKey ──AES-GCM──▶ keyWrap(encKey) ──▶ 服务端
+```
+
+- 服务端（`server/src/index.js`，Worker + D1）只做：哈希比对、令牌、限流、存密文。
+  它既没有密码也没有 `encKey`，数据库泄露也解不开课表。
+- 表结构：`users(name, verifier, salt, recovery, key_wrap)`、`sessions(token, name, expires_at)`、
+  `backups(name, rev, blob)`、`attempts(key, n, reset_at)`。
+- 冲突：整份密文 + 自增 `rev`。上传带 `baseRev`，与云端不一致返回 409，UI 提示
+  「另一台设备改过云端备份」，由用户决定覆盖或下载，不做行级合并。
+- 恢复：先 `POST /auth/recover` 只读取 `keyWrap` 与密文（不改状态），客户端解出 `encKey`、
+  解开备份、用新密码重新派生并重加密，再 `POST /auth/recover/commit` 一次提交。
+- 本地状态：`localStorage['sakura.sync.v1']` 存 endpoint / name / token / salt / encKey(B64) /
+  rev / 时间戳。缓存 `encKey` 与现有威胁模型一致（课表明文本就存在本地），换来的体验是不必
+  每次同步都输密码。
+- 隐私：只存用户名与上述哈希/密文，不存邮箱、手机号、设备号，IP 只用于内存限流不落库；
+  「注销并删除云端数据」会一次删掉备份、会话与凭据。
+- 可选性：未登录时不发任何请求，`sync.js` 只在用户点按钮时才 `fetch`。
 

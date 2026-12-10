@@ -24,6 +24,10 @@ backup*.json
 *tide-backup*.json
 *sakura-backup*.json
 
+# Wrangler local state for the sync backend
+/server/.wrangler/
+/server/node_modules/
+
 # Dependencies / tooling
 node_modules/
 .pnpm-store/

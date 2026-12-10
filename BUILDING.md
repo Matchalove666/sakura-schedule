@@ -37,8 +37,10 @@ Android 的 `versionCode` 每次发版**递增 1**，与 `versionName` 一一对
 5. `CHANGELOG.md`（新增对应版本条目，含底部链接定义）
 6. `README.md` / `README.en.md` 顶部「当前版本」
 7. `docs/HANDOFF.md` 顶部快照版本行、`docs/DEVLOG.md` 的版本小节
+8. `sw.js` 的 `VERSION` 常量（Service Worker 缓存名，漏了网页版会一直吃旧缓存）
+9. `android/README.md` 的 `vX.Y.Z`（`versionCode=N`）行
 
-以上任一处遗漏都视为版本同步未完成。详见第 10 节「文档同步（强制）」。
+以上任一处遗漏都视为版本同步未完成。`node tools/release.mjs` 会一次性改完这 9 处。详见第 10 节「文档同步（强制）」。
 
 ---
 
@@ -94,6 +96,23 @@ bash build.sh
 - `.gitignore` 里通过 `!android/debug.keystore` 放行了这一个文件，其它 `*.jks` / `*.keystore` 仍然禁止提交。
 - 正式对外分发时，换成自己的 release keystore；debug 签名只用于自用 / 朋友安装。
 
+### 4.4 同步后端（可选，独立于前端构建）
+
+前端是纯静态的，`server/` 不在 `npm run build` 里，也不会打进 APK——它只是给别人
+"想把课表同步到云"时用的一个可选服务。
+
+```bash
+cd server
+npx wrangler d1 create sakura-sync      # 把 database_id 填进 wrangler.toml
+npx wrangler d1 execute sakura-sync --file=./schema.sql --remote
+npx wrangler deploy
+```
+
+- 本地联调不用 wrangler：`node tools/dev-sync-server.js`（Node 22.5+，内存数据）。
+- 改 `server/src/index.js` 后要跑 `npm test`，`tests/sync-server.test.js` 会加载真实 Worker
+  代码做端到端验证（D1 用 `node:sqlite` 模拟）。
+- 端到端加密的密钥全在客户端，**不要**为了"方便找回"把密码或 encKey 传到服务端。
+
 ### 4.5 CI 与自动发布
 
 `.github/workflows/ci.yml` 在 `main` 分支 push 时自动执行：
@@ -118,7 +137,7 @@ bash build.sh
 node tools/release.mjs patch "feat: xxx (1.13.2)"
 ```
 
-CHANGELOG 的版本条目需在运行前手动写好；脚本会同步全部 6 处版本号并自动 `git push` 触发 CI。
+CHANGELOG 的版本条目需在运行前手动写好；脚本会同步第 2 节列出的全部版本位置并自动 `git push` 触发 CI。
 
 ---
 
@@ -203,7 +222,7 @@ CI 跑语法检查、逻辑测试、单文件构建、Android APK 构建与 Elec
 |---|---|
 | 任何用户可见功能或行为变化 | `README.md`、`README.en.md`、`CHANGELOG.md`、`docs/USER_GUIDE.md` |
 | 架构、数据模型、分层、存储变化 | `docs/ARCHITECTURE.md`、`docs/HANDOFF.md` |
-| 版本升级 | 第 2 节列出的 7 处（已含 CHANGELOG / 两份 README / HANDOFF / DEVLOG） |
+| 版本升级 | 第 2 节列出的全部位置（已含两份 README / HANDOFF / DEVLOG / `sw.js` / android README） |
 | 测试数量或测试套件变化 | `README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/HANDOFF.md`、`docs/ARCHITECTURE.md`、`docs/DEVLOG.md` 中所有出现测试数字的地方 |
 | Android 权限 / 桥接 / 原生类变化 | `android/README.md`、`docs/ARCHITECTURE.md`、`README.md`、`README.en.md` |
 | 安全实现变化（Key 存储、签名、Electron 桥） | `SECURITY.md`、`docs/HANDOFF.md`、`README.md`、`README.en.md` |

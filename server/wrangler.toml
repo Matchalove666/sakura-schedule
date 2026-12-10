@@ -1,0 +1,24 @@
+# 樱花课程表 · 同步后端
+#
+# 部署（免费额度即可，一张课表几 KB，10 万请求/天够几千日活）：
+#   1. npm i -g wrangler
+#   2. wrangler login
+#   3. wrangler d1 create sakura-sync
+#      → 把返回的 database_id 填到下面
+#   4. wrangler d1 execute sakura-sync --file=./schema.sql --remote
+#   5. wrangler deploy
+#
+# 绑定自定义域名（国内可达性）：Cloudflare 控制台 → Workers → sakura-sync
+# → Settings → Domains & Routes → Add custom domain
+
+name = "sakura-sync"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sakura-sync"
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+
+[observability]
+enabled = true

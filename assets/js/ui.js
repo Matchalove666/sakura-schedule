@@ -66,6 +66,7 @@
     lang: '语言与时间',
     data: '数据与备份',
     phone: '手机与系统',
+    account: '账号与同步',
     ai: 'AI 助手'
   };
 
@@ -106,10 +107,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.21.2';
+  const APP_VERSION = '1.22.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.22.0',
+      date: '2026-12-10',
+      items: [
+        '新增「账号与同步」：注册账号后可以把课表备份到自己的服务器，换手机登录就能取回。',
+        '课表在本机加密后才上传，服务端只存密文，看不到课程、教室和备注。',
+        '注册时会给一串恢复码，忘记密码时用它取回数据并重设密码。',
+        '服务器地址自己填，支持 Cloudflare Worker 或任何兼容接口。'
+      ]
+    },
     {
       version: '1.21.2',
       date: '2026-12-10',
@@ -1460,6 +1471,119 @@
         '</div>';
     },
 
+    /* ----------------------------- 账号与同步 ----------------------------- */
+
+    syncModule() {
+      return global.SakuraSync || null;
+    },
+
+    syncInputs() {
+      const root = $('#app') || document;
+      const get = (k, raw) => {
+        const el = root.querySelector('[data-sync="' + k + '"]');
+        return el ? (raw ? el.value : el.value.trim()) : '';
+      };
+      return {
+        endpoint: get('endpoint'),
+        name: get('name'),
+        password: get('password', true),
+        recovery: get('recovery'),
+        newPassword: get('newPassword', true),
+        confirmPassword: get('confirmPassword', true)
+      };
+    },
+
+    /** 跑一个网络动作，统一把服务端错误码翻成人话 */
+    syncRun(fn) {
+      const self = this;
+      const SY = self.syncModule();
+      if (!SY) { self.toast('同步模块没加载', true); return; }
+      Promise.resolve()
+        .then(() => fn(self, SY))
+        .catch(e => self.toast(SY.describe(e), true));
+    },
+
+    accountPanel() {
+      const SY = this.syncModule();
+      const head = (title, note) =>
+        '<section class="panel"><div class="panel-head"><div><h2>' + title + '</h2>' +
+        (note ? '<p>' + note + '</p>' : '') + '</div></div>';
+
+      if (!SY) {
+        return head('账号与同步', '同步模块没有加载，检查 scripts 是否完整。') + '</section>';
+      }
+
+      const s = SY.status();
+      const fmt = ts => (ts ? new Date(ts).toLocaleString() : '—');
+
+      if (s.signedIn) {
+        return head('已登录 · ' + esc(s.name), '课表在本机加密后才上传，服务端只存密文，看不到内容。') +
+          '<div class="row sec-row"><div class="row-label"><b>云端版本</b>' +
+          '<em class="sec-time">' + (s.rev ? '第 ' + s.rev + ' 版' : '还没上传') + '</em></div>' +
+          '<div class="row-control"><span class="sync-dot"></span></div></div>' +
+          '<div class="row sec-row"><div class="row-label"><b>上次上传</b>' +
+          '<em class="sec-time">' + esc(fmt(s.lastUpload)) + '</em></div></div>' +
+          '<div class="row sec-row"><div class="row-label"><b>上次下载</b>' +
+          '<em class="sec-time">' + esc(fmt(s.lastDownload)) + '</em></div></div>' +
+          '<div class="row sec-row"><div class="row-label"><b>服务器</b>' +
+          '<em class="sec-time">' + esc(s.endpoint) + '</em></div></div>' +
+          '</section>' +
+
+          head('同步', '上传会覆盖云端；下载会用云端整份替换本机课表。') +
+          '<div class="sync-actions">' +
+          '<button class="btn btn-primary" data-act="sync-upload">上传当前课表</button>' +
+          '<button class="btn" data-act="sync-download">从云端恢复</button>' +
+          '</div></section>' +
+
+          head('账号', '退出只断开本机；注销会把云端的备份一起删掉。') +
+          '<div class="row is-stack"><div class="row-label"><b>确认密码</b>' +
+          '<em class="sec-time">注销前需要再输一次</em></div>' +
+          '<div class="row-control"><input class="input" type="password" data-sync="confirmPassword" autocomplete="current-password"></div></div>' +
+          '<div class="sync-actions">' +
+          '<button class="btn btn-ghost" data-act="sync-logout">退出登录</button>' +
+          '<button class="btn btn-danger" data-act="sync-remove">注销并删除云端数据</button>' +
+          '</div></section>';
+      }
+
+      return head('账号与同步', '把课表加密后备份到自己的服务器。换手机时登录一次就能取回，服务端看不到课表内容。') +
+        '<div class="row is-stack"><div class="row-label"><b>服务器地址</b>' +
+        '<em class="sec-time">填你自己部署的 Worker 地址</em></div>' +
+        '<div class="row-control"><input class="input" data-sync="endpoint" value="' + esc(s.endpoint) +
+        '" placeholder="https://sakura-sync.xxx.workers.dev" autocomplete="off" spellcheck="false"></div></div>' +
+        '<div class="row is-stack"><div class="row-label"><b>用户名</b>' +
+        '<em class="sec-time">3–24 位，字母、数字、下划线或中文</em></div>' +
+        '<div class="row-control"><input class="input" data-sync="name" autocomplete="username" spellcheck="false"></div></div>' +
+        '<div class="row is-stack"><div class="row-label"><b>密码</b>' +
+        '<em class="sec-time">至少 8 位；忘了只能用恢复码找回</em></div>' +
+        '<div class="row-control"><input class="input" type="password" data-sync="password" autocomplete="current-password"></div></div>' +
+        '<div class="sync-actions">' +
+        '<button class="btn btn-primary" data-act="sync-register">注册新账号</button>' +
+        '<button class="btn" data-act="sync-login">登录</button>' +
+        '</div></section>' +
+
+        head('忘记密码', '用注册时保存的恢复码取回数据，并顺便设置新密码。') +
+        '<div class="row is-stack"><div class="row-label"><b>恢复码</b>' +
+        '<em class="sec-time">5 组，每组 4 位，横线可以不打</em></div>' +
+        '<div class="row-control"><input class="input" data-sync="recovery" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"></div></div>' +
+        '<div class="row is-stack"><div class="row-label"><b>新密码</b></div>' +
+        '<div class="row-control"><input class="input" type="password" data-sync="newPassword" autocomplete="new-password"></div></div>' +
+        '<div class="sync-actions">' +
+        '<button class="btn" data-act="sync-recover">用恢复码找回</button>' +
+        '</div></section>';
+    },
+
+    recoveryModal() {
+      const m = this.state.modal || {};
+      return this.overlayWrap(
+        '<div class="modal"><div class="modal-head"><div><b>保存你的恢复码</b>' +
+        '<span>忘记密码时，只有它能取回课表</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+        '<div class="modal-body"><p class="recovery-code">' + esc(m.code || '') + '</p>' +
+        '<p class="term-date-hint">抄到纸上或存进密码管理器。这串码只显示这一次，服务端只存它的哈希，也给不回来。</p></div>' +
+        '<div class="modal-foot"><button class="btn btn-primary" data-act="close">我已保存</button></div></div>'
+      );
+    },
+
     sectionCountModal() {
       const m = this.state.modal || {};
       const d = this.ensureSectionDraft();
@@ -1767,7 +1891,9 @@
       /* 二级页：点列表里的条目进来，顶栏会变成「返回 + 页名」 */
       const page = SETTINGS_PAGES[this.state.settingsPage] ? this.state.settingsPage : null;
       if (page) {
-        const html = page === 'timetable' ? this.timetablePanel() : (panels[page] || lookPanel);
+        const html = page === 'timetable' ? this.timetablePanel()
+          : page === 'account' ? this.accountPanel()
+          : (panels[page] || lookPanel);
         return '<div class="settings-detail">' + html + '</div>';
       }
 
@@ -1781,9 +1907,11 @@
         lang: '语言 中文 english 时间格式 24 12',
         data: '数据 备份 导出 导入 清空 存储 存储空间',
         phone: '手机 系统 通知权限 日历 授权',
+        account: '账号 登录 注册 同步 云备份 服务器 恢复码 密码 注销 删除',
         ai: 'AI 助手 大模型 接口 key 模型 聊天 调课 生成 智能'
       };
       const curTheme = (THEMES.find(t => t.id === st.theme) || THEMES[0]).name;
+      const syncReady = global.SakuraSync ? global.SakuraSync.status() : null;
       const entries = [
         { group: '课表', page: 'term', hint: sem.name },
         { group: '课表', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节' },
@@ -1795,6 +1923,7 @@
       if (nat && this.feat('nativePanel')) entries.push({ group: '提醒与功能', page: 'phone', hint: '已连接' });
       entries.push({ group: '其他', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时' });
       entries.push({ group: '其他', page: 'data', hint: '' });
+      entries.push({ group: '其他', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录' });
       entries.push({ group: '其他', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置' });
 
       const listHTML = q => {
@@ -1935,6 +2064,7 @@
         case 'ai': html = this.aiModal(); break;
         case 'term-date': html = this.termDateModal(); break;
         case 'section-count': html = this.sectionCountModal(); break;
+        case 'recovery': html = this.recoveryModal(); break;
         case 'section-time': html = this.sectionTimeModal(); break;
         case 'add-menu': html = this.addMenuModal(); break;
         case 'changelog': html = this.changelogModal(); break;
@@ -4117,6 +4247,85 @@
           if (fn) fn();
           break;
         }
+        /* ---------------------------- 账号与同步 ---------------------------- */
+        case 'sync-register':
+          this.syncRun(async ui => {
+            const v = ui.syncInputs();
+            const r = await global.SakuraSync.register({ endpoint: v.endpoint, name: v.name, password: v.password });
+            ui.render(true);
+            ui.state.modal = { type: 'recovery', code: r.recoveryCode };
+            ui.renderModal();
+          });
+          break;
+
+        case 'sync-login':
+          this.syncRun(async ui => {
+            const v = ui.syncInputs();
+            await global.SakuraSync.login({ endpoint: v.endpoint, name: v.name, password: v.password });
+            ui.render(true);
+            ui.toast('已登录');
+          });
+          break;
+
+        case 'sync-logout':
+          this.syncRun(async ui => {
+            await global.SakuraSync.logout();
+            ui.render(true);
+            ui.toast('已退出登录');
+          });
+          break;
+
+        case 'sync-upload':
+          this.syncRun(async ui => {
+            const r = await global.SakuraSync.upload();
+            ui.render(true);
+            ui.toast('已上传 · 云端第 ' + r.rev + ' 版');
+          });
+          break;
+
+        case 'sync-download':
+          this.confirm('用云端备份覆盖本地课表？', '现在的课表会被云端那份整个替换，撤不回来。', '恢复', true, () => {
+            this.syncRun(async ui => {
+              const r = await global.SakuraSync.download();
+              ui.render(true);
+              ui.toast(r.empty ? '云端还没有备份' : '已从云端恢复');
+            });
+          });
+          break;
+
+        case 'sync-recover':
+          this.syncRun(async ui => {
+            const v = ui.syncInputs();
+            const r = await global.SakuraSync.recover({
+              endpoint: v.endpoint, name: v.name, code: v.recovery, password: v.newPassword
+            });
+            ui.render(true);
+            if (!r.hasBackup) { ui.toast('密码已重设，云端还没有备份'); return; }
+            ui.confirm('用找回的备份覆盖本机课表？', '本机现在的课表会被云端那份替换。', '恢复', true, () => {
+              try {
+                S.importJSON(r.plain);
+                ui.render(true);
+                ui.toast('已恢复云端课表');
+              } catch (e) {
+                ui.toast('备份读不出来：' + e.message, true);
+              }
+            });
+          });
+          break;
+
+        case 'sync-remove': {
+          const v = this.syncInputs();
+          if (!v.confirmPassword) { this.toast('先在上面输入密码确认', true); break; }
+          this.confirm('注销并删除云端数据？', '云端备份会被永久删除，本机课表不受影响。', '注销', true, () => {
+            this.syncRun(async ui => {
+              await global.SakuraSync.remove(v.confirmPassword);
+              ui.render(true);
+              ui.toast('云端账号已删除');
+            });
+          });
+          break;
+        }
+
         default: break;
       }
     },

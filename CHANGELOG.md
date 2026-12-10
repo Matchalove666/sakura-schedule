@@ -4,6 +4,33 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.22.0] - 2026-12-10
+
+### Added
+- **账号与同步（端到端加密）**：新增「设置 → 账号与同步」。客户端用密码经
+  PBKDF2-SHA256(10 万次) 派生两把钥匙——`authKey` 只把 SHA-256 摘要发给服务端做比对，
+  `encKey` 用来 AES-GCM 加密整套课表并永不上传。服务端（Cloudflare Worker + D1）
+  只保存摘要与密文，即使数据库泄露也解不开任何人的课表。
+- **恢复码**：注册时生成 20 位 Crockford 码，并用它把 `encKey` 包裹（keyWrap）后存在服务端。
+  忘记密码时用恢复码解出 `encKey` → 解开备份 → 换新密码重新加密，数据不丢。
+- **云端备份接口**：`GET/PUT /v1/backup`，整份密文 + 自增版本号；上传带 `baseRev`，
+  被别的设备改过时返回 409，App 提示「另一台设备改过云端备份」，避免静默覆盖。
+- **账号生命周期**：注册、登录、退出、注销（注销会同时删除云端备份与会话）。
+- 新增 `server/`（Worker 源码、`wrangler.toml`、`schema.sql`）、`assets/js/sync-crypto.js`
+  （密钥派生与加解密，纯函数）、`assets/js/sync.js`（网络与本地状态）、
+  `tools/dev-sync-server.js`（本地联调，用 Node 内置 SQLite 模拟 D1）。
+- 测试：新增 `tests/sync.test.js`（13 项）与 `tests/sync-server.test.js`（20 项，
+  在 Node 里跑真实 Worker 代码）；总数 126 → **159**。
+
+### Changed
+- CI 的 Node 版本从 20 升到 22（20 已 EOL，且 Worker 端到端测试需要 `node:sqlite`）。
+- `sw.js` 的缓存版本号改为跟随版本发布（此前停在 1.19.1，网页版升级后可能一直吃旧缓存），
+  并把 `sync-crypto.js` / `sync.js` 加入预缓存清单。
+
+### Notes
+- 服务端默认部署在 `*.workers.dev`：国内部分网络可能访问不稳定，需要绑自定义域名才稳。
+- 账号是可选的：不登录时行为与之前完全一致，仍然零账号、零云端。
+
 ## [1.21.2] - 2026-12-10
 
 ### Changed
@@ -493,7 +520,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.21.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.0
 [1.21.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.2
 [1.21.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.1
 [1.21.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.0

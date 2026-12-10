@@ -60,8 +60,12 @@ lock = lock.replace(
 );
 write('package-lock.json', lock);
 
+let nextCode = 0;
 let manifest = read('android/app/src/main/AndroidManifest.xml');
-manifest = manifest.replace(/android:versionCode="(\d+)"/, (_, code) => 'android:versionCode="' + (Number(code) + 1) + '"');
+manifest = manifest.replace(/android:versionCode="(\d+)"/, (_, code) => {
+  nextCode = Number(code) + 1;
+  return 'android:versionCode="' + nextCode + '"';
+});
 manifest = manifest.replace(/android:versionName="[^"]*"/, 'android:versionName="' + next + '"');
 write('android/app/src/main/AndroidManifest.xml', manifest);
 
@@ -75,7 +79,27 @@ for (const f of ['README.md', 'README.en.md']) {
   s = s.replace(/Current version `[^`]+`/g, 'Current version `' + next + '`');
   write(f, s);
 }
-console.log('版本号已同步（package.json / package-lock ×2 / AndroidManifest / ui.js / README ×2）。');
+/* Service Worker 的缓存版本：漏了会让网页版一直吃旧缓存 */
+let sw = read('sw.js');
+sw = sw.replace(/const VERSION = '[^']*'/, "const VERSION = '" + next + "'");
+write('sw.js', sw);
+
+/* android/README 的版本行 */
+let bandroid = read('android/README.md');
+bandroid = bandroid.replace(/`v\d+\.\d+\.\d+`（`versionCode=\d+`）/, '`v' + next + '`（`versionCode=' + nextCode + '`）');
+write('android/README.md', bandroid);
+
+/* 交接文档的快照行与 DEVLOG 的当前状态行 */
+const today = new Date().toISOString().slice(0, 10);
+let handoff = read('docs/HANDOFF.md');
+handoff = handoff.replace(/> 快照：\*\*v[\d.]+，[\d-]+\*\*/, '> 快照：**v' + next + '，' + today + '**');
+write('docs/HANDOFF.md', handoff);
+
+let devlog = read('docs/DEVLOG.md');
+devlog = devlog.replace(/## 5\. 当前状态（v[\d.]+，[\d-]+）/, '## 5. 当前状态（v' + next + '，' + today + '）');
+write('docs/DEVLOG.md', devlog);
+
+console.log('版本号已同步（package.json / package-lock ×2 / AndroidManifest / ui.js / README ×2 / sw.js / android README / HANDOFF / DEVLOG）。');
 
 /* 3. 语法检查 + 测试 + 构建 */
 const jsFiles = [];

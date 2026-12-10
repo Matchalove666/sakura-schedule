@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.21.2`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.22.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -41,6 +41,7 @@
 - **语言**：简体中文 / 繁體中文 / English，支持跟随系统语言；软件名与 Android 桌面图标名同步切换；12 / 24 小时制。
 - **AI 助手（实验）**：接入自有的 OpenAI 兼容接口，以自然语言修改课表；改动先展示变更清单，确认后写入，支持撤销。
 - **数据导入导出**：CSV、ICS、JSON 完整备份、`SAKURA1-` 分享码，以及 PDF/Word/Excel/图片智能识别。
+- **账号与同步（可选）**：注册后把课表加密备份到自己的服务器，换手机登录即可取回；服务端只存密文，另发一串恢复码用于忘记密码时找回。不登录则与之前完全一致。
 - **智能识别**：上传 PDF / Word / Excel 课表或课程表截图，自动提取课程、教师、教室、星期、节次、周次与上课时间，并识别学期起止日期。
 - **作息自动对齐**：识别结果里带节次时间时，会把那套作息写入课表，课程与上课时间一一对应。
 - **运行形态**：
@@ -151,9 +152,10 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：126 项
+npm test                                        # 逻辑测试：159 项
                                                 # domain 57 + AI 14 + 节假日 10 + store 14
                                                 # + importer 16 + i18n 7 + secret 8
+                                                # + sync 13 + sync-server 20
 npm run build                                   # 单文件 HTML
 ```
 
@@ -193,9 +195,12 @@ sakura-schedule/
 │     ├─ i18n.js              简体 / 繁体 / English
 │     ├─ ai.js                AI 助手（实验）
 │     ├─ importer.js          PDF/Word/Excel/图片 智能导入
+│     ├─ sync-crypto.js       同步用的密钥派生与加解密（纯函数）
+│     ├─ sync.js              账号与同步（网络 + 本地状态）
 │     ├─ ui.js                渲染 + 交互 + 设置
 │     ├─ main.js              启动/提醒/原生同步
 │     └─ vendor/              pdf.js / mammoth / SheetJS（本地化）
+├─ server/                    同步后端（Cloudflare Worker + D1，可选）
 ├─ android/                   Java WebView 壳（无 Gradle，aapt2 直接构建）
 ├─ build/                     Electron 图标
 ├─ docs/
@@ -246,6 +251,9 @@ sakura-schedule/
 - 桌面小组件代码保留但已临时禁用（Manifest 中 `android:enabled="false"`）。
 - PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标准排版可能识别不全，需以 AI 助手兜底。
 - 日历为单向写入；提醒窗口为 60 天；受国产 ROM 后台限制。
+- 账号同步需要自己部署 `server/`（`wrangler deploy`）；默认 `*.workers.dev` 域名在国内部分网络访问不稳，要长期使用建议绑自定义域名。
+- 同步是「整份覆盖 + 版本号」：两台设备同时改会提示冲突，需要手动选一边，没有行级合并。
+- 端到端加密的代价是密码忘了只能用恢复码；恢复码也丢了，云端数据无法恢复（服务端没有钥匙）。
 - 文档同步现已为强制规则（见 `BUILDING.md` §10），如发现仍有过时描述请提 Issue。
 
 ---

@@ -66,6 +66,8 @@ const send = (method, params) => new Promise(resolve => {
 
 await send('Runtime.enable');
 await send('Page.enable');
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
 if (process.env.INJECT_FILE) {
   const src = fs.readFileSync(process.env.INJECT_FILE, 'utf8');
   await send('Page.addScriptToEvaluateOnNewDocument', { source: src });

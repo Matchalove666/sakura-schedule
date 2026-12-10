@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.21.2`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.22.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -82,6 +82,9 @@ code, resources, fonts or icons were copied. See
   then written, and can be undone.
 - **Import/export**: CSV, ICS, full JSON backup, `SAKURA1-` share codes, and
   PDF/Word/Excel/image smart recognition.
+- **Account & sync (optional)**: sign up to back up the timetable, encrypted, to your
+  own server and restore it on a new phone. The server only sees ciphertext; a recovery
+  code gets you back in if you forget the password. Without signing in nothing changes.
 - **Smart timetable recognition**: upload a PDF / Word / Excel timetable and it
   auto-detects courses, teachers, rooms, days, periods and weeks, plus the term
   start/end dates.
@@ -220,9 +223,10 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 126 items
+npm test                                        # logic tests: 159 items
                                                 # domain 57 + AI 14 + holidays 10 + store 14
                                                 # + importer 16 + i18n 7 + secret 8
+                                                # + sync 13 + sync-server 20
 npm run build                                   # single-file HTML
 ```
 
@@ -267,9 +271,12 @@ sakura-schedule/
 │     ├─ holidays.js          public holidays and make-up working days
 │     ├─ ai.js                AI assistant (experimental)
 │     ├─ importer.js          PDF/Word/Excel/image smart import
+│     ├─ sync-crypto.js       key derivation and crypto for sync (pure)
+│     ├─ sync.js              account and cloud sync (network + state)
 │     ├─ ui.js                rendering + interaction + settings
 │     ├─ main.js              boot/reminders/native sync
 │     └─ vendor/              pdf.js / mammoth / SheetJS (vendored)
+├─ server/                    sync backend (Cloudflare Worker + D1, optional)
 ├─ android/                   Java WebView shell (no Gradle; aapt2 direct build)
 ├─ build/                     Electron icon
 ├─ docs/
@@ -344,6 +351,12 @@ A few key decisions:
   assistant.
 - Background images and dynamic theming are not implemented.
 - Calendar is write-only; reminder window is 60 days; OEM ROM background limits.
+- Sync needs your own `server/` deployment (`wrangler deploy`); the default
+  `*.workers.dev` host is unreliable on some networks in mainland China.
+- Sync is whole-file with a revision number: two devices editing at once get a
+  conflict prompt, no row-level merge.
+- End-to-end encryption means a lost password needs the recovery code; if both are
+  gone the cloud copy cannot be decrypted (the server holds no key).
 - Documentation sync is now mandatory (`BUILDING.md` §10); report any stale text
   via Issues.
 
