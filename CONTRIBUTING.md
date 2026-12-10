@@ -78,6 +78,11 @@ a desktop browser) and real-device testing are not in CI.
   not optional. See the table below; `README.md` and `README.en.md` are always
   included when user-visible behavior changes. Numbers and status in docs must
   come from the actual code / `npm test` output, never from the previous doc.
+- **Clean up local temporary artifacts after every version iteration.** Remove
+  CDP/browser temp profiles (`%LOCALAPPDATA%\Temp\sakura-cdp-*`, `tide-*`,
+  `v-*`), build caches and other throwaway files generated during the
+  iteration. Only the cloud backup on GitHub needs to be retained; do not
+  leave local temp copies behind.
 - Do not include private course data in screenshots; the demo timetable is
   fictional on purpose.
 
