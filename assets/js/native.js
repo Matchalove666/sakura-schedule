@@ -223,6 +223,11 @@
       const data = typeof payload === 'string' ? parse(payload, { ok: false, message: '返回内容看不懂' }) : payload;
       global.dispatchEvent(new CustomEvent('sakura:calendar', { detail: data }));
     },
+    onUpdateProgress(downloaded, total) {
+      global.dispatchEvent(new CustomEvent('sakura:update-progress', {
+        detail: { downloaded: Number(downloaded) || 0, total: Number(total) || 0 }
+      }));
+    },
     onUpdateDownloaded(path) {
       global.dispatchEvent(new CustomEvent('sakura:update-downloaded', { detail: { path } }));
     },

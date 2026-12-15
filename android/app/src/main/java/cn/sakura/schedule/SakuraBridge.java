@@ -325,11 +325,29 @@ public class SakuraBridge {
                 conn.setInstanceFollowRedirects(true);
                 conn.connect();
                 if (conn.getResponseCode() != 200) throw new Exception(Lang.tr(activity, "下载失败 HTTP ", "Download failed HTTP ") + conn.getResponseCode());
+                long total = conn.getContentLengthLong();   /* 可能 -1（chunked 没有长度） */
                 java.io.InputStream in = conn.getInputStream();
                 java.io.FileOutputStream out = new java.io.FileOutputStream(file);
                 byte[] buf = new byte[8192];
                 int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                long done = 0;
+                long lastPost = 0;
+                int lastPct = -1;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    long now = System.currentTimeMillis();
+                    int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
+                    /* 节流：每 120ms 且百分比有变化才回调，最多 100 次左右 */
+                    if (now - lastPost >= 120 && (total <= 0 || pct != lastPct)) {
+                        lastPost = now;
+                        lastPct = pct;
+                        final long fDone = done;
+                        final long fTotal = total;
+                        web.post(() -> web.evaluateJavascript(
+                                "window.sakuraNative&&sakuraNative.onUpdateProgress(" + fDone + "," + fTotal + ")", null));
+                    }
+                }
                 out.close();
                 in.close();
                 conn.disconnect();

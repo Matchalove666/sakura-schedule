@@ -15,6 +15,15 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.23.0] - 2026-12-15
+
+### Added
+- **更新下载进度条**：`downloadUpdate` 读取 `Content-Length`，下载循环按「120ms 且百分比变化」
+  节流回调 `onUpdateProgress(downloaded, total)`；更新弹窗在下「下载中」显示进度条、
+  百分比和已下载 / 总大小（如 `27% · 313 KB / 1.1 MB`）；总大小未知（chunked）时显示
+  不确定进度动画 + 已下载大小。进度事件只改进度条 DOM，不重建弹窗。
+- `fmtSize()` 工具（B / KB / MB）。
+
 ## [1.22.4] - 2026-12-15
 
 ### Changed
@@ -586,7 +595,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.4...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.23.0
 [1.22.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.4
 [1.22.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.3
 [1.22.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.2

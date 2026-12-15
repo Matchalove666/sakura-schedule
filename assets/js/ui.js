@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.22.4';
+  const APP_VERSION = '1.23.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.23.0',
+      date: '2026-12-15',
+      items: [
+        '下载更新时显示进度条，实时看到百分比和已下载大小。'
+      ]
+    },
     {
       version: '1.22.4',
       date: '2026-12-15',
@@ -302,6 +309,13 @@
   }
 
   /* ------------------------------- 工具函数 ------------------------------- */
+
+  function fmtSize(bytes) {
+    const b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return Math.round(b) + ' B';
+  }
 
   function fmtGap(min) {
     min = Math.max(0, Math.round(min));
@@ -2441,9 +2455,48 @@
         '<div class="modal-body"><ul class="changelog-list">' +
           (lines.length ? lines.map(t => '<li>' + esc(t) + '</li>').join('') : '<li>优化与问题修复</li>') +
         '</ul></div>' +
+        this.updateProgressHtml(u) +
         '<div class="modal-foot">' + foot + '</div>' +
         '</div>'
       );
+    },
+
+    updateProgressHtml(u) {
+      if (!u || u.phase !== 'downloading') return '';
+      const p = u.progress || { downloaded: 0, total: 0 };
+      const total = Number(p.total) > 0 ? Number(p.total) : 0;
+      const downloaded = Number(p.downloaded) || 0;
+      const pct = total ? Math.min(100, Math.round(downloaded * 100 / total)) : null;
+      const indeterminate = pct == null;
+      const width = indeterminate ? 34 : Math.max(2, pct);
+      const text = indeterminate
+        ? (downloaded ? fmtSize(downloaded) + ' …' : '正在下载…')
+        : pct + '% · ' + fmtSize(downloaded) + ' / ' + fmtSize(total);
+      return '<div class="update-progress' + (indeterminate ? ' is-indeterminate' : '') + '" data-update-progress>' +
+        '<div class="progress"><i style="width:' + width + '%"></i></div>' +
+        '<div class="update-progress-text">' + text + '</div></div>';
+    },
+
+    /* 进度事件来得频繁（每 120ms 或每 1%），只改进度条 DOM，不重建弹窗 */
+    patchUpdateProgress() {
+      const u = this.state.update;
+      const el = document.querySelector('[data-update-progress]');
+      if (!u || !el) return;
+      const p = u.progress || { downloaded: 0, total: 0 };
+      const total = Number(p.total) > 0 ? Number(p.total) : 0;
+      const downloaded = Number(p.downloaded) || 0;
+      const pct = total ? Math.min(100, Math.round(downloaded * 100 / total)) : null;
+      const indeterminate = pct == null;
+      el.classList.toggle('is-indeterminate', indeterminate);
+      const bar = el.querySelector('.progress i');
+      if (bar) bar.style.width = (indeterminate ? 34 : Math.max(2, pct)) + '%';
+      const txt = el.querySelector('.update-progress-text');
+      if (txt) {
+        const t0 = global.SakuraI18n ? global.SakuraI18n.translate('正在下载…') : '正在下载…';
+        txt.textContent = indeterminate
+          ? (downloaded ? fmtSize(downloaded) + ' …' : t0)
+          : pct + '% · ' + fmtSize(downloaded) + ' / ' + fmtSize(total);
+      }
     },
 
     /* ----------------------------- AI 助手 ----------------------------- */
@@ -3562,6 +3615,12 @@
         self.toast(data.message || (data.ok ? '日历同步好了' : '日历没写成'), !data.ok);
         if (self.state.view === 'settings') self.render(true);
       });
+      window.addEventListener('sakura:update-progress', ev => {
+        const d = ev.detail || {};
+        if (!self.state.update || self.state.update.phase !== 'downloading') return;
+        self.state.update.progress = { downloaded: Number(d.downloaded) || 0, total: Number(d.total) || 0 };
+        self.patchUpdateProgress();
+      });
       window.addEventListener('sakura:update-downloaded', ev => {
         const path = ev.detail && ev.detail.path;
         if (self.state.update && path) {
@@ -3569,13 +3628,14 @@
              避免无「安装未知应用」权限时跳系统权限页后界面卡在「正在下载」。 */
           self.state.update.apkPath = path;
           self.state.update.phase = 'downloaded';
+          self.state.update.progress = null;
           if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
         }
       });
       window.addEventListener('sakura:update-error', ev => {
         const msg = (ev.detail && ev.detail.message) || '下载失败';
         self.toast('更新下载失败：' + msg, true);
-        if (self.state.update) { self.state.update.phase = 'idle'; }
+        if (self.state.update) { self.state.update.phase = 'idle'; self.state.update.progress = null; }
         if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
       });
       window.addEventListener('sakura:permission', ev => {
@@ -4155,6 +4215,7 @@
           const nat = window.SakuraNative;
           if (nat && nat.available) {
             u.phase = 'downloading';
+            u.progress = { downloaded: 0, total: 0 };
             this.renderModal();
             nat.downloadUpdate(u.apkUrl, '樱花课程表-v' + u.version + '.apk');
           }
