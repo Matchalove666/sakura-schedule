@@ -262,6 +262,34 @@
     '通知已经开着': 'Notifications are already on',
     '请在系统弹窗里允许一下': 'Allow it in the system dialog',
     '已开启': 'On',
+    '到点由系统闹钟弹出通知，App 关着也会响。': 'Reminders fire from the system alarm, so they still work with the app closed.',
+    '用滚轮调整一天几节、每节什么时候上课；保存后立刻应用到周视图与提醒。': 'Use the wheels to set periods per day and when each starts; saving applies to the week view and reminders right away.',
+    '约 2 KB': 'About 2 KB',
+    '还没有日历权限': 'No calendar permission yet',
+    '没有找到可写日历，去系统日历里建一个再来': 'No writable calendar found — create one in the system calendar first',
+    '日历权限未开启': 'Calendar permission not granted',
+    '日历权限已开启，可以同步课表': 'Calendar access granted — you can sync the timetable',
+    '这台机器上没有日历应用': 'No calendar app on this device',
+    '去系统设置 → 应用 → 樱花课程表 → 通知': 'Open Settings → Apps → Sakura Schedule → Notifications',
+    '去系统设置 → 应用 → 樱花课程表 → 权限': 'Open Settings → Apps → Sakura Schedule → Permissions',
+    '到点提醒你上课；可以在系统设置里改成静音': 'Reminds you when class starts; change it in system settings',
+    '上课': 'Class',
+    '详情': 'Details',
+    '晴': 'Clear',
+    '多云': 'Partly cloudy',
+    '阴': 'Overcast',
+    '雾': 'Fog',
+    '毛毛雨': 'Drizzle',
+    '雨': 'Rain',
+    '雪': 'Snow',
+    '阵雨': 'Showers',
+    '阵雪': 'Snow showers',
+    '雷暴': 'Thunderstorm',
+    '安装包还没下好': 'The install file is not downloaded yet',
+    '请在系统里允许「安装未知应用」，回来再点一次安装': 'Allow "Install unknown apps" in settings, then tap install again',
+    '无法安装：': 'Cannot install: ',
+    '保存失败：': 'Save failed: ',
+    '已保存到 ': 'Saved to ',
     '手机': 'Phone',
     '装进 App 之后，闹钟与日历交给系统，关掉页面也能提醒。': 'Installed as an app, alarms and calendar are handled by the system and reminders still fire with the page closed.',
     '怎么工作': 'How it works',
@@ -865,6 +893,15 @@
     [/^第 (\d+) 版$/, (m) => 'Revision ' + m[1]],
     [/^版本 (v[\d.]+)$/, (m) => 'Version ' + m[1]],
     [/^已上传 · 云端第 (\d+) 版$/, (m) => 'Uploaded · cloud revision ' + m[1]],
+    [/^已写入 (\d+) 个课表事件到系统日历$/, (m) => 'Wrote ' + m[1] + ' class events to the calendar'],
+    [/^日历写入失败：(.+)$/, (m) => 'Calendar write failed: ' + m[1]],
+    [/^已保存到「下载 \/ 樱花课程表 \/ (.+)」$/, (m) => 'Saved to Downloads / 樱花课程表 / ' + m[1]],
+    [/^已保存到 (.+)$/, (m) => 'Saved to ' + m[1]],
+    [/^保存失败：(.+)$/, (m) => 'Save failed: ' + m[1]],
+    [/^无法安装：(.+)$/, (m) => 'Cannot install: ' + m[1]],
+    [/^下载失败 HTTP (\d+)$/, (m) => 'Download failed HTTP ' + m[1]],
+    [/^已写入 (\d+) 门课，去周视图看看。$/, (m) => 'Wrote ' + m[1] + ' courses — check the week view.'],
+    [/^更新到 v([\d.]+)$/, (m) => 'Updated to v' + m[1]]
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */
@@ -986,6 +1023,8 @@
     if (splashEl) splashEl.setAttribute('data-lang', lang);
     const splash = document.querySelector('#splash .title');
     if (splash) splash.textContent = name.short;
+    /* 原生 Toast / 通知按钮也跟着切换语言 */
+    try { if (global.SakuraNative && global.SakuraNative.setLang) global.SakuraNative.setLang(lang); } catch (e) { /* 网页版忽略 */ }
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute('content', name.desc);
     const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');

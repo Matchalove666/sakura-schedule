@@ -50,7 +50,7 @@ public final class AlarmScheduler {
                         o.optString("id", "class-" + i + "-" + at),
                         trigger,
                         o.optString("head", ""),
-                        o.optString("title", "上课"),
+                        o.optString("title", Lang.tr(ctx, "上课", "Class")),
                         o.optString("body", ""),
                         lead,
                         o.optBoolean("vibrate", true),

@@ -46,6 +46,12 @@ public class SakuraBridge {
     }
 
     @JavascriptInterface
+    public void setLang(String lang) {
+        activity.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE)
+                .edit().putString("ui_lang", lang == null ? "" : lang).apply();
+    }
+
+    @JavascriptInterface
     public String status() {
         boolean notifications = true;
         if (Build.VERSION.SDK_INT >= 33) {
@@ -92,17 +98,6 @@ public class SakuraBridge {
         activity.runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= 33 &&
                     activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                SharedPreferences sp = activity.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
-                boolean asked = sp.getBoolean("notif_asked", false);
-                boolean rationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
-                /* 已经请求过且系统不再给弹窗（拒绝两次 / 在系统里关掉了通知总开关）：
-                   再调 requestPermissions 只会静默失败，直接打开本应用的通知设置页让用户手动开。 */
-                if (asked && !rationale) {
-                    callback("notification", false);
-                    openNotificationSettings();
-                    return;
-                }
-                sp.edit().putBoolean("notif_asked", true).apply();
                 activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
             } else {
                 callback("notification", true);
@@ -122,6 +117,16 @@ public class SakuraBridge {
                     Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR
             }, REQ_CALENDAR);
         });
+    }
+
+    private void openAppDetails() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(i);
+        } catch (Exception e) {
+            toast(Lang.tr(activity, "去系统设置 → 应用 → 樱花课程表 → 权限", "Open Settings → Apps → Sakura Schedule → Permissions"));
+        }
     }
 
     @JavascriptInterface
@@ -146,7 +151,7 @@ public class SakuraBridge {
                 i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 activity.startActivity(i);
             } catch (Exception e) {
-                toast("这台机器上没有日历应用");
+                toast(Lang.tr(activity, "这台机器上没有日历应用", "No calendar app on this device"));
             }
         });
     }
@@ -165,7 +170,7 @@ public class SakuraBridge {
                 }
                 activity.startActivity(i);
             } catch (Exception e) {
-                toast("去系统设置 → 应用 → 樱花课程表 → 通知");
+                toast(Lang.tr(activity, "去系统设置 → 应用 → 樱花课程表 → 通知", "Open Settings → Apps → Sakura Schedule → Notifications"));
             }
         });
     }
@@ -280,26 +285,26 @@ public class SakuraBridge {
                     cv.put(MediaStore.Downloads.MIME_TYPE, mime == null || mime.length() == 0 ? "text/plain" : mime);
                     cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/樱花课程表");
                     Uri uri = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                    if (uri == null) throw new Exception("系统没有返回文件位置");
+                    if (uri == null) throw new Exception(Lang.tr(activity, "系统没有返回文件位置", "The system returned no file location"));
                     OutputStream out = activity.getContentResolver().openOutputStream(uri);
-                    if (out == null) throw new Exception("无法写入");
+                    if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
                     out.write(bytes);
                     out.close();
-                    where = "已保存到「下载 / 樱花课程表 / " + filename + "」";
+                    where = Lang.tr(activity, "已保存到「下载 / 樱花课程表 / " + filename + "」", "Saved to Downloads / 樱花课程表 / " + filename);
                 } else {
                     File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "樱花课程表");
-                    if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建目录");
+                    if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建目录", "Cannot create folder"));
                     File file = new File(dir, filename);
                     FileOutputStream out = new FileOutputStream(file);
                     out.write(bytes);
                     out.close();
-                    where = "已保存到 " + file.getAbsolutePath();
+                    where = Lang.tr(activity, "已保存到 ", "Saved to ") + file.getAbsolutePath();
                 }
                 final String message = where;
                 activity.runOnUiThread(() -> Toast.makeText(activity, message, Toast.LENGTH_LONG).show());
             } catch (Exception e) {
                 activity.runOnUiThread(() -> Toast.makeText(activity,
-                        "保存失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()),
+                        Lang.tr(activity, "保存失败：", "Save failed: ") + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()),
                         Toast.LENGTH_LONG).show());
             }
         }).start();
@@ -311,7 +316,7 @@ public class SakuraBridge {
         new Thread(() -> {
             try {
                 File dir = new File(activity.getCacheDir(), "apk");
-                if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建缓存目录");
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建缓存目录", "Cannot create cache folder"));
                 File file = new File(dir, filename);
                 java.net.URL u = new java.net.URL(url);
                 java.net.HttpURLConnection conn = (java.net.HttpURLConnection) u.openConnection();
@@ -319,7 +324,7 @@ public class SakuraBridge {
                 conn.setReadTimeout(120000);
                 conn.setInstanceFollowRedirects(true);
                 conn.connect();
-                if (conn.getResponseCode() != 200) throw new Exception("下载失败 HTTP " + conn.getResponseCode());
+                if (conn.getResponseCode() != 200) throw new Exception(Lang.tr(activity, "下载失败 HTTP ", "Download failed HTTP ") + conn.getResponseCode());
                 java.io.InputStream in = conn.getInputStream();
                 java.io.FileOutputStream out = new java.io.FileOutputStream(file);
                 byte[] buf = new byte[8192];
@@ -345,13 +350,13 @@ public class SakuraBridge {
         activity.runOnUiThread(() -> {
             try {
                 File file = new File(path);
-                if (!file.exists()) { toast("安装包还没下好"); return; }
+                if (!file.exists()) { toast(Lang.tr(activity, "安装包还没下好", "The install file is not downloaded yet")); return; }
                 if (Build.VERSION.SDK_INT >= 26) {
                     if (!activity.getPackageManager().canRequestPackageInstalls()) {
                         Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
                         i.setData(Uri.parse("package:" + activity.getPackageName()));
                         activity.startActivity(i);
-                        toast("请在系统里允许「安装未知应用」，回来再点一次安装");
+                        toast(Lang.tr(activity, "请在系统里允许「安装未知应用」，回来再点一次安装", "Allow \"Install unknown apps\" in settings, then tap install again"));
                         return;
                     }
                 }
@@ -361,7 +366,7 @@ public class SakuraBridge {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 activity.startActivity(intent);
             } catch (Exception e) {
-                toast("无法安装：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                toast(Lang.tr(activity, "无法安装：", "Cannot install: ") + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             }
         });
     }
@@ -375,8 +380,21 @@ public class SakuraBridge {
         for (int r : results) {
             if (r != PackageManager.PERMISSION_GRANTED) granted = false;
         }
-        if (requestCode == REQ_NOTIFICATION) callback("notification", granted);
-        else if (requestCode == REQ_CALENDAR) callback("calendar", granted);
+        if (requestCode == REQ_NOTIFICATION) {
+            callback("notification", granted);
+            /* 被拒且系统不会再弹授权框（拒绝过两次 / 关了通知总开关）：这里 requestPermissions
+               是静默失败的，直接打开通知设置页，别让用户点了没反应 */
+            if (!granted && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                openNotificationSettings();
+            }
+        } else if (requestCode == REQ_CALENDAR) {
+            callback("calendar", granted);
+            if (!granted
+                    && !activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)
+                    && !activity.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_CALENDAR)) {
+                openAppDetails();
+            }
+        }
     }
 
     private void callback(String name, boolean granted) {

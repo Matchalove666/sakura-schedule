@@ -3442,3 +3442,6 @@ thead button,
 
 /* 账号同步的输入框占满整行（只作用于带 data-sync 的字段） */
 .row.is-stack .row-control > input[data-sync] { width: 100%; }
+
+/* 手机端会隐藏设置页的灰色说明；需要保留说明的提示行加 keep-hint */
+.settings-detail .row.keep-hint .row-label span { display: block; }

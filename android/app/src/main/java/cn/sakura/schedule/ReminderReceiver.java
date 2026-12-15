@@ -27,12 +27,14 @@ public class ReminderReceiver extends BroadcastReceiver {
         int lead = intent.getIntExtra("lead", 0);
         String head = intent.getStringExtra("head");
         if (head == null || head.length() == 0) {
-            head = lead > 0 ? "还有 " + lead + " 分钟上课" : "上课了";
+            head = lead > 0
+                    ? (Lang.isEn(ctx) ? "In " + lead + " min" : "还有 " + lead + " 分钟上课")
+                    : Lang.tr(ctx, "上课了", "Class time");
         }
         boolean vibrate = intent.getBooleanExtra("vibrate", true);
         boolean persistent = intent.getBooleanExtra("persistent", false);
         long end = intent.getLongExtra("end", 0);
-        String line = (course == null ? "上课" : course) +
+        String line = (course == null ? Lang.tr(ctx, "上课", "Class") : course) +
                 (body == null || body.length() == 0 ? "" : " · " + body);
 
         Intent open = new Intent(ctx, MainActivity.class);
@@ -51,7 +53,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setContentTitle(head)
                 .setContentText(line)
                 .setStyle(new Notification.BigTextStyle().bigText(
-                        (course == null ? "上课" : course) + "\n" + (body == null ? "" : body)))
+                        (course == null ? Lang.tr(ctx, "上课", "Class") : course) + "\n" + (body == null ? "" : body)))
                 .setWhen(System.currentTimeMillis())
                 .setShowWhen(true)
                 .setAutoCancel(!persistent)
@@ -90,7 +92,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
         if (Build.VERSION.SDK_INT >= 23) {
             b.addAction(new Notification.Action.Builder(
-                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), "详情", pi).build());
+                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "详情", "Details"), pi).build());
         } else {
             b.addAction(R.drawable.ic_stat_sakura, "详情", pi);
         }

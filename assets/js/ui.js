@@ -107,10 +107,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.22.2';
+  const APP_VERSION = '1.22.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.22.3',
+      date: '2026-12-15',
+      items: [
+        '日历权限：系统不再弹授权框时，会自动打开应用信息页，不再点了没反应。',
+        '修复天气不显示（原来的定位接口返回 403）。',
+        '首次权限引导点过「跳过」后，不再每次启动都弹。',
+        '补齐英文界面的剩余文案：原生面板、天气名称、系统提示与通知按钮。'
+      ]
+    },
     {
       version: '1.22.2',
       date: '2026-12-15',
@@ -1851,7 +1861,7 @@
           (nat ? (nat.notifications ? '已授权通知' : '申请通知权限')
                : (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限')) + '</button>' +
           (nat && !nat.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
-        (nat && !nat.notifications ? '<div class="row is-stack"><div class="row-label"><b>通知未授权</b>' +
+        (nat && !nat.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>通知未授权</b>' +
           '<span>点「申请通知权限」；系统不弹窗就点「系统设置」手动打开</span></div></div>' : '') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
@@ -1859,7 +1869,7 @@
           '</select>') +
         row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
         row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
-        (inWebView && !nat ? '<div class="row is-stack"><div class="row-label"><b>原生桥未连接</b>' +
+        (inWebView && !nat ? '<div class="row is-stack keep-hint"><div class="row-label"><b>原生桥未连接</b>' +
           '<span>检测到在 App 里打开，但原生桥没生效：先完全退出 App 再打开；仍不行就重装最新版 APK</span></div></div>' : '') +
         '</section>';
 
@@ -2125,8 +2135,9 @@
         S.updateSettings({ lastSeenVersion: APP_VERSION });
       }
       if (type === 'permissions') {
-        /* 点「跳过」仅本次会话不再弹；下次进入若仍未授权会再次提示 */
+        /* 关掉一次就不再自动弹（设置页里仍可手动申请权限） */
         this._permSkipped = true;
+        S.updateSettings({ permGuideSkipped: true });
       }
       /* 关闭更新弹窗即视为「本次版本不再推荐」 */
       if (type === 'update') {
@@ -2190,7 +2201,7 @@
         granted = Notification.permission === 'granted';
       }
       /* 通知未授权就弹引导框（每次进入都会提示，直到用户授权；点跳过仅本次会话不再弹） */
-      if (canNotify && !granted && !this._permSkipped) {
+      if (canNotify && !granted && !this._permSkipped && !(S.settings && S.settings.permGuideSkipped)) {
         this.state.modal = { type: 'permissions' };
         this.renderModal();
         return;
@@ -2252,7 +2263,7 @@
         return;
       }
       const fail = () => { this.state.weather = null; this.patchWeather(); };
-      fetch('https://ipapi.co/json/', { cache: 'no-store' })
+      fetch('https://ipwho.is/', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('geo ' + r.status); return r.json(); })
         .then(geo => {
           const lat = Number(geo && geo.latitude);

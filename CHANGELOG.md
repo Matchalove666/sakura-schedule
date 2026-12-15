@@ -15,6 +15,27 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.22.3] - 2026-12-15
+
+### Fixed
+- **日历权限没有「永久拒绝」兜底**：在 Android 14 上拒绝一次后，点「Allow calendar」只会静默
+  失败、没有提示。权限回调里改为检查 `shouldShowRequestPermissionRationale`，被拒且系统
+  不再弹窗时直接打开应用信息页（`ACTION_APPLICATION_DETAILS_SETTINGS`）。通知权限同样从
+  「请求前查 asked 标记」改为回调判定，对从旧版本升级、已拒绝过的用户也能一次命中。
+- **天气不显示**：定位接口 `ipapi.co` 返回 403 且无 CORS 头（logcat 有
+  `blocked by CORS policy`）。改用 `ipwho.is`（带 `Access-Control-Allow-Origin: *`）。
+- **首次权限引导的「跳过」不生效**：`_permSkipped` 只存内存，每次冷启动都会再弹。现在
+  持久化 `permGuideSkipped`，跳过一次后不再自动弹（设置页里仍可手动申请）。
+- **手机端提示行被隐藏**：设置页「收起灰色说明」的规则把「通知未授权 / 原生桥未连接」
+  提示行的正文也隐藏了；加 `keep-hint` 例外。
+- **英文界面残留**：补齐原生面板整页、提醒面板说明、课程时间页说明、「约 2 KB」、天气名称
+  （晴/多云/阴/雾/毛毛雨/雨/雪/阵雨/阵雪/雷暴）、「更新到 vX.Y.Z」、日历权限 toast、
+  日历同步结果与失败信息，以及 Java 侧 Toast（保存/安装/下载/设置跳转）和通知按钮「详情」。
+
+### Added
+- 原生侧语言同步：JS 在启动和切换语言时调用 `AndroidSakura.setLang()`，Java 的 Toast、
+  通知渠道名与通知按钮跟随界面语言（新增 `Lang.java`）。
+
 ## [1.22.2] - 2026-12-15
 
 ### Fixed
@@ -558,7 +579,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.3...HEAD
+[1.22.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.3
 [1.22.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.2
 [1.22.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.1
 [1.22.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.0

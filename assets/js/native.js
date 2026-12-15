@@ -187,6 +187,7 @@
     syncAlarms,
     syncCalendar,
     syncWidget,
+    setLang(lang) { if (bridge && bridge.setLang) bridge.setLang(String(lang || '')); },
     requestNotifications() { if (bridge) bridge.requestNotifications(); },
     requestCalendar() { if (bridge) bridge.requestCalendar(); },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
