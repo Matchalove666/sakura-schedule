@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.22.0';
+  const APP_VERSION = '1.22.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.22.1',
+      date: '2026-12-15',
+      items: [
+        '修好通知权限：之前页面读的是浏览器通知状态，在 App 里永远显示「被拒绝」，现在按系统真实权限显示。',
+        '系统不再弹授权框时（以前拒绝过或关了通知总开关），会直接跳到本应用的通知设置页。',
+        '提醒面板新增「系统设置」入口和原生桥诊断提示，不再点了没反应。'
+      ]
+    },
     {
       version: '1.22.0',
       date: '2026-12-10',
@@ -1648,6 +1657,7 @@
       const style = sem.style || {};
       const courses = S.coursesOf(sem.id);
       const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      const inWebView = /Android.*;\s*wv\)/i.test(navigator.userAgent || '');
       const nat = (window.SakuraNative && window.SakuraNative.available) ? window.SakuraNative.status() : null;
 
       const row = (label, hint, control) =>
@@ -1831,13 +1841,19 @@
         row('提前多久', '上课前多少分钟提醒', '<select class="select" data-setting="leadMinutes">' +
           [0, 5, 10, 15, 20, 30].map(n => '<option value="' + n + '"' + (Number(st.leadMinutes) === n ? ' selected' : '') + '>' + (n === 0 ? '准时' : '提前 ' + n + ' 分钟') + '</option>').join('') +
           '</select><button class="btn btn-sm" data-act="ask-notify">' +
-          (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限') + '</button>') +
+          (nat ? (nat.notifications ? '已授权通知' : '申请通知权限')
+               : (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限')) + '</button>' +
+          (nat && !nat.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
+        (nat && !nat.notifications ? '<div class="row is-stack"><div class="row-label"><b>通知未授权</b>' +
+          '<span>点「申请通知权限」；系统不弹窗就点「系统设置」手动打开</span></div></div>' : '') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
           [0, 5, 10, 15].map(n => '<option value="' + n + '"' + (Number(st.endLeadMinutes) === n ? ' selected' : '') + '>' + n + ' 分钟</option>').join('') +
           '</select>') +
         row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
         row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
+        (inWebView && !nat ? '<div class="row is-stack"><div class="row-label"><b>原生桥未连接</b>' +
+          '<span>检测到在 App 里打开，但原生桥没生效：先完全退出 App 再打开；仍不行就重装最新版 APK</span></div></div>' : '') +
         '</section>';
 
       const langPanel =
@@ -4105,7 +4121,7 @@
           });
           break;
         case 'ask-notify': this.askNotify(true); break;
-        case 'native-notify': if (window.SakuraNative) window.SakuraNative.requestNotifications(); break;
+        case 'native-notify': this.askNotify(true); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'update-download': {
@@ -4490,9 +4506,13 @@
     },
 
     askNotify(force) {
-      if (window.SakuraNative && window.SakuraNative.available) {
-        window.SakuraNative.requestNotifications();
-        this.toast('在系统弹窗里允许一下通知');
+      const nat = window.SakuraNative;
+      if (nat && nat.available) {
+        let st = null;
+        try { st = nat.status(); } catch (e) { st = null; }
+        if (st && st.notifications) { this.toast('通知已经开着'); return; }
+        nat.requestNotifications();
+        this.toast('在系统弹窗里允许一下通知；如果没弹，点「系统设置」手动打开');
         return;
       }
       if (!('Notification' in window)) { this.toast('这个浏览器不支持通知', true); return; }

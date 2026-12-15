@@ -15,6 +15,24 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.22.1] - 2026-12-15
+
+### Fixed
+- **提醒面板把通知状态判断错了**：原先读的是 Web 的 `Notification.permission`，在 Android
+  WebView 里这个值恒为 `denied`，所以 App 里永远显示「通知被拒绝」，跟系统里的真实授权状态
+  无关。现在 App 内改为读原生 `status().notifications`，未授权时给出「申请通知权限」和
+  「系统设置」两个入口；网页/PWA 仍走浏览器通知。
+- **系统不再弹授权框时点了没反应**：Android 13+ 如果此前拒绝过两次，或在系统里关掉了通知
+  总开关，`requestPermissions` 会静默失败、不再弹窗。原生侧现在记录 `notif_asked` 并配合
+  `shouldShowRequestPermissionRationale`：判定系统不会再弹时直接跳到本应用的通知设置页。
+- **点了没弹窗也没提示**：提醒面板在未授权时新增一行说明；如果是 WebView 环境但原生桥没连上
+  （`SakuraNative.available` 为 false），明确提示「原生桥未连接」，不再静默失败。
+- `status()` 增加 `sdk` 与 `asked` 字段，便于排查设备上的权限状态。
+
+### Changed
+- `askNotify` 在已授权时直接提示「通知已经开着」，不再重复请求权限。
+- 补全「系统设置」「通知未授权」「已授权通知」「通知被拒绝」等英文词条。
+
 ## [1.22.0] - 2026-12-10
 
 ### Added
@@ -531,7 +549,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.1...HEAD
+[1.22.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.1
 [1.22.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.0
 [1.21.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.2
 [1.21.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.1

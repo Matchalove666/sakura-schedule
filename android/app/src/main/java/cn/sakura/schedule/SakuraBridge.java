@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.VibrationEffect;
@@ -58,6 +59,13 @@ public class SakuraBridge {
             o.put("native", true);
             o.put("notifications", notifications);
             o.put("calendar", calendar);
+            o.put("sdk", Build.VERSION.SDK_INT);
+            boolean asked = false;
+            if (Build.VERSION.SDK_INT >= 33) {
+                SharedPreferences sp = activity.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
+                asked = sp.getBoolean("notif_asked", false);
+            }
+            o.put("asked", asked);
             return o.toString();
         } catch (Exception e) {
             return "{\"native\":true}";
@@ -84,6 +92,17 @@ public class SakuraBridge {
         activity.runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= 33 &&
                     activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                SharedPreferences sp = activity.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
+                boolean asked = sp.getBoolean("notif_asked", false);
+                boolean rationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
+                /* 已经请求过且系统不再给弹窗（拒绝两次 / 在系统里关掉了通知总开关）：
+                   再调 requestPermissions 只会静默失败，直接打开本应用的通知设置页让用户手动开。 */
+                if (asked && !rationale) {
+                    callback("notification", false);
+                    openNotificationSettings();
+                    return;
+                }
+                sp.edit().putBoolean("notif_asked", true).apply();
                 activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
             } else {
                 callback("notification", true);
