@@ -51,6 +51,10 @@ a desktop browser) and real-device testing are not in CI.
 
 ## Code notes
 
+- **更新公告（`RELEASE_NOTES`）的写法**：每条更新是一个列表项（界面上一条对应一个圆点），
+  所以每条写成一句短话、一条只说一件事；不要把好几件事塞进一条长段落（手机上折成两行后，
+  圆点之间会显得隔了两行）。细节留在 `CHANGELOG.md` 或 commit message 里。
+
 - Vanilla ES2019-ish JS, no bundler. `domain.js` is UMD-ish and testable in Node.
 - Rendering is string → `innerHTML`, with `data-act` event delegation.
 - Per-schedule appearance/ranges live in `schedule.style`; global language,

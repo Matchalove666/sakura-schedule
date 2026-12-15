@@ -15,6 +15,13 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.22.4] - 2026-12-15
+
+### Changed
+- 更新公告列表更紧凑：条目间距 12px→8px、行高 1.65→1.6、圆点 7px→6px。
+- `RELEASE_NOTES` 条目改为短句：一条只说一件事、尽量一行，一条对应一个圆点
+  （写法约定写进 `CONTRIBUTING.md`）。1.22.3 的四条也顺带改写为短句。
+
 ## [1.22.3] - 2026-12-15
 
 ### Fixed
@@ -579,7 +586,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.4...HEAD
+[1.22.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.4
 [1.22.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.3
 [1.22.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.2
 [1.22.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.1
