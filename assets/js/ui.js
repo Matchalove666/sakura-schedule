@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.22.1';
+  const APP_VERSION = '1.22.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.22.2',
+      date: '2026-12-15',
+      items: [
+        '补齐英文界面的权限提示文案，无功能变化。'
+      ]
+    },
     {
       version: '1.22.1',
       date: '2026-12-15',

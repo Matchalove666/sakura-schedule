@@ -15,6 +15,15 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.22.2] - 2026-12-15
+
+### Fixed
+- 补全英文词条，英文环境下以下位置此前会残留中文：
+  - 设置列表的提醒状态「已开启 / 已关闭」与「已连接」；
+  - 提醒面板与首次权限引导的提示（「请在系统弹窗里允许一下」、授权回调的两条 toast）；
+  - 「手机与系统」整页（原生状态、通知权限、系统日历、按钮与说明文字）。
+  无功能变化。
+
 ## [1.22.1] - 2026-12-15
 
 ### Fixed
@@ -549,7 +558,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.22.2...HEAD
+[1.22.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.2
 [1.22.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.1
 [1.22.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.0
 [1.21.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.21.2
