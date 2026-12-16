@@ -15,6 +15,17 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.24.2] - 2026-12-16
+
+### Fixed
+- 补齐英文界面遗漏的文案：新建课表、AI 助手、今日页提示与操作反馈。
+- 修复导出备份再导入后多出一个空 apiKey 字段的问题。
+
+（细节：i18n 补了新建课表弹窗、AI 助手弹窗、今日页「今天收工 / 回看 / 未来 / 明天 N 节」、
+版本检测、清空/删除/恢复等确认弹窗、导入导出与分享码 toast 等 50+ 条词条与 16 条句式；
+`exportJSON()` 不再为没有 `apiKey` 的 `settings.ai` 凭空写入空字段，`normalize()` 也不再补；
+新增 i18n 与导出往返回归测试 3 项。）
+
 ## [1.24.1] - 2026-12-16
 
 ### Fixed
@@ -613,7 +624,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.2...HEAD
+[1.24.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.2
 [1.24.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.1
 [1.24.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.0
 [1.23.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.23.0

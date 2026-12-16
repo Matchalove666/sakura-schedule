@@ -352,11 +352,11 @@
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
     {
       const a = baseSettings.ai && typeof baseSettings.ai === 'object' ? baseSettings.ai : {};
-      baseSettings.ai = {
-        baseUrl: String(a.baseUrl || 'https://api.deepseek.com').replace(/\/$/, ''),
-        apiKey: String(a.apiKey || '').trim(),
-        model: String(a.model || 'deepseek-chat').trim()
-      };
+      /* 没有 apiKey 字段就不凭空补：否则「导出 → 导入」往返后 settings 结构会变 */
+      const ai = { baseUrl: String(a.baseUrl || 'https://api.deepseek.com').replace(/\/$/, '') };
+      if (a.apiKey != null) ai.apiKey = String(a.apiKey || '').trim();
+      ai.model = String(a.model || 'deepseek-chat').trim();
+      baseSettings.ai = ai;
     }
     const settings = baseSettings;
     const legacy = {
@@ -785,7 +785,7 @@
       let snapshot = db;
       if (sanitize) {
         snapshot = JSON.parse(JSON.stringify(db));
-        if (snapshot.settings && snapshot.settings.ai) {
+        if (snapshot.settings && snapshot.settings.ai && snapshot.settings.ai.apiKey != null) {
           snapshot.settings.ai.apiKey = '';
         }
       }

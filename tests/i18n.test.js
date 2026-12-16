@@ -54,5 +54,19 @@ t('简中/繁中/英文判定', () => {
   setNav('en-US'); assert.equal(I18n.detectSystemLang(), 'en');
 });
 
+console.log('\n动态提示与弹窗文案');
+t('操作提示 / 确认弹窗 / 新建课表 / AI 助手 等常用文案有英文', () => {
+  const keys = ['新建课表', '建立课表', '发送', '用备份覆盖本地数据？', '删除课表', '正在同步…', '今天收工',
+    '回看', '未来', '聊天改课表 · 改动需确认', '版本检测不可用',
+    '修复更新弹窗「更新内容」一条更新被拆成多条、多个圆点的问题。'];
+  for (const k of keys) assert.notEqual(I18n.translate(k), k, k);
+});
+t('带变量的句式按模式翻译', () => {
+  assert.equal(I18n.translate('明天 2 节 · 第一节 19:00'), 'Tomorrow: 2 periods · first 19:00');
+  assert.equal(I18n.translate('发现新版本 v1.24.2'), 'New version v1.24.2');
+  assert.equal(I18n.translate('删除「数据结构」？'), 'Delete "数据结构"?');
+  assert.equal(I18n.translate('已写入 3 门课，去周视图看看。'), 'Wrote 3 courses — check the week view.');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

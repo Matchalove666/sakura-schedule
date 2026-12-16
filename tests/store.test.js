@@ -226,6 +226,16 @@ const Store = require('../assets/js/store.js');
     delete global.indexedDB;
   });
 
+  console.log('\n导出 / 导入往返');
+  await t('exportJSON → importJSON 结构不变（不凭空补 apiKey）', async () => {
+    Store.resetAll();
+    const before = JSON.stringify(Store.db);
+    const json = Store.exportJSON();
+    Store.importJSON(json, false);
+    assert.equal(JSON.stringify(Store.db), before);
+    assert.equal(Store.db.settings.ai.apiKey, undefined);
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.24.1';
+  const APP_VERSION = '1.24.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.24.2',
+      date: '2026-12-16',
+      items: [
+        '补齐英文界面遗漏的文案：新建课表、AI 助手、今日页提示与操作反馈。',
+        '修复导出备份再导入后多出一个空 apiKey 字段的问题。'
+      ]
+    },
     {
       version: '1.24.1',
       date: '2026-12-16',
