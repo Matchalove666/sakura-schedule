@@ -18,12 +18,12 @@ All notable changes to this project are recorded here. The format follows
 ## [1.24.1] - 2026-12-16
 
 ### Fixed
-- **更新弹窗「更新内容」一条被拆成多条**：`updateModal` 原来按换行逐行切，Release 正文里的
-  `### Changed` 标题、`**粗体**` 和硬换行续行都会变成独立条目（每条各自一个圆点）。
-  现在 `updateNoteItems()` 只认 markdown 列表项、续行并回同一条、去掉 `**` / `` ` `` / 链接
-  语法，跳过标题、分隔线和引用行；旧版 Release 正文也兼容。
-- **`tools/release-notes.mjs` 输出格式**：改为一条更新一行（去掉分节标题、硬换行续行和
-  粗体标记），GitHub 页面和 App 更新弹窗都是「一条一个点」；已用它重写 v1.24.0 的 Release 说明。
+- **更新弹窗「更新内容」一条被拆成多条**：updateModal 原来按换行逐行切分，Release 正文的分节
+  标题、粗体标记和硬换行续行都会变成独立条目（每条各自一个圆点）。现在 updateNoteItems()
+  只认列表项、续行并回同一条、去掉粗体 / 行内代码 / 链接语法，跳过标题、分隔线和引用行；
+  旧版 Release 正文也兼容。
+- **tools/release-notes.mjs 输出格式**：改为一条更新一行（去掉分节标题、硬换行续行和粗体
+  标记），GitHub 页面和 App 更新弹窗都是「一条一个点」；已用它重写 v1.24.0 的 Release 说明。
 
 ## [1.24.0] - 2026-12-16
 
