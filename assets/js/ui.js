@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.24.2';
+  const APP_VERSION = '1.24.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.24.3',
+      date: '2026-12-16',
+      items: [
+        '已下载的更新关掉弹窗后，仍可从设置里重新打开安装。',
+        '点设置里的版本状态可重新检查更新。'
+      ]
+    },
     {
       version: '1.24.2',
       date: '2026-12-16',
@@ -2083,7 +2091,8 @@
 
     checkVersion(autoPopup) {
       const el = $('#version-status');
-      const done = txt => { const e = $('#version-status'); if (e) { e.textContent = txt; e.classList.remove('is-new'); e.dataset.url = ''; } };
+      const done = txt => { const e = $('#version-status'); if (e) { e.textContent = txt; e.classList.remove('is-new'); e.dataset.url = ''; e.dataset.version = ''; } };
+      if (el) { el.textContent = '检测中…'; el.classList.remove('is-new'); el.dataset.url = ''; el.dataset.version = ''; }
       fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=1', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(arr => {
@@ -2097,17 +2106,23 @@
               e.textContent = '发现新版本 v' + latest;
               e.classList.add('is-new');
               e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
+              e.dataset.version = latest;
             }
             /* 启动时自动弹更新框；用户取消过本次版本就不再打扰 */
             if (autoPopup && (S.settings.dismissedUpdateVersion || '') !== latest) {
-              const apkAsset = ((rel.assets || []).find(a => /\.apk$/i.test(a.name || ''))) || null;
-              this.state.update = {
-                version: latest,
-                body: rel.body || '',
-                apkUrl: apkAsset ? apkAsset.browser_download_url : '',
-                pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
-                phase: 'idle'
-              };
+              const had = this.state.update;
+              /* 这个版本的 APK 已经下好了：沿用它的状态（保留「安装更新」按钮），不重新下载 */
+              const hasApk = had && had.phase === 'downloaded' && had.apkPath && had.version === latest;
+              if (!hasApk) {
+                const apkAsset = ((rel.assets || []).find(a => /\.apk$/i.test(a.name || ''))) || null;
+                this.state.update = {
+                  version: latest,
+                  body: rel.body || '',
+                  apkUrl: apkAsset ? apkAsset.browser_download_url : '',
+                  pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
+                  phase: 'idle'
+                };
+              }
               this.state.modal = { type: 'update' };
               this.renderModal();
             }
@@ -2182,11 +2197,12 @@
         this._permSkipped = true;
         S.updateSettings({ permGuideSkipped: true });
       }
-      /* 关闭更新弹窗即视为「本次版本不再推荐」 */
+      /* 关闭更新弹窗即视为「本次版本不再推荐」；但如果 APK 已经下好，保留它，
+         让用户还能从设置里的「发现新版本 vX」把弹窗重新打开并安装 */
       if (type === 'update') {
         const u = this.state.update;
         if (u && u.version) S.updateSettings({ dismissedUpdateVersion: u.version });
-        this.state.update = null;
+        if (!u || u.phase !== 'downloaded' || !u.apkPath) this.state.update = null;
       }
       this.state.modal = null;
       this.state.draft = null;
@@ -3295,9 +3311,24 @@
         /* 刚完成长按拖动或左右滑周时忽略这次 click，避免误开课程详情 */
         if (self._dragJustEnded && Date.now() - self._dragJustEnded < 350) return;
         if (self._swipeJustEnded && Date.now() - self._swipeJustEnded < 350) return;
-        /* 发现新版本：点击跳转到下载页 */
+        /* 发现新版本：安装包已下好就从这里重新打开更新弹窗（直接安装）；否则跳下载页 */
         const vs = e.target.closest('#version-status.is-new');
-        if (vs && vs.dataset.url) { global.open(vs.dataset.url, '_blank', 'noopener'); return; }
+        if (vs && vs.dataset.url) {
+          const u = self.state.update;
+          if (u && u.phase === 'downloaded' && u.apkPath && (!vs.dataset.version || u.version === vs.dataset.version)) {
+            self.state.modal = { type: 'update' };
+            self.renderModal();
+            return;
+          }
+          global.open(vs.dataset.url, '_blank', 'noopener');
+          return;
+        }
+        /* 点击版本状态（不是「发现新版本」时）：重新检查一次 */
+        const vsIdle = e.target.closest('#version-status');
+        if (vsIdle && !vsIdle.classList.contains('is-new')) {
+          self.checkVersion(false);
+          return;
+        }
         const overlay = e.target.closest('[data-overlay]');
         if (overlay && e.target === overlay) { self.closeModal(); return; }
         /* 震动只跟真正的「点击」走：滑动不会触发 click；课程表和色盘不震 */

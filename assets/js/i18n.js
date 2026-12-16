@@ -340,6 +340,8 @@
     '修复更新弹窗「更新内容」一条更新被拆成多条、多个圆点的问题。': 'Fixed the update dialog splitting one changelog item into several bullets.',
     '补齐英文界面遗漏的文案：新建课表、AI 助手、今日页提示与操作反馈。': 'Filled in missing English text: new timetable dialog, AI assistant, Today hints and action toasts.',
     '修复导出备份再导入后多出一个空 apiKey 字段的问题。': 'Fixed an extra empty apiKey field appearing after exporting and re-importing a backup.',
+    '已下载的更新关掉弹窗后，仍可从设置里重新打开安装。': 'Downloaded updates can be reopened from Settings after closing the dialog.',
+    '点设置里的版本状态可重新检查更新。': 'Tap the version status in Settings to check for updates again.',
     '晴': 'Clear',
     '多云': 'Partly cloudy',
     '阴': 'Overcast',

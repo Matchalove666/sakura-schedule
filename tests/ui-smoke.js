@@ -147,6 +147,38 @@
   SakuraI18n.setLang(); U.render();
   ok('切回中文', document.body.innerText.indexOf('课表') >= 0);
 
+  // 18. 更新弹窗：已下载后关闭仍可重新打开并安装
+  U.state.view = 'week'; U.state.week = 11; U.render();
+  U.state.update = { version: '99.0.0', body: '- x', apkUrl: 'https://x/a.apk', pageUrl: 'https://x', phase: 'downloaded', apkPath: '/x/a.apk' };
+  U.state.modal = { type: 'update' }; U.renderModal();
+  ok('更新弹窗已下载显示安装按钮', !!document.querySelector('[data-act="update-install"]'));
+  U.closeModal();
+  ok('关闭后保留已下载的安装包', !!(U.state.update && U.state.update.phase === 'downloaded' && U.state.update.apkPath === '/x/a.apk'));
+  const vsNew = document.createElement('span');
+  vsNew.id = 'version-status'; vsNew.className = 'is-new';
+  vsNew.dataset.url = 'https://x/release'; vsNew.dataset.version = '99.0.0';
+  vsNew.textContent = '发现新版本 v99.0.0';
+  document.body.appendChild(vsNew);
+  const openOrig = window.open; let opened = 0; window.open = () => { opened++; };
+  vsNew.click();
+  ok('点「发现新版本」重开更新弹窗并可直接安装',
+    !!(U.state.modal && U.state.modal.type === 'update' && document.querySelector('[data-act="update-install"]')));
+  ok('已下载时不跳外链', opened === 0);
+  window.open = openOrig; vsNew.remove(); U.closeModal();
+  ok('关闭已下载的更新后状态仍保留', !!(U.state.update && U.state.update.phase === 'downloaded'));
+
+  // 19. 点击版本状态重新检查更新
+  const vsIdle = document.createElement('span');
+  vsIdle.id = 'version-status'; vsIdle.textContent = '已是最新版本';
+  document.body.appendChild(vsIdle);
+  const checkOrig = U.checkVersion; let rechecked = 0;
+  U.checkVersion = function () { rechecked++; };
+  vsIdle.click();
+  U.checkVersion = checkOrig;
+  ok('点击版本状态重新检查更新', rechecked === 1);
+  vsIdle.remove();
+  U.state.update = null;
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

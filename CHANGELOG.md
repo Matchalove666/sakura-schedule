@@ -15,6 +15,18 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.24.3] - 2026-12-16
+
+### Fixed
+- 已下载的更新关掉弹窗后，仍可从设置里重新打开安装。
+- 点设置里的版本状态可重新检查更新。
+
+（详情：`closeModal` 对「已下载」（`phase='downloaded'` 且有 `apkPath`）的更新保留
+`state.update`；设置里点「发现新版本 vX」时，若本地已有同版本已下载安装包就重新打开
+更新弹窗（显示「安装更新」），否则才跳 Release 页；`checkVersion` 在已下载时沿用原状态
+不再重建；版本状态在「检测中 / 已是最新 / 检测不可用」时也可点击重新检查；
+UI 冒烟 +6 项断言。）
+
 ## [1.24.2] - 2026-12-16
 
 ### Fixed
@@ -624,7 +636,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.3...HEAD
+[1.24.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.3
 [1.24.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.2
 [1.24.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.1
 [1.24.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.0
