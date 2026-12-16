@@ -15,6 +15,16 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.25.0] - 2026-12-16
+
+### Added
+- 设置里可发送测试通知，确认提醒能不能正常弹出。
+- 弹窗补上无障碍语义，读屏可识别为对话框。
+
+（详情：`SakuraBridge.testNotification()` 立即发一条测试通知（无权限先 toast 提示，
+走同一通知渠道，文案双语）；提醒面板在原生环境显示「发送测试通知」按钮；
+`overlayWrap` 增加 `role="dialog" aria-modal="true"`。）
+
 ## [1.24.3] - 2026-12-16
 
 ### Fixed
@@ -636,7 +646,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.25.0...HEAD
+[1.25.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.25.0
 [1.24.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.3
 [1.24.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.2
 [1.24.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.1

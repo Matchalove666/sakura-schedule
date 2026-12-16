@@ -342,6 +342,14 @@
     '修复导出备份再导入后多出一个空 apiKey 字段的问题。': 'Fixed an extra empty apiKey field appearing after exporting and re-importing a backup.',
     '已下载的更新关掉弹窗后，仍可从设置里重新打开安装。': 'Downloaded updates can be reopened from Settings after closing the dialog.',
     '点设置里的版本状态可重新检查更新。': 'Tap the version status in Settings to check for updates again.',
+    '测试通知': 'Test notification',
+    '点一下看通知能不能到达': 'Tap to check whether notifications arrive',
+    '发送测试通知': 'Send test notification',
+    '看到这条说明到点提醒能正常弹出': 'If you see this, reminders will show up on time',
+    '已发送测试通知': 'Test notification sent',
+    '还没有通知权限，先点「申请通知权限」': 'No notification permission yet — tap "Allow notifications" first',
+    '设置里可发送测试通知，确认提醒能不能正常弹出。': 'Send a test notification from Settings to check reminders.',
+    '弹窗补上无障碍语义，读屏可识别为对话框。': 'Dialogs now have proper accessibility roles for screen readers.',
     '晴': 'Clear',
     '多云': 'Partly cloudy',
     '阴': 'Overcast',
@@ -984,7 +992,8 @@
     [/^已写入 (\d+) 门课，去周视图看看。$/, (m) => 'Wrote ' + m[1] + ' courses — check the week view.'],
     [/^导入了一张课表，共 (\d+) 门$/, (m) => 'Imported a timetable with ' + m[1] + ' courses'],
     [/^这段码读不出来：(.+)$/, (m) => 'Could not read this code: ' + m[1]],
-    [/^添加了「(.+)」$/, (m) => 'Added "' + m[1] + '"']
+    [/^添加了「(.+)」$/, (m) => 'Added "' + m[1] + '"'],
+    [/^发送失败：(.+)$/, (m) => 'Failed to send: ' + m[1]]
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

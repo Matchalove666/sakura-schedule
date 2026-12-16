@@ -105,6 +105,37 @@ public class SakuraBridge {
         });
     }
 
+    /** 设置页的「发送测试通知」：立刻弹一条系统通知，让用户确认权限/渠道正常 */
+    @JavascriptInterface
+    public void testNotification() {
+        activity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                    activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                toast(Lang.tr(activity, "还没有通知权限，先点「申请通知权限」", "No notification permission yet — tap \"Allow notifications\" first"));
+                return;
+            }
+            Notifications.ensureChannel(activity);
+            try {
+                android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                        ? new android.app.Notification.Builder(activity, Notifications.CHANNEL)
+                        : new android.app.Notification.Builder(activity);
+                b.setSmallIcon(R.drawable.ic_stat_sakura)
+                        .setContentTitle(Lang.tr(activity, "测试通知", "Test notification"))
+                        .setContentText(Lang.tr(activity, "看到这条说明到点提醒能正常弹出", "If you see this, reminders will show up on time"))
+                        .setAutoCancel(true)
+                        .setCategory(android.app.Notification.CATEGORY_ALARM)
+                        .setPriority(android.app.Notification.PRIORITY_MAX);
+                android.app.NotificationManager nm =
+                        (android.app.NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(20261216, b.build());
+                toast(Lang.tr(activity, "已发送测试通知", "Test notification sent"));
+            } catch (Exception e) {
+                toast(Lang.tr(activity, "发送失败：", "Failed to send: ")
+                        + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            }
+        });
+    }
+
     @JavascriptInterface
     public void requestCalendar() {
         activity.runOnUiThread(() -> {

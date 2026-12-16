@@ -190,6 +190,7 @@
     setLang(lang) { if (bridge && bridge.setLang) bridge.setLang(String(lang || '')); },
     requestNotifications() { if (bridge) bridge.requestNotifications(); },
     requestCalendar() { if (bridge) bridge.requestCalendar(); },
+    testNotification() { if (bridge && bridge.testNotification) bridge.testNotification(); },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
     downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
     installApk(path) { if (bridge) bridge.installApk(path); },

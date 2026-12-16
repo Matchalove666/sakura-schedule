@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.24.3';
+  const APP_VERSION = '1.25.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.25.0',
+      date: '2026-12-16',
+      items: [
+        '设置里可发送测试通知，确认提醒能不能正常弹出。',
+        '弹窗补上无障碍语义，读屏可识别为对话框。'
+      ]
+    },
     {
       version: '1.24.3',
       date: '2026-12-16',
@@ -1914,6 +1922,7 @@
           (nat && !nat.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
         (nat && !nat.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>通知未授权</b>' +
           '<span>点「申请通知权限」；系统不弹窗就点「系统设置」手动打开</span></div></div>' : '') +
+        (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
           [0, 5, 10, 15].map(n => '<option value="' + n + '"' + (Number(st.endLeadMinutes) === n ? ' selected' : '') + '>' + n + ' 分钟</option>').join('') +
@@ -2243,7 +2252,7 @@
     },
 
     overlayWrap(inner, drawer) {
-      return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay>' + inner + '</div>';
+      return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay role="dialog" aria-modal="true">' + inner + '</div>';
     },
 
     /* 首次启动：集中申请必要权限，逐项说明用途；已授权的系统不会重复弹 */
@@ -4294,6 +4303,7 @@
         case 'ask-notify': this.askNotify(true); break;
         case 'native-notify': this.askNotify(true); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
+        case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'update-download': {
           const u = this.state.update;
