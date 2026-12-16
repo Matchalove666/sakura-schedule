@@ -15,6 +15,18 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.26.0] - 2026-12-16
+
+### Added
+- 图片导入后可选节次时间：图片作息、几套预设或沿用当前课表。
+- 都不合适就自定义，逐节改开始 / 结束时间。
+
+（详情：`domain.js` 新增 `SECTION_PRESETS`（默认 13 节 / 12 节含晚自习 / 10 节白天为主）；
+图片识别结果预览显示「选择上课节次时间」选项（按图片识别 / 三个预设 / 沿用当前课表 / 自定义…），
+默认选中图片识别出的作息（没有则沿用当前课表）；「自定义时间…」打开逐节开始/结束时间的选择
+弹窗并校验；`confirm-image` 按所选方案写入新表；补英文词条与句式；UI 冒烟 +7 断言。
+另修：图片 / CSV 结果区把整句放进单一文本节点，英文翻译不再被 `<b>` 拆碎。）
+
 ## [1.25.0] - 2026-12-16
 
 ### Added
@@ -646,7 +658,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.25.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.26.0...HEAD
+[1.26.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.0
 [1.25.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.25.0
 [1.24.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.3
 [1.24.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.2

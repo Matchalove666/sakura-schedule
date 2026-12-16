@@ -60,6 +60,17 @@
      ['21:45', '22:20']]
   ];
 
+  /* 图片导入课表时给用户挑的内置作息方案（节次 → 时间）；「图片识别」和「沿用当前课表」由界面另外列出 */
+  const SECTION_PRESETS = [
+    { id: 'p13', name: '默认 13 节', sections: DEFAULT_SECTIONS },
+    { id: 'p12', name: '12 节 · 含晚自习', sections: LEGACY_SECTION_PRESETS[0].map((t, i) => ({ no: i + 1, start: t[0], end: t[1] })) },
+    { id: 'p10', name: '10 节 · 白天为主', sections: [
+      ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
+      ['14:00', '14:45'], ['14:55', '15:40'], ['16:00', '16:45'], ['16:55', '17:40'],
+      ['19:00', '19:45'], ['19:55', '20:40']
+    ].map((t, i) => ({ no: i + 1, start: t[0], end: t[1] })) }
+  ];
+
   function sectionsEqual(a, b) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
@@ -911,7 +922,7 @@
   }
 
   const API = {
-    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, SECTIONS_REV,
+    WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, SECTIONS_REV, SECTION_PRESETS,
     sectionsEqual, matchesLegacySectionPreset, resizeSections, CSV_HEADER,
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,

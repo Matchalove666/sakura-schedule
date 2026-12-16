@@ -348,6 +348,20 @@
     '看到这条说明到点提醒能正常弹出': 'If you see this, reminders will show up on time',
     '已发送测试通知': 'Test notification sent',
     '还没有通知权限，先点「申请通知权限」': 'No notification permission yet — tap "Allow notifications" first',
+    '选择上课节次时间': 'Choose period times',
+    '算了': 'Never mind',
+    '写入当前课表': 'Write to current timetable',
+    '默认 13 节': 'Default 13 periods',
+    '12 节 · 含晚自习': '12 periods · with evening',
+    '10 节 · 白天为主': '10 periods · daytime',
+    '沿用当前课表': 'Current timetable',
+    '自定义时间…': 'Custom times…',
+    '自定义节次时间': 'Custom period times',
+    '每节的开始 / 结束时间，改完点确认': 'Start / end time for each period; tap confirm when done',
+    '结束时间要晚于开始时间': 'End time must be later than start time',
+    '至少要有 2 节': 'At least 2 periods are needed',
+    '图片导入后可选节次时间：图片作息、几套预设或沿用当前课表。': 'After image import, pick period times: from the image, presets, or the current timetable.',
+    '都不合适就自定义，逐节改开始 / 结束时间。': 'If none fit, customize each period\'s start and end time.',
     '设置里可发送测试通知，确认提醒能不能正常弹出。': 'Send a test notification from Settings to check reminders.',
     '弹窗补上无障碍语义，读屏可识别为对话框。': 'Dialogs now have proper accessibility roles for screen readers.',
     '晴': 'Clear',
@@ -993,7 +1007,14 @@
     [/^导入了一张课表，共 (\d+) 门$/, (m) => 'Imported a timetable with ' + m[1] + ' courses'],
     [/^这段码读不出来：(.+)$/, (m) => 'Could not read this code: ' + m[1]],
     [/^添加了「(.+)」$/, (m) => 'Added "' + m[1] + '"'],
-    [/^发送失败：(.+)$/, (m) => 'Failed to send: ' + m[1]]
+    [/^发送失败：(.+)$/, (m) => 'Failed to send: ' + m[1]],
+    [/^按图片识别（(\d+) 节 · (.+)）$/, (m) => 'From the image (' + m[1] + ' periods · ' + m[2] + ')'],
+    [/^默认 13 节（(.+)）$/, (m) => 'Default 13 periods (' + m[1] + ')'],
+    [/^12 节 · 含晚自习（(.+)）$/, (m) => '12 periods · with evening (' + m[1] + ')'],
+    [/^10 节 · 白天为主（(.+)）$/, (m) => '10 periods · daytime (' + m[1] + ')'],
+    [/^沿用当前课表（(\d+) 节 · (.+)）$/, (m) => 'Current timetable (' + m[1] + ' periods · ' + m[2] + ')'],
+    [/^自定义（(\d+) 节 · (.+)）$/, (m) => 'Custom (' + m[1] + ' periods · ' + m[2] + ')'],
+    [/^解析到 (\d+) 门课、(\d+) 个时间段。$/, (m) => 'Parsed ' + m[1] + ' courses, ' + m[2] + ' time slots.']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

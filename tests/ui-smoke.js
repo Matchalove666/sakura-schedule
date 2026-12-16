@@ -179,6 +179,32 @@
   vsIdle.remove();
   U.state.update = null;
 
+  // 20. 图片导入：节次时间方案选择 + 自定义
+  U.state.view = 'transfer';
+  U.state.transfer.imagePending = {
+    courses: [{ name: '图片课', teacher: '', location: '', color: '#2F7E8C', note: '', sessions: [{ day: 1, start: 1, end: 2, weeks: [1] }] }],
+    sections: D.DEFAULT_SECTIONS.slice(0, 8).map((x, i) => ({ no: i + 1, start: x.start, end: x.end })),
+    term: null, warnings: []
+  };
+  U.state.transfer.message = null; U.state.transfer.warn = false;
+  U.render();
+  ok('图片导入列出节次时间方案', !!document.querySelector('[data-act="image-sections"][data-choice="p12"]') && !!document.querySelector('[data-act="image-sections"][data-choice="p10"]'));
+  const firstOpt = document.querySelector('.sec-choice-opts .btn-primary');
+  ok('默认选中「按图片识别」的作息', !!firstOpt && firstOpt.dataset.choice === 'image');
+  U.action('image-sections', { dataset: { choice: 'p12' } });
+  ok('可切换到 12 节预设', U.state.transfer.imagePending.sectionsChoice === 'p12');
+  U.action('image-sections', { dataset: { choice: 'custom' } });
+  ok('打开自定义节次时间弹窗', !!(U.state.modal && U.state.modal.type === 'sections-custom' && document.querySelector('#modal-root [data-sec-start="0"]')));
+  document.querySelector('#modal-root [data-sec-start="0"]').value = '07:50';
+  U.action('apply-custom-sections', {});
+  ok('自定义节次时间已保存', U.state.transfer.imagePending.sectionsChoice === 'custom' && U.state.transfer.imagePending.customSections[0].start === '07:50');
+  const schedBefore = S.db.schedules.length;
+  U.action('confirm-image', {});
+  const freshSem = S.db.schedules[S.db.schedules.length - 1];
+  ok('写入新课表使用自定义节次时间', S.db.schedules.length === schedBefore + 1 && freshSem.sections[0].start === '07:50' && freshSem.sections.length === 12);
+  ok('新课表写入课程', S.coursesOf(freshSem.id).some(c => c.name === '图片课'));
+  if (U.state.modal) U.closeModal();
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()
