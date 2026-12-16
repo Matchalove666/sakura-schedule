@@ -39,8 +39,35 @@ for (const line of lines) {
   if (inside) body.push(line);
 }
 
-const text = body.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-const title = '## 更新内容（v' + version + (date ? ' · ' + date : '') + '）';
+/* 把 CHANGELOG 小节的 markdown 折成「一条更新一行」：
+   - 只保留列表项；`### Fixed` 这类分节标题、`---`、引用行全部跳过
+   - 列表项的续行并回同一条；去掉 **粗体** / `代码` / __粗体__
+   这样 GitHub 页面是列表，App 的更新弹窗也是一条一个圆点。 */
+function cleanMd(t) {
+  return String(t)
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+}
+
+const items = [];
+for (const raw of body.join('\n').split(/\r?\n/)) {
+  const t = raw.trim();
+  if (!t) continue;
+  if (/^#{1,6}\s/.test(t)) continue;
+  if (/^[-*_]{3,}$/.test(t)) continue;
+  if (t.startsWith('>')) continue;
+  const m = t.match(/^[-*+]\s+(.*)$/);
+  if (m) { items.push(m[1]); continue; }
+  if (items.length) {
+    const prev = items[items.length - 1];
+    items[items.length - 1] = prev + (/[A-Za-z0-9.,;:]$/.test(prev) ? ' ' : '') + t;
+  }
+}
+
+const noteLines = items.map(cleanMd).filter(Boolean);
+const title = '**更新内容（v' + version + (date ? ' · ' + date : '') + '）**';
 const notice = [
   '',
   '---',
@@ -48,11 +75,11 @@ const notice = [
   '> APK 为自动构建的 **debug 签名** 版本，签名固定、可覆盖安装；正式分发请使用自己的 keystore。'
 ].join('\n');
 
-if (!text) {
+if (!noteLines.length) {
   process.stdout.write(
-    '## 更新内容（v' + version + '）\n\n本版本暂无详细说明，见 [CHANGELOG.md](CHANGELOG.md)。\n' + notice + '\n'
+    title + '\n\n本版本暂无详细说明，见 [CHANGELOG.md](CHANGELOG.md)。\n' + notice + '\n'
   );
   process.exit(0);
 }
 
-process.stdout.write(title + '\n\n' + text + '\n' + notice + '\n');
+process.stdout.write(title + '\n\n' + noteLines.map(t => '- ' + t).join('\n') + '\n' + notice + '\n');

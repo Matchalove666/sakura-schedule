@@ -15,6 +15,16 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.24.1] - 2026-12-16
+
+### Fixed
+- **更新弹窗「更新内容」一条被拆成多条**：`updateModal` 原来按换行逐行切，Release 正文里的
+  `### Changed` 标题、`**粗体**` 和硬换行续行都会变成独立条目（每条各自一个圆点）。
+  现在 `updateNoteItems()` 只认 markdown 列表项、续行并回同一条、去掉 `**` / `` ` `` / 链接
+  语法，跳过标题、分隔线和引用行；旧版 Release 正文也兼容。
+- **`tools/release-notes.mjs` 输出格式**：改为一条更新一行（去掉分节标题、硬换行续行和
+  粗体标记），GitHub 页面和 App 更新弹窗都是「一条一个点」；已用它重写 v1.24.0 的 Release 说明。
+
 ## [1.24.0] - 2026-12-16
 
 ### Changed
@@ -603,7 +613,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.1...HEAD
+[1.24.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.1
 [1.24.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.0
 [1.23.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.23.0
 [1.22.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.4

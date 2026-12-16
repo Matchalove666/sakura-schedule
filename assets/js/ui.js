@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.24.0';
+  const APP_VERSION = '1.24.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.24.1',
+      date: '2026-12-16',
+      items: [
+        '修复更新弹窗「更新内容」一条更新被拆成多条、多个圆点的问题。'
+      ]
+    },
     {
       version: '1.24.0',
       date: '2026-12-16',
@@ -2429,13 +2436,43 @@
     },
 
     /* 应用内更新：显示更新内容，支持直接下载安装（APK 内）或跳到发布页（网页版） */
+    /* Release 正文 → 「一条更新 = 一个列表项」（界面上一条一个圆点）。
+       只认 markdown 列表项；续行并回同一条；去掉 **粗体** / `代码` / [文字](链接)；
+       标题（更新内容 / Changed …）、分隔线、引用行都跳过。旧版没有列表项的正文按行兜底。 */
+    updateNoteItems(body) {
+      const items = [];
+      const pushLine = (t) => {
+        const prev = items[items.length - 1];
+        items[items.length - 1] = prev + (/[A-Za-z0-9.,;:]$/.test(prev) ? ' ' : '') + t;
+      };
+      for (const raw of String(body || '').split(/\r?\n/)) {
+        const t = raw.trim();
+        if (!t) continue;
+        if (/^#{1,6}\s/.test(t)) continue;
+        if (/^[-*_]{3,}$/.test(t)) continue;
+        if (t.startsWith('>')) continue;
+        const m = t.match(/^[-*+]\s+(.*)$/);
+        if (m) { items.push(m[1]); continue; }
+        if (items.length) pushLine(t);
+      }
+      if (!items.length) {
+        for (const raw of String(body || '').split(/\r?\n/)) {
+          const t = raw.trim();
+          if (t && !/^#{1,6}\s/.test(t) && !/^[-*_]{3,}$/.test(t) && !t.startsWith('>')) items.push(t);
+        }
+      }
+      const clean = (s) => String(s)
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .trim();
+      return items.map(clean).filter(Boolean).slice(0, 12);
+    },
+
     updateModal() {
       const u = this.state.update || {};
-      const body = String(u.body || '').trim();
-      const lines = body.split(/\r?\n/).map(s => s.trim())
-        .filter(s => s && !/^[-#*>]+$/.test(s))
-        .map(s => s.replace(/^[-*#>\s]+/, ''))
-        .slice(0, 12);
+      const lines = this.updateNoteItems(u.body);
       const nativeOk = !!(window.SakuraNative && window.SakuraNative.available);
       const phase = u.phase || 'idle';
       let foot;
