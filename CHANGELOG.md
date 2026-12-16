@@ -15,6 +15,14 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.24.0] - 2026-12-16
+
+### Changed
+- 更新包下载完成后**直接拉起系统安装器**；更新弹窗仍推进到「已下载」，保留
+  「暂不更新 / 安装更新」两个按钮，随时可以再点。
+- 缺少「安装未知应用」权限时，`installApk` 会跳到系统授权页并提示「回来再点一次安装」；
+  从授权页返回后弹窗仍停在「已下载」，点「安装更新」即可继续，不会卡在「正在下载」。
+
 ## [1.23.0] - 2026-12-15
 
 ### Added
@@ -595,7 +603,8 @@ All notable changes to this project are recorded here. The format follows
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.23.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.0
 [1.23.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.23.0
 [1.22.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.4
 [1.22.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.22.3

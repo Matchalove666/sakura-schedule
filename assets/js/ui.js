@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.23.0';
+  const APP_VERSION = '1.24.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.24.0',
+      date: '2026-12-16',
+      items: [
+        '下载完更新直接跳到安装，同时保留「安装更新」按钮。'
+      ]
+    },
     {
       version: '1.23.0',
       date: '2026-12-15',
@@ -3624,12 +3631,15 @@
       window.addEventListener('sakura:update-downloaded', ev => {
         const path = ev.detail && ev.detail.path;
         if (self.state.update && path) {
-          /* 下载完成：不立即安装，推进到「已下载」让用户点安装。
-             避免无「安装未知应用」权限时跳系统权限页后界面卡在「正在下载」。 */
           self.state.update.apkPath = path;
           self.state.update.phase = 'downloaded';
           self.state.update.progress = null;
           if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
+          /* 下载完直接拉起系统安装器；弹窗仍停在「已下载」，保留「安装更新 / 暂不更新」按钮。
+             缺「安装未知应用」权限时 installApk 会跳到系统授权页并提示，
+             用户回来后再点「安装更新」即可继续，不会卡在「正在下载」。 */
+          const nat = window.SakuraNative;
+          if (nat && nat.available && typeof nat.installApk === 'function') nat.installApk(path);
         }
       });
       window.addEventListener('sakura:update-error', ev => {
