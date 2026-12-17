@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.29.2';
+  const APP_VERSION = '1.29.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.29.3',
+      date: '2026-12-17',
+      items: [
+        '修复导出的课表图片：课程颜色与 App 一致更柔和，课名与地点不再重叠错位。',
+        '修复手机窄屏顶栏「导出图片」按钮和周次切换叠在一起的问题。'
+      ]
+    },
     {
       version: '1.29.2',
       date: '2026-12-17',
@@ -926,7 +934,8 @@
       return '明天 ' + sections + ' 节 · 第一节 ' + list[0].start;
     },
 
-    /* 把当前周视图画成一张 PNG（分享给同学用）；不依赖第三方库 */
+    /* 把当前周视图画成一张 PNG（分享给同学用）；不依赖第三方库。
+       配色与排版对齐 App 里的无边界课表：浅色卡片 + 柔和色块 + 墨色文字。 */
     renderWeekCanvas(sem) {
       sem = sem || S.activeSchedule();
       const style = sem.style || {};
@@ -947,69 +956,47 @@
 
       const themeId = this.effectiveTheme(S.settings.theme);
       const night = themeId === 'night';
-      const bg = META_COLOR[themeId] || '#F7F0E6';
-      const ink = night ? '#E8EEF4' : '#2E2B29';
-      const sub = night ? 'rgba(232,238,244,.62)' : 'rgba(46,43,41,.55)';
-      const lineCol = night ? 'rgba(255,255,255,.14)' : 'rgba(46,43,41,.10)';
+      /* 和界面同一套主题色（tokens.css）：底色 / 卡片 / 墨色 / 强调色 */
+      const TONES = {
+        dusk: { bg: '#F7F0E6', card: '#FDF9F2', ink: '#2B211A', accent: '#A45E3F' },
+        sakura: { bg: '#FBE9F2', card: '#FFF4F9', ink: '#3A2530', accent: '#E15A95' },
+        light: { bg: '#FFFFFF', card: '#FFFFFF', ink: '#1C1C1E', accent: '#6C7A8D' },
+        night: { bg: '#0E1418', card: '#182228', ink: '#E4ECF1', accent: '#4FA8DC' }
+      };
+      const tone = TONES[themeId] || TONES.sakura;
+      const mix = (a, b, t) => {
+        const A = rgbOf(safeColor(a)), B = rgbOf(safeColor(b));
+        const k = Math.max(0, Math.min(1, t));
+        return '#' + A.map((v, i) => pad2(Math.round(v + (B[i] - v) * k).toString(16))).join('');
+      };
+      const inkA = a => {
+        const c = rgbOf(tone.ink);
+        return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+      };
+      const ink = tone.ink;
+      const sub = mix(tone.card, tone.ink, 0.55);
+      const faint = mix(tone.card, tone.ink, 0.34);
 
-      const W = 1080, pad = 44, headH = 180, timeColW = 96, footH = 56;
-      const dayW = Math.floor((W - pad * 2 - timeColW) / Math.max(1, days.length));
-      const rowH = 96;
-      const gridTop = headH + 64;
-      const H = gridTop + rows * rowH + footH;
+      const W = 1080, pad = 48, timeColW = 86, rowH = 94;
+      const cardX = 36, cardW = W - cardX * 2, innerPad = 26;
+      const contentX = cardX + innerPad;
+      const contentW = cardW - innerPad * 2;
+      const dayW = Math.floor((contentW - timeColW) / Math.max(1, days.length));
+      const cardTop = 156, headH = 86, gridTop = cardTop + headH;
+      const gridX = contentX + timeColW;
+      const gridRight = gridX + dayW * days.length;
+      const cardBottom = gridTop + rows * rowH + 18;
+      const H = cardBottom + 64;
       const cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
       const g = cv.getContext('2d');
-      g.fillStyle = bg; g.fillRect(0, 0, W, H);
-      const font = (px, w) => (w || 500) + ' ' + px + 'px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif';
+      const FONT = '"PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif';
+      const font = (px, w) => (w || 500) + ' ' + px + 'px ' + FONT;
 
-      /* 头部 */
-      g.textBaseline = 'alphabetic';
-      g.fillStyle = ink; g.font = font(40, 700);
-      g.fillText(String(sem.name || '').slice(0, 18), pad, 86);
-      g.fillStyle = sub; g.font = font(22, 500);
-      g.fillText(tr('第 ' + week + ' 周') + ' · ' + D.fmtMD(dates[days[0] - 1]) + ' – ' + D.fmtMD(dates[days[days.length - 1] - 1]), pad, 128);
-      g.textAlign = 'right';
-      g.fillText(tr('樱花课程表'), W - pad, 86);
-      g.textAlign = 'left';
+      g.fillStyle = tone.bg; g.fillRect(0, 0, W, H);
 
-      /* 日期表头 */
-      days.forEach((d, i) => {
-        const cx = pad + timeColW + i * dayW + dayW / 2;
-        g.textAlign = 'center';
-        g.fillStyle = ink; g.font = font(20, 600);
-        g.fillText(tr(D.WEEKDAYS[d - 1] || ''), cx, headH + 18);
-        g.fillStyle = sub; g.font = font(16, 500);
-        g.fillText(D.fmtMD(dates[d - 1]), cx, headH + 42);
-        g.textAlign = 'left';
-      });
-
-      /* 网格 */
-      g.strokeStyle = lineCol; g.lineWidth = 1.5;
-      for (let r = 0; r <= rows; r++) {
-        const y = gridTop + r * rowH;
-        g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke();
-      }
-      for (let c = 0; c <= days.length; c++) {
-        const x = pad + timeColW + c * dayW;
-        g.beginPath(); g.moveTo(x, gridTop); g.lineTo(x, gridTop + rows * rowH); g.stroke();
-      }
-      g.beginPath(); g.moveTo(pad, gridTop); g.lineTo(pad, gridTop + rows * rowH); g.stroke();
-
-      /* 节次时间列 */
-      for (let i = 0; i < rows; i++) {
-        const sec = sections[offset + i];
-        const y = gridTop + i * rowH;
-        g.fillStyle = ink; g.font = font(19, 700);
-        g.fillText(tr('第 ' + (offset + i + 1) + ' 节'), pad + 4, y + 30);
-        g.fillStyle = sub; g.font = font(15, 500);
-        g.fillText(sec.start, pad + 4, y + 54);
-        g.fillText(sec.end, pad + 4, y + 74);
-      }
-
-      /* 课程块 */
       const roundRect = (x, y, w, h, r) => {
-        const rr = Math.min(r, w / 2, h / 2);
+        const rr = Math.max(0, Math.min(r, w / 2, h / 2));
         g.beginPath();
         g.moveTo(x + rr, y);
         g.arcTo(x + w, y, x + w, y + h, rr);
@@ -1018,50 +1005,223 @@
         g.arcTo(x, y, x + w, y, rr);
         g.closePath();
       };
-      const lum = (hex) => {
-        const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
-        if (!m) return 0.3;
-        const n = parseInt(m[1], 16);
-        return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+      const ellipsize = (text, maxW) => {
+        const s = String(text || '');
+        if (g.measureText(s).width <= maxW) return s;
+        const chars = Array.from(s);
+        while (chars.length && g.measureText(chars.join('') + '…').width > maxW) chars.pop();
+        return chars.join('') + '…';
       };
-      const fitText = (text, x, y, maxW, maxLines, lh) => {
-        let line = '', n = 0;
-        for (const ch of String(text)) {
-          if (g.measureText(line + ch).width > maxW && line) {
-            g.fillText(line, x, y + n * lh); n++;
-            line = ch;
-            if (n >= maxLines) return;
-          } else line += ch;
+      /* 按宽度折行：中文按字折，英文按单词折；超出 maxLines 的最后一行加省略号 */
+      const wrapLines = (text, maxW, maxLines) => {
+        const s = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!s || maxLines < 1) return [];
+        const tokens = s.match(/[A-Za-z0-9_\-+.#@%]+|\s+|[^\sA-Za-z0-9_\-+.#@%]/g) || [];
+        const lines = [];
+        let line = '';
+        let truncated = false;
+        for (let i = 0; i < tokens.length; i++) {
+          const tk = tokens[i];
+          if (/^\s+$/.test(tk)) {
+            if (!line) continue;
+            if (g.measureText(line + ' ').width > maxW) {
+              lines.push(line.replace(/\s+$/, '')); line = '';
+              if (lines.length >= maxLines) {
+                truncated = tokens.slice(i + 1).some(t => !/^\s+$/.test(t));
+                break;
+              }
+            } else {
+              line += ' ';
+            }
+            continue;
+          }
+          if (g.measureText(tk).width > maxW) {
+            for (const ch of Array.from(tk)) {
+              if (line && g.measureText(line + ch).width > maxW) {
+                lines.push(line.replace(/\s+$/, '')); line = '';
+                if (lines.length >= maxLines) { truncated = true; break; }
+              }
+              line += ch;
+            }
+            if (truncated) break;
+            continue;
+          }
+          if (line && g.measureText(line + tk).width > maxW) {
+            lines.push(line.replace(/\s+$/, '')); line = '';
+            if (lines.length >= maxLines) { truncated = true; break; }
+          }
+          line += tk;
         }
-        if (line && n < maxLines) g.fillText(line, x, y + n * lh);
+        if (line.trim()) {
+          if (lines.length < maxLines) lines.push(line.replace(/\s+$/, ''));
+          else truncated = true;
+        }
+        if (!lines.length) return [];
+        if (truncated) {
+          let last = lines[lines.length - 1];
+          while (last && g.measureText(last + '…').width > maxW) last = Array.from(last).slice(0, -1).join('');
+          lines[lines.length - 1] = last + '…';
+        }
+        return lines;
       };
+      /* 纯中文课名折行后如果最后一行只剩一个字，按行数均分（如 3/3/3 而不是 4/4/1） */
+      const wrapName = (text, maxW, maxLines) => {
+        const lines = wrapLines(text, maxW, maxLines);
+        if (lines.length < 2) return lines;
+        const s = String(text || '').trim();
+        if (/\s/.test(s)) return lines;
+        const chars = Array.from(s);
+        if (chars.some(ch => ch.codePointAt(0) < 0x2E80)) return lines;
+        if (lines.join('') !== s) return lines;   /* 已被截断，保留省略号结果 */
+        const per = Math.ceil(chars.length / lines.length);
+        const cand = [];
+        for (let i = 0; i < chars.length; i += per) cand.push(chars.slice(i, i + per).join(''));
+        if (cand.length > maxLines || cand.some(ln => g.measureText(ln).width > maxW)) return lines;
+        return cand;
+      };
+
+      /* ---- 头部：课表名 / 周次日期 / 右上角品牌 ---- */
+      const now = new Date();
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      let titlePx = 40;
+      const titleText = String(sem.name || tr('课程表'));
+      const titleMaxW = W - pad * 2 - 200;
+      g.font = font(titlePx, 700);
+      while (titlePx > 24 && g.measureText(titleText).width > titleMaxW) {
+        titlePx -= 2; g.font = font(titlePx, 700);
+      }
+      g.fillStyle = ink;
+      g.fillText(ellipsize(titleText, titleMaxW), pad, 84);
+      g.fillStyle = sub; g.font = font(22, 500);
+      g.fillText(tr('第 ' + week + ' 周') + ' · ' + D.fmtMD(dates[days[0] - 1]) + ' — ' + D.fmtMD(dates[days[days.length - 1] - 1]), pad, 126);
+      g.textAlign = 'right';
+      g.font = font(20, 500);
+      g.fillText(tr('樱花课程表'), W - pad, 84);
+      g.textAlign = 'left';
+
+      /* ---- 圆角卡片：和 App 里的课表底板一致 ---- */
+      g.save();
+      g.shadowColor = night ? 'rgba(0,0,0,.42)' : 'rgba(58,37,48,.10)';
+      g.shadowBlur = 34; g.shadowOffsetY = 10;
+      roundRect(cardX, cardTop, cardW, cardBottom - cardTop, 30);
+      g.fillStyle = tone.card; g.fill();
+      g.restore();
+
+      /* ---- 星期与日期 ---- */
+      const todayKey = D.ymd(now);
+      days.forEach((d, i) => {
+        const cx = gridX + i * dayW + dayW / 2;
+        const dt = dates[d - 1];
+        const isToday = !!dt && D.ymd(dt) === todayKey;
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        g.fillStyle = isToday ? tone.accent : ink; g.font = font(20, 600);
+        g.fillText(tr(D.WEEKDAYS[d - 1] || ''), cx, cardTop + 40);
+        g.fillStyle = isToday ? tone.accent : sub; g.font = font(15, 500);
+        g.fillText(D.fmtMD(dt), cx, cardTop + 64);
+      });
+      g.textAlign = 'left';
+
+      /* ---- 节次时间列（数字 + 起止时间，不依赖语言） ---- */
+      g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+      g.fillStyle = sub; g.font = font(13, 500);
+      g.fillText(tr('节次'), contentX + timeColW - 14, cardTop + 40);
+      g.textAlign = 'left';
+      for (let i = 0; i < rows; i++) {
+        const sec = sections[offset + i];
+        const y = gridTop + i * rowH;
+        const railX = contentX + timeColW - 14;
+        g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+        g.fillStyle = ink; g.font = font(18, 700);
+        g.fillText(String(offset + i + 1), railX, y + 34);
+        g.fillStyle = sub; g.font = font(13, 500);
+        g.fillText(sec.start || '', railX, y + 55);
+        g.fillText(sec.end || '', railX, y + 74);
+      }
+      g.textAlign = 'left';
+
+      /* ---- 很淡的网格线：只用来对齐节次和星期，不抢课程块 ---- */
+      g.strokeStyle = inkA(0.055); g.lineWidth = 1.5;
+      for (let r = 0; r <= rows; r++) {
+        const y = gridTop + r * rowH;
+        g.beginPath(); g.moveTo(gridX, y); g.lineTo(gridRight, y); g.stroke();
+      }
+      g.strokeStyle = inkA(0.038);
+      for (let c = 0; c <= days.length; c++) {
+        const x = gridX + c * dayW;
+        g.beginPath(); g.moveTo(x, gridTop); g.lineTo(x, gridTop + rows * rowH); g.stroke();
+      }
+
+      /* ---- 课程块：柔和浅色填充（与界面同一套浓度/不透明度设置）+ 墨色文字 ---- */
+      const fill = Math.max(8, Math.min(92, style.blockFill == null ? 55 : Number(style.blockFill)));
+      const alpha = Math.max(0, Math.min(100, style.itemAlpha == null ? 88 : Number(style.itemAlpha))) / 100;
+      const kTop = (fill / 100) * alpha, kLow = (fill * 0.75 / 100) * alpha, kRing = (fill * 0.76 / 100) * alpha;
+      const namePx = 20, nameLH = 27, metaPx = 14, metaLH = 20, bPadX = 11, bPadY = 11, bGap = 5;
+
       occ.list.forEach(b => {
         const col = days.indexOf(b.day);
         if (col < 0) return;
         const a = Math.max(b.posStart, offset), z = Math.min(b.posEnd, offset + rows);
         if (z <= a) return;
-        const x = pad + timeColW + col * dayW + 6;
-        const y = gridTop + (a - offset) * rowH + 5;
-        const w = dayW - 12;
-        const h = (z - a) * rowH - 10;
-        const fill = /^#[0-9a-fA-F]{6}$/.test(b.course.color || '') ? b.course.color : '#7A8B99';
-        roundRect(x, y, w, h, 14); g.fillStyle = fill; g.fill();
-        g.fillStyle = lum(fill) > 0.6 ? '#2B2B2B' : '#FFFFFF';
-        g.font = font(21, 700);
-        fitText(b.course.name || '', x + 12, y + 30, w - 24, 2, 25);
-        const extra = b.location || b.teacher || '';
-        if (extra && h > 84) {
-          g.font = font(15, 500);
-          g.globalAlpha = 0.86;
-          fitText(extra, x + 12, y + 62, w - 24, Math.max(1, Math.floor((h - 66) / 20)), 20);
-          g.globalAlpha = 1;
+        const x = gridX + col * dayW + 5;
+        const y = gridTop + (a - offset) * rowH + 4;
+        const w = dayW - 10;
+        const h = (z - a) * rowH - 8;
+        const raw = /^#[0-9a-fA-F]{6}$/.test(b.course.color || '') ? b.course.color : '#7A8B99';
+        const paint = this.paintColor(raw, style);
+        const cf = night ? mix(paint, '#E2EDEF', 0.64) : paint;
+        const bgTop = mix(tone.card, cf, kTop), bgLow = mix(tone.card, cf, kLow), ring = mix(tone.card, cf, kRing);
+        const grad = g.createLinearGradient(0, y, 0, y + h);
+        grad.addColorStop(0, bgTop); grad.addColorStop(1, bgLow);
+        roundRect(x, y, w, h, 16); g.fillStyle = grad; g.fill();
+        roundRect(x + 1, y + 1, w - 2, h - 2, 15); g.lineWidth = 1.5; g.strokeStyle = ring; g.stroke();
+
+        const customInk = !night && /^#[0-9a-fA-F]{6}$/.test(style.courseTextColor || '')
+          ? style.courseTextColor : (!night && style.courseTextCompose ? contrastInk(paint) : '');
+        const nameInk = customInk || ink;
+        const metaInk = mix(tone.card, nameInk, 0.68);
+
+        /* 地点 / 老师：与界面一致，按开关取舍 */
+        const loc = b.location || b.course.location || '';
+        const teacher = b.teacher || b.course.teacher || '';
+        const parts = [];
+        if (style.showLocation !== false && loc) parts.push((style.showRoomPrefix ? '@' : '') + loc);
+        if (style.showTeacher !== false && teacher) parts.push(teacher);
+        const metaText = parts.join(' · ');
+
+        const innerW = w - bPadX * 2;
+        const innerH = h - bPadY * 2;
+
+        g.save();
+        roundRect(x, y, w, h, 16); g.clip();
+        g.textBaseline = 'top'; g.textAlign = 'left';
+
+        /* 先把底部的地点/老师量出来，再决定课名能占几行，避免两行课名和地点叠字 */
+        let metaLines = [];
+        if (metaText) {
+          g.font = font(metaPx, 500);
+          const metaMax = Math.max(0, Math.min(2, Math.floor((innerH - nameLH - bGap) / metaLH)));
+          if (metaMax > 0) metaLines = wrapLines(metaText, innerW, metaMax);
         }
+        const nameReserve = metaLines.length ? metaLines.length * metaLH + bGap : 0;
+        const nameMax = Math.max(1, Math.min(3, Math.floor((innerH - nameReserve) / nameLH)));
+        g.font = font(namePx, 600);
+        g.fillStyle = nameInk;
+        const nameLines = wrapName(String(b.course.name || ''), innerW, nameMax);
+        nameLines.forEach((ln, i) => g.fillText(ln, x + bPadX, y + bPadY + i * nameLH));
+
+        if (metaLines.length) {
+          g.font = font(metaPx, 500);
+          g.fillStyle = metaInk;
+          const metaTop = y + h - bPadY - metaLines.length * metaLH;
+          metaLines.forEach((ln, i) => g.fillText(ln, x + bPadX, metaTop + i * metaLH));
+        }
+        g.restore();
       });
 
-      /* 页脚 */
-      g.fillStyle = sub; g.font = font(16, 500);
-      const now = new Date();
-      g.fillText(tr('樱花课程表') + ' · ' + now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()), pad, H - 22);
+      /* ---- 页脚 ---- */
+      g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      g.fillStyle = faint; g.font = font(16, 500);
+      g.fillText(tr('樱花课程表') + ' · ' + now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()), pad, H - 26);
       return cv;
     },
 
@@ -1114,12 +1274,13 @@
         const df = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
         const dt = Math.max(df, Math.min(7, Number(style.dayTo) || 7));
         const dates = D.weekDates(sem, week);
-        return '<div class="weeknav">' +
+        const showToday = week !== cur && realCur >= wf && realCur <= wt;
+        return '<div class="weeknav' + (showToday ? ' has-today' : '') + '">' +
           '<button class="arrow" data-act="week-prev" aria-label="上一周"' + (week <= wf ? ' disabled' : '') + '>' + ICON.left + '</button>' +
           '<button class="weeknav-center" data-act="week-pick" title="选择周次"><b>第 ' + week + ' 周</b><i>' + fmtMMDD(dates[df - 1]) + ' – ' + fmtMMDD(dates[dt - 1]) + '</i></button>' +
           '<button class="arrow" data-act="week-next" aria-label="下一周"' + (week >= wt ? ' disabled' : '') + '>' + ICON.right + '</button>' +
           '</div>' +
-          (week !== cur && realCur >= wf && realCur <= wt ? '<button class="btn btn-sm btn-ghost week-today" data-act="week-today" aria-label="回到本周">' + ICON.reply + '<span class="lbl">回到本周</span></button>' : '');
+          (showToday ? '<button class="btn btn-sm btn-ghost week-today" data-act="week-today" aria-label="回到本周">' + ICON.reply + '<span class="lbl">回到本周</span></button>' : '');
       }
       if (this.state.view === 'settings' && SETTINGS_PAGES[this.state.settingsPage]) {
         return '<div class="page-title is-sub">' +

@@ -2984,11 +2984,32 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
   .top-actions { gap: 10px; }
 }
 
-@media (max-width: 420px) {
-  .top-actions { gap: 10px; }
-  .icon-btn { width: 34px; height: 34px; }
-  .topbar .btn-soft { width: 36px; height: 36px; min-width: 36px; padding: 0; border-radius: 50%; }
-  .week-today { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+/* 手机 / 窄屏顶栏：周切换可压缩、右侧按钮固定宽度，导出图片等按钮不再和周次切换叠在一起 */
+@media (max-width: 560px) {
+  .topbar { padding: 0 8px; gap: 6px; }
+  .topbar-spacer { display: none; }
+  #topbar-slot { flex: 1 1 auto; min-width: 0; gap: 4px; }
+  .weeknav { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .weeknav .arrow { flex: none; width: 26px; height: 26px; }
+  .weeknav-center { flex: 0 1 auto; min-width: 84px; padding: 0 4px; overflow: hidden; }
+  .weeknav-center b,
+  .weeknav-center i { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .weeknav.has-today .weeknav-center { min-width: 0; padding: 0 2px; }
+  .weeknav.has-today .weeknav-center i { display: none; }
+  .top-actions { flex: none; gap: 6px; }
+  .icon-btn { width: 32px; height: 32px; }
+  .topbar .btn-soft { width: 34px; height: 34px; min-width: 34px; padding: 0; border-radius: 50%; }
+  .week-today { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+}
+
+@media (max-width: 345px) {
+  .topbar { padding: 0 6px; gap: 4px; }
+  #topbar-slot { gap: 3px; }
+  .weeknav .arrow { width: 22px; height: 22px; }
+  .topbar .btn-soft { width: 30px; height: 30px; min-width: 30px; }
+  .top-actions { gap: 4px; }
+  .icon-btn { width: 28px; height: 28px; }
+  .week-today { width: 26px; height: 26px; }
 }
 
 /* --------------------- 个人页列表：卡片更圆 --------------------- */

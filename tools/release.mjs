@@ -20,7 +20,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => readFileSync(path.join(root, p), 'utf8');
 const write = (p, s) => writeFileSync(path.join(root, p), s, 'utf8');
 // 参数数组 + execFileSync：不经 shell，跨平台无引号问题
-const run = (cmd, args, opts) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...opts });
+// 例外：Node 22 起在 Windows 上直接 spawn .cmd（npm.cmd）会 EINVAL，需要走 cmd.exe
+const run = (cmd, args, opts) => execFileSync(cmd, args, {
+  cwd: root,
+  stdio: 'inherit',
+  shell: process.platform === 'win32' && /\.(cmd|bat)$/i.test(cmd),
+  ...opts
+});
 const out = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8' }).trim();
 const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 /* Windows 下 npm 是 npm.cmd（批处理），execFileSync 需带 .cmd 后缀 */
@@ -50,13 +56,14 @@ pkg.version = next;
 write('package.json', JSON.stringify(pkg, null, 2) + '\n');
 
 let lock = read('package-lock.json');
+/* 兼容 CRLF：Windows 上 checkout 出来的 package-lock.json 是 \r\n */
 lock = lock.replace(
-  '"version": "' + cur + '",\n  "lockfileVersion"',
-  '"version": "' + next + '",\n  "lockfileVersion"'
+  new RegExp('"version": "' + cur + '",(\\r?\\n)  "lockfileVersion"'),
+  '"version": "' + next + '",$1  "lockfileVersion"'
 );
 lock = lock.replace(
-  '"name": "sakura-schedule",\n      "version": "' + cur + '"',
-  '"name": "sakura-schedule",\n      "version": "' + next + '"'
+  new RegExp('"name": "sakura-schedule",(\\r?\\n)      "version": "' + cur + '"'),
+  '"name": "sakura-schedule",$1      "version": "' + next + '"'
 );
 write('package-lock.json', lock);
 

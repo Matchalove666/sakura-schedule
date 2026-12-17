@@ -15,6 +15,19 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.29.3] - 2026-12-17
+
+### Fixed
+- 修复导出的课表图片课程颜色过艳、课程名与地点文字重叠错位。
+- 修复手机窄屏顶栏「导出图片」按钮与周次切换重叠。
+
+（详情：导出图片之前直接填课程原色实心块、课程名固定最多两行后地点仍画在固定 y 偏移处，两行课名
+和地点叠在一起。现改为与界面同一套主题配色：主题底色 + 圆角卡片、色块浓度 `blockFill` ×
+`itemAlpha` 混合出的柔和浅色、夜间按 `--cf` 提亮，并遵循主色/跟随/饱和度（`paintColor`）；
+课名按块高度决定行数（纯中文均分避免末行单字），地点/老师贴底绘制并裁剪在圆角块内，不再重叠。
+顶栏 ≤560px 时周切换可压缩、非本周时给 `.weeknav` 加 `has-today` 收起日期行，导出按钮等固定宽度，
+320–430px 实测均不再重叠。新增 4 条 UI 冒烟断言（导出块柔色像素、导出按钮、has-today）。）
+
 ## [1.29.2] - 2026-12-17
 
 ### Fixed
@@ -747,7 +760,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.3...HEAD
+[1.29.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.3
 [1.29.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.2
 [1.29.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.1
 [1.29.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.0

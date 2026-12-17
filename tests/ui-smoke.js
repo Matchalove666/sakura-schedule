@@ -205,10 +205,32 @@
   ok('新课表写入课程', S.coursesOf(freshSem.id).some(c => c.name === '图片课'));
   if (U.state.modal) U.closeModal();
 
-  // 21. 分享课表图片：canvas 生成
+  // 21. 分享课表图片：canvas 生成；课程块用和界面一致的柔和浅色，不再高饱和实心
+  const semBeforeShare = S.activeSchedule();
+  const semShare = S.createSchedule('分享图片测试', { startDate: '2026-12-14', totalWeeks: 18 });
+  S.addCourses(semShare.id, [{ name: '配色测试课', color: '#D92626', sessions: [{ day: 1, start: 1, end: 2, weeks: [1] }] }]);
   U.state.view = 'week'; U.state.week = 1; U.render();
   const cvShare = U.renderWeekCanvas(S.activeSchedule());
   ok('分享课表图片生成画布', !!(cvShare && cvShare.width === 1080 && cvShare.height > 500 && cvShare.toDataURL('image/png').length > 5000));
+  {
+    const gp = cvShare.getContext('2d').getImageData(200, 330, 1, 1).data;
+    const mx = Math.max(gp[0], gp[1], gp[2]), mn = Math.min(gp[0], gp[1], gp[2]);
+    ok('导出图片课程块是柔和浅色', mx > 180 && (mx - mn) / mx < 0.5, [gp[0], gp[1], gp[2]].join(','));
+  }
+  S.deleteSchedule(semShare.id);
+  S.setActive(semBeforeShare.id);
+
+  // 21b. 顶栏：周视图有导出图片按钮；不在本周时周切换带 has-today（窄屏据此收起日期行，不压到按钮）
+  {
+    const semT = S.activeSchedule();
+    S.updateSchedule(semT.id, { startDate: D.ymd(new Date()), totalWeeks: 18 });
+    U.state.view = 'week'; U.state.week = 1; U.render();
+    ok('周视图顶栏有导出图片按钮', !!document.querySelector('.topbar [data-act="share-week-image"]'));
+    ok('在本周时周切换不带 has-today', !!document.querySelector('.weeknav') && !document.querySelector('.weeknav.has-today'));
+    U.state.week = 2; U.render();
+    ok('翻到其它周时出现回到本周并允许压缩日期行', !!document.querySelector('.weeknav.has-today') && !!document.querySelector('.week-today'));
+    U.state.week = 1; U.render();
+  }
 
   // 22. 每日早报：生成闹钟条目
   const semDig = S.activeSchedule();

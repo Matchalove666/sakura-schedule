@@ -377,6 +377,8 @@
     '修复「一键开启」允许通知后，日历弹窗被系统取消的问题。': 'Fixed the calendar permission dialog being cancelled right after allowing notifications in "Enable all".',
     '修复「跟随系统深色」在手机 App 里不生效的问题。': 'Fixed "Follow system dark mode" not taking effect in the Android app.',
     '修正英文界面今日页与搜索结果的节次翻译和单复数。': 'Fixed period labels and plurals on Today and in search results in English.',
+    '修复导出的课表图片：课程颜色与 App 一致更柔和，课名与地点不再重叠错位。': 'Fixed the shared timetable image: course colours now match the app\'s softer look, and course names no longer overlap locations.',
+    '修复手机窄屏顶栏「导出图片」按钮和周次切换叠在一起的问题。': 'Fixed the export-image button overlapping the week switcher in the top bar on narrow phones.',
     '点一下看通知能不能到达': 'Tap to check whether notifications arrive',
     '发送测试通知': 'Send test notification',
     '看到这条说明到点提醒能正常弹出': 'If you see this, reminders will show up on time',
