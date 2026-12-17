@@ -93,6 +93,10 @@ public class SakuraBridge {
             o.put("calendar", calendar);
             o.put("installUnknown", installUnknown);
             o.put("sdk", Build.VERSION.SDK_INT);
+            /* 系统深浅色：WebView 的 prefers-color-scheme 在部分版本不跟系统切，原生读 uiMode 最可靠 */
+            o.put("night", (activity.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES);
             boolean asked = false;
             if (Build.VERSION.SDK_INT >= 33) {
                 SharedPreferences sp = activity.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
@@ -565,6 +569,11 @@ public class SakuraBridge {
 
     void onHostResume() {
         web.post(() -> web.evaluateJavascript("window.sakuraNative&&sakuraNative.onResume()", null));
+    }
+
+    /** 系统深浅色 / 配置变化：通知页面重新应用主题（Activity 声明了 uiMode 配置变化，不会重建） */
+    void onConfigChanged() {
+        web.post(() -> web.evaluateJavascript("window.sakuraNative&&sakuraNative.onConfigChanged()", null));
     }
 
     void onPermissionResult(int requestCode, int[] results) {

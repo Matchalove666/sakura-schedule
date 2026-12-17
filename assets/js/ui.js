@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.29.1';
+  const APP_VERSION = '1.29.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.29.2',
+      date: '2026-12-17',
+      items: [
+        '修复「跟随系统深色」在手机 App 里不生效的问题。',
+        '修正英文界面今日页与搜索结果的节次翻译和单复数。'
+      ]
+    },
     {
       version: '1.29.1',
       date: '2026-12-17',
@@ -577,8 +585,22 @@
     /* 外观跟随系统：系统是深色时用「深色」主题（设置里选的主题当作浅色时的选择） */
     effectiveTheme(theme) {
       const t = THEMES.some(x => x.id === theme) ? theme : 'sakura';
-      if (S.settings && S.settings.themeFollow && global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches) return 'night';
-      return t;
+      if (!(S.settings && S.settings.themeFollow)) return t;
+      let dark = false;
+      const nat = window.SakuraNative && window.SakuraNative.available;
+      if (nat) {
+        /* Android WebView 的 prefers-color-scheme 不一定会跟系统切，原生直接读 uiMode 最可靠 */
+        try {
+          const st = window.SakuraNative.status();
+          if (st && typeof st.night === 'boolean') dark = st.night;
+          else if (global.matchMedia) dark = global.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (e) {
+          if (global.matchMedia) dark = global.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+      } else if (global.matchMedia) {
+        dark = global.matchMedia('(prefers-color-scheme: dark)').matches;
+      }
+      return dark ? 'night' : t;
     },
 
     applyTheme(theme) {
@@ -1506,10 +1528,13 @@
           : isPast ? '<span class="chip is-done">已结束</span>'
           : isNext ? '<span class="chip is-next">下一节</span>'
           : '<span class="chip">待上课</span>';
-        const where = [item.location || item.course.location, item.teacher || item.course.teacher,
-          isCancelled ? '原定 ' + item.start + '–' + item.end
-            : (item.moved ? '原定 ' + (D.sectionTime(sem.sections, item.session.start) || {}).start + '–' + (D.sectionTime(sem.sections, item.session.end) || {}).end
-              : '第 ' + item.session.start + '–' + item.session.end + ' 节')].filter(Boolean).join(' · ');
+        /* 这一行整段在 data-no-i18n 里（避免翻译课程/地点），所以节次与「原定」先单独翻译 */
+        const periodText = isCancelled ? i18nText('原定 ' + item.start + '–' + item.end)
+          : (item.moved
+            ? i18nText('原定 ' + ((D.sectionTime(sem.sections, item.session.start) || {}).start || '') + '–' +
+              ((D.sectionTime(sem.sections, item.session.end) || {}).end || ''))
+            : i18nText('第 ' + item.session.start + '–' + item.session.end + ' 节'));
+        const where = [item.location || item.course.location, item.teacher || item.course.teacher, periodText].filter(Boolean).join(' · ');
         return '<button class="day-row' + cls + '" style="--c:' + this.paintColor(item.course.color) + '" data-act="open-detail" data-id="' + item.course.id + '" data-sid="' + esc(item.session.id) + '">' +
           '<div class="when"><b>' + item.start + '</b><span>' + (isCancelled ? '已取消' : item.end + ' 下课') + '</span></div>' +
           '<i class="rail"></i>' +
@@ -3430,7 +3455,8 @@
       if (!hits.length) return '<div class="search-empty">没找到。换个词试试，或者直接新建。</div>';
       return hits.map(c => {
         const first = c.sessions[0];
-        const when = first ? D.WEEKDAYS[first.day - 1] + ' · 第 ' + first.start + '–' + first.end + ' 节' : '';
+        /* 整段在 data-no-i18n 里，先把节次/星期翻好再和教室、老师拼起来 */
+        const when = first ? i18nText(D.WEEKDAYS[first.day - 1] + ' · 第 ' + first.start + '–' + first.end + ' 节') : '';
         return '<button class="result-item" data-act="goto-course" data-id="' + c.id + '">' +
           '<i style="--c:' + this.paintColor(c.color) + '"></i>' +
           '<div><b data-no-i18n>' + esc(c.name) + '</b><span data-no-i18n>' + esc([when, c.location || (first && first.location), c.teacher].filter(Boolean).join(' · ')) + '</span></div>' +
@@ -4253,7 +4279,19 @@
       window.addEventListener('sakura:open-today', ev => {
         self.openTodayFromNotification(ev.detail || {});
       });
+      window.addEventListener('sakura:config', () => {
+        /* 系统深浅色切换：跟随系统时立刻换主题（原生 onConfigurationChanged 推过来） */
+        const before = document.documentElement.getAttribute('data-theme');
+        self.applyTheme(S.settings.theme);
+        if (document.documentElement.getAttribute('data-theme') !== before) self.render(true);
+      });
       window.addEventListener('sakura:resume', () => {
+        /* 回到前台时兜底复查一次系统深浅色（跟随系统时） */
+        if (S.settings && S.settings.themeFollow) {
+          const before = document.documentElement.getAttribute('data-theme');
+          self.applyTheme(S.settings.theme);
+          if (document.documentElement.getAttribute('data-theme') !== before) self.render(true);
+        }
         self.tick();
         if (self.state.view === 'week') {
           self.state.week = currentWeek(S.activeSchedule());

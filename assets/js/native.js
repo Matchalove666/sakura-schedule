@@ -264,6 +264,9 @@
       syncAlarms();
       global.dispatchEvent(new Event('sakura:resume'));
     },
+    onConfigChanged() {
+      global.dispatchEvent(new Event('sakura:config'));
+    },
     onPermission(name, granted) {
       if (name === 'calendar' && granted && pendingCalendar) {
         pendingCalendar = false;

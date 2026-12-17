@@ -15,6 +15,20 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.29.2] - 2026-12-17
+
+### Fixed
+- 修复「跟随系统深色」在手机 App 里不生效的问题。
+- 修正英文界面今日页与搜索结果的节次翻译和单复数。
+
+（详情：Android WebView 的 `prefers-color-scheme` 不跟系统切，导致「跟随系统深色」在 APK 里
+始终无效。`SakuraBridge.status()` 新增 `night`（读 `Configuration.uiMode`）；`MainActivity`
+`onConfigurationChanged` 通过 `sakuraNative.onConfigChanged()` 推给页面；`ui.js`
+`effectiveTheme()` 优先用原生 `night`，并监听 `sakura:config` 实时换主题；`sakura:resume`
+兜底重应用。另修英文界面：今日页课程行在 `data-no-i18n` 里的「第 N–M 节 / 原定」未翻译
+（改为先用 `i18nText()` 翻好再拼）、搜索结果同样的节次文案、「Today 1 courses」/
+「1 courses to remind」/「1 blocks」等单复数。模拟器 e2e 全量回归同步进行。）
+
 ## [1.29.1] - 2026-12-17
 
 ### Fixed
@@ -733,7 +747,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.2...HEAD
+[1.29.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.2
 [1.29.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.1
 [1.29.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.0
 [1.28.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.28.0
