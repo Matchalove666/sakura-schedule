@@ -341,6 +341,46 @@ public class SakuraBridge {
         }).start();
     }
 
+    /** 保存分享用的课表图片（data URL base64）到系统图库 */
+    @JavascriptInterface
+    public void saveImage(String filename, String dataUrl) {
+        new Thread(() -> {
+            try {
+                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                if (comma < 0) throw new Exception(Lang.tr(activity, "图片数据不对", "Bad image data"));
+                byte[] bytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT);
+                String where;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+                    cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/樱花课程表");
+                    Uri uri = activity.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) throw new Exception(Lang.tr(activity, "系统没有返回文件位置", "The system returned no file location"));
+                    OutputStream out = activity.getContentResolver().openOutputStream(uri);
+                    if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
+                    out.write(bytes);
+                    out.close();
+                    where = Lang.tr(activity, "已保存到「图库 / 樱花课程表 / " + filename + "」", "Saved to Pictures / 樱花课程表 / " + filename);
+                } else {
+                    File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "樱花课程表");
+                    if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建目录", "Cannot create folder"));
+                    File file = new File(dir, filename);
+                    FileOutputStream out = new FileOutputStream(file);
+                    out.write(bytes);
+                    out.close();
+                    where = Lang.tr(activity, "已保存到 ", "Saved to ") + file.getAbsolutePath();
+                }
+                final String message = where;
+                activity.runOnUiThread(() -> Toast.makeText(activity, message, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> Toast.makeText(activity,
+                        Lang.tr(activity, "保存失败：", "Save failed: ") + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()),
+                        Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
     /** 下载更新 APK 到 cache/apk/，完成后回调 onUpdateDownloaded(path) / onUpdateDownloadFailed(msg) */
     @JavascriptInterface
     public void downloadUpdate(String url, String filename) {

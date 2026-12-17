@@ -15,6 +15,24 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.27.0] - 2026-12-17
+
+### Added
+- 新增每日早报：有课的日子早上推一条今日课程。
+- 周视图可把课表分享成图片。
+- 外观可跟随系统自动切深色。
+
+### Fixed
+- 修复中文界面部分提示被显示成英文的问题。
+
+（详情：每日早报在 `alarmList()` 里为有课的日期加 `digest|日期` 条目（时间可选 06:30–10:00），
+通知标题「今日 N 节课」+ 第一节课程/时间/地点；`SakuraBridge.saveImage()` 把分享图存到
+`Pictures/樱花课程表`（Android 10+ 走 MediaStore），网页端用 `a[download]` 下载；分享图用
+1080 宽 canvas 绘制（标题 / 周次日期 / 星期表头 / 节次时间列 / 网格 / 课程块 / 页脚）；
+`effectiveTheme()` + `matchMedia('(prefers-color-scheme: dark)')` 监听实现跟随系统深色；
+新增 `i18nText()/tr()` 按当前语言翻译（英文才查英文词表、繁体转繁、简体原样），修掉中文
+界面下 toast、原生通知标题、更新进度提示被 `translate()` 误翻成英文的老问题。）
+
 ## [1.26.1] - 2026-12-17
 
 ### Fixed
@@ -670,7 +688,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.26.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.27.0
 [1.26.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.1
 [1.26.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.0
 [1.25.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.25.0

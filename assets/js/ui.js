@@ -107,10 +107,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.26.1';
+  const APP_VERSION = '1.27.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.27.0',
+      date: '2026-12-17',
+      items: [
+        '新增每日早报：有课的日子早上推一条今日课程。',
+        '周视图可把课表分享成图片。',
+        '外观可跟随系统自动切深色。',
+        '修复中文界面部分提示被显示成英文的问题。'
+      ]
+    },
     {
       version: '1.26.1',
       date: '2026-12-17',
@@ -416,6 +426,16 @@
     return 0;
   }
 
+  /* 按当前界面语言翻译一条文本：英文界面才查英文词表，繁体走简转繁，简体原样返回 */
+  function i18nText(s) {
+    const I = global.SakuraI18n;
+    if (!I) return s;
+    const lang = I.currentLang ? I.currentLang() : 'zh';
+    if (lang === 'en') return I.translate(s);
+    if (lang === 'zh-TW' && I.toTraditional) return I.toTraditional(s);
+    return s;
+  }
+
   function download(filename, text, type) {
     if (window.electronSave && window.electronSave.saveFile) {
       window.electronSave.saveFile(filename, text);
@@ -500,6 +520,18 @@
       this.state.week = currentWeek(sem);
       if (global.SakuraI18n) global.SakuraI18n.setLang();
       this.applyTheme(S.settings.theme);
+      /* 跟随系统深色：系统切换深浅色时立刻换主题 */
+      if (global.matchMedia && !this._themeMqBound) {
+        this._themeMqBound = true;
+        const mq = global.matchMedia('(prefers-color-scheme: dark)');
+        const onScheme = () => {
+          if (!(S.settings && S.settings.themeFollow)) return;
+          this.applyTheme(S.settings.theme);
+          this.render(true);
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onScheme);
+        else if (mq.addListener) mq.addListener(onScheme);
+      }
       this.render();
       this.bind();
       this.tick();
@@ -509,16 +541,24 @@
       this.checkVersion(true);
     },
 
+    /* 外观跟随系统：系统是深色时用「深色」主题（设置里选的主题当作浅色时的选择） */
+    effectiveTheme(theme) {
+      const t = THEMES.some(x => x.id === theme) ? theme : 'sakura';
+      if (S.settings && S.settings.themeFollow && global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches) return 'night';
+      return t;
+    },
+
     applyTheme(theme) {
-      if (!THEMES.some(t => t.id === theme)) theme = 'sakura';
-      document.documentElement.setAttribute('data-theme', theme);
+      const stored = THEMES.some(t => t.id === theme) ? theme : 'sakura';
+      const eff = this.effectiveTheme(stored);
+      document.documentElement.setAttribute('data-theme', eff);
       const meta = $('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', META_COLOR[theme] || META_COLOR.sakura);
+      if (meta) meta.setAttribute('content', META_COLOR[eff] || META_COLOR.sakura);
       /* 手机状态栏 / 底部导航条跟着主题一起换，别留一条别的颜色 */
-      const bg = META_COLOR[theme] || META_COLOR.sakura;
-      applyThemeBoost(document.documentElement, theme, Number((S.settings && S.settings.themeBoost) != null ? S.settings.themeBoost : 50));
+      const bg = META_COLOR[eff] || META_COLOR.sakura;
+      applyThemeBoost(document.documentElement, eff, Number((S.settings && S.settings.themeBoost) != null ? S.settings.themeBoost : 50));
       if (global.AndroidSakura && global.AndroidSakura.setBars) {
-        try { global.AndroidSakura.setBars(bg, theme !== 'night'); } catch (e) { /* 网页版忽略 */ }
+        try { global.AndroidSakura.setBars(bg, eff !== 'night'); } catch (e) { /* 网页版忽略 */ }
       }
     },
 
@@ -612,7 +652,7 @@
       const root = $('#toast-root');
       const el = document.createElement('div');
       el.className = 'toast' + (warn ? ' is-warn' : '');
-      el.textContent = global.SakuraI18n ? global.SakuraI18n.translate(msg) : msg;
+      el.textContent = i18nText(msg);
       root.appendChild(el);
       setTimeout(() => {
         el.style.transition = 'opacity .3s, transform .3s';
@@ -831,6 +871,166 @@
       return '明天 ' + sections + ' 节 · 第一节 ' + list[0].start;
     },
 
+    /* 把当前周视图画成一张 PNG（分享给同学用）；不依赖第三方库 */
+    renderWeekCanvas(sem) {
+      sem = sem || S.activeSchedule();
+      const style = sem.style || {};
+      const courses = S.coursesOf(sem.id);
+      const totalWeeks = Math.max(1, Number(sem.totalWeeks) || 18);
+      const week = Math.max(1, Math.min(totalWeeks, Number(this.state.week) || 1));
+      const dates = D.weekDates(sem, week);
+      const sections = (sem.sections && sem.sections.length) ? sem.sections : D.DEFAULT_SECTIONS;
+      const secFrom = Math.max(1, Math.min(sections.length, Number(style.sectionFrom) || 1));
+      const secTo = Math.max(secFrom, Math.min(sections.length, Number(style.sectionTo) || sections.length));
+      const offset = secFrom - 1;
+      const rows = secTo - offset;
+      const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
+      const dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
+      const days = D.reorderDays(dayFrom, dayTo, Number(style.weekStart) || 1);
+      const occ = D.weekOccurrences(sem, courses, week, S.overridesOf(sem.id), { includeAll: false });
+      const tr = i18nText;
+
+      const themeId = this.effectiveTheme(S.settings.theme);
+      const night = themeId === 'night';
+      const bg = META_COLOR[themeId] || '#F7F0E6';
+      const ink = night ? '#E8EEF4' : '#2E2B29';
+      const sub = night ? 'rgba(232,238,244,.62)' : 'rgba(46,43,41,.55)';
+      const lineCol = night ? 'rgba(255,255,255,.14)' : 'rgba(46,43,41,.10)';
+
+      const W = 1080, pad = 44, headH = 180, timeColW = 96, footH = 56;
+      const dayW = Math.floor((W - pad * 2 - timeColW) / Math.max(1, days.length));
+      const rowH = 96;
+      const gridTop = headH + 64;
+      const H = gridTop + rows * rowH + footH;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const g = cv.getContext('2d');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      const font = (px, w) => (w || 500) + ' ' + px + 'px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif';
+
+      /* 头部 */
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = ink; g.font = font(40, 700);
+      g.fillText(String(sem.name || '').slice(0, 18), pad, 86);
+      g.fillStyle = sub; g.font = font(22, 500);
+      g.fillText(tr('第 ' + week + ' 周') + ' · ' + D.fmtMD(dates[days[0] - 1]) + ' – ' + D.fmtMD(dates[days[days.length - 1] - 1]), pad, 128);
+      g.textAlign = 'right';
+      g.fillText(tr('樱花课程表'), W - pad, 86);
+      g.textAlign = 'left';
+
+      /* 日期表头 */
+      days.forEach((d, i) => {
+        const cx = pad + timeColW + i * dayW + dayW / 2;
+        g.textAlign = 'center';
+        g.fillStyle = ink; g.font = font(20, 600);
+        g.fillText(tr(D.WEEKDAYS[d - 1] || ''), cx, headH + 18);
+        g.fillStyle = sub; g.font = font(16, 500);
+        g.fillText(D.fmtMD(dates[d - 1]), cx, headH + 42);
+        g.textAlign = 'left';
+      });
+
+      /* 网格 */
+      g.strokeStyle = lineCol; g.lineWidth = 1.5;
+      for (let r = 0; r <= rows; r++) {
+        const y = gridTop + r * rowH;
+        g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke();
+      }
+      for (let c = 0; c <= days.length; c++) {
+        const x = pad + timeColW + c * dayW;
+        g.beginPath(); g.moveTo(x, gridTop); g.lineTo(x, gridTop + rows * rowH); g.stroke();
+      }
+      g.beginPath(); g.moveTo(pad, gridTop); g.lineTo(pad, gridTop + rows * rowH); g.stroke();
+
+      /* 节次时间列 */
+      for (let i = 0; i < rows; i++) {
+        const sec = sections[offset + i];
+        const y = gridTop + i * rowH;
+        g.fillStyle = ink; g.font = font(19, 700);
+        g.fillText(tr('第 ' + (offset + i + 1) + ' 节'), pad + 4, y + 30);
+        g.fillStyle = sub; g.font = font(15, 500);
+        g.fillText(sec.start, pad + 4, y + 54);
+        g.fillText(sec.end, pad + 4, y + 74);
+      }
+
+      /* 课程块 */
+      const roundRect = (x, y, w, h, r) => {
+        const rr = Math.min(r, w / 2, h / 2);
+        g.beginPath();
+        g.moveTo(x + rr, y);
+        g.arcTo(x + w, y, x + w, y + h, rr);
+        g.arcTo(x + w, y + h, x, y + h, rr);
+        g.arcTo(x, y + h, x, y, rr);
+        g.arcTo(x, y, x + w, y, rr);
+        g.closePath();
+      };
+      const lum = (hex) => {
+        const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+        if (!m) return 0.3;
+        const n = parseInt(m[1], 16);
+        return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+      };
+      const fitText = (text, x, y, maxW, maxLines, lh) => {
+        let line = '', n = 0;
+        for (const ch of String(text)) {
+          if (g.measureText(line + ch).width > maxW && line) {
+            g.fillText(line, x, y + n * lh); n++;
+            line = ch;
+            if (n >= maxLines) return;
+          } else line += ch;
+        }
+        if (line && n < maxLines) g.fillText(line, x, y + n * lh);
+      };
+      occ.list.forEach(b => {
+        const col = days.indexOf(b.day);
+        if (col < 0) return;
+        const a = Math.max(b.posStart, offset), z = Math.min(b.posEnd, offset + rows);
+        if (z <= a) return;
+        const x = pad + timeColW + col * dayW + 6;
+        const y = gridTop + (a - offset) * rowH + 5;
+        const w = dayW - 12;
+        const h = (z - a) * rowH - 10;
+        const fill = /^#[0-9a-fA-F]{6}$/.test(b.course.color || '') ? b.course.color : '#7A8B99';
+        roundRect(x, y, w, h, 14); g.fillStyle = fill; g.fill();
+        g.fillStyle = lum(fill) > 0.6 ? '#2B2B2B' : '#FFFFFF';
+        g.font = font(21, 700);
+        fitText(b.course.name || '', x + 12, y + 30, w - 24, 2, 25);
+        const extra = b.location || b.teacher || '';
+        if (extra && h > 84) {
+          g.font = font(15, 500);
+          g.globalAlpha = 0.86;
+          fitText(extra, x + 12, y + 62, w - 24, Math.max(1, Math.floor((h - 66) / 20)), 20);
+          g.globalAlpha = 1;
+        }
+      });
+
+      /* 页脚 */
+      g.fillStyle = sub; g.font = font(16, 500);
+      const now = new Date();
+      g.fillText(tr('樱花课程表') + ' · ' + now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()), pad, H - 22);
+      return cv;
+    },
+
+    shareWeekImage() {
+      let cv;
+      try { cv = this.renderWeekCanvas(); } catch (e) { this.toast('生成图片失败', true); return; }
+      let dataUrl = '';
+      try { dataUrl = cv.toDataURL('image/png'); } catch (e) { this.toast('生成图片失败', true); return; }
+      const filename = '樱花课程表-第' + this.state.week + '周.png';
+      const nat = window.SakuraNative;
+      if (nat && nat.available && nat.saveImage) { nat.saveImage(filename, dataUrl); return; }
+      try {
+        const bin = atob(dataUrl.split(',')[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([arr], { type: 'image/png' }));
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        this.toast('课表图片已生成');
+      } catch (e) { this.toast('生成图片失败', true); }
+    },
+
     /* ----------------------------- 顶栏 ----------------------------- */
 
     main(sem) {
@@ -838,6 +1038,7 @@
         '<header class="topbar"><div id="topbar-slot">' + this.topbarLeft(sem) + '</div>' +
         '<div class="topbar-spacer"></div>' +
         '<div class="top-actions">' +
+          (this.state.view === 'week' ? '<button class="icon-btn" data-act="share-week-image" aria-label="分享课表图片">' + ICON.share + '</button>' : '') +
           '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
           (this.feat('search') ? '<button class="icon-btn" data-act="open-search" aria-label="搜索课程">' + ICON.search + '</button>' : '') +
           (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
@@ -946,7 +1147,7 @@
       const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
       const dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
       const days = D.reorderDays(dayFrom, dayTo, Number(style.weekStart) || 1);
-      const night = settings.theme === 'night' && style.darkCover !== false;
+      const night = this.effectiveTheme(settings.theme) === 'night' && style.darkCover !== false;
 
       const todayDow = D.weekdayOf(today);
       /* 渲染某一周的课程列 */
@@ -1877,6 +2078,7 @@
       const lookPanel =
         '<section class="panel"><div class="panel-head"><div><h2>主题</h2><p>两套配色；颜色、字号、格子都能单独改。</p></div></div>' +
         '<div class="row"><div class="row-control" style="grid-column:1/-1;display:block;width:100%"><div class="theme-grid">' + themeCards + '</div></div></div>' +
+        row('跟随系统深色', '系统切到深色时自动用「深色」主题', '<label class="switch"><input type="checkbox" data-setting="themeFollow"' + (st.themeFollow ? ' checked' : '') + '><i></i></label>') +
         '<div class="row"><div class="row-label"><b>主题浓度</b><span>整体颜色的浓淡和亮度，屏幕色差大就往右调</span></div>' +
         '<div class="row-control"><input class="range" type="range" min="0" max="100" step="1" value="' + (Number(st.themeBoost) || 50) + '" data-theme-boost><span class="range-val">' + (Number(st.themeBoost) || 50) + '%</span></div></div></section>' +
         '<section class="panel"><div class="panel-head"><div><h2>配色</h2><p>给整张课表定一个主色，课程色跟着它换。</p></div>' +
@@ -1943,6 +2145,10 @@
         (nat ? '到点由系统闹钟弹出通知，App 关着也会响。' : '浏览器通知只在页面开着时有效；要更可靠，把课表装到桌面并允许通知。') +
         '</p></div><span class="stat"><b>' + courses.length + '</b> 门课待提醒</span></div>' +
         row('开启提醒', '到点弹一条', '<label class="switch"><input type="checkbox" data-setting="reminder"' + (st.reminder ? ' checked' : '') + '><i></i></label>') +
+        (nat ? row('每日早报', '有课的日子早上推一条今日课程', '<label class="switch"><input type="checkbox" data-setting="dailyDigest"' + (st.dailyDigest ? ' checked' : '') + '><i></i></label>') +
+          row('早报时间', '每天几点推送', '<select class="select" data-setting="dailyDigestTime">' +
+            ['06:30', '07:00', '07:30', '08:00', '08:30', '09:00', '10:00'].map(hm => '<option value="' + hm + '"' + ((st.dailyDigestTime || '07:30') === hm ? ' selected' : '') + '>' + hm + '</option>').join('') +
+            '</select>') : '') +
         row('提前多久', '上课前多少分钟提醒', '<select class="select" data-setting="leadMinutes">' +
           [0, 5, 10, 15, 20, 30].map(n => '<option value="' + n + '"' + (Number(st.leadMinutes) === n ? ' selected' : '') + '>' + (n === 0 ? '准时' : '提前 ' + n + ' 分钟') + '</option>').join('') +
           '</select><button class="btn btn-sm" data-act="ask-notify">' +
@@ -2600,7 +2806,7 @@
       if (bar) bar.style.width = (indeterminate ? 34 : Math.max(2, pct)) + '%';
       const txt = el.querySelector('.update-progress-text');
       if (txt) {
-        const t0 = global.SakuraI18n ? global.SakuraI18n.translate('正在下载…') : '正在下载…';
+        const t0 = i18nText('正在下载…');
         txt.textContent = indeterminate
           ? (downloaded ? fmtSize(downloaded) + ' …' : t0)
           : pct + '% · ' + fmtSize(downloaded) + ' / ' + fmtSize(total);
@@ -3492,6 +3698,7 @@
           const val = t.type === 'checkbox' ? t.checked : (isNaN(Number(t.value)) ? t.value : Number(t.value));
           S.updateSettings({ [key]: val });
           if (key === 'reminder' && val) self.askNotify(true);
+          if (key === 'themeFollow') { self.applyTheme(S.settings.theme); self.render(true); }
           if (key === 'lang') {
             /* 语言切换需要重新生成整页文字，其余设置项只存值、不整页刷新 */
             if (global.SakuraI18n) global.SakuraI18n.setLang(val);
@@ -4019,6 +4226,7 @@
           this.state.week = currentWeek(S.activeSchedule());
           this.render();
           break;
+        case 'share-week-image': this.shareWeekImage(); break;
         case 'cycle-theme': {
           const cur = S.settings.theme;
           const idx = THEMES.findIndex(t => t.id === cur);

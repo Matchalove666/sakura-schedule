@@ -205,6 +205,28 @@
   ok('新课表写入课程', S.coursesOf(freshSem.id).some(c => c.name === '图片课'));
   if (U.state.modal) U.closeModal();
 
+  // 21. 分享课表图片：canvas 生成
+  U.state.view = 'week'; U.state.week = 1; U.render();
+  const cvShare = U.renderWeekCanvas(S.activeSchedule());
+  ok('分享课表图片生成画布', !!(cvShare && cvShare.width === 1080 && cvShare.height > 500 && cvShare.toDataURL('image/png').length > 5000));
+
+  // 22. 每日早报：生成闹钟条目
+  const semDig = S.activeSchedule();
+  S.updateSchedule(semDig.id, { startDate: '2026-11-30', totalWeeks: 20 });
+  S.addCourses(semDig.id, [{ name: '早报课', sessions: [{ day: 1, start: 1, end: 2, weeks: Array.from({ length: 20 }, (_, i) => i + 1) }] }]);
+  S.updateSettings({ reminder: true, dailyDigest: true, dailyDigestTime: '07:30' });
+  const digAlarms = (window.SakuraNative && window.SakuraNative.alarmList)
+    ? window.SakuraNative.alarmList().filter(a => String(a.id).indexOf('digest|') === 0) : [];
+  ok('每日早报生成闹钟条目', digAlarms.length > 0 && /^今日 \d+ 节课$/.test(digAlarms[0].head));
+  S.updateSettings({ dailyDigest: false });
+
+  // 23. 中文界面 toast 不误翻成英文（translate 只该在英文界面用）
+  S.updateSettings({ lang: 'zh' }); SakuraI18n.setLang();
+  U.toast('删掉了');
+  const toastEls = document.querySelectorAll('#toast-root .toast');
+  const lastToast = toastEls[toastEls.length - 1];
+  ok('中文界面 toast 保持中文', !!lastToast && lastToast.textContent === '删掉了');
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

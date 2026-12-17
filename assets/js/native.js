@@ -17,6 +17,16 @@
     try { return JSON.parse(text); } catch (e) { return fallback; }
   }
 
+  /* 按当前界面语言翻译：只有英文界面才翻成英文（否则中文界面的通知会变英文） */
+  function tr(s) {
+    const I = global.SakuraI18n;
+    if (!I) return s;
+    const lang = I.currentLang ? I.currentLang() : 'zh';
+    if (lang === 'en') return I.translate(s);
+    if (lang === 'zh-TW' && I.toTraditional) return I.toTraditional(s);
+    return s;
+  }
+
   function status() {
     if (!bridge) return { native: false, notifications: false, calendar: false };
     return parse(bridge.status(), { native: true, notifications: false, calendar: false });
@@ -44,7 +54,6 @@
     const lead = Math.max(0, Number(S.settings.leadMinutes) || 0);
     const endOn = !!S.settings.endReminder;
     const endLead = Math.max(0, Number(S.settings.endLeadMinutes) || 0);
-    const tr = s => (global.SakuraI18n ? global.SakuraI18n.translate(s) : s);
     const vibrate = !!S.settings.notifyVibrate;
     const persistent = !!S.settings.notifyPersistent;
     const list = [];
@@ -91,6 +100,36 @@
           });
         }
       });
+    /* 每日早报：有课的日子，在设定时间推一条「今日 N 节课 · 第一节 …」 */
+    if (S.settings.dailyDigest) {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(S.settings.dailyDigestTime || '07:30'));
+      const hh = Math.min(23, Math.max(0, Number(m ? m[1] : 7)));
+      const mm = Math.min(59, Math.max(0, Number(m ? m[2] : 30)));
+      const byDate = new Map();
+      D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides).forEach(o => {
+        if (!o || !o.dateStr) return;
+        if (!byDate.has(o.dateStr)) byDate.set(o.dateStr, []);
+        byDate.get(o.dateStr).push(o);
+      });
+      byDate.forEach((dayList, dateStr) => {
+        const d = D.parseYMD(dateStr);
+        if (!d) return;
+        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm).getTime();
+        if (at <= Date.now()) return;
+        const sorted = dayList.slice().sort((a, b) => (a.startMin || 0) - (b.startMin || 0));
+        const first = sorted[0];
+        if (!first) return;
+        list.push({
+          id: 'digest|' + dateStr,
+          at, end: 0,
+          head: tr('今日 ' + sorted.length + ' 节课'),
+          title: first.course.name,
+          body: first.start + ' · ' + tr(first.location || '地点未填'),
+          location: first.location || '',
+          lead: 0, vibrate, persistent: false
+        });
+      });
+    }
     return list.sort((a, b) => a.at - b.at).slice(0, 400);
   }
 
@@ -105,7 +144,6 @@
     const ctx = currentContext();
     const from = dayStart(new Date());
     const to = D.addDays(from, 56);
-    const tr = s => (global.SakuraI18n ? global.SakuraI18n.translate(s) : s);
     return D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
       .filter(o => o.start && o.end && new Date(o.dateStr + 'T' + o.start).getTime() > Date.now())
       .slice(0, 260)
@@ -184,6 +222,7 @@
   const api = {
     available,
     status,
+    alarmList,
     syncAlarms,
     syncCalendar,
     syncWidget,
@@ -197,6 +236,9 @@
     openCalendarApp() { if (bridge) bridge.openCalendarApp(); },
     saveFile(filename, mime, text) {
       if (bridge) bridge.saveFile(filename, String(mime || 'text/plain').split(';')[0], text);
+    },
+    saveImage(filename, dataUrl) {
+      if (bridge && bridge.saveImage) bridge.saveImage(filename, dataUrl);
     },
     toast(msg) { if (bridge) bridge.toast(String(msg || '')); }
   };

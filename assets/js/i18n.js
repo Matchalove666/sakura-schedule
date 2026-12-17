@@ -367,6 +367,19 @@
     '图片导入后可选节次时间：图片作息、几套预设或沿用当前课表。': 'After image import, pick period times: from the image, presets, or the current timetable.',
     '都不合适就自定义，逐节改开始 / 结束时间。': 'If none fit, customize each period\'s start and end time.',
     '修复今日页和时钟页的倒计时最多滞后 5 分钟的问题。': 'Fixed Today and Clock countdowns lagging by up to 5 minutes.',
+    '分享课表图片': 'Share timetable image',
+    '课表图片已生成': 'Timetable image generated',
+    '生成图片失败': 'Could not generate image',
+    '每日早报': 'Daily morning digest',
+    '有课的日子早上推一条今日课程': 'Push today\'s classes each morning on days with classes',
+    '早报时间': 'Digest time',
+    '每天几点推送': 'Time of day to push',
+    '跟随系统深色': 'Follow system dark mode',
+    '系统切到深色时自动用「深色」主题': 'Use the Dark theme automatically when the system switches to dark',
+    '新增每日早报：有课的日子早上推一条今日课程。': 'New daily morning digest: today\'s classes pushed each morning on class days.',
+    '周视图可把课表分享成图片。': 'Share the week timetable as an image.',
+    '外观可跟随系统自动切深色。': 'Appearance can follow the system dark mode.',
+    '修复中文界面部分提示被显示成英文的问题。': 'Fixed some Chinese UI hints showing in English.',
     '补齐倒计时相关文案的英文翻译。': 'Added English text for countdown labels.',
     '设置里可发送测试通知，确认提醒能不能正常弹出。': 'Send a test notification from Settings to check reminders.',
     '弹窗补上无障碍语义，读屏可识别为对话框。': 'Dialogs now have proper accessibility roles for screen readers.',
@@ -1034,7 +1047,8 @@
     [/^(\d+) 小时 (\d+) 分后 · (.+)$/, (m) => 'in ' + m[1] + ' h ' + m[2] + ' min · ' + m[3]],
     [/^下一节 · (.+)$/, (m) => 'Next · ' + m[1]],
     [/^今天已过 (\d+)%$/, (m) => m[1] + '% of today elapsed'],
-    [/^今天还剩 (\d+) 节$/, (m) => m[1] + ' periods left today']
+    [/^今天还剩 (\d+) 节$/, (m) => m[1] + ' periods left today'],
+    [/^今日 (\d+) 节课$/, (m) => 'Today: ' + m[1] + (m[1] === '1' ? ' class' : ' classes')]
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */
