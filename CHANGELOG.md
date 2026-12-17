@@ -15,6 +15,18 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.26.1] - 2026-12-17
+
+### Fixed
+- 修复今日页和时钟页的倒计时最多滞后 5 分钟的问题。
+- 补齐倒计时相关文案的英文翻译。
+
+（详情：`tick()` 的刷新签名原来用 `Math.floor(nowMinutes/5)` 做桶，今日页 / 时钟页的
+「还剩 N 分钟 / N 分钟后下课 / 下一节 · 08:00」最多滞后 5 分钟才重绘；现在把当前节剩余分钟
+与下一节开始前分钟放进签名，按分钟重绘。i18n 补「N 分钟后 / N 小时后 / N 小时 M 分后」及其
+「位置 / 时间」组合、` 后`、`下一节`、`今天已过 N%`、`今天还剩 N 节` 等模式，并修正
+「N 天前备份过」的英文单复数。）
+
 ## [1.26.0] - 2026-12-16
 
 ### Added
@@ -658,7 +670,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.26.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.26.1...HEAD
+[1.26.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.1
 [1.26.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.0
 [1.25.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.25.0
 [1.24.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.24.3

@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.26.0';
+  const APP_VERSION = '1.26.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.26.1',
+      date: '2026-12-17',
+      items: [
+        '修复今日页和时钟页的倒计时最多滞后 5 分钟的问题。',
+        '补齐倒计时相关文案的英文翻译。'
+      ]
+    },
     {
       version: '1.26.0',
       date: '2026-12-16',
@@ -4813,8 +4821,13 @@
       if (!this.state.lastSignature) this.state.lastSignature = '';
       const sem = S.activeSchedule();
       const courses = S.coursesOf(sem.id);
-      const st = D.nowState(courses, sem.sections, sem, new Date());
-      const sig = [st.kind, st.current && st.current.session.id, st.next && st.next.session.id, Math.floor(D.nowMinutes(new Date()) / 5)].join('|');
+      const now = new Date();
+      const st = D.nowState(courses, sem.sections, sem, now);
+      /* 倒计时按分钟精确变化：放进当前节剩余、下一节开始前剩余分钟，今日页/时钟页不会滞后 5 分钟 */
+      const mins = D.nowMinutes(now);
+      const curLeft = st.current ? (st.current.endMin - mins) : '';
+      const nextIn = st.next ? (st.next.startMin - mins) : '';
+      const sig = [st.kind, st.current && st.current.session.id, st.next && st.next.session.id, curLeft, nextIn].join('|');
       if (sig !== this.state.lastSignature) {
         this.state.lastSignature = sig;
         if (this.state.view === 'today' || this.state.view === 'clock') this.render(true);
