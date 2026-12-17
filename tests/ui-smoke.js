@@ -293,6 +293,7 @@
     ok('一键开启先申请通知', permCalls.join(',') === 'notify');
     pst.notifications = true;
     window.sakuraNative.onPermission('notification', true);
+    await sleep(900);   /* 自动续请求要等上一个系统授权框完全关闭（700ms） */
     ok('通知开好后自动接着申请日历', permCalls.join(',') === 'notify,calendar');
     pst.calendar = true;
     window.sakuraNative.onPermission('calendar', true);

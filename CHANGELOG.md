@@ -15,6 +15,18 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.29.1] - 2026-12-17
+
+### Fixed
+- 修复「一键开启」允许通知后，日历弹窗被系统取消的问题。
+
+（详情：Android 14 实测，在通知授权回调里立刻调 `requestPermissions` 申请日历时，系统会把
+第二次请求当成无效请求立即取消（`onRequestPermissionsResult` 返回空结果），原逻辑又把它当成
+「永久拒绝」而跳到应用信息页。现在 JS 在上一项授权完成后等 700ms 再申请下一项；Java
+`onPermissionResult` 对空结果（被取消）不再触发跳设置页的「永久拒绝」兜底，交给引导弹窗
+刷新后重试。新增 e2e 验证：强制引导 → 一键开启 → 通知/日历系统弹窗依次正常弹出 →
+自动放行；拒绝一次 → 跳对应系统设置页；更新后审计弹窗 → 安装未知应用跳转/返回刷新。）
+
 ## [1.29.0] - 2026-12-17
 
 ### Added
@@ -721,7 +733,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.1...HEAD
+[1.29.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.1
 [1.29.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.0
 [1.28.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.28.0
 [1.27.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.27.0

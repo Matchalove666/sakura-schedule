@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.29.0';
+  const APP_VERSION = '1.29.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.29.1',
+      date: '2026-12-17',
+      items: [
+        '修复「一键开启」允许通知后，日历弹窗被系统取消的问题。'
+      ]
+    },
     {
       version: '1.29.0',
       date: '2026-12-17',
@@ -2771,7 +2778,17 @@
           return;
         }
         this.renderModal();
-        if (ps.native && !modal.audit && this._permAuto && missing.length) this.requestAllPermissions();
+        if (ps.native && !modal.audit && this._permAuto && missing.length) {
+          /* 等上一个系统授权框完全关闭、Activity 回到前台后再申请下一项：
+             紧跟着立刻 requestPermissions 会被系统当成无效请求直接取消（Android 14 实测） */
+          clearTimeout(this._permTimer);
+          this._permTimer = setTimeout(() => {
+            if (!(this.state.modal && this.state.modal.type === 'permissions')) return;
+            if (!this._permAuto) return;
+            if (!this.missingMandatory().length) return;
+            this.requestAllPermissions();
+          }, 700);
+        }
         return;
       }
       if (ps.native && missing.length && !modal) {

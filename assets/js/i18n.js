@@ -374,6 +374,7 @@
     '重新检查': 'Check again',
     '启动时自动检查通知和日历，没开齐会一直提示到开启为止。': 'Notifications and Calendar are checked at startup and stay flagged until both are enabled.',
     '每次版本更新后自动检查一遍全部权限（含安装未知应用）。': 'All permissions (including install unknown apps) are checked once after each app update.',
+    '修复「一键开启」允许通知后，日历弹窗被系统取消的问题。': 'Fixed the calendar permission dialog being cancelled right after allowing notifications in "Enable all".',
     '点一下看通知能不能到达': 'Tap to check whether notifications arrive',
     '发送测试通知': 'Send test notification',
     '看到这条说明到点提醒能正常弹出': 'If you see this, reminders will show up on time',

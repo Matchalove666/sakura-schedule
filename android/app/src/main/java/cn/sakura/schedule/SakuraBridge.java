@@ -572,16 +572,20 @@ public class SakuraBridge {
         for (int r : results) {
             if (r != PackageManager.PERMISSION_GRANTED) granted = false;
         }
+        /* 空结果 = 请求被系统取消（例如上一个授权弹窗还没完全结束就紧跟着发起下一次），
+           不能当成「永久拒绝」去跳系统设置页，否则会误跳到应用信息页 */
+        boolean cancelled = results.length == 0;
         if (requestCode == REQ_NOTIFICATION) {
             callback("notification", granted);
             /* 被拒且系统不会再弹授权框（拒绝过两次 / 关了通知总开关）：这里 requestPermissions
                是静默失败的，直接打开通知设置页，别让用户点了没反应 */
-            if (!granted && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            if (!cancelled && !granted
+                    && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
                 openNotificationSettings();
             }
         } else if (requestCode == REQ_CALENDAR) {
             callback("calendar", granted);
-            if (!granted
+            if (!cancelled && !granted
                     && !activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)
                     && !activity.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_CALENDAR)) {
                 openAppDetails();
