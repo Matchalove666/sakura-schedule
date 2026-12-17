@@ -52,8 +52,18 @@ function cleanMd(t) {
 }
 
 const items = [];
+let skipDetail = false;
 for (const raw of body.join('\n').split(/\r?\n/)) {
   const t = raw.trim();
+  /* CHANGELOG 里的「（详情：…）」只是给仓库看的实现细节，不进 Release 说明 */
+  if (skipDetail) {
+    if (/）\s*$/.test(t)) skipDetail = false;
+    continue;
+  }
+  if (/^（详情[：:]/.test(t)) {
+    if (!/）\s*$/.test(t)) skipDetail = true;
+    continue;
+  }
   if (!t) continue;
   if (/^#{1,6}\s/.test(t)) continue;
   if (/^[-*_]{3,}$/.test(t)) continue;

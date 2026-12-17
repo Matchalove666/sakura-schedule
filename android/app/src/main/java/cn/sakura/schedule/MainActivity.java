@@ -88,6 +88,8 @@ public class MainActivity extends Activity {
 
         bridge = new SakuraBridge(this, web);
         web.addJavascriptInterface(bridge, "AndroidSakura");
+        /* 点通知冷启动：先把「打开今日页」的请求存到桥里，页面启动后会来取 */
+        bridge.handleOpenIntent(getIntent());
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
@@ -129,6 +131,14 @@ public class MainActivity extends Activity {
         if (path.endsWith(".json") || path.endsWith(".webmanifest")) return "application/json";
         if (path.endsWith(".woff2")) return "font/woff2";
         return "text/html";
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        /* 已在运行时点通知（singleTop）：直接把请求推给页面 */
+        if (bridge != null) bridge.handleOpenIntent(intent);
     }
 
     @Override

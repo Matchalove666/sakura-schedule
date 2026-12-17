@@ -55,7 +55,10 @@ public final class AlarmScheduler {
                         lead,
                         o.optBoolean("vibrate", true),
                         o.optBoolean("persistent", false),
-                        o.optLong("end", 0L));
+                        o.optLong("end", 0L),
+                        o.optString("date", ""),
+                        o.optString("session", ""),
+                        o.optString("course", ""));
             }
         } catch (Exception ignored) { }
     }
@@ -66,7 +69,8 @@ public final class AlarmScheduler {
 
     private static void schedule(Context ctx, AlarmManager am, String id, long trigger,
                                  String head, String course, String body, int lead,
-                                 boolean vibrate, boolean persistent, long end) {
+                                 boolean vibrate, boolean persistent, long end,
+                                 String date, String session, String courseId) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
         i.putExtra("id", id);
         i.putExtra("head", head);
@@ -76,6 +80,10 @@ public final class AlarmScheduler {
         i.putExtra("vibrate", vibrate);
         i.putExtra("persistent", persistent);
         i.putExtra("end", end);
+        /* 点通知直达「今日」页时用来定位那门课 */
+        i.putExtra("date", date);
+        i.putExtra("session", session);
+        i.putExtra("courseId", courseId);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         /* 不要求精确闹钟权限，统一用非精确调度（可能晚几分钟，但无需 SCHEDULE_EXACT_ALARM） */

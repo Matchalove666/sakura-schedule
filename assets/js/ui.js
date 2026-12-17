@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.27.0';
+  const APP_VERSION = '1.28.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.28.0',
+      date: '2026-12-17',
+      items: [
+        '点提醒通知会直达今日页，并高亮对应的那门课。',
+        '修复常驻提醒自动消失时可能误开 App 的问题。'
+      ]
+    },
     {
       version: '1.27.0',
       date: '2026-12-17',
@@ -486,6 +494,7 @@
       settingsPage: null,
       setQuery: '',
       flashId: null,
+      todayHighlight: null,
       weather: null,
       update: null,
       transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null },
@@ -534,6 +543,13 @@
       }
       this.render();
       this.bind();
+      /* 点通知冷启动：取走原生留下的「打开今日页」请求（没有就返回 null） */
+      if (global.SakuraNative && global.SakuraNative.available && global.SakuraNative.consumeOpenRequest) {
+        try {
+          const req = global.SakuraNative.consumeOpenRequest();
+          if (req) this.openTodayFromNotification(req);
+        } catch (e) { /* 取不到就按默认首页 */ }
+      }
       this.tick();
       this.showPermissions();
       this.loadWeather();
@@ -1408,6 +1424,9 @@
       const tomorrow = D.addDays(now, 1);
       const tomorrowList = D.dayOccurrences(sem, courses, tomorrow, overrides).list;
       const todaySections = list.reduce((n, x) => n + Math.max(1, x.session.end - x.session.start + 1), 0);
+      const hl = this.state.todayHighlight;
+      const todayKey = D.ymd(now);
+      const hlActive = !!hl && (!hl.date || hl.date === todayKey);
 
       let card = '';
       if (st.kind === 'class') {
@@ -1461,7 +1480,10 @@
         const isPast = isCancelled || (hasTime && mins >= item.endMin);
         const nextIdx = list.findIndex(x => x.startMin != null && mins < x.startMin);
         const isNext = !isCancelled && !isLive && !isPast && list.indexOf(item) === nextIdx;
-        const cls = (isCancelled ? ' is-cancelled' : '') + (isLive ? ' is-live' : (isPast ? ' is-done' : ''));
+        const isFlash = hlActive && !isCancelled && ((hl.sessionId && item.session.id === hl.sessionId) ||
+          (!hl.sessionId && hl.courseId && item.course.id === hl.courseId));
+        const cls = (isCancelled ? ' is-cancelled' : '') + (isLive ? ' is-live' : (isPast ? ' is-done' : '')) +
+          (isFlash ? ' is-flash' : '');
         const chip = isCancelled ? '<span class="chip is-cancel">已取消</span>'
           : isLive ? '<span class="chip is-live">进行中</span>'
           : isPast ? '<span class="chip is-done">已结束</span>'
@@ -1471,7 +1493,7 @@
           isCancelled ? '原定 ' + item.start + '–' + item.end
             : (item.moved ? '原定 ' + (D.sectionTime(sem.sections, item.session.start) || {}).start + '–' + (D.sectionTime(sem.sections, item.session.end) || {}).end
               : '第 ' + item.session.start + '–' + item.session.end + ' 节')].filter(Boolean).join(' · ');
-        return '<button class="day-row' + cls + '" style="--c:' + this.paintColor(item.course.color) + '" data-act="open-detail" data-id="' + item.course.id + '">' +
+        return '<button class="day-row' + cls + '" style="--c:' + this.paintColor(item.course.color) + '" data-act="open-detail" data-id="' + item.course.id + '" data-sid="' + esc(item.session.id) + '">' +
           '<div class="when"><b>' + item.start + '</b><span>' + (isCancelled ? '已取消' : item.end + ' 下课') + '</span></div>' +
           '<i class="rail"></i>' +
           '<div class="what"><b><span data-no-i18n>' + esc(item.course.name) + '</span>' +
@@ -2736,6 +2758,8 @@
         .replace(/__([^_]+)__/g, '$1')
         .replace(/`([^`]+)`/g, '$1')
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        /* 旧版 Release 正文把 CHANGELOG 的「（详情：…）」并进了最后一条，这里裁掉 */
+        .replace(/（详情[：:][\s\S]*$/, '')
         .trim();
       return items.map(clean).filter(Boolean).slice(0, 12);
     },
@@ -4001,6 +4025,9 @@
         }
         if (self.state.view === 'settings') self.render(true);
       });
+      window.addEventListener('sakura:open-today', ev => {
+        self.openTodayFromNotification(ev.detail || {});
+      });
       window.addEventListener('sakura:resume', () => {
         self.tick();
         if (self.state.view === 'week') {
@@ -4907,6 +4934,30 @@
     openDetail(id) {
       this.state.modal = { type: 'detail', id };
       this.renderModal();
+    },
+
+    /* 点提醒通知 → 直达「今日」页，并高亮对应的那门课（通知里带着日期 / 节次 / 课程 id） */
+    openTodayFromNotification(d) {
+      d = d || {};
+      if (this.state.modal) { this.state.modal = null; this.renderModal(); }
+      this.state.view = 'today';
+      this.state.settingsPage = null;
+      const todayKey = D.ymd(new Date());
+      const sameDay = !d.date || d.date === todayKey;
+      this.state.todayHighlight = (sameDay && (d.session || d.course))
+        ? { sessionId: d.session || '', courseId: d.course || '', date: d.date || todayKey, at: Date.now() }
+        : null;
+      this.render();
+      window.scrollTo(0, 0);
+      const row = document.querySelector('.day-row.is-flash');
+      if (row && row.scrollIntoView) {
+        try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* 旧内核忽略 */ }
+      }
+      clearTimeout(this._todayHlTimer);
+      this._todayHlTimer = setTimeout(() => {
+        this.state.todayHighlight = null;
+        document.querySelectorAll('.day-row.is-flash').forEach(el => el.classList.remove('is-flash'));
+      }, 4200);
     },
 
     openWeek() {

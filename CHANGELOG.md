@@ -15,6 +15,24 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.28.0] - 2026-12-17
+
+### Added
+- 点提醒通知会直达今日页，并高亮对应的那门课。
+
+### Fixed
+- 修复常驻提醒自动消失时可能误开 App 的问题。
+
+（详情：`alarmList()` 的课程提醒 / 常驻提醒 / 下课提醒带上 `date`、`session`、`course`，
+`AlarmScheduler` 把它们传给 `ReminderReceiver`；通知点击意图带 `sakura_open=today` 与定位
+字段，`MainActivity` 改为 `singleTop` 并新增 `onNewIntent`；`SakuraBridge` 新增
+`handleOpenIntent()` / `consumeOpenRequest()`，冷启动先存请求、页面 `boot()` 时取走，热启动
+直接 `evaluateJavascript` 调 `sakuraNative.onOpenToday(...)`；`ui.js` 新增
+`openTodayFromNotification()`：切到今日页、给对应 `.day-row` 加 `is-flash` 高亮并滚到该行
+（4.2 秒后自动消失），每日早报只跳今日页不高亮。顺带：每条通知用独立 `requestCode`，避免
+`FLAG_UPDATE_CURRENT` 把旧通知的定位 extras 覆盖成最新一条；去掉指向 Activity 的
+`setDeleteIntent`，常驻提醒到期/被划掉时不再误开 App。UI 冒烟 +4 断言。）
+
 ## [1.27.0] - 2026-12-17
 
 ### Added
@@ -688,7 +706,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.27.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.28.0
 [1.27.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.27.0
 [1.26.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.1
 [1.26.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.0

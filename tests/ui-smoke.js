@@ -227,6 +227,44 @@
   const lastToast = toastEls[toastEls.length - 1];
   ok('中文界面 toast 保持中文', !!lastToast && lastToast.textContent === '删掉了');
 
+  // 24. 点通知直达今日页，并高亮对应课程
+  {
+    const now = new Date();
+    const todayKey = D.ymd(now);
+    const wd = D.weekdayOf(now);
+    const semN = S.activeSchedule();
+    S.updateSchedule(semN.id, { startDate: todayKey, totalWeeks: 18 });
+    S.addCourses(semN.id, [{ name: '通知高亮课', location: '教A101', sessions: [{ day: wd, start: 1, end: 2, weeks: [1] }] }]);
+    const occN = D.dayOccurrences(semN, S.coursesOf(semN.id), now, S.overridesOf(semN.id)).list;
+    const targetN = occN.find(o => o.course.name === '通知高亮课');
+    U.state.view = 'week'; U.render();
+    window.sakuraNative.onOpenToday(JSON.stringify({ date: todayKey, session: targetN.session.id, course: targetN.course.id }));
+    const flashN = document.querySelector('.day-row.is-flash');
+    ok('点通知跳到今日页', U.state.view === 'today');
+    ok('今日页高亮通知对应的课程', !!flashN && flashN.dataset.sid === targetN.session.id && flashN.dataset.id === targetN.course.id);
+    /* 每日早报（不带节次）：只跳今日页，不高亮 */
+    U.state.view = 'week'; U.render();
+    window.sakuraNative.onOpenToday(JSON.stringify({ date: todayKey, session: '', course: '', alarm: 'digest|' + todayKey }));
+    ok('早报通知只跳今日页不高亮', U.state.view === 'today' && !document.querySelector('.day-row.is-flash'));
+    U.state.todayHighlight = null;
+    clearTimeout(U._todayHlTimer);
+    U.state.view = 'week'; U.render();
+  }
+
+  // 25. 闹钟条目带定位字段（点通知后页面靠它找到那门课）
+  {
+    const now = new Date();
+    const todayKey = D.ymd(now);
+    const tomorrow = D.addDays(now, 1);
+    const tomorrowKey = D.ymd(tomorrow);
+    const semA = S.activeSchedule();
+    S.updateSchedule(semA.id, { startDate: todayKey, totalWeeks: 18 });
+    S.addCourses(semA.id, [{ name: '明日闹钟课', sessions: [{ day: D.weekdayOf(tomorrow), start: 1, end: 2, weeks: Array.from({ length: 18 }, (_, i) => i + 1) }] }]);
+    S.updateSettings({ reminder: true, dailyDigest: false });
+    const alA = SakuraNative.alarmList().find(a => a.date === tomorrowKey && a.session && a.course);
+    ok('闹钟条目带 date / session / course', !!alA && alA.id.indexOf(alA.session) === 0);
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

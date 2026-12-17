@@ -37,9 +37,18 @@ public class ReminderReceiver extends BroadcastReceiver {
         String line = (course == null ? Lang.tr(ctx, "上课", "Class") : course) +
                 (body == null || body.length() == 0 ? "" : " · " + body);
 
+        String alarmId = intent.getStringExtra("id");
         Intent open = new Intent(ctx, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(ctx, 0, open,
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        /* 点通知直达「今日」页，并告诉页面是哪天、哪节课（常驻提醒的「详情」按钮与原子岛 clickResp 共用） */
+        open.putExtra("sakura_open", "today");
+        open.putExtra("sakura_date", safe(intent.getStringExtra("date")));
+        open.putExtra("sakura_session", safe(intent.getStringExtra("session")));
+        open.putExtra("sakura_course", safe(intent.getStringExtra("courseId")));
+        open.putExtra("sakura_alarm", safe(alarmId));
+        /* 每条通知用各自的 requestCode：否则 FLAG_UPDATE_CURRENT 会把旧通知的 extras 覆盖成最新一条 */
+        int reqCode = alarmId == null || alarmId.length() == 0 ? 0 : alarmId.hashCode();
+        PendingIntent pi = PendingIntent.getActivity(ctx, reqCode, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification.Builder b;
@@ -97,7 +106,6 @@ public class ReminderReceiver extends BroadcastReceiver {
             b.addAction(R.drawable.ic_stat_sakura, "详情", pi);
         }
 
-        if (persistent) b.setDeleteIntent(pi);
         if (Build.VERSION.SDK_INT < 26) {
             b.setDefaults(vibrate ? Notification.DEFAULT_ALL : Notification.DEFAULT_SOUND);
             if (!vibrate) b.setVibrate(new long[]{0});
@@ -107,5 +115,9 @@ public class ReminderReceiver extends BroadcastReceiver {
 
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s;
     }
 }

@@ -3468,3 +3468,16 @@ thead button,
 .sec-custom-row b { width: 60px; flex: none; font-size: 12.5px; font-weight: 550; color: var(--ink-2); }
 .sec-custom-row .input { flex: 1; min-width: 0; }
 .sec-custom-sep { color: var(--ink-3); flex: none; }
+
+/* 点通知进入今日页时，对应的那节课闪一下（约 3.6 秒，之后由 JS 移除 is-flash） */
+.day-row.is-flash {
+  animation: day-flash 1.2s var(--ease) 3;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+@keyframes day-flash {
+  0%, 100% { box-shadow: none; }
+  30%, 70% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 34%, transparent),
+                0 12px 26px -14px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}

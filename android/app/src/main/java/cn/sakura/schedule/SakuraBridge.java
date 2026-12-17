@@ -39,6 +39,9 @@ public class SakuraBridge {
     private final WebView web;
     private static final int REQ_NOTIFICATION = 3001;
     private static final int REQ_CALENDAR = 3002;
+    /* 点通知打开「今日」页：冷启动先存着，页面启动后调用 consumeOpenRequest() 取走 */
+    private String pendingOpen = null;
+    private boolean pageReady = false;
 
     SakuraBridge(Activity activity, WebView web) {
         this.activity = activity;
@@ -458,6 +461,50 @@ public class SakuraBridge {
                 toast(Lang.tr(activity, "无法安装：", "Cannot install: ") + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             }
         });
+    }
+
+    /** 通知点击 → 打开「今日」页：页面就绪就直接推给 JS，否则等页面启动后自己来取 */
+    void handleOpenIntent(Intent intent) {
+        if (intent == null) return;
+        if (!"today".equals(intent.getStringExtra("sakura_open"))) return;
+        JSONObject o = new JSONObject();
+        try {
+            o.put("date", safeStr(intent.getStringExtra("sakura_date")));
+            o.put("session", safeStr(intent.getStringExtra("sakura_session")));
+            o.put("course", safeStr(intent.getStringExtra("sakura_course")));
+            o.put("alarm", safeStr(intent.getStringExtra("sakura_alarm")));
+        } catch (Exception ignored) { }
+        /* 消费掉标记，避免 Activity 重建时重复触发 */
+        intent.removeExtra("sakura_open");
+        String payload = null;
+        synchronized (this) {
+            pendingOpen = o.toString();
+            if (pageReady) {
+                payload = pendingOpen;
+                pendingOpen = null;
+            }
+        }
+        if (payload != null) {
+            final String p = payload;
+            web.post(() -> web.evaluateJavascript(
+                    "window.sakuraNative&&sakuraNative.onOpenToday(" + JSONObject.quote(p) + ")", null));
+        }
+    }
+
+    /** JS 启动完成后调用：标记页面已就绪，并取走冷启动时留下的打开请求（没有则返回空串） */
+    @JavascriptInterface
+    public String consumeOpenRequest() {
+        String payload;
+        synchronized (this) {
+            pageReady = true;
+            payload = pendingOpen;
+            pendingOpen = null;
+        }
+        return payload == null ? "" : payload;
+    }
+
+    private static String safeStr(String s) {
+        return s == null ? "" : s;
     }
 
     void onHostResume() {

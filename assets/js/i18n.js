@@ -380,6 +380,8 @@
     '周视图可把课表分享成图片。': 'Share the week timetable as an image.',
     '外观可跟随系统自动切深色。': 'Appearance can follow the system dark mode.',
     '修复中文界面部分提示被显示成英文的问题。': 'Fixed some Chinese UI hints showing in English.',
+    '点提醒通知会直达今日页，并高亮对应的那门课。': 'Tapping a reminder notification opens Today and highlights that class.',
+    '修复常驻提醒自动消失时可能误开 App 的问题。': 'Fixed persistent reminders possibly opening the app when they expire.',
     '补齐倒计时相关文案的英文翻译。': 'Added English text for countdown labels.',
     '设置里可发送测试通知，确认提醒能不能正常弹出。': 'Send a test notification from Settings to check reminders.',
     '弹窗补上无障碍语义，读屏可识别为对话框。': 'Dialogs now have proper accessibility roles for screen readers.',

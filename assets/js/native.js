@@ -69,6 +69,7 @@
         list.push({
           id: o.session.id + '|' + o.dateStr,
           at, end,
+          date: o.dateStr, session: o.session.id, course: o.course.id,
           head: tr(lead > 0 ? '还有 ' + lead + ' 分钟上课' : '上课了'),
           title: o.course.name,
           body: o.start + ' · ' + where,
@@ -80,6 +81,7 @@
           list.push({
             id: o.session.id + '|' + o.dateStr + '|island',
             at, end,
+            date: o.dateStr, session: o.session.id, course: o.course.id,
             head: tr('还有 5 分钟上课'),
             title: o.course.name,
             body: o.start + ' · ' + where,
@@ -92,6 +94,7 @@
             id: o.session.id + '|' + o.dateStr + '|end',
             at: new Date(o.dateStr + 'T' + o.end).getTime() + endLead * 60000,
             end: 0,
+            date: o.dateStr, session: o.session.id, course: o.course.id,
             head: tr('下课了'),
             title: o.course.name + ' · ' + tr('下课'),
             body: o.end + ' ' + tr('下课') + (o.location ? ' · ' + tr(o.location) : ''),
@@ -122,6 +125,7 @@
         list.push({
           id: 'digest|' + dateStr,
           at, end: 0,
+          date: dateStr,
           head: tr('今日 ' + sorted.length + ' 节课'),
           title: first.course.name,
           body: first.start + ' · ' + tr(first.location || '地点未填'),
@@ -240,6 +244,14 @@
     saveImage(filename, dataUrl) {
       if (bridge && bridge.saveImage) bridge.saveImage(filename, dataUrl);
     },
+    consumeOpenRequest() {
+      if (!bridge || !bridge.consumeOpenRequest) return null;
+      try {
+        const raw = bridge.consumeOpenRequest();
+        if (!raw) return null;
+        return typeof raw === 'string' ? parse(raw, null) : raw;
+      } catch (e) { return null; }
+    },
     toast(msg) { if (bridge) bridge.toast(String(msg || '')); }
   };
 
@@ -276,6 +288,12 @@
     },
     onUpdateDownloadFailed(message) {
       global.dispatchEvent(new CustomEvent('sakura:update-error', { detail: { message } }));
+    },
+    /* 点提醒通知：直达「今日」页（detail: { date, session, course, alarm }） */
+    onOpenToday(payload) {
+      const data = typeof payload === 'string' ? parse(payload, null) : payload;
+      if (!data) return;
+      global.dispatchEvent(new CustomEvent('sakura:open-today', { detail: data }));
     }
   };
 })(window);
