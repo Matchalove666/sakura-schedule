@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.29.3';
+  const APP_VERSION = '1.29.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.29.4',
+      date: '2026-12-17',
+      items: [
+        '修复英文界面里课程详情、课程预览、周次摘要和版本检测提示仍显示中文的问题。',
+        '修复格子不透明度设为 0 时，导出的课表图片仍残留课程文字的问题。'
+      ]
+    },
     {
       version: '1.29.3',
       date: '2026-12-17',
@@ -1158,6 +1166,7 @@
       const namePx = 20, nameLH = 27, metaPx = 14, metaLH = 20, bPadX = 11, bPadY = 11, bGap = 5;
 
       occ.list.forEach(b => {
+        if (alpha <= 0) return;
         const col = days.indexOf(b.day);
         if (col < 0) return;
         const a = Math.max(b.posStart, offset), z = Math.min(b.posEnd, offset + rows);
@@ -1193,6 +1202,7 @@
 
         g.save();
         roundRect(x, y, w, h, 16); g.clip();
+        g.globalAlpha = alpha;
         g.textBaseline = 'top'; g.textAlign = 'left';
 
         /* 先把底部的地点/老师量出来，再决定课名能占几行，避免两行课名和地点叠字 */
@@ -2566,8 +2576,8 @@
 
     checkVersion(autoPopup) {
       const el = $('#version-status');
-      const done = txt => { const e = $('#version-status'); if (e) { e.textContent = txt; e.classList.remove('is-new'); e.dataset.url = ''; e.dataset.version = ''; } };
-      if (el) { el.textContent = '检测中…'; el.classList.remove('is-new'); el.dataset.url = ''; el.dataset.version = ''; }
+      const done = txt => { const e = $('#version-status'); if (e) { e.textContent = i18nText(txt); e.classList.remove('is-new'); e.dataset.url = ''; e.dataset.version = ''; } };
+      if (el) { el.textContent = i18nText('检测中…'); el.classList.remove('is-new'); el.dataset.url = ''; el.dataset.version = ''; }
       fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=1', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(arr => {
@@ -2578,7 +2588,7 @@
           if (this.versionNewer(latest, APP_VERSION)) {
             const e = $('#version-status');
             if (e) {
-              e.textContent = '发现新版本 v' + latest;
+              e.textContent = i18nText('发现新版本 v' + latest);
               e.classList.add('is-new');
               e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
               e.dataset.version = latest;
@@ -3362,16 +3372,17 @@
 
     previewInner(d) {
       const first = d.sessions[0];
-      const day = first ? D.WEEKDAYS[first.day - 1] : '';
-      const time = first ? '第 ' + first.start + '–' + first.end + ' 节' : '';
-      return '<b>' + esc(d.name || '新课程') + '</b><span>' +
+      const day = first ? i18nText(D.WEEKDAYS[first.day - 1]) : '';
+      const time = first ? i18nText('第 ' + first.start + '–' + first.end + ' 节') : '';
+      return '<b>' + esc(d.name || i18nText('新课程')) + '</b><span>' +
         esc([day, time, first && first.location].filter(Boolean).join(' · ')) + '</span>';
     },
 
     draftSummary(d) {
       const weeks = [...new Set(d.sessions.reduce((a, s) => a.concat(s.weeks || []), []))].sort((a, b) => a - b);
       const sem = S.activeSchedule();
-      return d.sessions.length + ' 个时间段 · ' + (weeks.length ? D.summarizeWeeks(weeks, sem.totalWeeks) : '还没选周次');
+      const weekText = weeks.length ? i18nText(D.summarizeWeeks(weeks, sem.totalWeeks)) : i18nText('还没选周次');
+      return i18nText(d.sessions.length + ' 个时间段') + ' · ' + weekText;
     },
 
     sessionCard(s, i, sem) {
@@ -3399,7 +3410,7 @@
             '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="odd">单周</button>' +
             '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="even">双周</button>' +
             '<button type="button" data-act="week-quick" data-si="' + i + '" data-mode="clear">清空</button>' +
-            '<span class="sum">' + D.summarizeWeeks(s.weeks, sem.totalWeeks) + '</span>' +
+            '<span class="sum">' + i18nText(D.summarizeWeeks(s.weeks, sem.totalWeeks)) + '</span>' +
           '</div>' +
           '<div class="week-chips">' + chips + '</div>' +
         '</div>' +
@@ -3424,9 +3435,9 @@
       const rows = sessions.map(s => {
         const loc = s.location || course.location;
         const t = s.teacher || course.teacher;
-        const timeText = style.showTimeBar !== false ? '第 ' + s.start + '–' + s.end + ' 节 · ' : '';
-        return '<div class="kv"><span>' + D.WEEKDAYS[s.day - 1] + '</span><b>' + timeText +
-          D.summarizeWeeks(s.weeks, sem.totalWeeks) +
+        const timeText = style.showTimeBar !== false ? i18nText('第 ' + s.start + '–' + s.end + ' 节') + ' · ' : '';
+        return '<div class="kv"><span>' + i18nText(D.WEEKDAYS[s.day - 1]) + '</span><b>' + timeText +
+          i18nText(D.summarizeWeeks(s.weeks, sem.totalWeeks)) +
           (loc ? '<br><span data-no-i18n>' + esc(loc) + '</span>' : '') +
           (t ? ' · <span data-no-i18n>' + esc(t) + '</span>' : '') + '</b></div>';
       }).join('');
@@ -3706,7 +3717,7 @@
           disc.style.setProperty('--hue', hue);
           disc.classList.remove('is-off');
           const name = disc.parentElement.querySelector('.hue-name');
-          if (name) name.textContent = '主色 H ' + hue + '°';
+          if (name) name.textContent = i18nText('主色 H ' + hue + '°');
           self.repaintBlocks(patch);
           if (bumpFollow) {
             const sl = $('[data-style-range="colorFollow"]');
@@ -4595,10 +4606,10 @@
           const out = $('#ai-test-result');
           const AI = global.SakuraAI;
           if (!AI) return;
-          if (out) out.textContent = '测试中…';
+          if (out) out.textContent = i18nText('测试中…');
           AI.test()
-            .then(r => { if (out) out.textContent = '✓ ' + (r.reply || '连接成功'); })
-            .catch(e => { if (out) out.textContent = '✗ ' + ((e && e.message) || '失败'); });
+            .then(r => { if (out) out.textContent = '✓ ' + i18nText(r.reply || '连接成功'); })
+            .catch(e => { if (out) out.textContent = '✗ ' + i18nText((e && e.message) || '失败'); });
           break;
         }
         case 'reset-colors':
@@ -4761,7 +4772,7 @@
           if (idx >= 0) s.weeks.splice(idx, 1); else { s.weeks.push(w); s.weeks.sort((a, b) => a - b); }
           el.classList.toggle('is-on', idx < 0);
           const sum = el.closest('.week-picker').querySelector('.sum');
-          if (sum) sum.textContent = D.summarizeWeeks(s.weeks, S.activeSchedule().totalWeeks);
+          if (sum) sum.textContent = i18nText(D.summarizeWeeks(s.weeks, S.activeSchedule().totalWeeks));
           const smy = $('#form-summary');
           if (smy) smy.textContent = this.draftSummary(this.state.draft, S.activeSchedule());
           break;

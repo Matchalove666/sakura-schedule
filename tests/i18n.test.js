@@ -67,6 +67,22 @@ t('带变量的句式按模式翻译', () => {
   assert.equal(I18n.translate('删除「数据结构」？'), 'Delete "数据结构"?');
   assert.equal(I18n.translate('已写入 3 门课，去周视图看看。'), 'Wrote 3 courses — check the week view.');
 });
+t('周次总结 / 时间段 / 数据大小 / 主色等动态文案有英文', () => {
+  assert.equal(I18n.translate('1、2 周'), 'Weeks 1, 2');
+  assert.equal(I18n.translate('1–3、7 周'), 'Weeks 1–3, 7');
+  assert.equal(I18n.translate('1–16 周 · 单周'), 'Weeks 1–16 · odd weeks');
+  assert.equal(I18n.translate('1–16 周 · 双周'), 'Weeks 1–16 · even weeks');
+  assert.equal(I18n.translate('1 周'), '1 wk');
+  assert.equal(I18n.translate('18 周'), '18 wks');
+  assert.equal(I18n.translate('未设置周次'), 'No weeks set');
+  assert.equal(I18n.translate('1 个时间段 · 1、2 周'), '1 slot · Weeks 1, 2');
+  assert.equal(I18n.translate('2 个时间段 · 全学期'), '2 slots · all weeks');
+  assert.equal(I18n.translate('约 3 KB'), 'About 3 KB');
+  assert.equal(I18n.translate('主色 H 120°'), 'Primary color H 120°');
+  assert.equal(I18n.translate('课程表'), 'Timetable');
+  assert.equal(I18n.translate('测试中…'), 'Testing…');
+  assert.equal(I18n.translate('连接成功'), 'Connected');
+});
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

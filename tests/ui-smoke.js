@@ -217,6 +217,22 @@
     const mx = Math.max(gp[0], gp[1], gp[2]), mn = Math.min(gp[0], gp[1], gp[2]);
     ok('导出图片课程块是柔和浅色', mx > 180 && (mx - mn) / mx < 0.5, [gp[0], gp[1], gp[2]].join(','));
   }
+  {
+    /* 格子不透明度调到 0 时，界面里整块不可见，导出也不该残留课程文字 */
+    const darkInBlock = cv => {
+      const d = cv.getContext('2d').getImageData(160, 256, 100, 150).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] < 160 && d[i + 1] < 160 && d[i + 2] < 160) n++;
+      }
+      return n;
+    };
+    const darkNormal = darkInBlock(cvShare);
+    S.updateStyle({ itemAlpha: 0 });
+    const cvZero = U.renderWeekCanvas(S.activeSchedule());
+    ok('导出图片不透明度为 0 时不残留课程文字', darkNormal > 50 && darkInBlock(cvZero) === 0, darkNormal + '/' + darkInBlock(cvZero));
+    S.updateStyle({ itemAlpha: 88 });
+  }
   S.deleteSchedule(semShare.id);
   S.setActive(semBeforeShare.id);
 
@@ -230,6 +246,21 @@
     U.state.week = 2; U.render();
     ok('翻到其它周时出现回到本周并允许压缩日期行', !!document.querySelector('.weeknav.has-today') && !!document.querySelector('.week-today'));
     U.state.week = 1; U.render();
+  }
+
+  // 21c. 英文界面：详情弹窗的节次 / 周次 / 星期也要翻（.kv 行整体跳过 apply，需要在渲染时翻好）
+  {
+    const semE = S.activeSchedule();
+    S.updateSettings({ lang: 'en' }); SakuraI18n.setLang();
+    U.state.view = 'week'; U.state.week = 1;
+    const cE = S.coursesOf(semE.id)[0];
+    U.openDetail(cE.id);
+    const kv = document.querySelector('#modal-root .kv');
+    const kvText = kv ? kv.textContent : '';
+    ok('英文详情弹窗的节次与周次已翻译', !!kv && !/[\u4e00-\u9fff]/.test(kvText) && /P\d+–\d+ · (Weeks? [\d,–]+|\d+ wk)/.test(kvText), kvText);
+    if (U.state.modal) { U.state.modal = null; U.renderModal(); }
+    S.updateSettings({ lang: 'zh' }); SakuraI18n.setLang();
+    U.render();
   }
 
   // 22. 每日早报：生成闹钟条目

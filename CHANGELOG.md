@@ -15,6 +15,18 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.29.4] - 2026-12-17
+
+### Fixed
+- 修复英文界面下课程详情、课程预览、周次摘要与动态提示仍显示中文的问题。
+- 修复「格子不透明度」设为 0 时导出图片仍残留课程文字的问题。
+
+（详情：详情弹窗 `.kv` 行内节次/周次/星期改用 `i18nText()` 预翻；`previewInner`/`draftSummary`/
+`sessionCard` 的周次摘要、点选周次后的动态更新、`checkVersion()` 的检测中/发现新版本、AI 测试连接、
+色盘「主色 H N°」、数据页「约 N KB」等动态写入文本统一走 `i18nText()`，并补齐句式（`1、2 周`、
+`1–16 周 · 单周`、`1 个时间段` 单复数、`未设置周次`、`约 N KB`、`主色 H °`）。导出画布在
+`itemAlpha=0` 时跳过课程块，文字按同一不透明度绘制，与界面一致。新增 i18n 单测与 2 条 UI 冒烟断言。）
+
 ## [1.29.3] - 2026-12-17
 
 ### Fixed
@@ -760,7 +772,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.4...HEAD
+[1.29.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.4
 [1.29.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.3
 [1.29.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.2
 [1.29.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.1

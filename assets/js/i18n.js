@@ -7,6 +7,7 @@
 
   const DICT = {
     '课表': 'Timetable',
+    '课程表': 'Timetable',
     '樱花课程表': 'Sakura Schedule',
     '樱花课程表 · Sakura Schedule': 'Sakura Schedule',
     '检测到本地数据损坏，已保留原数据副本并重建。': 'Local data was corrupted; a copy was kept and a new one rebuilt.',
@@ -379,6 +380,8 @@
     '修正英文界面今日页与搜索结果的节次翻译和单复数。': 'Fixed period labels and plurals on Today and in search results in English.',
     '修复导出的课表图片：课程颜色与 App 一致更柔和，课名与地点不再重叠错位。': 'Fixed the shared timetable image: course colours now match the app\'s softer look, and course names no longer overlap locations.',
     '修复手机窄屏顶栏「导出图片」按钮和周次切换叠在一起的问题。': 'Fixed the export-image button overlapping the week switcher in the top bar on narrow phones.',
+    '修复英文界面里课程详情、课程预览、周次摘要和版本检测提示仍显示中文的问题。': 'Fixed Chinese text still showing in English mode in course details, the course preview, week summaries and version-check messages.',
+    '修复格子不透明度设为 0 时，导出的课表图片仍残留课程文字的问题。': 'Fixed course text still appearing in the shared timetable image when block opacity is set to 0.',
     '点一下看通知能不能到达': 'Tap to check whether notifications arrive',
     '发送测试通知': 'Send test notification',
     '看到这条说明到点提醒能正常弹出': 'If you see this, reminders will show up on time',
@@ -729,7 +732,11 @@
     '已关闭': 'Off',
     '未配置': 'Not configured',
     '未选主色': 'No primary selected',
+    '未设置周次': 'No weeks set',
     '检测中…': 'Checking…',
+    '测试中…': 'Testing…',
+    '连接成功': 'Connected',
+    '失败': 'Failed',
     '版本 v1.19.1': 'Version v1.19.1',
     '开启必要权限': 'Enable required permissions',
     '为了正常提醒和同步，请允许以下权限': 'Allow the following for reminders and sync to work',
@@ -928,11 +935,13 @@
     return s.replace(/[\u4e00-\u9fff]/g, ch => S2T[ch] || ch);
   }
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /* 周次总结（summarizeWeeks）里的「1、2」「1–3、7」→「1, 2」「1–3, 7」 */
+  const weekTokensEn = s => String(s || '').split('、').map(x => x.replace('-', '–')).join(', ');
 
   const PATTERNS = [
     [/^(\d+) 门课 · Week (\d+)$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · Week ' + m[2]],
     [/^(\d+) 门课 · 第 (\d+) 周$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · Week ' + m[2]],
-    [/^(\d+) 个时间段 · 全学期$/, (m) => m[1] + ' slots · all weeks'],
+    [/^(\d+) 个时间段 · 全学期$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots') + ' · all weeks'],
     [/^(\d+) 张课表$/, (m) => (+m[1] === 1 ? '1 timetable' : m[1] + ' timetables')],
     [/^今天是第 (\d+) 周$/, (m) => 'Today is week ' + m[1]],
     [/^跟随日期（第 (\d+) 周）$/, (m) => 'Follow date (week ' + m[1] + ')'],
@@ -952,6 +961,7 @@
     [/^(P\d+)[-–](\d+) · (\d+)[-–](\d+) 周$/, (m) => m[1] + '–' + m[2] + ' · weeks ' + m[3] + '–' + m[4]],
     [/^课程,教师,教室,星期,开始节次,结束节次,周次,备注([\s\S]*)$/,
       (m) => 'course,teacher,room,weekday,start,end,weeks,note' + m[1]],
+    [/^course,teacher,room,weekday,start,end,weeks,note([\s\S]*)$/, (m) => m[0]],
     [/^(周.) · (P.*)$/, (m) => (W[m[1]] || m[1]) + ' · ' + m[2]],
     [/^(周.) · (\d+)$/, (m) => (W[m[1]] || m[1]) + ' · ' + m[2]],
     [/^(周.) (\d+) 段课$/, (m) => (W[m[1]] || m[1]) + ' · ' + m[2] + (m[2] === '1' ? ' block' : ' blocks')],
@@ -970,12 +980,16 @@
     [/^第 (\d+) 周$/, (m) => 'Week ' + m[1]],
     [/^共 (\d+) 周$/, (m) => m[1] + ' weeks'],
     [/^还剩 (\d+) 周$/, (m) => m[1] + ' weeks left'],
+    [/^1 周$/, () => '1 wk'],
+    [/^([\d]+(?:[–-][\d]+)?(?:、[\d]+(?:[–-][\d]+)?)+) 周$/, (m) => 'Weeks ' + weekTokensEn(m[1])],
+    [/^([\d]+(?:[–-][\d]+)?(?:、[\d]+(?:[–-][\d]+)?)*) 周 · 单周$/, (m) => 'Weeks ' + weekTokensEn(m[1]) + ' · odd weeks'],
+    [/^([\d]+(?:[–-][\d]+)?(?:、[\d]+(?:[–-][\d]+)?)*) 周 · 双周$/, (m) => 'Weeks ' + weekTokensEn(m[1]) + ' · even weeks'],
     [/^(\d+) 周$/, (m) => m[1] + ' wks'],
     [/^(\d+) 节课$/, (m) => m[1] + ' periods'],
     [/^(\d+) 节$/, (m) => m[1] + ' periods'],
     [/^(\d+) 门课$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses')],
     [/^(\d+) 门$/, (m) => m[1] + ' courses'],
-    [/^(\d+) 个时间段$/, (m) => m[1] + ' slots'],
+    [/^(\d+) 个时间段$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots')],
     [/^(\d+) 段课$/, (m) => m[1] + (m[1] === '1' ? ' block' : ' blocks')],
     [/^(\d+) 段$/, (m) => m[1] + (m[1] === '1' ? ' block' : ' blocks')],
     [/^(\d+) 张课表$/, (m) => (+m[1] === 1 ? '1 timetable' : m[1] + ' timetables')],
@@ -992,7 +1006,7 @@
     [/^第 (.+) 节$/, (m) => 'P' + m[1]],
     [/^(\d+)–(\d+) 周$/, (m) => 'Weeks ' + m[1] + '–' + m[2]],
     [/^(\d+)–(\d+) 节$/, (m) => 'P' + m[1] + '–' + m[2]],
-    [/^(\d+) 个时间段 · (.+)$/, (m) => m[1] + ' slots · ' + m[2]],
+    [/^(\d+) 个时间段 · (.+)$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots') + ' · ' + translate(m[2])],
     [/^(\d+) 分$/, (m) => m[1] + ' min'],
     [/^(\d+) 分钟后下课$/, (m) => 'Ends in ' + m[1] + ' min'],
     [/^(\d+) 分钟$/, (m) => m[1] + ' min'],
@@ -1002,7 +1016,7 @@
     [/^(\d+) 月 (\d+) 日 · (星期.)$/, (m) => MON[+m[1] - 1] + ' ' + (+m[2]) + ' · ' + (W[m[3]] || m[3])],
     [/^(\d+)\/(\d+) (星期.) · 原定 (.+)$/, (m) => MON[+m[1] - 1] + ' ' + (+m[2]) + ' ' + (W[m[3]] || m[3]) + ' · was ' + m[4]],
     [/^(\d+) 门课 · 第 (\d+) 周$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · Week ' + m[2]],
-    [/^(\d+) 个时间段 · 全学期$/, (m) => m[1] + ' slots · all weeks'],
+    [/^(\d+) 个时间段 · 全学期$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots') + ' · all weeks'],
     [/^(\d+) 岁$/, (m) => m[1] + ' yrs'],
     [/^最后一节 (.*) 下课$/, (m) => 'Last ends ' + m[1]],
     [/^(.+) 下课 · (.+)$/, (m) => 'Ends ' + m[1] + ' · ' + m[2]],
@@ -1087,7 +1101,9 @@
     [/^下一节 · (.+)$/, (m) => 'Next · ' + m[1]],
     [/^今天已过 (\d+)%$/, (m) => m[1] + '% of today elapsed'],
     [/^今天还剩 (\d+) 节$/, (m) => m[1] + ' periods left today'],
-    [/^今日 (\d+) 节课$/, (m) => 'Today: ' + m[1] + (m[1] === '1' ? ' class' : ' classes')]
+    [/^今日 (\d+) 节课$/, (m) => 'Today: ' + m[1] + (m[1] === '1' ? ' class' : ' classes')],
+    [/^约 (\d+) KB$/, (m) => 'About ' + m[1] + ' KB'],
+    [/^主色 H (\d+)°$/, (m) => 'Primary color H ' + m[1] + '°']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */
