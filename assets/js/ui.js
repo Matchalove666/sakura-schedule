@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.28.0';
+  const APP_VERSION = '1.29.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.29.0',
+      date: '2026-12-17',
+      items: [
+        '启动时自动检查通知和日历，没开齐会一直提示到开启为止。',
+        '每次版本更新后自动检查一遍全部权限（含安装未知应用）。'
+      ]
+    },
     {
       version: '1.28.0',
       date: '2026-12-17',
@@ -484,6 +492,8 @@
   /* ------------------------------- 主对象 ------------------------------- */
 
   const UI = {
+    /* 当前版本号（测试与调试用） */
+    version: APP_VERSION,
     state: {
       view: 'week',
       week: 1,
@@ -1987,6 +1997,7 @@
       const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
       const inWebView = /Android.*;\s*wv\)/i.test(navigator.userAgent || '');
       const nat = (window.SakuraNative && window.SakuraNative.available) ? window.SakuraNative.status() : null;
+      const ps = nat ? this.permissionState() : null;
 
       const row = (label, hint, control) =>
         '<div class="row"><div class="row-label"><b>' + label + '</b><span>' + hint + '</span></div>' +
@@ -2022,14 +2033,19 @@
         ? '<section class="panel"><div class="panel-head"><div><h2>手机</h2><p>装进 App 之后，闹钟与日历交给系统，关掉页面也能提醒。</p></div>' +
           '<span class="stat is-accent"><b>原生</b> 已连接</span></div>' +
           row('通知权限', '没这个就弹不出提醒',
-            '<span class="stat"><b>' + (nat.notifications ? '已允许' : '未允许') + '</b></span>' +
-            '<button class="btn btn-sm" data-act="native-notify">' + (nat.notifications ? '再检查一次' : '申请通知权限') + '</button>' +
-            (nat.notifications ? '' : '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>')) +
+            '<span class="stat"><b>' + (ps.notifications ? '已允许' : (!ps.notifyPerm ? '未允许' : (!ps.notifyEnabled ? '系统已关闭' : '提醒渠道已关闭'))) + '</b></span>' +
+            '<button class="btn btn-sm" data-act="native-notify">' + (ps.notifications ? '再检查一次' : (ps.notifyPerm ? '去设置' : '申请通知权限')) + '</button>' +
+            (ps.notifications ? '' : '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>')) +
           (this.feat('calendar') ? row('系统日历', '写进「樱花课程表」日历，并自带提前 10 分钟的日历提醒',
-            '<span class="stat"><b>' + (nat.calendar ? '可写入' : '未授权') + '</b></span>' +
-            '<button class="btn btn-sm' + (nat.calendar ? ' btn-ghost' : '') + '" data-act="native-calendar">' + (nat.calendar ? '已授权' : '授权日历') + '</button>' +
+            '<span class="stat"><b>' + (ps.calendar ? '可写入' : '未授权') + '</b></span>' +
+            '<button class="btn btn-sm' + (ps.calendar ? ' btn-ghost' : '') + '" data-act="native-calendar">' + (ps.calendar ? '已授权' : '授权日历') + '</button>' +
             '<button class="btn btn-sm btn-primary" data-act="sync-calendar">同步未来 8 周</button>' +
             '<button class="btn btn-sm btn-ghost" data-act="open-calendar">打开日历</button>') : '') +
+          row('安装未知应用', '应用内更新下载后安装用；每次更新检查一次',
+            '<span class="stat"><b>' + (ps.installUnknown ? '已允许' : '未开启') + '</b></span>' +
+            '<button class="btn btn-sm' + (ps.installUnknown ? ' btn-ghost' : '') + '" data-act="native-install-perm">' + (ps.installUnknown ? '已允许' : '去开启') + '</button>') +
+          row('权限自检', '通知、日历、安装未知应用；缺哪个都会提示',
+            '<button class="btn btn-sm" data-act="check-permissions">重新检查</button>') +
           '<div class="row is-stack"><div class="row-label"><b>怎么工作</b><span>每次改课表都会重排未来 60 天的闹钟；日历要手动点同步</span></div>' +
           '<div class="row-control"><span style="font-size:11px;color:var(--ink-3);line-height:1.7">' +
           '临时调整会自动带进提醒和日历。重新同步只替换上一次生成的课表事件，不碰你原有的日程。</span></div></div>' +
@@ -2174,11 +2190,11 @@
         row('提前多久', '上课前多少分钟提醒', '<select class="select" data-setting="leadMinutes">' +
           [0, 5, 10, 15, 20, 30].map(n => '<option value="' + n + '"' + (Number(st.leadMinutes) === n ? ' selected' : '') + '>' + (n === 0 ? '准时' : '提前 ' + n + ' 分钟') + '</option>').join('') +
           '</select><button class="btn btn-sm" data-act="ask-notify">' +
-          (nat ? (nat.notifications ? '已授权通知' : '申请通知权限')
+          (nat ? (ps.notifications ? '已授权通知' : (!ps.notifyPerm ? '申请通知权限' : '去设置'))
                : (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限')) + '</button>' +
-          (nat && !nat.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
-        (nat && !nat.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>通知未授权</b>' +
-          '<span>点「申请通知权限」；系统不弹窗就点「系统设置」手动打开</span></div></div>' : '') +
+          (nat && !ps.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
+        (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
+          '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
@@ -2376,6 +2392,8 @@
             }
             /* 启动时自动弹更新框；用户取消过本次版本就不再打扰 */
             if (autoPopup && (S.settings.dismissedUpdateVersion || '') !== latest) {
+              /* 通知 / 日历还没开齐时先不弹更新框：强制权限引导排在最前面，开齐后再弹 */
+              if (this.missingMandatory().length) { this._updateDeferred = true; return; }
               const had = this.state.update;
               /* 这个版本的 APK 已经下好了：沿用它的状态（保留「安装更新」按钮），不重新下载 */
               const hasApk = had && had.phase === 'downloaded' && had.apkPath && had.version === latest;
@@ -2461,9 +2479,11 @@
         S.updateSettings({ lastSeenVersion: APP_VERSION });
       }
       if (type === 'permissions') {
-        /* 关掉一次就不再自动弹（设置页里仍可手动申请权限） */
+        const ps = this.permissionState();
+        /* 原生：通知 / 日历必须开启，没开齐不允许关闭 */
+        if (ps.native && this.missingMandatory(ps).length) return;
+        /* 网页版：跳过一次就不再自动弹 */
         this._permSkipped = true;
-        S.updateSettings({ permGuideSkipped: true });
       }
       /* 关闭更新弹窗即视为「本次版本不再推荐」；但如果 APK 已经下好，保留它，
          让用户还能从设置里的「发现新版本 vX」把弹窗重新打开并安装 */
@@ -2479,8 +2499,13 @@
         try { this._lastFocus.focus(); } catch (e) { /* 忽略 */ }
       }
       this._lastFocus = null;
-      /* 权限引导关闭后，若还有版本更新公告未读，接着弹 */
-      if (type === 'permissions') this.showChangelog();
+      /* 权限引导 / 公告关闭后，按顺序继续启动流程（公告 → 待弹更新 → 权限检查）；
+         启动时被延迟的更新弹窗关掉后，再接着做更新后的权限检查 */
+      if (type === 'permissions' || type === 'changelog') this.continueStartupFlow();
+      if (type === 'update' && this._auditAfterUpdate) {
+        this._auditAfterUpdate = false;
+        this.maybeAuditPermissions();
+      }
     },
 
     /* 版本更新公告：新版本首次进入时弹出 */
@@ -2514,70 +2539,245 @@
       return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay role="dialog" aria-modal="true">' + inner + '</div>';
     },
 
-    /* 首次启动：集中申请必要权限，逐项说明用途；已授权的系统不会重复弹 */
-    showPermissions() {
+    /* ----------------------------- 权限自检 ----------------------------- */
+
+    /* 实时读取权限状态：通知（运行时权限 + 系统总开关 + 提醒渠道）、日历（读写）、安装未知应用 */
+    permissionState() {
       const nat = window.SakuraNative && window.SakuraNative.available;
-      const canNotify = nat || (typeof Notification !== 'undefined');
-      /* 通知是否已授权（实时判断，不再用持久化一次性标志） */
-      let granted = false;
       if (nat) {
         let st = null;
         try { st = window.SakuraNative.status(); } catch (e) { st = null; }
-        granted = !!(st && st.notifications);
-      } else if (typeof Notification !== 'undefined') {
-        granted = Notification.permission === 'granted';
+        st = st || {};
+        const notifyPerm = !!st.notifications;
+        const notifyEnabled = st.notificationsEnabled !== false;
+        const notifyChannel = st.notificationsChannel !== false;
+        return {
+          native: true,
+          notifications: notifyPerm && notifyEnabled && notifyChannel,
+          notifyPerm, notifyEnabled, notifyChannel,
+          calendar: !!st.calendar,
+          installUnknown: st.installUnknown !== false,
+          sdk: Number(st.sdk) || 0
+        };
       }
-      /* 通知未授权就弹引导框（每次进入都会提示，直到用户授权；点跳过仅本次会话不再弹） */
-      if (canNotify && !granted && !this._permSkipped && !(S.settings && S.settings.permGuideSkipped)) {
+      const hasNotify = typeof Notification !== 'undefined';
+      const perm = hasNotify ? Notification.permission : 'unsupported';
+      const webOk = !hasNotify || perm === 'granted';
+      return {
+        native: false,
+        notifications: webOk,
+        notifyPerm: webOk,
+        notifyEnabled: true,
+        notifyChannel: true,
+        calendar: true,
+        installUnknown: true,
+        sdk: 0
+      };
+    },
+
+    /* 还没开齐的必须权限：通知 + 日历（网页版只有通知） */
+    missingMandatory(ps) {
+      ps = ps || this.permissionState();
+      const miss = [];
+      if (!ps.notifications) miss.push('notifications');
+      if (ps.native && !ps.calendar) miss.push('calendar');
+      return miss;
+    },
+
+    /* 启动自动检查：通知和日历必须开启，缺一个就弹强制引导（不能跳过）；
+       网页版通知未开只给一次可跳过的引导 */
+    showPermissions() {
+      const ps = this.permissionState();
+      const missing = this.missingMandatory(ps);
+      if (ps.native && missing.length) {
+        this._permAuto = false;
         this.state.modal = { type: 'permissions' };
         this.renderModal();
         return;
       }
+      if (!ps.native && missing.length && !this._permSkipped) {
+        this.state.modal = { type: 'permissions' };
+        this.renderModal();
+        return;
+      }
+      this.continueStartupFlow();
+    },
+
+    /* 每次版本更新后（新版本第一次进入）把其他权限全部检查一遍，只查一次 */
+    maybeAuditPermissions() {
+      const ps = this.permissionState();
+      if (!ps.native || this.state.modal) return false;
+      const audited = (S.settings && S.settings.lastPermAuditVersion) || '';
+      if (audited === APP_VERSION) return false;
+      S.updateSettings({ lastPermAuditVersion: APP_VERSION });
+      if (ps.installUnknown) return false;
+      this.state.modal = { type: 'permissions', audit: true };
+      this.renderModal();
+      return true;
+    },
+
+    /* 启动阶段弹窗顺序：未读公告 → 待弹的更新 → 每次更新后的权限检查 */
+    continueStartupFlow() {
+      if (this.state.modal) return;
       this.showChangelog();
+      if (this.state.modal) return;
+      if (this._updateDeferred) {
+        this._updateDeferred = false;
+        this._auditAfterUpdate = true;
+        this.checkVersion(true);
+        return;
+      }
+      this.maybeAuditPermissions();
     },
 
     permissionsModal() {
-      const nat = window.SakuraNative && window.SakuraNative.available;
-      let st = null;
-      if (nat) { try { st = window.SakuraNative.status(); } catch (e) { st = null; } }
-      const items = [];
-      const notifGranted = nat
-        ? (st && !!st.notifications)
-        : (typeof Notification !== 'undefined' && Notification.permission === 'granted');
-      items.push({ key: 'notifications', name: '通知', desc: '上课前弹出提醒', granted: notifGranted, ico: ICON.bell });
-      /* 首次引导只留通知这一个系统弹窗；日历可在设置页手动授权，精确闹钟已取消 */
-      const rows = items.map(it =>
+      const modal = this.state.modal || {};
+      const audit = !!modal.audit;
+      const ps = this.permissionState();
+      const nat = ps.native;
+      const permRow = (ico, name, desc, stateText, on, action, required) =>
         '<div class="perm-row">' +
-          '<span class="perm-ico">' + it.ico + '</span>' +
-          '<div class="perm-txt"><b>' + it.name + '</b><span>' + it.desc + '</span></div>' +
-          '<span class="perm-state' + (it.granted ? ' is-on' : '') + '">' + (it.granted ? '已授权' : '未开启') + '</span>' +
-        '</div>'
-      ).join('');
+          '<span class="perm-ico">' + ico + '</span>' +
+          '<div class="perm-txt"><b>' + name + (required ? '<i class="perm-tag">必须</i>' : '') + '</b><span>' + desc + '</span></div>' +
+          '<div class="perm-side"><span class="perm-state' + (on ? ' is-on' : '') + '">' + stateText + '</span>' + (action || '') + '</div>' +
+        '</div>';
+
+      const rows = [];
+      /* 通知：权限 + 系统总开关 + 提醒渠道 */
+      let nState = '已授权';
+      let nAction = '';
+      if (!ps.notifications) {
+        if (!ps.notifyPerm) {
+          nState = '未开启';
+          nAction = '<button class="btn btn-sm' + (!audit ? ' btn-primary' : '') + '" data-act="perm-request" data-perm="notifications">' + (audit ? '去开启' : '开启') + '</button>';
+        } else if (!ps.notifyEnabled) {
+          nState = '系统已关闭';
+          nAction = '<button class="btn btn-sm" data-act="native-notify-settings">去设置</button>';
+        } else {
+          nState = '提醒渠道已关闭';
+          nAction = '<button class="btn btn-sm" data-act="native-notify-settings">去设置</button>';
+        }
+      }
+      rows.push(permRow(ICON.bell, '通知', '上课前弹出提醒；到点由系统闹钟提醒', nState, ps.notifications, nAction, nat && !audit));
+
+      /* 日历（原生才有） */
+      if (nat) {
+        const cAction = ps.calendar ? '' :
+          '<button class="btn btn-sm' + (!audit ? ' btn-primary' : '') + '" data-act="native-calendar">' + (audit ? '去开启' : '开启') + '</button>';
+        rows.push(permRow(ICON.week, '日历', '把课表写进系统日历，并带提前 10 分钟的日历提醒',
+          ps.calendar ? '已授权' : '未授权', ps.calendar, cAction, !audit));
+      }
+
+      /* 其他权限：每次版本更新后检查一次 */
+      if (audit && nat) {
+        const iAction = ps.installUnknown ? '' :
+          '<button class="btn btn-sm btn-primary" data-act="native-install-perm">去开启</button>';
+        rows.push(permRow(ICON.download, '安装未知应用', '应用内更新下载后安装用；每次更新检查一次',
+          ps.installUnknown ? '已允许' : '未开启', ps.installUnknown, iAction, false));
+      }
+
+      const head = audit
+        ? '<div class="modal-head"><div><b>权限检查</b><span>每次更新后把全部权限检查一遍</span></div></div>'
+        : '<div class="modal-head"><div><b>开启必要权限</b><span>通知和日历必须开启，否则无法正常提醒和同步课表</span></div>' +
+          (nat ? '' : '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button>') + '</div>';
+
+      const anyMissing = !ps.notifications || (nat && (!ps.calendar || !ps.installUnknown));
+      let foot;
+      if (audit) {
+        foot = '<button class="btn btn-ghost" data-act="close">知道了</button>' +
+          (anyMissing ? '<button class="btn btn-primary" data-act="perm-request-all">一键开启</button>' : '');
+      } else {
+        foot = (nat ? '' : '<button class="btn btn-ghost" data-act="close">跳过</button>') +
+          '<button class="btn btn-primary" data-act="perm-request-all">一键开启</button>';
+      }
+      const hint = audit ? '' : '<div class="perm-hint">如果点了没有弹窗，系统会带你到设置页手动打开。</div>';
       return this.overlayWrap(
         '<div class="modal permissions-modal">' +
-        '<div class="modal-head"><div><b>开启必要权限</b><span>为了正常提醒和同步，请允许以下权限</span></div>' +
-          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
-        '<div class="modal-body"><div class="perm-list">' + rows + '</div></div>' +
-        '<div class="modal-foot">' +
-          '<button class="btn btn-ghost" data-act="close">跳过</button>' +
-          '<button class="btn btn-primary" data-act="perm-request-all">全部开启</button>' +
-        '</div>' +
+        head +
+        '<div class="modal-body"><div class="perm-list">' + rows.join('') + '</div>' + hint + '</div>' +
+        '<div class="modal-foot">' + foot + '</div>' +
         '</div>'
       );
     },
 
-    requestAllPermissions() {
+    requestPermission(name) {
       const nat = window.SakuraNative;
-      if (nat && nat.available) {
-        /* 只请求通知这一个系统弹窗权限 */
-        let st = null;
-        try { st = nat.status(); } catch (e) { st = null; }
-        if (!st || !st.notifications) nat.requestNotifications();
-        this.toast('请在系统弹窗里允许一下');
-      } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      const ps = this.permissionState();
+      if (name === 'notifications') {
+        if (ps.native) {
+          if (ps.notifyPerm && (!ps.notifyEnabled || !ps.notifyChannel)) nat.openNotificationSettings();
+          else nat.requestNotifications();
+          return;
+        }
+        if (typeof Notification === 'undefined') { this.toast('这个浏览器不支持通知', true); return; }
+        if (Notification.permission === 'granted') { this.afterPermissionChange('notification', true); return; }
+        if (Notification.permission === 'denied') { this.toast('通知被拒绝，可在浏览器设置里打开', true); return; }
         Notification.requestPermission().then(p => {
+          S.updateSettings({ notifyAsked: true });
           this.toast(p === 'granted' ? '通知已开启' : '通知未开启，可在浏览器设置里打开', p !== 'granted');
+          this.afterPermissionChange('notification', p === 'granted');
         });
+        return;
+      }
+      if (name === 'calendar') {
+        if (nat && nat.available) nat.requestCalendar();
+        return;
+      }
+      if (name === 'install') {
+        if (nat && nat.available && nat.openInstallSettings) nat.openInstallSettings();
+      }
+    },
+
+    requestAllPermissions() {
+      const ps = this.permissionState();
+      const modal = this.state.modal || {};
+      if (modal.audit) {
+        if (ps.native && !ps.installUnknown) { this.requestPermission('install'); return; }
+        if (this.state.modal && this.state.modal.type === 'permissions') this.closeModal();
+        return;
+      }
+      const missing = this.missingMandatory(ps);
+      if (!missing.length) {
+        if (this.state.modal && this.state.modal.type === 'permissions') this.closeModal();
+        return;
+      }
+      if (!ps.native) {
+        this.requestPermission('notifications');
+        return;
+      }
+      const next = missing[0];
+      /* 权限在但系统总开关 / 渠道被关：只能去系统设置，回来后再自动复查 */
+      if (next === 'notifications' && ps.notifyPerm && (!ps.notifyEnabled || !ps.notifyChannel)) {
+        this._permAuto = false;
+        this.requestPermission('notifications');
+        this.toast('通知被系统关掉了，在设置里打开');
+        return;
+      }
+      this.toast('请在系统弹窗里允许一下');
+      this._permAuto = true;
+      this.requestPermission(next);
+    },
+
+    /* 权限变化 / 回到前台：自动复查；强制引导开着就刷新状态，
+       两个都开齐自动放行；点了「一键开启」就接着申请下一项 */
+    afterPermissionChange(name, granted) {
+      if (granted === false) this._permAuto = false;
+      const ps = this.permissionState();
+      const missing = this.missingMandatory(ps);
+      const modal = this.state.modal;
+      if (modal && modal.type === 'permissions') {
+        if (!missing.length && !modal.audit) {
+          this.closeModal();
+          return;
+        }
+        this.renderModal();
+        if (ps.native && !modal.audit && this._permAuto && missing.length) this.requestAllPermissions();
+        return;
+      }
+      if (ps.native && missing.length && !modal) {
+        this._permAuto = false;
+        this.state.modal = { type: 'permissions' };
+        this.renderModal();
       }
     },
 
@@ -2768,6 +2968,11 @@
       const u = this.state.update || {};
       const lines = this.updateNoteItems(u.body);
       const nativeOk = !!(window.SakuraNative && window.SakuraNative.available);
+      const ps = this.permissionState();
+      const installNote = (nativeOk && !ps.installUnknown)
+        ? '<div class="update-perm-note"><span>安装未知应用未开启，下载完没法自动安装</span>' +
+          '<button class="btn btn-sm" data-act="native-install-perm">去开启</button></div>'
+        : '';
       const phase = u.phase || 'idle';
       let foot;
       if (phase === 'downloading') {
@@ -2794,6 +2999,7 @@
           (lines.length ? lines.map(t => '<li>' + esc(t) + '</li>').join('') : '<li>优化与问题修复</li>') +
         '</ul></div>' +
         this.updateProgressHtml(u) +
+        installNote +
         '<div class="modal-foot">' + foot + '</div>' +
         '</div>'
       );
@@ -4024,6 +4230,8 @@
           self.toast(granted ? '日历权限已开启，可以同步课表' : '日历权限未开启', !granted);
         }
         if (self.state.view === 'settings') self.render(true);
+        /* 自动检测：权限一变就刷新引导；开齐自动放行，点过「一键开启」就接着申请下一项 */
+        self.afterPermissionChange(name, granted);
       });
       window.addEventListener('sakura:open-today', ev => {
         self.openTodayFromNotification(ev.detail || {});
@@ -4036,6 +4244,9 @@
         } else if (self.state.view === 'settings' || self.state.view === 'today' || self.state.view === 'clock') {
           self.render(true);
         }
+        /* 回到前台（比如从系统设置改完权限回来）：自动复查权限，弹窗状态跟着刷新 */
+        self.afterPermissionChange();
+        if (self.state.modal && (self.state.modal.type === 'permissions' || self.state.modal.type === 'update')) self.renderModal();
       });
 
       /* 回到顶部按钮：整页滚动与课表内部滚动都会触发显示 */
@@ -4237,7 +4448,8 @@
         case 'add-at': this.openCourse(null, Number(el.dataset.day), Number(el.dataset.sec)); break;
         case 'open-detail': this.openDetail(el.dataset.id); break;
         case 'close': this.closeModal(); break;
-        case 'perm-request-all': this.requestAllPermissions(); this.closeModal(); break;
+        case 'perm-request-all': this.requestAllPermissions(); break;
+        case 'perm-request': this.requestPermission(el.dataset.perm); break;
         case 'open-search': this.openSearch(); break;
         case 'open-schedules': this.openSchedules(); break;
         case 'open-schedule-new': this.state.modal = { type: 'schedule-new' }; this.renderModal(); break;
@@ -4648,6 +4860,19 @@
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
+        case 'native-install-perm': if (window.SakuraNative && window.SakuraNative.openInstallSettings) window.SakuraNative.openInstallSettings(); break;
+        case 'check-permissions': {
+          const ps = this.permissionState();
+          if (this.missingMandatory(ps).length) {
+            this._permAuto = false;
+            this.state.modal = { type: 'permissions' };
+            this.renderModal();
+          } else {
+            this.toast('通知和日历都已开启');
+            if (this.state.view === 'settings') this.render(true);
+          }
+          break;
+        }
         case 'update-download': {
           const u = this.state.update;
           if (!u || !u.apkUrl) break;
@@ -5057,9 +5282,13 @@
     askNotify(force) {
       const nat = window.SakuraNative;
       if (nat && nat.available) {
-        let st = null;
-        try { st = nat.status(); } catch (e) { st = null; }
-        if (st && st.notifications) { this.toast('通知已经开着'); return; }
+        const ps = this.permissionState();
+        if (ps.notifications) { this.toast('通知已经开着'); return; }
+        if (ps.notifyPerm && (!ps.notifyEnabled || !ps.notifyChannel)) {
+          nat.openNotificationSettings();
+          this.toast('通知被系统关掉了，在设置里打开');
+          return;
+        }
         nat.requestNotifications();
         this.toast('在系统弹窗里允许一下通知；如果没弹，点「系统设置」手动打开');
         return;

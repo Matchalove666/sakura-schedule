@@ -3481,3 +3481,34 @@ thead button,
                 0 12px 26px -14px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
+
+/* 权限自检：必须标记、行内按钮与说明 */
+.perm-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.perm-tag {
+  display: inline-block;
+  font-style: normal;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  vertical-align: 1px;
+}
+.perm-hint { margin-top: 10px; font-size: 11px; line-height: 1.6; color: var(--ink-3); }
+.update-perm-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 22px 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.update-perm-note span { flex: 1; min-width: 0; }
+.update-perm-note .btn { flex: none; }

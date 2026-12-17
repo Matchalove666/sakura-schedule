@@ -265,6 +265,74 @@
     ok('闹钟条目带 date / session / course', !!alA && alA.id.indexOf(alA.session) === 0);
   }
 
+  // 26-28. 权限自检：通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
+  {
+    const permCalls = [];
+    let pst = { native: true, sdk: 34, notifications: false, notificationsEnabled: true, notificationsChannel: true, calendar: false, installUnknown: true };
+    window.SakuraNative = {
+      available: true,
+      status() { return JSON.parse(JSON.stringify(pst)); },
+      requestNotifications() { permCalls.push('notify'); },
+      requestCalendar() { permCalls.push('calendar'); },
+      openNotificationSettings() { permCalls.push('openNotifySettings'); },
+      openInstallSettings() { permCalls.push('openInstall'); },
+      syncAlarms() {}, openCalendarApp() {}, saveFile() {}, saveImage() {}, toast() {}, setLang() {}
+    };
+    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: '' });
+    U._permSkipped = false;
+    if (U.state.modal) { U.state.modal = null; U.renderModal(); }
+
+    // 26. 缺通知 + 日历：强制引导，关不掉；一键开启按顺序申请，开齐自动放行
+    U.showPermissions();
+    ok('缺通知/日历弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
+    ok('两项都标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 2 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 2 && !document.querySelector('#modal-root [data-act="close"]'));
+    U.closeModal();
+    ok('必须权限没开齐时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
+    U.requestAllPermissions();
+    ok('一键开启先申请通知', permCalls.join(',') === 'notify');
+    pst.notifications = true;
+    window.sakuraNative.onPermission('notification', true);
+    ok('通知开好后自动接着申请日历', permCalls.join(',') === 'notify,calendar');
+    pst.calendar = true;
+    window.sakuraNative.onPermission('calendar', true);
+    ok('两个都开齐后自动关闭引导', !U.state.modal);
+
+    // 27. 通知权限在但系统总开关被关：状态识别 + 去系统设置，回前台自动复查放行
+    permCalls.length = 0;
+    pst = { native: true, sdk: 34, notifications: true, notificationsEnabled: false, notificationsChannel: true, calendar: true, installUnknown: true };
+    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: U.version });
+    U.showPermissions();
+    ok('系统关闭通知时识别为未开启', !!(U.state.modal && document.querySelector('#modal-root .perm-state').textContent === '系统已关闭'));
+    U.requestAllPermissions();
+    ok('系统关闭通知时跳去通知设置页', permCalls.join(',') === 'openNotifySettings');
+    U._permAuto = false;
+    pst.notificationsEnabled = true;
+    window.dispatchEvent(new Event('sakura:resume'));
+    ok('回到前台复查后自动放行', !U.state.modal);
+
+    // 28. 每次更新后检查其他权限（安装未知应用）：只查一次；更新弹窗里也有提示
+    pst = { native: true, sdk: 34, notifications: true, notificationsEnabled: true, notificationsChannel: true, calendar: true, installUnknown: false };
+    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: '' });
+    U.showPermissions();
+    ok('更新后检查其他权限并弹出审计', !!(U.state.modal && U.state.modal.type === 'permissions' && U.state.modal.audit &&
+      document.querySelectorAll('#modal-root .perm-row').length === 3 && S.settings.lastPermAuditVersion === U.version));
+    ok('审计里给出安装未知应用入口', !!document.querySelector('#modal-root [data-act="native-install-perm"]'));
+    U.closeModal();
+    ok('审计可关闭且同一版本不再重复弹', !U.state.modal && (U.showPermissions(), !U.state.modal));
+    U.state.update = { version: '9.9.9', body: '- x', apkUrl: 'https://x/a.apk', pageUrl: '', phase: 'idle' };
+    U.state.modal = { type: 'update' }; U.renderModal();
+    ok('更新弹窗提示安装未知应用未开启', !!document.querySelector('#modal-root .update-perm-note [data-act="native-install-perm"]'));
+    U.state.modal = null; U.state.update = null; U.renderModal();
+
+    // 设置页（手机与系统）列出其他权限与权限自检入口
+    U.state.view = 'settings'; U.state.settingsPage = 'phone'; U.render();
+    ok('设置页有安装未知应用与权限自检', document.body.innerHTML.indexOf('安装未知应用') >= 0 && !!document.querySelector('[data-act="check-permissions"]'));
+
+    delete window.SakuraNative;
+    U.state.settingsPage = null; U.state.view = 'week'; U.render();
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

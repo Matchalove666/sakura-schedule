@@ -63,11 +63,35 @@ public class SakuraBridge {
         }
         boolean calendar = activity.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
                 && activity.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED;
+        /* 运行时权限给了不代表能弹出：还要看系统通知总开关和「上课提醒」渠道有没有被关 */
+        boolean notificationsEnabled = true;
+        boolean notificationsChannel = true;
+        android.app.NotificationManager nm =
+                (android.app.NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            try { notificationsEnabled = nm.areNotificationsEnabled(); } catch (Exception ignored) { }
+            if (Build.VERSION.SDK_INT >= 26) {
+                try {
+                    android.app.NotificationChannel ch = nm.getNotificationChannel(Notifications.CHANNEL);
+                    /* 渠道还没建出来不算被关；建好但被调成「关闭」才算 */
+                    notificationsChannel = ch == null
+                            || ch.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
+                } catch (Exception ignored) { }
+            }
+        }
+        /* 安装未知应用（特殊访问权限）：应用内更新下载后安装要用 */
+        boolean installUnknown = true;
+        if (Build.VERSION.SDK_INT >= 26) {
+            try { installUnknown = activity.getPackageManager().canRequestPackageInstalls(); } catch (Exception ignored) { }
+        }
         try {
             JSONObject o = new JSONObject();
             o.put("native", true);
             o.put("notifications", notifications);
+            o.put("notificationsEnabled", notificationsEnabled);
+            o.put("notificationsChannel", notificationsChannel);
             o.put("calendar", calendar);
+            o.put("installUnknown", installUnknown);
             o.put("sdk", Build.VERSION.SDK_INT);
             boolean asked = false;
             if (Build.VERSION.SDK_INT >= 33) {
@@ -103,7 +127,25 @@ public class SakuraBridge {
                     activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
             } else {
-                callback("notification", true);
+                /* 权限有了，但通知总开关或提醒渠道被系统关掉：直接去通知设置页，并回报未开启 */
+                boolean ok = true;
+                try {
+                    android.app.NotificationManager nm =
+                            (android.app.NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null) {
+                        if (!nm.areNotificationsEnabled()) ok = false;
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            android.app.NotificationChannel ch = nm.getNotificationChannel(Notifications.CHANNEL);
+                            if (ch != null && ch.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) ok = false;
+                        }
+                    }
+                } catch (Exception ignored) { }
+                if (ok) {
+                    callback("notification", true);
+                } else {
+                    callback("notification", false);
+                    openNotificationSettings();
+                }
             }
         });
     }
@@ -174,6 +216,20 @@ public class SakuraBridge {
                 web.evaluateJavascript(
                         "window.sakuraNative&&sakuraNative.onCalendarResult(" + JSONObject.quote(result) + ")",
                         null)));
+    }
+
+    /** 打开本应用的「安装未知应用」授权页（应用内更新安装需要） */
+    @JavascriptInterface
+    public void openInstallSettings() {
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                i.setData(Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+            } catch (Exception e) {
+                openAppDetails();
+            }
+        });
     }
 
     @JavascriptInterface

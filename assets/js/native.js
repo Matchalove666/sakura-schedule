@@ -237,6 +237,7 @@
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
     downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
     installApk(path) { if (bridge) bridge.installApk(path); },
+    openInstallSettings() { if (bridge && bridge.openInstallSettings) bridge.openInstallSettings(); },
     openCalendarApp() { if (bridge) bridge.openCalendarApp(); },
     saveFile(filename, mime, text) {
       if (bridge) bridge.saveFile(filename, String(mime || 'text/plain').split(';')[0], text);

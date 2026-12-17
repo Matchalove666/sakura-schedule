@@ -15,6 +15,21 @@ All notable changes to this project are recorded here. The format follows
   需要现场排查时可用 `KEEP_PROFILE=1` 保留。
 - 新增 `tools/clean-temp.mjs`：清理历史遗留（默认只列清单，`--yes` 才删）。
 
+## [1.29.0] - 2026-12-17
+
+### Added
+- 启动时自动检查通知和日历，没开齐会一直提示到开启为止。
+- 每次版本更新后自动检查一遍全部权限（含安装未知应用）。
+
+（详情：`SakuraBridge.status()` 新增 `notificationsEnabled`（系统通知总开关）、
+`notificationsChannel`（提醒渠道是否被关）与 `installUnknown`（安装未知应用）；
+`ui.js` 新增 `permissionState()` / `missingMandatory()` / `afterPermissionChange()`；
+原生环境通知与日历设为必须：启动、回到前台、授权回调都会自动复查，缺一项就弹不可跳过的
+引导（无跳过 / 关闭，Esc 与点遮罩也关不掉），「一键开启」按顺序申请，开齐自动放行；
+每次版本更新后（`lastPermAuditVersion` 记新版本号）用审计弹窗把通知、日历、安装未知应用
+检查一遍，只查一次；更新弹窗与设置页也会提示安装未知应用并给出跳转；设置页「手机与系统」
+新增安装未知应用状态与「权限自检」入口；网页版保持可跳过的通知引导。UI 冒烟 +14 断言。）
+
 ## [1.28.0] - 2026-12-17
 
 ### Added
@@ -706,7 +721,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.28.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.0...HEAD
+[1.29.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.0
 [1.28.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.28.0
 [1.27.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.27.0
 [1.26.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.26.1
