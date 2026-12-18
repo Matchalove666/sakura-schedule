@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.33.2';
+  const APP_VERSION = '1.33.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.33.3',
+      date: '2026-12-18',
+      items: [
+        '隔多个版本没更新时，更新公告会把每个版本的更新内容都列出来。'
+      ]
+    },
     {
       version: '1.33.2',
       date: '2026-12-18',
@@ -2761,7 +2768,7 @@
       const el = $('#version-status');
       const done = txt => { const e = $('#version-status'); if (e) { e.textContent = i18nText(txt); e.classList.remove('is-new'); e.dataset.url = ''; e.dataset.version = ''; } };
       if (el) { el.textContent = i18nText('检测中…'); el.classList.remove('is-new'); el.dataset.url = ''; el.dataset.version = ''; }
-      fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=1', { cache: 'no-store' })
+      fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30', { cache: 'no-store' })
         .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .then(arr => {
           if (!arr || !arr.length) { done('暂无发布版本'); return; }
@@ -2785,9 +2792,17 @@
               const hasApk = had && had.phase === 'downloaded' && had.apkPath && had.version === latest;
               if (!hasApk) {
                 const apkAsset = ((rel.assets || []).find(a => /\.apk$/i.test(a.name || ''))) || null;
+                /* 隔多个版本时，把每个新版本的更新内容都收集进来（新→旧） */
+                const notes = arr
+                  .filter(r => this.versionNewer(String(r.tag_name || '').replace(/^v/i, ''), APP_VERSION))
+                  .map(r => ({
+                    version: String(r.tag_name || '').replace(/^v/i, ''),
+                    items: this.updateNoteItems(r.body || '')
+                  }));
                 this.state.update = {
                   version: latest,
                   body: rel.body || '',
+                  notes: notes,
                   apkUrl: apkAsset ? apkAsset.browser_download_url : '',
                   pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
                   phase: 'idle'
@@ -2895,28 +2910,36 @@
       }
     },
 
-    /* 版本更新公告：新版本首次进入时弹出 */
+    /* 版本更新公告：新版本首次进入时弹出；隔多个版本时，把每个版本的更新内容都列出 */
     showChangelog() {
       const seen = (S.settings && S.settings.lastSeenVersion) || '';
-      const note = RELEASE_NOTES.find(n => n.version === APP_VERSION);
-      if (!note || seen === APP_VERSION) return;
-      this.state.modal = { type: 'changelog', note };
+      if (seen === APP_VERSION) return;
+      const notes = RELEASE_NOTES.filter(n => this.versionNewer(n.version, seen));
+      if (!notes.length) return;
+      this.state.modal = { type: 'changelog', notes };
       this.renderModal();
     },
 
     changelogModal() {
-      const note = this.state.modal && this.state.modal.note;
-      if (!note) return '';
-      const items = (note.items || []).map(t => '<li>' + esc(t) + '</li>').join('');
+      const notes = (this.state.modal && this.state.modal.notes) || [];
+      if (!notes.length) return '';
+      const latest = notes[0];
+      const multi = notes.length > 1;
+      const groups = notes.map(n =>
+        '<div class="changelog-group">' +
+        (multi ? '<div class="changelog-group-title">v' + esc(n.version) + '</div>' : '') +
+        '<ul class="changelog-list">' + (n.items || []).map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
+        '</div>'
+      ).join('');
       return this.overlayWrap(
         '<div class="modal changelog-modal">' +
         '<div class="changelog-hero">' +
           '<span class="changelog-mark">' + sakuraMark() + '</span>' +
-          '<div class="changelog-title"><b>樱花课程表</b><span>更新到 v' + esc(note.version) + '</span></div>' +
+          '<div class="changelog-title"><b>樱花课程表</b><span>更新到 v' + esc(latest.version) + '</span></div>' +
         '</div>' +
-        '<div class="modal-head"><div><b>本次更新</b><span>' + esc(note.date || '') + '</span></div>' +
+        '<div class="modal-head"><div><b>更新内容</b><span>' + esc(latest.date || '') + '</span></div>' +
           '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
-        '<div class="modal-body"><ul class="changelog-list">' + items + '</ul></div>' +
+        '<div class="modal-body changelog-body">' + groups + '</div>' +
         '<div class="modal-foot"><button class="btn btn-primary" data-act="close">我知道了</button></div>' +
         '</div>'
       );
@@ -3363,7 +3386,20 @@
 
     updateModal() {
       const u = this.state.update || {};
-      const lines = this.updateNoteItems(u.body);
+      const notes = (Array.isArray(u.notes) && u.notes.length) ? u.notes : null;
+      const multi = !!(notes && notes.length > 1);
+      const lines = notes ? [] : this.updateNoteItems(u.body);
+      const listHtml = notes
+        ? notes.map(n =>
+            '<div class="changelog-group">' +
+            (multi ? '<div class="changelog-group-title">v' + esc(n.version) + '</div>' : '') +
+            '<ul class="changelog-list">' +
+            ((n.items && n.items.length) ? n.items.map(t => '<li>' + esc(t) + '</li>').join('') : '<li>优化与问题修复</li>') +
+            '</ul></div>'
+          ).join('')
+        : '<ul class="changelog-list">' +
+          (lines.length ? lines.map(t => '<li>' + esc(t) + '</li>').join('') : '<li>优化与问题修复</li>') +
+          '</ul>';
       const nativeOk = !!(window.SakuraNative && window.SakuraNative.available);
       const ps = this.permissionState();
       const installNote = (nativeOk && !ps.installUnknown)
@@ -3392,9 +3428,7 @@
         '</div>' +
         '<div class="modal-head"><div><b>更新内容</b><span>更新到 v' + esc(u.version || '') + '</span></div>' +
           '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
-        '<div class="modal-body"><ul class="changelog-list">' +
-          (lines.length ? lines.map(t => '<li>' + esc(t) + '</li>').join('') : '<li>优化与问题修复</li>') +
-        '</ul></div>' +
+        '<div class="modal-body changelog-body">' + listHtml + '</div>' +
         this.updateProgressHtml(u) +
         installNote +
         '<div class="modal-foot">' + foot + '</div>' +

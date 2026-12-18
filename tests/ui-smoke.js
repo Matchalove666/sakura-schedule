@@ -518,6 +518,42 @@
     U.state.settingsPage = null; U.state.view = 'week'; U.render();
   }
 
+  // 29. 隔多个版本更新：更新公告把每个版本的更新内容都列出
+  {
+    // 首次进入新版本（showChangelog）：用内置 RELEASE_NOTES 聚合中间所有版本
+    S.updateSettings({ lastSeenVersion: '1.30.0' });
+    U.showChangelog();
+    const clNotes = (U.state.modal && U.state.modal.type === 'changelog') ? (U.state.modal.notes || []) : [];
+    ok('隔多版本时 changelog 聚合所有中间版本', clNotes.length >= 5, 'notes=' + clNotes.length);
+    ok('changelog 最新版本排在最上', clNotes.length && clNotes[0].version === U.version, clNotes[0] && clNotes[0].version);
+    const clGroups = document.querySelectorAll('#modal-root .changelog-group-title').length;
+    ok('changelog 每个版本一个分组标题', clGroups === clNotes.length, clGroups + '/' + clNotes.length);
+    U.state.modal = null; U.renderModal();
+
+    // 应用内检测到新版本（updateModal）：notes 按版本分组渲染
+    U.state.update = {
+      version: '9.9.9', body: '- x',
+      notes: [
+        { version: '9.9.9', items: ['最新一条'] },
+        { version: '9.9.8', items: ['中间一条'] },
+        { version: '9.9.7', items: ['最早一条'] }
+      ],
+      apkUrl: 'https://x/a.apk', pageUrl: '', phase: 'idle'
+    };
+    U.state.modal = { type: 'update' }; U.renderModal();
+    ok('update 弹窗列出每个版本分组', document.querySelectorAll('#modal-root .changelog-group-title').length === 3,
+      document.querySelectorAll('#modal-root .changelog-group-title').length);
+    ok('update 分组标题为版本号', !!document.querySelector('#modal-root .changelog-group-title') &&
+      document.querySelector('#modal-root .changelog-group-title').textContent === 'v9.9.9');
+
+    // 单版本更新公告不显示分组标题（保持原样）
+    U.state.update = { version: '9.9.9', body: '- x', notes: [{ version: '9.9.9', items: ['单条'] }], apkUrl: '', pageUrl: '', phase: 'idle' };
+    U.state.modal = { type: 'update' }; U.renderModal();
+    ok('单版本更新公告不显示分组标题', document.querySelectorAll('#modal-root .changelog-group-title').length === 0);
+    U.state.modal = null; U.state.update = null; U.renderModal();
+    S.updateSettings({ lastSeenVersion: U.version });
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

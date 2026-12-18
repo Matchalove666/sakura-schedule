@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.33.3] - 2026-12-18
+
+### Changed
+- **隔多版本更新时列出每个版本的更新内容**：更新公告不再只显示最新版本，而是从用户上次看到的
+  版本起，把中间每个版本的更新都按版本分组列出（应用内检测到新版本、首次进入新版本两处都生效）。
+
 ## [1.33.2] - 2026-12-18
 
 ### Fixed
@@ -846,7 +852,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.33.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.3
 [1.33.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.2
 [1.33.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.1
 [1.33.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.0
