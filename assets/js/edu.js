@@ -824,13 +824,15 @@
   }
 
   const HALL_FIELDS = {
-    name: ['kcmc', 'courseName', 'course_name', 'coursename', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name', 'kcm'],
-    teacher: ['xm', 'jsxm', 'jsmc', 'teacher', 'teacherName', 'teacher_name', 'teachername', 'instructor', 'renyuan', 'skjs', 'zjs', 'ls', 'jsh'],
-    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc'],
-    day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh', 'skxq'],
+    name: ['kcmc', 'courseName', 'course_name', 'coursename', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name', 'kcm', 'kcname'],
+    teacher: ['xm', 'jsxm', 'jsmc', 'teacher', 'teacherName', 'teacher_name', 'teachername', 'instructor', 'renyuan', 'skjs', 'zjs', 'ls', 'jsh', 'zjjs', 'skjsxm', 'teacherNames'],
+    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc', 'roomno', 'jxlh', 'jwdm', 'classroomno', 'skddmc'],
+    day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh', 'skxq', 'weekNo'],
     section: ['jcs', 'jc', 'section', 'sections', 'jcdm', 'kcsj', 'jcStart', 'jcEnd', 'startSection', 'endSection', 'ksjc', 'jsjc', 'jcsStart', 'jcsEnd', 'startJc', 'endJc', 'jcRange', 'skjc', 'jcdm2'],
-    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'sksj', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc']
+    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc', 'weekNums', 'weekNumbers']
   };
+  /* 「时间地点」可能写成一整句的字段名候选（顺序不固定，走通用 parseScheduleText） */
+  const HALL_SCHEDULE_FIELDS = ['ypsjdd', 'sksj', 'sjdd', 'sjkcdd', 'skdd', 'timePlace', 'timeplace', 'scheduleText', 'schedule', 'kcsjdd', 'rksjdd', 'jxbdd', 'timeAndPlace', 'sjxx'];
 
   /** 节次字段 → [{start,end}]：兼容 "3-4节"/"0102"/3、{start,end} 对象、起止分开的字段对 */
   function numOf(v) {
@@ -912,6 +914,78 @@
     return segs;
   }
 
+  /** 从一段文本里提取周次（收集所有「范围+周 / 数字+周 / 范围+单双」token 合并；兜底纯数字范围 ≤30） */
+  function extractWeeks(seg) {
+    const s = String(seg == null ? '' : seg);
+    if (!s) return [];
+    const set = new Set();
+    const re = /\d{1,2}\s*(?:[-–—~]\s*\d{1,2}\s*)?\s*周\s*[\(（]?\s*[单双]?\s*[\)）]?|\d{1,2}\s*(?:[-–—~]\s*\d{1,2}\s*)?\s*[\(（]\s*[单双]\s*[\)）]/g;
+    let m;
+    while ((m = re.exec(s))) parseWeeksText(m[0], 30).forEach(w => set.add(w));
+    if (set.size) return [...set].sort((a, b) => a - b);
+    m = s.match(/(?:^|[^\d])(\d{1,2})\s*[-–—~]\s*(\d{1,2})(?=$|[^\d])/);
+    if (m && Number(m[2]) >= 1 && Number(m[2]) <= 30) return parseWeeksText(m[1] + '-' + m[2], 30);
+    m = s.match(/(?:^|[^\d])(\d{1,2})(?=$|[^\d])/);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 30) return [Number(m[1])];
+    return [];
+  }
+
+  /**
+   * 通用「时间地点」自由文本解析：从一段文本里抽出多个 [周次, 星期, 节次, 地点] 片段。
+   * 以「星期X」为锚点，周次可在星期前/后，节次可写 "第1-2节"/"1-2节"/"第1节"/"1,2节"，地点为剩余文本。
+   * 比 parseYPSJDD 更宽，用于字段名未知或格式不固定的系统。
+   */
+  function parseScheduleText(text) {
+    const out = [];
+    const raw = String(text == null ? '' : text);
+    if (!raw) return out;
+    const s = raw
+      .replace(/[（]/g, '(').replace(/[）]/g, ')')
+      .replace(/[－–—~～]/g, '-')
+      .replace(/：/g, ':').replace(/，/g, ',').replace(/、/g, ',')
+      .replace(/；|;/g, '|').replace(/<br\s*\/?>/gi, '|').replace(/\n+/g, '|');
+    const dayRe = /(?:星期|周|礼拜)([一二三四五六日天])/g;
+    let m;
+    while ((m = dayRe.exec(s))) {
+      const day = DAY_ZH[m[1]];
+      const pos = m.index;
+      const win = s.slice(Math.max(0, pos - 32), Math.min(s.length, pos + 72));
+      let start = 0, end = 0;
+      let sec = win.match(/第\s*(\d+)\s*节\s*[-–—~至]\s*第\s*(\d+)\s*节/);
+      if (sec) { start = Number(sec[1]); end = Number(sec[2]); }
+      else {
+        sec = win.match(/第?\s*(\d+)\s*[-–—~]\s*(\d+)\s*节/);
+        if (sec) { start = Number(sec[1]); end = Number(sec[2]); }
+        else {
+          sec = win.match(/第\s*(\d+)\s*节/);
+          if (sec) start = end = Number(sec[1]);
+          else {
+            sec = win.match(/(\d+)\s*[,，]\s*(\d+)\s*节/);
+            if (sec) { start = Number(sec[1]); end = Number(sec[2]); }
+          }
+        }
+      }
+      if (!(start >= 1)) continue;
+      /* 去掉节次/星期后提取周次、地点 */
+      const rest = win
+        .replace(/第\s*\d+\s*节\s*[-–—~至]\s*第\s*\d+\s*节/g, ' ')
+        .replace(/第?\s*\d+\s*[-–—~]\s*\d+\s*节/g, ' ')
+        .replace(/第?\s*\d+\s*[,，]\s*\d+\s*节/g, ' ')
+        .replace(/(?:星期|周|礼拜)[一二三四五六日天]/g, ' ');
+      const weeks = extractWeeks(rest);
+      const loc = rest
+        .replace(/\d{1,2}\s*(?:[-–—~]\s*\d{1,2}\s*)?\s*周/g, ' ')
+        .replace(/\d{1,2}\s*(?:[-–—~]\s*\d{1,2}\s*)?\s*[\(（]\s*[单双]\s*[\)）]/g, ' ')
+        .replace(/[\(（]\s*[单双]\s*[\)）]/g, ' ')
+        .replace(/[()（）,，:：|]/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+      if (end >= start && end <= 30) {
+        out.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: loc });
+      }
+    }
+    return out;
+  }
+
   /** 日期字符串加 N 天 */
   function addDays(dateStr, days) {
     const d = new Date(dateStr + 'T00:00:00');
@@ -953,8 +1027,16 @@
 
   function isCourseLike(o) {
     if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
-    return pickField(o, HALL_FIELDS.name) != null &&
-      (pickField(o, HALL_FIELDS.day) != null || pickField(o, HALL_FIELDS.section) != null);
+    if (pickField(o, HALL_FIELDS.name) == null) return false;
+    if (pickField(o, HALL_FIELDS.day) != null || pickField(o, HALL_FIELDS.section) != null) return true;
+    if (pickField(o, HALL_FIELDS.weeks) != null) return true;
+    /* 时间地点写在未知字段（含「星期/周X」文本）也算课程条目 */
+    for (const k in o) {
+      if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+      const v = o[k];
+      if (typeof v === 'string' && /星期|周[一二三四五六日天]|礼拜/.test(v)) return true;
+    }
+    return false;
   }
 
   /** 在任意 JSON 结构里递归定位「课表条目数组」（常见包裹键优先） */
@@ -970,7 +1052,7 @@
       return null;
     }
     if (typeof obj === 'object') {
-      const wraps = ['kbList', 'list', 'data', 'rows', 'items', 'records', 'result', 'content', 'body', 'dataList', 'courseList', 'listData', 'table', 'datas', 'recordsList', 'kbcxList'];
+      const wraps = ['kbList', 'kblist', 'list', 'data', 'rows', 'items', 'records', 'result', 'content', 'body', 'dataList', 'courseList', 'listData', 'table', 'datas', 'recordsList', 'kbcxList', 'resultList', 'rowsList', 'listResult', 'jxbList', 'xskcb', 'kbxx', 'courseInfoList', 'kcList'];
       for (let i = 0; i < wraps.length; i++) {
         const k = wraps[i];
         const wv = obj[k];
@@ -1031,27 +1113,49 @@
     };
     list.forEach(item => {
       if (!item || typeof item !== 'object') return;
-      const name = cleanText(pickField(item, HALL_FIELDS.name) || '');
+      const name = htmlText(pickField(item, HALL_FIELDS.name) || '');
       if (!name) return;
-      const teacher = cleanText(pickField(item, HALL_FIELDS.teacher) || '');
-      const room = cleanText(pickField(item, HALL_FIELDS.room) || '');
+      const teacher = htmlText(pickField(item, HALL_FIELDS.teacher) || '');
+      const room = htmlText(pickField(item, HALL_FIELDS.room) || '');
       const key = name + '|' + teacher;
       let course = courseMap.get(key);
       if (!course) { course = { name: name, teacher: teacher, location: room, note: '', sessions: [] }; courseMap.set(key, course); }
       if (!course.location && room) course.location = room;
 
-      /* 优先用「已排时间地点」多时段文本（YPSJDD） */
-      const yp = cleanText(pickField(item, ['ypsjdd']) || '');
-      const ypSegs = yp ? parseYPSJDD(yp) : [];
-      if (ypSegs.length) {
-        ypSegs.forEach(seg => addSession(course, seg.day, seg.start, seg.end, seg.weeks, seg.location || room, teacher));
+      /* 优先「已排时间地点」多时段文本（YPSJDD 精确格式） */
+      const yp = htmlText(pickField(item, ['ypsjdd']) || '');
+      let schedSegs = yp ? parseYPSJDD(yp) : [];
+      if (!schedSegs.length) {
+        /* 兜底：其他「时间地点」字段，走通用自由文本解析（周次/星期/节次/地点顺序可变） */
+        const schedRaw = pickField(item, HALL_SCHEDULE_FIELDS);
+        if (schedRaw != null) schedSegs = parseScheduleText(htmlText(schedRaw));
+      }
+      if (schedSegs.length) {
+        schedSegs.forEach(seg => addSession(course, seg.day, seg.start, seg.end, seg.weeks, seg.location || room, teacher));
         return;
       }
       /* 兜底：单段字段（星期/起止节次/周次位图） */
       const day = parseDayValue(pickField(item, HALL_FIELDS.day));
       const secs = sectionSpecOf(item);
       const weeks = weeksOf(item);
-      if (!day || !secs.length || !weeks.length) { skipped++; return; }
+      if (!day || !secs.length || !weeks.length) {
+        /* 字段名完全未知的兜底：对条目里所有字符串值跑通用解析，尝试救回 */
+        let rescued = null;
+        for (const k in item) {
+          if (!Object.prototype.hasOwnProperty.call(item, k)) continue;
+          const v = item[k];
+          if (typeof v === 'string' && v.length >= 6 && /星期|周[一二三四五六日天]|礼拜/.test(v)) {
+            const segs = parseScheduleText(v);
+            if (segs.length) { rescued = segs; break; }
+          }
+        }
+        if (rescued) {
+          rescued.forEach(seg => addSession(course, seg.day, seg.start, seg.end, seg.weeks, seg.location || room, teacher));
+          return;
+        }
+        skipped++;
+        return;
+      }
       secs.forEach(sec => addSession(course, day, sec.start, sec.end, weeks, room, teacher));
     });
     const courses = [...courseMap.values()].filter(c => c.sessions.length);
@@ -1084,7 +1188,7 @@
 
   const DAY_ZH = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
 
-  /** 从一个课表格子里解析课程（支持一格多课：按课程编号行切块） */
+  /** 从一个课表格子里解析课程（支持一格多课：优先课程编号，无编号时按周次行锚点拆分） */
   function parseCellCourses(cellText, day, rowSec) {
     const lines = cellLines(cellText);
     if (!lines.length) return [];
@@ -1094,32 +1198,48 @@
     const isPeriod = ln => /第?\s*\d+\s*[-–—~]\s*\d+\s*节/.test(ln) || /^\d+\s*节\s*$/.test(ln);
     const isTeacher = ln => /(老师|教师|任课|主讲)[:：]/.test(ln) || /[、,，]/.test(ln);
 
-    /* 一格多课：以「课程编号行」为边界切块（每门课以编号开头） */
-    let blocks = [];
-    let cur = [];
-    lines.forEach(ln => {
-      if (isNum(ln) && cur.some(x => !isNum(x))) { blocks.push(cur); cur = []; }
-      cur.push(ln);
-    });
-    if (cur.length) blocks.push(cur);
-    if (blocks.length === 1) blocks = [lines];
-
     const out = [];
-    blocks.forEach(block => {
+    const resolve = idxs => {
       let name = '', teacher = '', room = '', weeks = [];
       let start = rowSec ? rowSec.start : null, end = rowSec ? rowSec.end : null;
-      block.forEach(ln => {
+      idxs.forEach(i => {
+        const ln = lines[i];
         if (isWeeks(ln)) { const w = parseWeeksText(ln, 30); if (w.length && !weeks.length) weeks = w; return; }
         if (isPeriod(ln)) { const p = parseSectionSpec(ln); if (p[0]) { start = p[0].start; end = p[0].end; } return; }
+        if (isNum(ln)) return;
         if (isRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
         if (isTeacher(ln)) { if (!teacher) teacher = ln.replace(/^(老师|教师|任课教师|主讲)[:：]?/i, '').trim(); return; }
-        if (isNum(ln)) return;
         if (!name) { name = ln.replace(/[\[〔].*?[\]〕]\s*$/, '').trim(); return; }
-        if (!teacher && !/周|节/.test(ln) && !isRoom(ln)) { teacher = ln; return; }
+        if (!teacher && !/周|节/.test(ln)) { teacher = ln; return; }
         if (!room) room = ln;
       });
       if (!name || start == null || end == null || !weeks.length) return;
       out.push({ name: name, teacher: teacher, room: room, weeks: weeks, start: start, end: end });
+    };
+
+    /* 以「周次行」为锚点：每门课 = 周次行 + 向前连续的非特殊行（课程名/老师）+ 向后紧邻的教室/老师行 */
+    const wkIdx = [];
+    lines.forEach((ln, i) => { if (isWeeks(ln)) wkIdx.push(i); });
+    if (!wkIdx.length) { resolve(lines.map((_, i) => i)); return out; }
+
+    wkIdx.forEach(wk => {
+      const idx = [wk];
+      for (let i = wk - 1; i >= 0; i--) {
+        const ln = lines[i];
+        if (isWeeks(ln) || isPeriod(ln) || isRoom(ln)) break;
+        if (isNum(ln)) continue;
+        idx.unshift(i);
+      }
+      let seenPlain = false;
+      for (let i = wk + 1; i < lines.length; i++) {
+        const ln = lines[i];
+        if (isNum(ln) || isWeeks(ln) || isPeriod(ln)) break;
+        idx.push(i);
+        if (isRoom(ln) || isTeacher(ln)) continue;
+        if (seenPlain) break;
+        seenPlain = true;
+      }
+      resolve(idx);
     });
     return out;
   }
@@ -1139,7 +1259,13 @@
       const txt = stripTags(t);
       const days = (txt.match(/星期[一二三四五六日天]|周[一二三四五六日天]/g) || []).length;
       const hasJc = /节次|第\s*\d+|上午|下午|晚上/.test(txt);
-      const score = days * 12 + (hasJc ? 2 : 0) + Math.min(Math.floor(txt.length / 300), 4);
+      let score = days * 12 + (hasJc ? 2 : 0) + Math.min(Math.floor(txt.length / 300), 4);
+      /* 表头也可能只写「一 / 二 / … / 日」（无「星期/周」前缀），拆行检测加分 */
+      const gr = gridRowsOf(t);
+      for (let r = 0; r < Math.min(gr.length, 3); r++) {
+        const cnt = gr[r].filter(c => /^[一二三四五六日天]$/.test(c.text.trim())).length;
+        if (cnt >= 5) { score += 60; break; }
+      }
       if (score > bestScore) { bestScore = score; best = t; }
     });
     if (!best || bestScore < 6) {
@@ -1154,8 +1280,11 @@
     for (let i = 0; i < Math.min(rows.length, 6); i++) {
       const found = [];
       rows[i].forEach((cell, idx) => {
-        const m = cell.text.match(/(?:星期|周)([一二三四五六日天])/);
-        if (m) found.push({ day: DAY_ZH[m[1]], idx: idx });
+        const m = cell.text.match(/(?:星期|周|礼拜)([一二三四五六日天])/);
+        if (m) { found.push({ day: DAY_ZH[m[1]], idx: idx }); return; }
+        /* 表头也可能只写「一 / 二 / … / 日」（无前缀） */
+        const t = cell.text.trim();
+        if (/^[一二三四五六日天]$/.test(t)) found.push({ day: DAY_ZH[t], idx: idx });
       });
       if (found.length >= 5) { dayCols = found; break; }
     }
@@ -1290,6 +1419,8 @@
     parseServiceHallHtml,
     parseWeeksBitmap,
     parseYPSJDD,
+    parseScheduleText,
+    extractWeeks,
     findTerm,
     fetchServiceHallTimetable,
     fetchTimetable,

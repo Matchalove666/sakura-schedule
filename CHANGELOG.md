@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.33.2] - 2026-12-18
+
+### Fixed
+- **解析器容错增强**：JSON 字段值自动去 HTML 标签；新增通用「时间地点」自由文本解析（周次/星期/节次/地点顺序可变、单双周、多段周次）；字段名未知时对条目所有字符串值兜底解析；课程数组包裹键与字段别名扩充、判定放宽。
+- **网页表格解析增强**：一格多门课无课程编号时按周次行拆分；星期表头支持无「星期/周」前缀的纯「一~日」写法。
+
 ## [1.33.1] - 2026-12-18
 
 ### Fixed
@@ -840,7 +846,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.2...HEAD
+[1.33.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.2
 [1.33.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.1
 [1.33.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.0
 [1.32.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.2

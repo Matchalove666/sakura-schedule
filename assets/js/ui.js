@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.33.1';
+  const APP_VERSION = '1.33.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.33.2',
+      date: '2026-12-18',
+      items: [
+        '课表识别更稳：字段带 HTML 标签、大小写混用、时间地点写成一整句都能正确解析。',
+        '网页课表一格多门课（无课程编号）也能拆分，星期表头不带「星期」二字也能识别。'
+      ]
+    },
     {
       version: '1.33.1',
       date: '2026-12-18',

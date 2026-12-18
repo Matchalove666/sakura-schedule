@@ -435,6 +435,79 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(c2.sessions[0].weeks.length, 18, '位图 111111111111111111');
   });
 
+  t('字段值带 HTML 标签时正确去标签', () => {
+    const body = { rows: [{ kcmc: '<font>高等数学</font>', xm: '<span>张老师</span>', cdmc: '<b>A101</b>', xqj: '1', jcs: '1-2节', zcd: '1-16周' }] };
+    const r = Edu.parseServiceHallData(body);
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].name, '高等数学');
+    assert.equal(r.courses[0].teacher, '张老师');
+    assert.equal(r.courses[0].location, 'A101');
+  });
+
+  t('通用时间地点自由文本解析（周次/星期/节次/地点顺序可变）', () => {
+    const a = Edu.parseScheduleText('1-16周 星期一 第1节-第2节 实C105');
+    assert.equal(a.length, 1);
+    assert.equal(a[0].day, 1);
+    assert.equal(a[0].start, 1);
+    assert.equal(a[0].end, 2);
+    assert.equal(a[0].weeks.length, 16);
+    assert.equal(a[0].location, '实C105');
+
+    const b = Edu.parseScheduleText('星期二 3-4节 1-8周(单) 实验楼C105');
+    assert.equal(b[0].day, 2);
+    assert.deepEqual(b[0].weeks, [1, 3, 5, 7]);
+
+    const c = Edu.parseScheduleText('第1节-第2节 1-15周,17-18周 星期三 A-203');
+    assert.equal(c[0].weeks.length, 17, '多段周次 1-15 + 17-18');
+    assert.ok(c[0].weeks.includes(17) && c[0].weeks.includes(18));
+  });
+
+  t('字段名未知兜底：时间地点写在未知字段', () => {
+    const body = { data: [{ kcmc: '大学英语', teacher: '王', weird: '星期一 1-2节 1-16周 B202' }] };
+    const r = Edu.parseServiceHallData(body);
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].sessions[0].day, 1);
+    assert.equal(r.courses[0].sessions[0].start, 1);
+    assert.equal(r.courses[0].sessions[0].end, 2);
+  });
+
+  t('时间地点字段别名（sksj）', () => {
+    const body = { list: [{ courseName: '体育', instructor: '李', sksj: '1-16周 星期二 3-4节 田径场' }] };
+    const r = Edu.parseServiceHallData(body);
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].sessions[0].day, 2);
+    assert.equal(r.courses[0].sessions[0].start, 3);
+  });
+
+  t('无编号一格多课（按周次行拆分）', () => {
+    const html = '<table><tr><th>节次</th><th>星期一</th></tr>' +
+      '<tr><th>第1-2节</th><td>高等数学<br>张三<br>1-16周<br>A101<br>大学英语<br>李四<br>1-8周<br>B202</td></tr></table>';
+    const r = Edu.parseServiceHallHtml(html);
+    assert.equal(r.courses.length, 2);
+    assert.equal(r.courses[0].name, '高等数学');
+    assert.equal(r.courses[0].location, 'A101');
+    assert.equal(r.courses[1].name, '大学英语');
+    assert.equal(r.courses[1].location, 'B202');
+    assert.equal(r.courses[1].sessions[0].weeks.length, 8);
+  });
+
+  t('无「星期/周」前缀的表头（纯一~日）', () => {
+    const html = '<table><tr><th>节次</th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th></tr>' +
+      '<tr><th>第1-2节</th><td>物理<br>王<br>1-8周<br>A1</td><td></td><td></td><td></td><td></td></tr></table>';
+    const r = Edu.parseServiceHallHtml(html);
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].name, '物理');
+    assert.equal(r.courses[0].sessions[0].day, 1);
+  });
+
+  t('嵌套更深的课表数组包裹（xskcb 子对象）', () => {
+    const body = { code: 0, result: { data: { xskcb: { rows: [{ kcmc: '线性代数', xm: '赵', cdmc: 'E505', xqj: '5', jcs: '3-4', zcd: '1-8,10-12' }] } } } };
+    const r = Edu.parseServiceHallData(body);
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].sessions[0].day, 5);
+    assert.equal(r.courses[0].sessions[0].weeks.length, 11, '1-8 + 10-12');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

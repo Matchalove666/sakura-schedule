@@ -391,6 +391,8 @@
     '抓取成功率提升：一格多课拆分、更早注入抓取、教室号识别更准。': 'Capture success improved: multi-course cells split, earlier capture injection, and better room-number detection.',
     '导入后明确提示读取结果和来源，失败时显示抓取到的接口/页面数量。': 'Import now reports the result and its source, and shows how many API responses / pages were captured on failure.',
     '修复暨南大学等教务系统课表识别失败：支持大写字段、周次位图和「已排时间地点」多时段。': 'Fixed timetable recognition for Jinan University and similar systems: uppercase fields, week bitmaps and multi-slot "scheduled time/location" are now parsed.',
+    '课表识别更稳：字段带 HTML 标签、大小写混用、时间地点写成一整句都能正确解析。': 'More robust timetable recognition: fields with HTML tags, mixed case, or a single time/location sentence are now parsed correctly.',
+    '网页课表一格多门课（无课程编号）也能拆分，星期表头不带「星期」二字也能识别。': 'A table cell with multiple courses (even without course codes) is now split, and weekday headers without the "星期" prefix are recognized.',
     '导入后自动带出学期开始日期和总周数。': 'The term start date and total weeks are now filled in automatically after import.',
     '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。': 'The school directory lists 41 schools (with official sites) and supports searching by name, province or pinyin initials.',
     '登录后自动抓取「我的课表」接口数据，解析出课程、老师、教室和节次。': 'After sign-in, the "My timetable" API data is captured and parsed into courses, teachers, rooms and periods.',
