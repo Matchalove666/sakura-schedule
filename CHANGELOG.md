@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.34.1] - 2026-12-18
+
+### Fixed
+- **导入页界面更清楚**：读取结果卡片与下方「从教务系统导入」卡片之间留出间距，不再贴在一起；
+  节次时间方案改为带单选圆点的选项行（未选也有边框，选中高亮）；
+  教务系统协议改成胶囊按钮，「选择学校（自动填地址）」「算了」等按钮加上边框/底色，一眼看出哪里能点；
+  读取到的课表与学期信息分主次两行展示。
+
 ## [1.34.0] - 2026-12-18
 
 ### Added
@@ -867,6 +875,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.34.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.1
 [1.34.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.0
 [1.33.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.3
 [1.33.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.2

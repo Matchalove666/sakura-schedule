@@ -3546,13 +3546,110 @@ thead button,
 .update-perm-note span { flex: 1; min-width: 0; }
 .update-perm-note .btn { flex: none; }
 
+/* --------------------- 导入页：结果卡片与清晰可点的选项 --------------------- */
+.view > .result-note { margin-bottom: 14px; }
+.result-note.transfer-result {
+  padding: 14px 16px;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-solid));
+  font-size: 12px;
+  line-height: 1.65;
+}
+.transfer-result .tr-summary { font-size: 13px; font-weight: 600; color: var(--ink); }
+.transfer-result .tr-term { margin-top: 2px; color: var(--ink-2); }
+.transfer-result .tr-warn { margin-top: 4px; color: var(--ink-2); }
+.transfer-result .sec-choice {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+.transfer-result .sec-choice-title { margin-bottom: 8px; color: var(--ink-2); font-size: 12px; }
+.transfer-result .tr-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+.sec-choice-opts.sec-opt-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.sec-opt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.sec-opt::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-3);
+  box-sizing: border-box;
+}
+.sec-opt.btn-ghost {
+  background: var(--surface-solid);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.sec-opt.btn-ghost:hover {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
+  color: var(--ink);
+}
+.sec-opt.btn-primary { box-shadow: none; }
+.sec-opt.btn-primary::before {
+  border-color: transparent;
+  background: radial-gradient(circle, var(--accent) 0 3.2px, #fff 3.7px);
+}
+
 /* --------------------- 教务系统导入（导入页卡片） --------------------- */
 .edu-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
 .edu-form .input { width: 100%; }
-.edu-proto { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.edu-proto { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.edu-proto-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.edu-proto-btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); }
+.edu-proto-btn.is-on {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.edu-proto-btn.is-on:hover { color: #fff; }
+html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
+.edu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.edu-actions .edu-login-btn { flex: 1 1 100%; height: 40px; }
 
 /* --------------------- 选择学校（教务导入） --------------------- */
-.school-pick-btn { width: 100%; justify-content: center; }
+.school-pick-btn {
+  width: 100%;
+  height: 40px;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  font-weight: 600;
+}
 .school-prov { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .school-prov .chip { border-radius: 999px; }
 .school-list { max-height: 46vh; overflow: auto; }

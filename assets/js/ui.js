@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.34.0';
+  const APP_VERSION = '1.34.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.34.1',
+      date: '2026-12-18',
+      items: [
+        '导入页更好认了：读取结果和下方卡片留出间距，节次时间与教务系统都改成带单选圆点的选项，选中项一眼可见。',
+        '「选择学校」「算了」等按钮加上边框和底色，能点的地方更明显。'
+      ]
+    },
     {
       version: '1.34.0',
       date: '2026-12-18',
@@ -2000,11 +2008,12 @@
       const note = t.message
         ? '<div class="result-note' + (t.warn ? ' is-warn' : '') + '">' + esc(t.message) + '</div>' : '';
       const pendingNote = pending
-        ? '<div class="result-note">' + '解析到 ' + pending.courses.length + ' 门课、' +
-          pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' +
-          (pending.warnings.length ? '<br>' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') : '') +
-          '<div style="margin-top:9px;display:flex;gap:7px"><button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>' +
-          '<button class="btn btn-sm btn-ghost" data-act="cancel-csv">算了</button></div></div>'
+        ? '<div class="result-note transfer-result">' +
+          '<div class="tr-summary">' + '解析到 ' + pending.courses.length + ' 门课、' +
+          pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' + '</div>' +
+          (pending.warnings.length ? '<div class="tr-warn">' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') + '</div>' : '') +
+          '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>' +
+          '<button class="btn btn-sm" data-act="cancel-csv">算了</button></div></div>'
         : '';
       const img = t.imagePending;
       let imgNote = '';
@@ -2014,21 +2023,22 @@
         const curSecs = (curRaw && curRaw.length) ? curRaw : D.DEFAULT_SECTIONS;
         const imgChoice = img.sectionsChoice || (img.sections && img.sections.length ? 'image' : 'current');
         const rangeOf = arr => (arr && arr.length ? arr[0].start + '–' + arr[arr.length - 1].end : '');
-        const optBtn = (v, label) => '<button class="btn btn-sm' + (v === imgChoice ? ' btn-primary' : ' btn-ghost') + '" data-act="image-sections" data-choice="' + v + '">' + esc(label) + '</button>';
+        const optBtn = (v, label) => '<button type="button" class="btn btn-sm sec-opt' + (v === imgChoice ? ' btn-primary' : ' btn-ghost') + '" data-act="image-sections" data-choice="' + v + '" aria-pressed="' + (v === imgChoice ? 'true' : 'false') + '">' + esc(label) + '</button>';
         const opts = [];
         if (img.sections && img.sections.length) opts.push(optBtn('image', (isEdu ? '按教务系统作息' : '按图片识别') + '（' + img.sections.length + ' 节 · ' + rangeOf(img.sections) + '）'));
         D.SECTION_PRESETS.forEach(pr => opts.push(optBtn(pr.id, pr.name + '（' + rangeOf(pr.sections) + '）')));
         opts.push(optBtn('current', '沿用当前课表（' + curSecs.length + ' 节 · ' + rangeOf(curSecs) + '）'));
         opts.push(optBtn('custom', img.customSections && img.customSections.length ? ('自定义（' + img.customSections.length + ' 节 · ' + rangeOf(img.customSections) + '）') : '自定义时间…'));
         const slotCount = img.courses.reduce((n, c) => n + c.sessions.length, 0);
-        imgNote = '<div class="result-note">' + (isEdu ? '教务系统读取到 ' : '图片识别到 ') + img.courses.length + ' 门课、' +
-          slotCount + ' 个时间段。' +
-          (img.term ? '<br>学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') : '') +
-          (img.warnings.length ? '<br>' + esc(img.warnings.slice(0, 4).join(' ')) : '') +
+        imgNote = '<div class="result-note transfer-result">' +
+          '<div class="tr-summary">' + (isEdu ? '教务系统读取到 ' : '图片识别到 ') + img.courses.length + ' 门课、' +
+          slotCount + ' 个时间段。' + '</div>' +
+          (img.term ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
+          (img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
           '<div class="sec-choice"><div class="sec-choice-title">选择上课节次时间</div>' +
-          '<div class="sec-choice-opts">' + opts.join('') + '</div></div>' +
-          '<div style="margin-top:9px;display:flex;gap:7px"><button class="btn btn-sm btn-primary" data-act="confirm-image">写入新课表</button>' +
-          '<button class="btn btn-sm btn-ghost" data-act="cancel-image">算了</button></div></div>';
+          '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></div>' +
+          '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-image">写入新课表</button>' +
+          '<button class="btn btn-sm" data-act="cancel-image">算了</button></div></div>';
       }
 
       const Edu = global.SakuraEdu;
@@ -2058,16 +2068,16 @@
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
         '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方、服务大厅/CAS（如暨南大学）；账号密码只填在学校官方页面里。</p></div></div>' +
         '<div class="edu-form">' +
-          '<button type="button" class="btn btn-sm btn-ghost school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
+          '<button type="button" class="btn btn-sm btn-soft school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
           '<div class="edu-proto">' +
             [['qz', '强智教务'], ['zf_new', '新正方教务'], ['servicehall', '服务大厅/CAS'], ['wisedu', '金智'], ['urp', 'URP'], ['kingo', '青果'], ['chaoxing', '超星']]
-              .map(p => '<button type="button" class="btn btn-sm' + (eduProto === p[0] ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="' + p[0] + '">' + p[1] + '</button>').join('') +
+              .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
           '</div>' +
           '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
-          '<div class="sec-choice-opts">' +
-            '<button class="btn btn-sm btn-primary" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
-            (edu.step === 'error' ? '<button class="btn btn-sm btn-ghost" data-act="edu-clear">清除登录状态</button>' : '') +
-            (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm btn-ghost" data-act="edu-debug-export">导出抓取数据</button>' : '') +
+          '<div class="edu-actions">' +
+            '<button class="btn btn-sm btn-primary edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
+            (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
+            (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' : '') +
           '</div>' +
         '</div>' +
         (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 文本 / 图片导入，或在安卓 App 里使用。</div>') +
