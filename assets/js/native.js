@@ -10,6 +10,9 @@
   const bridge = global.AndroidSakura || null;
   const available = !!bridge;
   let pendingCalendar = false;
+  let eduLoginResolve = null;
+  let eduSeq = 0;
+  const eduPending = new Map();
   /* 桌面小组件临时禁用（保留代码）：恢复时改为 true 即可 */
   const WIDGET_ENABLED = false;
 
@@ -253,6 +256,45 @@
         return typeof raw === 'string' ? parse(raw, null) : raw;
       } catch (e) { return null; }
     },
+    /* ---- 教务系统导入：内嵌登录页 + 带 Cookie 的原生请求 ---- */
+    eduAvailable() {
+      return !!(bridge && bridge.eduOpenLogin && bridge.eduRequest);
+    },
+    eduLogin(url) {
+      return new Promise(resolve => {
+        if (!bridge || !bridge.eduOpenLogin) { resolve(false); return; }
+        if (eduLoginResolve) { const old = eduLoginResolve; eduLoginResolve = null; old(false); }
+        eduLoginResolve = resolve;
+        try { bridge.eduOpenLogin(String(url || '')); }
+        catch (e) { eduLoginResolve = null; resolve(false); }
+      });
+    },
+    eduRequest(opts) {
+      return new Promise((resolve, reject) => {
+        if (!bridge || !bridge.eduRequest) { reject(new Error('当前环境不支持教务系统导入')); return; }
+        const o = opts || {};
+        const id = 'edu' + (++eduSeq);
+        const timer = setTimeout(() => {
+          if (eduPending.has(id)) {
+            eduPending.delete(id);
+            reject(new Error('请求超时，请检查网络后重试'));
+          }
+        }, 35000);
+        eduPending.set(id, { resolve, reject, timer });
+        try {
+          bridge.eduRequest(id, String(o.method || 'GET'), String(o.url || ''), JSON.stringify(o.headers || {}), String(o.body == null ? '' : o.body));
+        } catch (e) {
+          clearTimeout(timer);
+          eduPending.delete(id);
+          reject(e);
+        }
+      });
+    },
+    eduClearCookies() {
+      if (bridge && bridge.eduClearCookies) {
+        try { bridge.eduClearCookies(); } catch (e) { /* 忽略 */ }
+      }
+    },
     toast(msg) { if (bridge) bridge.toast(String(msg || '')); }
   };
 
@@ -298,6 +340,29 @@
       const data = typeof payload === 'string' ? parse(payload, null) : payload;
       if (!data) return;
       global.dispatchEvent(new CustomEvent('sakura:open-today', { detail: data }));
+    },
+    /* 教务登录覆盖层关闭：ok=true 表示用户点了「完成登录，读取课表」 */
+    onEduLoginDone(ok) {
+      const r = eduLoginResolve;
+      eduLoginResolve = null;
+      if (r) r(!!ok);
+      global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: { ok: !!ok } }));
+    },
+    /* 原生 eduRequest 的响应：{ id, status, body, url, contentType, error } */
+    onEduResult(payload) {
+      const data = typeof payload === 'string' ? parse(payload, null) : payload;
+      if (!data || !data.id) return;
+      const p = eduPending.get(data.id);
+      if (!p) return;
+      eduPending.delete(data.id);
+      clearTimeout(p.timer);
+      if (data.error) { p.reject(new Error(data.error)); return; }
+      p.resolve({
+        status: Number(data.status) || 0,
+        body: data.body || '',
+        url: data.url || '',
+        contentType: data.contentType || ''
+      });
     }
   };
 })(window);

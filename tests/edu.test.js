@@ -1,0 +1,267 @@
+/* edu.test.js — 教务系统导入（强智 / 新正方）解析与流程单测：node tests/edu.test.js */
+const assert = require('node:assert/strict');
+const Edu = require('../assets/js/edu.js');
+
+let pass = 0, fail = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('  ✓ ' + name); }
+  catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message)); }
+}
+async function ta(name, fn) {
+  try { await fn(); pass++; console.log('  ✓ ' + name); }
+  catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message)); }
+}
+
+/* ------------------------------ 强智样本 ------------------------------ */
+const QZ_HTML = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>个人课表</title></head><body>
+<table id="kbtable" border="1"><tbody>
+  <tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr>
+  <tr><th>第1-2节<br>08:30-10:00</th>
+    <td>
+      <div class="kbcontent">大学英语<br>
+        <font title="老师">王老师</font><br>
+        <font title="教室">外语楼302</font><br>
+        <font title="周次(节次)">1-16(周) 1-2节</font>
+      </div>
+      <div class="kbcontent" style="display: none;">大学英语<br><font title="老师">王老师</font></div>
+    </td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td>
+      <div class="kbcontent">高等数学<br>
+        <font title="老师">张老师</font><br>
+        <font title="教室">教一101</font><br>
+        <font title="周次(节次)">3-15(单周) 1-2节</font>
+      </div>
+    </td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+  </tr>
+  <tr><th>第3-4节<br>10:20-11:50</th>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td>
+      <div class="kbcontent">大学物理<br>
+        <span title="老师">周老师</span><br>
+        <span title="教室">物理楼501</span><br>
+        <span title="周次(节次)">1-16(周)</span>
+        ---------------------<br>
+        计算机网络<br>
+        <span title="老师">吴老师</span><br>
+        <span title="教室">信息楼201</span><br>
+        <span title="周次(节次)">5-15,17(周)</span>
+      </div>
+    </td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td>
+  </tr>
+  <tr><th>第9-10节<br>19:00-20:30</th>
+    <td><div class="kbcontent">&nbsp;</div></td><td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td><td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">&nbsp;</div></td><td><div class="kbcontent">&nbsp;</div></td>
+    <td><div class="kbcontent">大学物理实验<br><font title="老师">孙老师</font><br><font title="教室">实验楼201</font><br><font title="周次(节次)">10-17(周) 9-10节</font></div></td>
+  </tr>
+</tbody></table></body></html>`;
+
+/* 老版强智：单元格里直接是 <div>纯文本</div>，周次带 [节次]，同格两个 div 两门课 */
+const QZ_OLD_HTML = `<table id="kbtable"><tr><td>第1-2节</td>
+  <td><div>高等数学<br>张老师<br>1-16周[1-2节]<br>教一101</div></td>
+  <td><div>大学英语<br>王老师<br>2-16周(双)[1-2节]<br>外语楼302</div><div>体育<br>刘老师<br>1-16周[1-2节]<br>体育馆</div></td>
+</tr></table>`;
+
+/* 节次栏带单节时间的强智页面（少数学校） */
+const QZ_TIME_HTML = `<table id="kbtable">
+  <tr><th>节次</th><th>星期一</th><th>星期二</th></tr>
+  <tr><th>第1节<br>08:00-08:45</th><td><div class="kbcontent">语文<br><font title="老师">李老师</font><br><font title="教室">101</font><br><font title="周次(节次)">1-16周</font></div></td><td><div class="kbcontent">&nbsp;</div></td></tr>
+  <tr><th>第2节<br>08:50-09:35</th><td><div class="kbcontent">&nbsp;</div></td><td><div class="kbcontent">数学<br><font title="老师">赵老师</font><br><font title="教室">102</font><br><font title="周次(节次)">1-16周</font></div></td></tr>
+</table>`;
+
+console.log('\n地址与协议');
+t('识别教务系统协议', () => {
+  assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/jsxsd/'), 'qz');
+  assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html'), 'zf_new');
+  assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/xtgl/login_slogin.html'), 'zf_new');
+  assert.equal(Edu.detectProtocol('https://example.com/'), '');
+});
+t('规范化强智地址', () => {
+  const a = Edu.normalizeEduUrl('qz', 'jw.abc.edu.cn/jsxsd/xsMain.jsp');
+  assert.equal(a.base, 'http://jw.abc.edu.cn/jsxsd');
+  assert.equal(a.loginUrl, 'http://jw.abc.edu.cn/jsxsd/');
+  const b = Edu.normalizeEduUrl('qz', 'http://jw.abc.edu.cn/');
+  assert.equal(b.base, 'http://jw.abc.edu.cn/jsxsd');
+  const c = Edu.normalizeEduUrl('qz', 'http://jw.abc.edu.cn/yckjxy_jsxsd/index.jsp');
+  assert.equal(c.base, 'http://jw.abc.edu.cn/yckjxy_jsxsd');
+  assert.equal(Edu.normalizeEduUrl('qz', ''), null);
+});
+t('规范化新正方地址', () => {
+  const a = Edu.normalizeEduUrl('zf_new', 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html');
+  assert.equal(a.base, 'https://jw.abc.edu.cn/jwglxt');
+  assert.equal(a.loginUrl, 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html');
+  const b = Edu.normalizeEduUrl('zf_new', 'https://jw.abc.edu.cn/xtgl/login_slogin.html');
+  assert.equal(b.base, 'https://jw.abc.edu.cn');
+  assert.equal(b.loginUrl, 'https://jw.abc.edu.cn/xtgl/login_slogin.html');
+  const c = Edu.normalizeEduUrl('zf_new', 'https://jw.abc.edu.cn/');
+  assert.equal(c.loginUrl, 'https://jw.abc.edu.cn/xtgl/login_slogin.html');
+});
+
+console.log('\n周次 / 节次解析');
+t('周次文本解析（范围 / 单双周 / 多段）', () => {
+  assert.deepEqual(Edu.parseWeeksText('1-16周'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(Edu.parseWeeksText('第1-16周(单)'), [1, 3, 5, 7, 9, 11, 13, 15]);
+  assert.deepEqual(Edu.parseWeeksText('第2-16周(双)'), [2, 4, 6, 8, 10, 12, 14, 16]);
+  assert.deepEqual(Edu.parseWeeksText('1-8周,10-16周'), [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(Edu.parseWeeksText('5-15,17(周)'), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17]);
+  assert.deepEqual(Edu.parseWeeksText(''), []);
+});
+t('节次文本解析（含 0102 与时间剔除）', () => {
+  assert.deepEqual(Edu.parseSectionSpec('1-2节'), [{ start: 1, end: 2 }]);
+  assert.deepEqual(Edu.parseSectionSpec('0102'), [{ start: 1, end: 2 }]);
+  assert.deepEqual(Edu.parseSectionSpec('3-4,6-7'), [{ start: 3, end: 4 }, { start: 6, end: 7 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第3节 08:30-10:00'), [{ start: 3, end: 3 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第1-2节<br>08:30-10:00'.replace(/<[^>]+>/g, ' ')), [{ start: 1, end: 2 }]);
+});
+
+console.log('\n强智解析');
+t('强智标准页面：多课分隔、单双周、周日、隐藏层去重', () => {
+  const r = Edu.parseQiangzhiTimetable(QZ_HTML);
+  assert.equal(r.error, undefined);
+  assert.equal(r.courses.length, 5);
+  const eng = r.courses.find(c => c.name === '大学英语');
+  assert.equal(eng.teacher, '王老师');
+  assert.equal(eng.location, '外语楼302');
+  assert.equal(eng.sessions.length, 1);
+  assert.deepEqual([eng.sessions[0].day, eng.sessions[0].start, eng.sessions[0].end], [1, 1, 2]);
+  assert.equal(eng.sessions[0].weeks.length, 16);
+  const math = r.courses.find(c => c.name === '高等数学');
+  assert.deepEqual(math.sessions[0].weeks, [3, 5, 7, 9, 11, 13, 15]);
+  const net = r.courses.find(c => c.name === '计算机网络');
+  assert.ok(net && net.sessions[0].weeks.includes(17) && !net.sessions[0].weeks.includes(16));
+  assert.deepEqual([net.sessions[0].start, net.sessions[0].end], [3, 4]);
+  const physLab = r.courses.find(c => c.name === '大学物理实验');
+  assert.equal(physLab.sessions[0].day, 7);
+  assert.deepEqual([physLab.sessions[0].start, physLab.sessions[0].end], [9, 10]);
+  assert.equal(r.sections, null);
+  assert.ok(r.warnings.some(w => w.indexOf('逐节时间') >= 0));
+});
+t('强智老版页面：纯文本格子、[节次]、双周、同格两门课', () => {
+  const r = Edu.parseQiangzhiTimetable(QZ_OLD_HTML);
+  assert.equal(r.courses.length, 3);
+  const pe = r.courses.find(c => c.name === '体育');
+  assert.ok(pe && pe.teacher === '刘老师' && pe.location === '体育馆');
+  assert.equal(pe.sessions[0].day, 2);
+  assert.deepEqual([pe.sessions[0].start, pe.sessions[0].end], [1, 2]);
+  const eng = r.courses.find(c => c.name === '大学英语');
+  assert.deepEqual(eng.sessions[0].weeks, [2, 4, 6, 8, 10, 12, 14, 16]);
+});
+t('强智单节时间列可还原逐节作息', () => {
+  const r = Edu.parseQiangzhiTimetable(QZ_TIME_HTML);
+  assert.equal(r.courses.length, 2);
+  assert.equal(r.sections.length, 2);
+  assert.deepEqual(r.sections[0], { no: 1, start: '08:00', end: '08:45' });
+  assert.deepEqual(r.sections[1], { no: 2, start: '08:50', end: '09:35' });
+});
+t('强智登录页识别', () => {
+  const r = Edu.parseQiangzhiTimetable('<html><body><input type=password name=pwd><input type=submit value=登录></body></html>');
+  assert.equal(r.error, 'LOGIN');
+  assert.equal(Edu.looksLikeLogin('<html><input type="password" name="password"></html>', 'http://x/'), true);
+  assert.equal(Edu.looksLikeLogin(QZ_HTML, 'http://x/jsxsd/xskb/xskb_list.do'), false);
+});
+
+console.log('\n新正方解析');
+const ZF_DATA = {
+  kbList: [
+    { kcmc: '高等数学', xm: '张老师', cdmc: '教一101', xqj: '1', jcs: '1-2节', zcd: '1-16周', xqmc: '主校区', xqh_id: '1' },
+    { kcmc: '大学英语', xm: '王老师', cdmc: '外语楼308', xqj: 3, jcs: '3-4,6-7', zcd: '2-16周(单)', xqmc: '主校区' },
+    { kcmc: '数据结构', xm: '李老师', cdmc: '信息楼B205', xqj: '5', jcs: '0102', zcd: '第1-8周,10-16周' },
+    { kcmc: '线性代数', xm: '陈老师', cdmc: '教二205', xqj: '2', jcs: '3-4节', zcd: '1-16周(双)' },
+    null,
+    { kcmc: '', xm: '空名' }
+  ]
+};
+t('新正方课表 JSON：多种节次/周次写法与空项', () => {
+  const r = Edu.parseZhengfangData(ZF_DATA, { xnm: '2026', xqm: '3' });
+  assert.equal(r.courses.length, 4);
+  const eng = r.courses.find(c => c.name === '大学英语');
+  assert.equal(eng.sessions.length, 2);
+  assert.deepEqual(eng.sessions.map(s => [s.start, s.end]), [[3, 4], [6, 7]]);
+  assert.deepEqual(eng.sessions[0].weeks, [3, 5, 7, 9, 11, 13, 15]);
+  const ds = r.courses.find(c => c.name === '数据结构');
+  assert.deepEqual([ds.sessions[0].start, ds.sessions[0].end], [1, 2]);
+  assert.equal(ds.sessions[0].weeks.length, 15);
+  assert.ok(r.meta.campus.includes('主校区'));
+});
+t('新正方查询页下拉 / 校历 / 逐节作息', () => {
+  const idx = Edu.parseZhengfangIndex('<select id="xnm"><option value="2025">2025</option><option value="2026" selected>2026</option></select><select id="xqm"><option value="12">2</option><option value="3" selected>1</option></select><select id="xqh_id"><option value="2" selected>东校区</option></select>');
+  assert.deepEqual(idx, { xnm: '2026', xqm: '3', xqhId: '2' });
+  const cal = Edu.parseZhengfangCalendar([{ zs: '1', rq: '2026-09-14/2026-09-20' }, { zs: '16', rq: '2026-12-28/2027-01-03' }]);
+  assert.deepEqual(cal, { start: '2026-09-14', end: '2027-01-03', weeks: 16 });
+  const per = Edu.parseZhengfangPeriods([{ jcmc: '1', qssj: '8:00', jssj: '08:45' }, { jcmc: '2', qssj: '08:55', jssj: '09:40:00' }]);
+  assert.deepEqual(per, [{ no: 1, start: '08:00', end: '08:45' }, { no: 2, start: '08:55', end: '09:40' }]);
+  assert.equal(Edu.parseZhengfangPeriods([{ jcmc: '1', qssj: '08:00', jssj: '08:45' }, { jcmc: '3', qssj: '10:00', jssj: '10:45' }]), null);
+});
+t('新正方学期猜测', () => {
+  assert.deepEqual(Edu.guessZhengfangTerm(new Date(2026, 8, 20)), { xnm: '2026', xqm: '3' });
+  assert.deepEqual(Edu.guessZhengfangTerm(new Date(2026, 2, 5)), { xnm: '2025', xqm: '12' });
+  assert.deepEqual(Edu.guessZhengfangTerm(new Date(2026, 0, 10)), { xnm: '2025', xqm: '3' });
+});
+
+console.log('\n请求编排（模拟 request）');
+(async () => {
+  await ta('新正方完整流程：查学期 → 读课表 → 校历 → 逐节作息', async () => {
+    const calls = [];
+    const idxHtml = '<select id="xnm"><option value="2026" selected>2026</option></select><select id="xqm"><option value="3" selected>1</option><option value="12">2</option></select><select id="xqh_id"><option value="2">东校区</option></select>';
+    const kb = JSON.stringify({ kbList: [{ kcmc: '高等数学', xm: '张老师', cdmc: '教一101', xqj: '1', jcs: '1-2节', zcd: '1-16周', xqmc: '东校区', xqh_id: '2' }] });
+    const cal = JSON.stringify([{ zs: '1', rq: '2026-09-14/2026-09-20' }, { zs: '3', rq: '2026-09-28/2026-10-04' }]);
+    const per = JSON.stringify([{ jcmc: '1', qssj: '08:00', jssj: '08:45' }, { jcmc: '2', qssj: '08:55', jssj: '09:40' }]);
+    const request = async o => {
+      calls.push(o.method + ' ' + o.url + ' ' + (o.body || ''));
+      if (/XskbcxIndex/.test(o.url)) return { status: 200, body: idxHtml, url: o.url };
+      if (/cxXsKb/.test(o.url)) return { status: 200, body: kb, url: o.url };
+      if (/ZcByXnxq/.test(o.url)) return { status: 200, body: cal, url: o.url };
+      if (/cxRjc/.test(o.url)) return { status: 200, body: per, url: o.url };
+      return { status: 404, body: '', url: o.url };
+    };
+    const r = await Edu.fetchZhengfangTimetable({ base: 'https://jw.abc.edu.cn/jwglxt', request });
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.sections.length, 2);
+    assert.deepEqual(r.term, { start: '2026-09-14', end: '2026-10-04', weeks: 3 });
+    assert.equal(r.warnings.length, 0);
+    assert.ok(calls.some(c => c.indexOf('POST https://jw.abc.edu.cn/jwglxt/kbcx/xskbcx_cxXsKb.html?gnmkdm=N2151 xnm=2026&xqm=3') === 0));
+    assert.ok(calls.some(c => c.indexOf('POST https://jw.abc.edu.cn/jwglxt/kbcx/xskbcx_cxRjc.html?gnmkdm=N2151 xnm=2026&xqm=3&xqh_id=2') === 0));
+  });
+  await ta('新正方登录失效时报 LOGIN', async () => {
+    const request = async o => ({ status: 200, body: '<html>请重新登录 <input type="password" name="password"></html>', url: 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html' });
+    await assert.rejects(() => Edu.fetchZhengfangTimetable({ base: 'https://jw.abc.edu.cn/jwglxt', request }), e => e.code === 'LOGIN');
+  });
+  await ta('新正方首选入口 404 时回退到 cxXsgrkb.html', async () => {
+    const kb = JSON.stringify({ kbList: [{ kcmc: '大学物理', xm: '周老师', cdmc: '物理楼', xqj: '4', jcs: '5-6节', zcd: '1-8周' }] });
+    const request = async o => {
+      if (/XskbcxIndex/.test(o.url)) return { status: 200, body: '<html>no select</html>', url: o.url };
+      if (/cxXsKb\.html/.test(o.url)) return { status: 404, body: '', url: o.url };
+      if (/cxXsgrkb\.html/.test(o.url)) return { status: 200, body: kb, url: o.url };
+      return { status: 404, body: '', url: o.url };
+    };
+    const r = await Edu.fetchZhengfangTimetable({ base: 'https://jw.abc.edu.cn/jwglxt', request });
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].name, '大学物理');
+  });
+  await ta('强智完整流程与登录失效', async () => {
+    let used = [];
+    const request = async o => {
+      used.push(o.method + ' ' + o.url);
+      if (/xskb_list\.do/.test(o.url)) return { status: 200, body: QZ_HTML, url: o.url };
+      return { status: 404, body: '', url: o.url };
+    };
+    const r = await Edu.fetchQiangzhiTimetable({ base: 'http://jw.abc.edu.cn/jsxsd', request });
+    assert.equal(r.courses.length, 5);
+    assert.ok(used[0].indexOf('GET http://jw.abc.edu.cn/jsxsd/xskb/xskb_list.do') === 0);
+    const loginReq = async () => ({ status: 200, body: '<html><form><input type="password" name="password"></form></html>', url: 'http://jw.abc.edu.cn/jsxsd/' });
+    await assert.rejects(() => Edu.fetchQiangzhiTimetable({ base: 'http://jw.abc.edu.cn/jsxsd', request: loginReq }), e => e.code === 'LOGIN');
+  });
+
+  console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
+  process.exit(fail ? 1 : 0);
+})();

@@ -382,6 +382,9 @@
     '修复手机窄屏顶栏「导出图片」按钮和周次切换叠在一起的问题。': 'Fixed the export-image button overlapping the week switcher in the top bar on narrow phones.',
     '修复英文界面里课程详情、课程预览、周次摘要和版本检测提示仍显示中文的问题。': 'Fixed Chinese text still showing in English mode in course details, the course preview, week summaries and version-check messages.',
     '修复格子不透明度设为 0 时，导出的课表图片仍残留课程文字的问题。': 'Fixed course text still appearing in the shared timetable image when block opacity is set to 0.',
+    '新增「从教务系统导入」：登录学校教务系统后一键读取课表、节次时间和开学日期。': 'New "Import from campus system": sign in and pull your timetable, class times and term start date in one tap.',
+    '首批支持强智、新正方两种主流教务系统。': 'First batch supports the Qiangzhi and Zhengfang campus systems.',
+    '登录走学校官方页面，账号密码只提交给学校、不落盘不上传。': 'Sign-in uses the school\'s official page; your password goes only to the school and is never stored or uploaded.',
     '点一下看通知能不能到达': 'Tap to check whether notifications arrive',
     '发送测试通知': 'Send test notification',
     '看到这条说明到点提醒能正常弹出': 'If you see this, reminders will show up on time',
@@ -872,7 +875,44 @@
     '服务器地址要以 https:// 开头': 'Server URL must start with https://',
     '还没填服务器地址': 'Server URL is empty',
     '这台设备没有密钥，请重新登录': 'No key on this device; sign in again',
-    '缺少本地盐，请重新登录后再试': 'Missing local salt; sign in again'
+    '缺少本地盐，请重新登录后再试': 'Missing local salt; sign in again',
+    /* 教务系统导入 */
+    '从教务系统导入': 'Import from school system',
+    '在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方；账号密码只填在学校官方页面里。': 'Sign in to your school timetable system inside the app to read courses, period times and term dates. Supports Qiangzhi and Zhengfang (new); credentials are only entered on the school\'s own page.',
+    '强智教务': 'Qiangzhi',
+    '新正方教务': 'Zhengfang (new)',
+    '教务系统地址，例如 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html 或 http://jw.xxx.edu.cn/jsxsd/': 'Timetable system URL, e.g. https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html or http://jw.xxx.edu.cn/jsxsd/',
+    '打开教务系统登录': 'Open school login',
+    '正在读取…': 'Reading…',
+    '清除登录状态': 'Clear login session',
+    '网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 文本 / 图片导入，或在安卓 App 里使用。': 'The web version cannot connect directly (browser CORS); use file / text / image import below, or the Android app.',
+    '登录成功后自动读取当前学期的课表和作息，确认后再写入新课表。': 'After signing in, the current term\'s courses and period times are read; review them before writing a new timetable.',
+    '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。': 'School login page opened: sign in on the school page, then tap "Logged in · Read" at the top right.',
+    '正在读取教务系统课表和作息时间…': 'Reading timetable and period times from the school system…',
+    '已取消教务登录': 'School login cancelled',
+    '教务系统导入目前只在安卓 App 里可用': 'School-system import is currently only available in the Android app',
+    '先填教务系统地址': 'Enter the timetable system URL first',
+    '教务系统地址格式不对，检查一下': 'That timetable system URL looks invalid',
+    '已清除教务登录状态': 'School login session cleared',
+    '按教务系统作息': 'School timetable periods',
+    '教务导入课表': 'Imported timetable',
+    '读取到 1 门课和逐节作息': 'Read 1 course and period times',
+    '登录状态已失效，请重新登录教务系统。': 'Your login session expired — please sign in to the school system again.',
+    '登录状态已失效，请重新登录教务系统': 'Your login session expired — please sign in again',
+    '强智教务未提供逐节时间，请在下方选择或自定义上课节次时间。': 'Qiangzhi does not provide per-period times; choose or customise period times below.',
+    '没取到逐节作息时间，请在下方选择或自定义上课节次时间。': 'Per-period times were not available; choose or customise them below.',
+    '没取到校历，导入后请确认第一周从哪天开始。': 'The school calendar was not available; confirm the first week\'s start date after import.',
+    '没有从教务系统读到课程，可能登录未成功、本学期没有课或页面改版了。': 'No courses were read from the school system — the login may not have completed, this term may have no courses, or the page changed.',
+    '教务系统返回的课表是空的，可能这学期没有课，或学年/学期选择不对。': 'The school system returned an empty timetable: this term may have no courses, or the year/semester is wrong.',
+    '没能读取课表数据，教务系统返回格式和预期不一样': 'Could not read timetable data: the school system returned an unexpected format',
+    '没有在教务系统页面里找到课表，可能登录未成功、页面改版或网络不通': 'No timetable was found in the school system page — login may not have completed, the page changed, or the network is blocked',
+    '没读到课程，可能这学期没有课或教务系统页面改版了': 'No courses were read; this term may have no courses or the page changed',
+    '暂不支持这种教务系统': 'This school system is not supported yet',
+    '缺少教务地址或网络通道': 'Missing school URL or network bridge',
+    '没取到逐节作息时间': 'Per-period times were not available',
+    '读取课表失败': 'Could not read the timetable',
+    '请求超时，请检查网络后重试': 'Request timed out — check the network and retry',
+    '当前环境不支持教务系统导入': 'School-system import is not supported in this environment'
   };
 
   const W = {
@@ -1103,7 +1143,15 @@
     [/^今天还剩 (\d+) 节$/, (m) => m[1] + ' periods left today'],
     [/^今日 (\d+) 节课$/, (m) => 'Today: ' + m[1] + (m[1] === '1' ? ' class' : ' classes')],
     [/^约 (\d+) KB$/, (m) => 'About ' + m[1] + ' KB'],
-    [/^主色 H (\d+)°$/, (m) => 'Primary color H ' + m[1] + '°']
+    [/^主色 H (\d+)°$/, (m) => 'Primary color H ' + m[1] + '°'],
+    /* 教务系统导入 */
+    [/^教务系统读取到 (\d+) 门课、(\d+) 个时间段。$/, (m) => 'Read ' + m[1] + (m[1] === '1' ? ' course' : ' courses') + ' and ' + m[2] + (m[2] === '1' ? ' slot' : ' slots') + ' from the school system.'],
+    [/^读取到 (\d+) 门课和逐节作息$/, (m) => 'Read ' + m[1] + ' course' + (m[1] === '1' ? '' : 's') + ' and period times'],
+    [/^读取到 (\d+) 门课$/, (m) => 'Read ' + m[1] + ' course' + (m[1] === '1' ? '' : 's')],
+    [/^按教务系统作息（(\d+) 节 · (.+)）$/, (m) => 'School timetable periods (' + m[1] + ' periods · ' + m[2] + ')'],
+    [/^有 (\d+) 个课程格子没认出，导入后请核对。$/, (m) => m[1] + ' course cell' + (m[1] === '1' ? '' : 's') + ' could not be parsed — please check after import.'],
+    [/^有 (\d+) 条课程缺少星期\/节次\/周次，已跳过。$/, (m) => m[1] + ' course entr' + (m[1] === '1' ? 'y was' : 'ies were') + ' missing weekday/period/week info and ' + (m[1] === '1' ? 'was' : 'were') + ' skipped.'],
+    [/^没能读取课表数据：(.+)$/, (m) => 'Could not read timetable data: ' + translate(m[1])]
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

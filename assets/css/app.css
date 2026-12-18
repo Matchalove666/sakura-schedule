@@ -3533,3 +3533,8 @@ thead button,
 }
 .update-perm-note span { flex: 1; min-width: 0; }
 .update-perm-note .btn { flex: none; }
+
+/* --------------------- 教务系统导入（导入页卡片） --------------------- */
+.edu-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.edu-form .input { width: 100%; }
+.edu-proto { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

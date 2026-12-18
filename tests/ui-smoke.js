@@ -318,6 +318,58 @@
     ok('闹钟条目带 date / session / course', !!alA && alA.id.indexOf(alA.session) === 0);
   }
 
+  // 25b. 教务系统导入（新正方：课表 + 校历 + 逐节作息；强智：HTML 课表）
+  {
+    const idxHtml = '<select id="xnm"><option value="2026" selected>2026</option></select><select id="xqm"><option value="3" selected>1</option></select><select id="xqh_id"><option value="2" selected>东校区</option></select>';
+    const kb = JSON.stringify({ kbList: [
+      { kcmc: '高等数学', xm: '张老师', cdmc: '教一101', xqj: '1', jcs: '1-2节', zcd: '1-16周', xqmc: '东校区', xqh_id: '2' },
+      { kcmc: '大学英语', xm: '王老师', cdmc: '外语楼308', xqj: 3, jcs: '3-4节', zcd: '2-16周(单)', xqmc: '东校区', xqh_id: '2' }
+    ] });
+    const cal = JSON.stringify([{ zs: '1', rq: '2026-09-14/2026-09-20' }, { zs: '16', rq: '2026-12-28/2027-01-03' }]);
+    const per = JSON.stringify([{ jcmc: '1', qssj: '08:00', jssj: '08:45' }, { jcmc: '2', qssj: '08:55', jssj: '09:40' }, { jcmc: '3', qssj: '10:00', jssj: '10:45' }]);
+    let loginUrl = '';
+    window.SakuraNative.eduAvailable = () => true;
+    window.SakuraNative.eduLogin = async url => { loginUrl = url; return true; };
+    window.SakuraNative.eduRequest = async req => {
+      if (/XskbcxIndex/.test(req.url)) return { status: 200, body: idxHtml, url: req.url };
+      if (/cxXsKb/.test(req.url)) return { status: 200, body: kb, url: req.url };
+      if (/ZcByXnxq/.test(req.url)) return { status: 200, body: cal, url: req.url };
+      if (/cxRjc/.test(req.url)) return { status: 200, body: per, url: req.url };
+      return { status: 404, body: '', url: req.url };
+    };
+    U.state.transfer.eduUrl = 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html';
+    U.state.transfer.eduProtocol = 'zf_new';
+    U.state.view = 'transfer'; U.render();
+    ok('导入页有从教务系统导入入口', !!document.querySelector('[data-feature-card="edu"] [data-act="edu-login"]') && !!document.querySelector('[data-tr="eduUrl"]'));
+    await U.eduStartImport();
+    ok('教务登录打开的是学校官方登录页', loginUrl === 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html', loginUrl);
+    const pEdu = U.state.transfer.imagePending;
+    ok('新正方读取到课表、校历与逐节作息', !!pEdu && pEdu.source === 'edu' && pEdu.courses.length === 2 &&
+      pEdu.sections.length === 3 && pEdu.term && pEdu.term.start === '2026-09-14' && pEdu.sectionsChoice === 'image',
+      pEdu && JSON.stringify({ c: pEdu.courses.length, s: pEdu.sections && pEdu.sections.length }));
+    ok('教务导入记住学校地址', !!(S.settings.eduLast && S.settings.eduLast.protocol === 'zf_new' && S.settings.eduLast.url === U.state.transfer.eduUrl));
+    const beforeEdu = S.db.schedules.length;
+    U.action('confirm-image', {});
+    const semEdu = S.activeSchedule();
+    ok('教务导入写入新课表（作息 + 开学日期）', S.db.schedules.length === beforeEdu + 1 && semEdu.name === '教务导入课表' &&
+      semEdu.startDate === '2026-09-14' && semEdu.sections.length === 3 && semEdu.sections[0].start === '08:00');
+
+    /* 强智：HTML 课表页面（无逐节时间时回退到现有节次时间选择） */
+    const qzHtml = '<table id="kbtable"><tr><th>节次</th><th>星期一</th><th>星期二</th></tr><tr><th>第1-2节<br>08:30-10:00</th><td><div class="kbcontent">大学物理<br><font title="老师">周老师</font><br><font title="教室">物理楼501</font><br><font title="周次(节次)">1-16(周) 1-2节</font></div></td><td><div class="kbcontent">&nbsp;</div></td></tr></table>';
+    window.SakuraNative.eduRequest = async req => ({ status: 200, body: qzHtml, url: req.url });
+    U.state.transfer.imagePending = null;
+    U.state.transfer.eduUrl = 'http://jw.abc.edu.cn/jsxsd/';
+    U.state.transfer.eduProtocol = 'qz';
+    U.state.view = 'transfer'; U.render();
+    await U.eduStartImport();
+    const pQz = U.state.transfer.imagePending;
+    ok('强智读取到课表并回退到择节次时间', !!pQz && pQz.source === 'edu' && pQz.courses.length === 1 &&
+      pQz.sections === null && pQz.sectionsChoice === 'current' && pQz.warnings.some(w => w.indexOf('逐节时间') >= 0),
+      pQz && JSON.stringify({ c: pQz.courses.length, sc: pQz.sectionsChoice }));
+    U.action('cancel-image', {});
+    U.state.view = 'week'; U.render();
+  }
+
   // 26-28. 权限自检：通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
   {
     const permCalls = [];

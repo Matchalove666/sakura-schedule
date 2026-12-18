@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.29.4';
+  const APP_VERSION = '1.30.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.30.0',
+      date: '2026-12-18',
+      items: [
+        '新增「从教务系统导入」：登录学校教务系统后一键读取课表、节次时间和开学日期。',
+        '首批支持强智、新正方两种主流教务系统。',
+        '登录走学校官方页面，账号密码只提交给学校、不落盘不上传。'
+      ]
+    },
     {
       version: '1.29.4',
       date: '2026-12-17',
@@ -538,7 +547,7 @@
       todayHighlight: null,
       weather: null,
       update: null,
-      transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null },
+      transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null, edu: null, eduUrl: '', eduProtocol: 'qz' },
       secDraft: null,
       secCustom: null,
     },
@@ -1256,6 +1265,68 @@
       } catch (e) { this.toast('生成图片失败', true); }
     },
 
+    /* 教务系统导入：内嵌学校官方登录页 → 原生请求桥带 Cookie 读课表 → 预填到 imagePending 让用户确认 */
+    async eduStartImport() {
+      const t = this.state.transfer;
+      const Edu = global.SakuraEdu;
+      const nat = global.SakuraNative;
+      const input = document.querySelector('[data-tr="eduUrl"]');
+      const last = S.settings.eduLast || {};
+      const rawUrl = String((input && input.value) || t.eduUrl || last.url || '').trim();
+      if (!Edu || !nat || !nat.eduAvailable || !nat.eduAvailable()) {
+        this.toast('教务系统导入目前只在安卓 App 里可用', true);
+        return;
+      }
+      if (!rawUrl) { this.toast('先填教务系统地址', true); return; }
+      const picked = t.eduProtocol || last.protocol || 'qz';
+      const protocol = Edu.detectProtocol(rawUrl) || picked;
+      const norm = Edu.normalizeEduUrl(protocol, rawUrl);
+      if (!norm) { this.toast('教务系统地址格式不对，检查一下', true); return; }
+      t.eduUrl = rawUrl;
+      t.eduProtocol = protocol;
+      t.imagePending = null;
+      t.edu = { protocol: protocol, step: 'login', message: '' };
+      this.render(true);
+      let ok = false;
+      try { ok = await nat.eduLogin(norm.loginUrl); } catch (e) { ok = false; }
+      if (!ok) {
+        t.edu = { protocol: protocol, step: 'error', message: '已取消教务登录' };
+        this.render(true);
+        return;
+      }
+      t.edu = { protocol: protocol, step: 'fetching', message: '' };
+      this.render(true);
+      try {
+        const result = await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
+        if (!result || !result.courses || !result.courses.length) {
+          const warn = (result && result.warnings && result.warnings[0]) || '没读到课程，可能这学期没有课或教务系统页面改版了';
+          t.edu = { protocol: protocol, step: 'error', message: warn };
+          this.render(true);
+          return;
+        }
+        S.updateSettings({ eduLast: { protocol: protocol, url: rawUrl } });
+        t.edu = { protocol: protocol, step: 'done', message: '' };
+        t.imagePending = {
+          source: 'edu',
+          protocol: protocol,
+          courses: result.courses,
+          sections: result.sections || null,
+          term: result.term || null,
+          warnings: result.warnings || [],
+          sectionsChoice: result.sections && result.sections.length ? 'image' : 'current',
+          meta: result.meta || {}
+        };
+        this.render(true);
+        this.toast(result.sections && result.sections.length
+          ? ('读取到 ' + result.courses.length + ' 门课和逐节作息')
+          : ('读取到 ' + result.courses.length + ' 门课'));
+      } catch (e) {
+        const msg = (e && e.message) || '读取课表失败';
+        t.edu = { protocol: protocol, step: 'error', message: msg };
+        this.render(true);
+      }
+    },
+
     /* ----------------------------- 顶栏 ----------------------------- */
 
     main(sem) {
@@ -1859,31 +1930,66 @@
       const img = t.imagePending;
       let imgNote = '';
       if (img) {
+        const isEdu = img.source === 'edu';
         const curRaw = S.activeSchedule().sections;
         const curSecs = (curRaw && curRaw.length) ? curRaw : D.DEFAULT_SECTIONS;
         const imgChoice = img.sectionsChoice || (img.sections && img.sections.length ? 'image' : 'current');
         const rangeOf = arr => (arr && arr.length ? arr[0].start + '–' + arr[arr.length - 1].end : '');
         const optBtn = (v, label) => '<button class="btn btn-sm' + (v === imgChoice ? ' btn-primary' : ' btn-ghost') + '" data-act="image-sections" data-choice="' + v + '">' + esc(label) + '</button>';
         const opts = [];
-        if (img.sections && img.sections.length) opts.push(optBtn('image', '按图片识别（' + img.sections.length + ' 节 · ' + rangeOf(img.sections) + '）'));
+        if (img.sections && img.sections.length) opts.push(optBtn('image', (isEdu ? '按教务系统作息' : '按图片识别') + '（' + img.sections.length + ' 节 · ' + rangeOf(img.sections) + '）'));
         D.SECTION_PRESETS.forEach(pr => opts.push(optBtn(pr.id, pr.name + '（' + rangeOf(pr.sections) + '）')));
         opts.push(optBtn('current', '沿用当前课表（' + curSecs.length + ' 节 · ' + rangeOf(curSecs) + '）'));
         opts.push(optBtn('custom', img.customSections && img.customSections.length ? ('自定义（' + img.customSections.length + ' 节 · ' + rangeOf(img.customSections) + '）') : '自定义时间…'));
-        imgNote = '<div class="result-note">' + '图片识别到 ' + img.courses.length + ' 门课、' +
-          img.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' +
+        const slotCount = img.courses.reduce((n, c) => n + c.sessions.length, 0);
+        imgNote = '<div class="result-note">' + (isEdu ? '教务系统读取到 ' : '图片识别到 ') + img.courses.length + ' 门课、' +
+          slotCount + ' 个时间段。' +
           (img.term ? '<br>学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') : '') +
-          (img.warnings.length ? '<br>' + esc(img.warnings.slice(0, 3).join(' ')) : '') +
+          (img.warnings.length ? '<br>' + esc(img.warnings.slice(0, 4).join(' ')) : '') +
           '<div class="sec-choice"><div class="sec-choice-title">选择上课节次时间</div>' +
           '<div class="sec-choice-opts">' + opts.join('') + '</div></div>' +
           '<div style="margin-top:9px;display:flex;gap:7px"><button class="btn btn-sm btn-primary" data-act="confirm-image">写入新课表</button>' +
           '<button class="btn btn-sm btn-ghost" data-act="cancel-image">算了</button></div></div>';
       }
 
+      const Edu = global.SakuraEdu;
+      const natEdu = global.SakuraNative;
+      const eduOk = !!(Edu && natEdu && natEdu.eduAvailable && natEdu.eduAvailable());
+      const edu = t.edu || {};
+      const eduProto = edu.protocol || t.eduProtocol || (S.settings.eduLast && S.settings.eduLast.protocol) || 'qz';
+      const eduUrl = t.eduUrl || (S.settings.eduLast && S.settings.eduLast.url) || '';
+      const eduBusy = edu.step === 'login' || edu.step === 'fetching';
+      const eduMsg = edu.step === 'error' && edu.message
+        ? '<div class="result-note is-warn">' + esc(edu.message) + '</div>'
+        : (edu.step === 'login'
+          ? '<div class="result-note">已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。</div>'
+          : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : ''));
+      const eduCard = '<section class="tool" data-feature-card="edu">' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
+        '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方；账号密码只填在学校官方页面里。</p></div></div>' +
+        '<div class="edu-form">' +
+          '<div class="edu-proto">' +
+            '<button type="button" class="btn btn-sm' + (eduProto === 'qz' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="qz">强智教务</button>' +
+            '<button type="button" class="btn btn-sm' + (eduProto === 'zf_new' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="zf_new">新正方教务</button>' +
+          '</div>' +
+          '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html 或 http://jw.xxx.edu.cn/jsxsd/">' +
+          '<div class="sec-choice-opts">' +
+            '<button class="btn btn-sm btn-primary" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
+            (edu.step === 'error' ? '<button class="btn btn-sm btn-ghost" data-act="edu-clear">清除登录状态</button>' : '') +
+          '</div>' +
+        '</div>' +
+        (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 文本 / 图片导入，或在安卓 App 里使用。</div>') +
+        eduMsg +
+        '<div class="tool-foot"><span class="tool-hint">登录成功后自动读取当前学期的课表和作息，确认后再写入新课表。</span></div>' +
+        '</section>';
+
       return '<div class="stat-row" style="margin:0 2px 14px"><span class="stat"><b>' + courses.length + '</b> 门课</span>' +
         '<span class="stat"><b>' + courses.reduce((n, c) => n + c.sessions.length, 0) + '</b> 个时间段</span></div>' +
         note + pendingNote + imgNote +
 
         '<div class="tool-grid">' +
+          eduCard +
+
           '<section class="tool" data-feature-card="smart">' +
             '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表</h3>' +
             '<p>上传 PDF / Word / Excel，自动认出课程、时间、周次和教室。</p></div></div>' +
@@ -4875,6 +4981,7 @@
         case 'confirm-image': {
           const p = this.state.transfer.imagePending;
           if (!p) break;
+          const isEdu = p.source === 'edu';
           const choice = p.sectionsChoice || (p.sections && p.sections.length ? 'image' : 'current');
           let secs = null;
           if (choice === 'image') secs = p.sections || null;
@@ -4883,7 +4990,7 @@
             const pre = D.SECTION_PRESETS.find(x => x.id === choice);
             if (pre) secs = pre.sections;
           }
-          const sem = S.createSchedule('图片识别课表', { copySections: !secs });
+          const sem = S.createSchedule(isEdu ? '教务导入课表' : '图片识别课表', { copySections: !secs });
           if (secs && secs.length) {
             S.updateSchedule(sem.id, {
               sections: secs.map((x, i) => ({ no: i + 1, start: x.start, end: x.end })),
@@ -4907,6 +5014,7 @@
           }
           const n = S.addCourses(sem.id, p.courses);
           this.state.transfer.imagePending = null;
+          if (isEdu) this.state.transfer.edu = { protocol: p.protocol || this.state.transfer.eduProtocol || 'qz', step: 'idle', message: '' };
           this.state.view = 'week';
           this.state.week = currentWeek(S.activeSchedule());
           this.render();
@@ -5164,6 +5272,26 @@
           this.state.transfer.pending = null;
           this.render(true);
           break;
+        case 'edu-protocol': {
+          this.state.transfer.eduProtocol = el.dataset.protocol === 'zf_new' ? 'zf_new' : 'qz';
+          const curEdu = this.state.transfer.edu;
+          if (curEdu && curEdu.step !== 'fetching' && curEdu.step !== 'login') {
+            this.state.transfer.edu = { protocol: this.state.transfer.eduProtocol, step: 'idle', message: '' };
+          }
+          this.render(true);
+          break;
+        }
+        case 'edu-login':
+          this.eduStartImport();
+          break;
+        case 'edu-clear': {
+          const nat = global.SakuraNative;
+          if (nat && nat.eduClearCookies) nat.eduClearCookies();
+          this.state.transfer.edu = { protocol: this.state.transfer.eduProtocol || 'qz', step: 'idle', message: '' };
+          this.render(true);
+          this.toast('已清除教务登录状态');
+          break;
+        }
         case 'template-csv':
           download('樱花课程表模板.csv', D.coursesToCSV([{
             name: '数据结构', teacher: '张明', color: '#3F7DA3', note: '',

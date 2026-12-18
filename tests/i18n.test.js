@@ -83,6 +83,14 @@ t('周次总结 / 时间段 / 数据大小 / 主色等动态文案有英文', ()
   assert.equal(I18n.translate('测试中…'), 'Testing…');
   assert.equal(I18n.translate('连接成功'), 'Connected');
 });
+t('教务系统导入文案有英文', () => {
+  assert.notEqual(I18n.translate('从教务系统导入'), '从教务系统导入');
+  assert.notEqual(I18n.translate('打开教务系统登录'), '打开教务系统登录');
+  assert.equal(I18n.translate('教务系统读取到 2 门课、3 个时间段。'), 'Read 2 courses and 3 slots from the school system.');
+  assert.equal(I18n.translate('按教务系统作息（3 节 · 08:00–10:45）'), 'School timetable periods (3 periods · 08:00–10:45)');
+  assert.equal(I18n.translate('读取到 1 门课'), 'Read 1 course');
+  assert.equal(I18n.translate('读取到 2 门课和逐节作息'), 'Read 2 courses and period times');
+});
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

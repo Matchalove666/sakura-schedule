@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-12-18
+
+### Added
+- **从教务系统导入课表**：新增「从教务系统导入」入口，登录学校教务系统后一键读取
+  课表、节次时间与开学日期，自动套用学校作息。首批支持强智、新正方两种主流教务系统；
+  登录走学校官方页面，账号密码只提交给学校、不落盘、不上传第三方。桌面 / PWA 端暂无
+  跨域直连能力，继续用「复制课表页粘贴导入」兜底。
+- 新增 `assets/js/edu.js`：强智课表 HTML 解析、新正方课表 JSON / 校历 / 逐节作息解析，
+  以及两套系统的请求编排与登录失效判断；新增 `tests/edu.test.js` 覆盖解析与编排。
+- Android 原生新增内嵌教务登录 WebView 覆盖层 + 复用 Cookie 的请求桥（`eduLogin` /
+  `eduRequest` / `eduClearCookies`），并放开教务域名的明文 HTTP 访问。
+
 ### Fixed
 - **UI 验证把系统 Temp 撑爆**：`tools/cdp.mjs` 每次启动 Edge 都会新建一个
   `sakura-cdp-<时间戳>` 配置目录（上百 MB），结束只调了 `child.kill()`——Windows 上
@@ -772,7 +784,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.29.4...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.30.0...HEAD
+[1.30.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.30.0
 [1.29.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.4
 [1.29.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.3
 [1.29.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.2

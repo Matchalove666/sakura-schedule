@@ -6,8 +6,11 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -15,6 +18,9 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -31,6 +37,10 @@ public class MainActivity extends Activity {
     private SakuraBridge bridge;
     private ValueCallback<Uri[]> fileCallback;
     private static final int REQ_FILE = 4001;
+    /* 教务系统登录覆盖层（学校官方登录页，登录后回到本地页面读取课表） */
+    private FrameLayout root;
+    private View eduOverlay;
+    private WebView eduWeb;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -105,13 +115,133 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
 
         if (savedInstanceState == null) {
             web.loadUrl("https://sakura.local/index.html");
         } else {
             web.restoreState(savedInstanceState);
         }
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * 打开内嵌的教务系统登录页（覆盖在本地页面之上）。
+     * 账号、验证码、统一身份认证都在学校自己的页面里完成；学校系统的 Cookie 留在 WebView 的
+     * CookieManager 里，随后原生 eduRequest 会复用它去读课表，App 不接触也不保存密码。
+     */
+    void showEduLoginTab(final String url) {
+        runOnUiThread(() -> {
+            if (root == null) return;
+            if (eduOverlay != null) {
+                root.removeView(eduOverlay);
+                eduOverlay = null;
+                eduWeb = null;
+            }
+            FrameLayout overlay = new FrameLayout(this);
+            overlay.setBackgroundColor(Color.WHITE);
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setBackgroundColor(Color.parseColor("#FFF7F2F5"));
+            int pad = dp(10);
+            bar.setPadding(pad, dp(6), pad, dp(6));
+            TextView title = new TextView(this);
+            title.setText(Lang.tr(this, "教务系统登录", "Timetable login"));
+            title.setTextSize(16);
+            title.setTextColor(Color.parseColor("#FF3A2530"));
+            title.setSingleLine(true);
+            bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView cancel = new TextView(this);
+            cancel.setText(Lang.tr(this, "取消", "Cancel"));
+            cancel.setPadding(dp(10), dp(8), dp(10), dp(8));
+            cancel.setTextColor(Color.parseColor("#FF7B5563"));
+            cancel.setOnClickListener(v -> closeEduLogin(false));
+            bar.addView(cancel);
+            TextView done = new TextView(this);
+            done.setText(Lang.tr(this, "完成登录，读取课表", "Logged in · Read"));
+            done.setPadding(dp(12), dp(8), dp(12), dp(8));
+            done.setTextColor(Color.WHITE);
+            try { done.setBackgroundColor(Color.parseColor("#FFE15A95")); } catch (Throwable ignored) { }
+            done.setOnClickListener(v -> closeEduLogin(true));
+            bar.addView(done);
+            box.addView(bar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            WebView ew = new WebView(this);
+            WebSettings es = ew.getSettings();
+            es.setJavaScriptEnabled(true);
+            es.setDomStorageEnabled(true);
+            es.setDatabaseEnabled(true);
+            es.setAllowContentAccess(false);
+            es.setAllowFileAccess(false);
+            es.setSupportZoom(true);
+            es.setBuiltInZoomControls(true);
+            es.setDisplayZoomControls(false);
+            es.setLoadWithOverviewMode(true);
+            es.setUseWideViewPort(true);
+            es.setJavaScriptCanOpenWindowsAutomatically(true);
+            es.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            CookieManager cm = CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            cm.setAcceptThirdPartyCookies(ew, true);
+            ew.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri uri = request.getUrl();
+                    if (uri == null) return false;
+                    String scheme = uri.getScheme();
+                    return !("http".equals(scheme) || "https".equals(scheme));
+                }
+
+                @Override
+                @SuppressWarnings("deprecation")
+                public boolean shouldOverrideUrlLoading(WebView view, String link) {
+                    return link == null || !(link.startsWith("http://") || link.startsWith("https://"));
+                }
+            });
+            ew.setWebChromeClient(new WebChromeClient());
+            box.addView(ew, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            overlay.addView(box, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            root.addView(overlay, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            eduOverlay = overlay;
+            eduWeb = ew;
+            ew.loadUrl(url);
+        });
+    }
+
+    void closeEduLogin(final boolean ok) {
+        runOnUiThread(() -> {
+            if (overlayClosing) return;
+            overlayClosing = true;
+            try {
+                if (eduWeb != null) {
+                    CookieManager.getInstance().flush();
+                }
+                if (eduOverlay != null && root != null) root.removeView(eduOverlay);
+            } catch (Throwable ignored) { }
+            eduOverlay = null;
+            eduWeb = null;
+            overlayClosing = false;
+            if (web != null) {
+                web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduLoginDone(" + ok + ");", null);
+            }
+        });
+    }
+    private boolean overlayClosing = false;
+
+    boolean isEduLoginOpen() {
+        return eduOverlay != null;
     }
 
     private void setupBars() {
@@ -162,6 +292,11 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (isEduLoginOpen()) {
+            if (eduWeb != null && eduWeb.canGoBack()) eduWeb.goBack();
+            else closeEduLogin(false);
+            return;
+        }
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

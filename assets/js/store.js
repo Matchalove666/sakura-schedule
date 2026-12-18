@@ -46,6 +46,7 @@
     themeFollow: false,
     dailyDigest: false,
     dailyDigestTime: '07:30',
+    eduLast: null,
     ai: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
     notifyAsked: false,
     features: defaultFeatures(),
@@ -353,6 +354,11 @@
     baseSettings.haptics = bool(baseSettings.haptics, false);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
+    {
+      const e = baseSettings.eduLast && typeof baseSettings.eduLast === 'object' ? baseSettings.eduLast : null;
+      baseSettings.eduLast = e && (e.protocol === 'qz' || e.protocol === 'zf_new') && e.url
+        ? { protocol: e.protocol, url: String(e.url).slice(0, 500) } : null;
+    }
     {
       const a = baseSettings.ai && typeof baseSettings.ai === 'object' ? baseSettings.ai : {};
       /* 没有 apiKey 字段就不凭空补：否则「导出 → 导入」往返后 settings 结构会变 */

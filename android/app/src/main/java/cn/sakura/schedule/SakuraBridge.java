@@ -313,6 +313,179 @@ public class SakuraBridge {
         });
     }
 
+    /* ------------------------- 教务系统导入（WebView 官方登录页 + Cookie 请求桥） ------------------------- */
+
+    /** 打开内嵌教务登录页；关闭后页面会收到 window.sakuraNative.onEduLoginDone(ok) */
+    @JavascriptInterface
+    public void eduOpenLogin(final String url) {
+        if (url == null) return;
+        final String u = url.trim();
+        if (!(u.startsWith("http://") || u.startsWith("https://"))) return;
+        activity.runOnUiThread(() -> {
+            if (activity instanceof MainActivity) ((MainActivity) activity).showEduLoginTab(u);
+        });
+    }
+
+    /** 清空 WebView Cookie（退出教务登录） */
+    @JavascriptInterface
+    public void eduClearCookies() {
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            cm.removeAllCookies(null);
+            cm.flush();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 带着 WebView 里的 Cookie 发教务请求（GET/POST），支持重定向、GBK/UTF-8 自动解码。
+     * 结果回灌 window.sakuraNative.onEduResult(json)：{id,status,body,url,contentType,error}
+     */
+    @JavascriptInterface
+    public void eduRequest(final String id, final String method, final String url, final String headersJson, final String body) {
+        new Thread(() -> {
+            String err = null;
+            int status = 0;
+            String text = "";
+            String finalUrl = url == null ? "" : url;
+            String ctype = "";
+            try {
+                if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
+                    throw new Exception("bad url");
+                }
+                java.net.URL current = new java.net.URL(url);
+                String curMethod = (method == null || method.trim().isEmpty()) ? "GET" : method.trim().toUpperCase();
+                String curBody = body == null ? "" : body;
+                org.json.JSONObject hdr = null;
+                if (headersJson != null && headersJson.trim().startsWith("{")) {
+                    try { hdr = new org.json.JSONObject(headersJson); } catch (Throwable ignored) { }
+                }
+                String ua = null;
+                try { ua = android.webkit.WebSettings.getDefaultUserAgent(activity); } catch (Throwable ignored) { }
+                for (int hop = 0; hop < 6; hop++) {
+                    HttpURLConnection c = (HttpURLConnection) current.openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(30000);
+                    c.setRequestMethod(curMethod);
+                    c.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
+                    if (ua != null && ua.length() > 0) c.setRequestProperty("User-Agent", ua);
+                    if (hdr != null) {
+                        java.util.Iterator<String> keys = hdr.keys();
+                        while (keys.hasNext()) {
+                            String k = keys.next();
+                            String v = hdr.optString(k, null);
+                            if (k != null && v != null && !"Cookie".equalsIgnoreCase(k) && !"Host".equalsIgnoreCase(k)) {
+                                c.setRequestProperty(k, v);
+                            }
+                        }
+                    }
+                    String cookie = android.webkit.CookieManager.getInstance().getCookie(current.toString());
+                    if (cookie != null && cookie.length() > 0) c.setRequestProperty("Cookie", cookie);
+                    if (("POST".equals(curMethod) || "PUT".equals(curMethod)) && curBody != null) {
+                        c.setDoOutput(true);
+                        byte[] outBytes = curBody.getBytes(StandardCharsets.UTF_8);
+                        c.setFixedLengthStreamingMode(outBytes.length);
+                        OutputStream os = c.getOutputStream();
+                        os.write(outBytes);
+                        os.flush();
+                        os.close();
+                    }
+                    int code = c.getResponseCode();
+                    java.util.Map<String, java.util.List<String>> hs = c.getHeaderFields();
+                    if (hs != null) {
+                        for (java.util.Map.Entry<String, java.util.List<String>> e : hs.entrySet()) {
+                            if (e.getKey() != null && "Set-Cookie".equalsIgnoreCase(e.getKey()) && e.getValue() != null) {
+                                for (String sc : e.getValue()) {
+                                    try {
+                                        android.webkit.CookieManager.getInstance().setCookie(current.toString(), sc);
+                                    } catch (Throwable ignored) { }
+                                }
+                            }
+                        }
+                    }
+                    boolean redirect = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+                    String loc = c.getHeaderField("Location");
+                    if (redirect && loc != null && loc.length() > 0 && hop < 5) {
+                        java.net.URL next = new java.net.URL(current, loc);
+                        if (code != 307 && code != 308) { curMethod = "GET"; curBody = ""; }
+                        current = next;
+                        try { c.disconnect(); } catch (Throwable ignored) { }
+                        continue;
+                    }
+                    status = code;
+                    finalUrl = current.toString();
+                    ctype = c.getContentType() == null ? "" : c.getContentType();
+                    InputStream is = (code >= 400) ? c.getErrorStream() : c.getInputStream();
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    int total = 0;
+                    while (is != null && (n = is.read(buf)) != -1) {
+                        total += n;
+                        if (total > 6 * 1024 * 1024) break;
+                        bos.write(buf, 0, n);
+                    }
+                    if (is != null) { try { is.close(); } catch (Throwable ignored) { } }
+                    text = decodeEduBody(bos.toByteArray(), ctype);
+                    try { c.disconnect(); } catch (Throwable ignored) { }
+                    break;
+                }
+                try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) { }
+            } catch (Throwable e) {
+                err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            notifyEduResult(id, status, text, finalUrl, ctype, err);
+        }).start();
+    }
+
+    private static String decodeEduBody(byte[] bytes, String contentType) {
+        if (bytes == null) return "";
+        String cs = "";
+        if (contentType != null) {
+            try {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("charset\\s*=\\s*([\\w\\-]+)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                        .matcher(contentType);
+                if (m.find()) cs = m.group(1);
+            } catch (Throwable ignored) { }
+        }
+        if (cs.isEmpty()) {
+            try {
+                java.nio.charset.CharsetDecoder dec = StandardCharsets.UTF_8.newDecoder();
+                dec.onMalformedInput(java.nio.charset.CodingErrorAction.REPORT);
+                dec.onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+                return dec.decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            } catch (Throwable e) {
+                cs = "GBK";
+            }
+        }
+        try {
+            return new String(bytes, java.nio.charset.Charset.forName(cs));
+        } catch (Throwable e) {
+            try { return new String(bytes, "GBK"); }
+            catch (Throwable e2) { return new String(bytes, StandardCharsets.UTF_8); }
+        }
+    }
+
+    private void notifyEduResult(final String id, int status, String body, String url, String contentType, String error) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", id == null ? "" : id);
+            o.put("status", status);
+            o.put("body", body == null ? "" : body);
+            o.put("url", url == null ? "" : url);
+            o.put("contentType", contentType == null ? "" : contentType);
+            if (error != null) o.put("error", error);
+            final String json = o.toString();
+            activity.runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduResult(" + JSONObject.quote(json) + ");", null);
+                }
+            });
+        } catch (Throwable ignored) { }
+    }
+
     /** 透传 AI 聊天请求：后台线程发 POST，结果回灌给 window.SakuraAI.onResult(id, json) */
     @JavascriptInterface
     public void aiRequest(final String id, final String url, final String body, final String authHeader) {
