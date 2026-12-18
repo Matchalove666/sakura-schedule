@@ -803,7 +803,7 @@
     return (n >= 1 && n <= 7) ? n : 0;
   }
 
-  /** 从对象里按别名列表取第一个非空字段 */
+  /** 从对象里按别名列表取第一个非空字段（先精确匹配，再大小写不敏感兜底：如 KCM/SKJS/JASMC） */
   function pickField(obj, aliases) {
     if (!obj || typeof obj !== 'object') return undefined;
     for (let i = 0; i < aliases.length; i++) {
@@ -813,16 +813,23 @@
         if (v != null && String(v).trim() !== '') return v;
       }
     }
+    for (const k in obj) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      if (aliases.indexOf(k.toLowerCase()) >= 0) {
+        const v = obj[k];
+        if (v != null && String(v).trim() !== '') return v;
+      }
+    }
     return undefined;
   }
 
   const HALL_FIELDS = {
-    name: ['kcmc', 'courseName', 'course_name', 'coursename', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name'],
+    name: ['kcmc', 'courseName', 'course_name', 'coursename', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name', 'kcm'],
     teacher: ['xm', 'jsxm', 'jsmc', 'teacher', 'teacherName', 'teacher_name', 'teachername', 'instructor', 'renyuan', 'skjs', 'zjs', 'ls', 'jsh'],
-    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo'],
-    day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh'],
+    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc'],
+    day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh', 'skxq'],
     section: ['jcs', 'jc', 'section', 'sections', 'jcdm', 'kcsj', 'jcStart', 'jcEnd', 'startSection', 'endSection', 'ksjc', 'jsjc', 'jcsStart', 'jcsEnd', 'startJc', 'endJc', 'jcRange', 'skjc', 'jcdm2'],
-    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'sksj', 'zz', 'zcdm', 'weekRange', 'zcs']
+    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'sksj', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc']
   };
 
   /** 节次字段 → [{start,end}]：兼容 "3-4节"/"0102"/3、{start,end} 对象、起止分开的字段对 */
@@ -856,7 +863,16 @@
     return [];
   }
 
-  /** 周次字段 → 升序周次数组：兼容 "1-16周"/"1-16"/[1,2,3]/[{week:1},...] */
+  /** 周次位图（暨大等）："000000000000001"→[15]；"111111..."→[1..n]；非位图返回 null */
+  function parseWeeksBitmap(s) {
+    const str = String(s == null ? '' : s).trim();
+    if (!/^[01]{5,}$/.test(str)) return null;
+    const weeks = [];
+    for (let i = 0; i < str.length; i++) if (str[i] === '1') weeks.push(i + 1);
+    return weeks.length ? weeks : null;
+  }
+
+  /** 周次字段 → 升序周次数组：兼容 "1-16周"/"1-16"/[1,2,3]/[{week:1},...]/位图字符串 */
   function weeksOf(item) {
     const raw = pickField(item, HALL_FIELDS.weeks);
     if (raw == null) return [];
@@ -871,7 +887,68 @@
       });
       return [...set].sort((a, b) => a - b);
     }
+    const bmp = parseWeeksBitmap(raw);
+    if (bmp) return bmp;
     return parseWeeksText(raw, 30);
+  }
+
+  /** 解析「已排时间地点」多时段文本：段格式 = 周次 星期X 第A节-第B节 地点 */
+  function parseYPSJDD(text) {
+    const segs = [];
+    const s = String(text == null ? '' : text);
+    if (!s) return segs;
+    const re = /([\d,、\-–—~～周单双全第]+)\s*星期([一二三四五六日天])\s*第(\d+)\s*节\s*[-–—~～至]\s*第(\d+)\s*节\s*([^,，]*)/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const weeks = parseWeeksText(m[1], 30);
+      const day = HALL_DAY_ZH[m[2]];
+      const start = Number(m[3]);
+      const end = Number(m[4]);
+      const loc = cleanText(m[5]);
+      if (weeks.length && day && start >= 1 && end >= start && end <= 30) {
+        segs.push({ day: day, start: start, end: end, weeks: weeks, location: loc });
+      }
+    }
+    return segs;
+  }
+
+  /** 日期字符串加 N 天 */
+  function addDays(dateStr, days) {
+    const d = new Date(dateStr + 'T00:00:00');
+    if (isNaN(d.getTime())) return '';
+    d.setDate(d.getDate() + days);
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  /** 在任意 JSON 里递归找学期开始日期（XQKSRQ）+ 总周数（ZZC/ZJXZC） */
+  function findTerm(obj, depth) {
+    if (depth == null) depth = 0;
+    if (depth > 6 || obj == null) return null;
+    if (Array.isArray(obj)) {
+      for (let i = 0; i < obj.length; i++) { const r = findTerm(obj[i], depth + 1); if (r) return r; }
+      return null;
+    }
+    if (typeof obj === 'object') {
+      if (obj.XQKSRQ != null || obj.xqksrq != null) {
+        const start = cleanText(obj.XQKSRQ != null ? obj.XQKSRQ : obj.xqksrq).replace(/\s.*$/, '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+          const term = { start: start };
+          const weeks = Number(obj.ZJXZC != null ? obj.ZJXZC : (obj.ZZC != null ? obj.ZZC : 0));
+          if (weeks >= 1 && weeks <= 30) {
+            term.weeks = weeks;
+            term.end = addDays(start, weeks * 7 - 1);
+          }
+          return term;
+        }
+      }
+      for (const k in obj) {
+        if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+        const r = findTerm(obj[k], depth + 1);
+        if (r) return r;
+      }
+    }
+    return null;
   }
 
   function isCourseLike(o) {
@@ -946,31 +1023,42 @@
     }
     const courseMap = new Map();
     let skipped = 0;
+    const addSession = (course, day, start, end, weeks, loc, teacher) => {
+      const sid = [day, start, end, weeks.join(',')].join('|');
+      const exist = course.sessions.find(s => [s.day, s.start, s.end, s.weeks.join(',')].join('|') === sid);
+      if (exist) { if (!exist.location && loc) exist.location = loc; if (!exist.teacher && teacher) exist.teacher = teacher; return; }
+      course.sessions.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: loc || '', teacher: teacher || '' });
+    };
     list.forEach(item => {
       if (!item || typeof item !== 'object') return;
       const name = cleanText(pickField(item, HALL_FIELDS.name) || '');
       if (!name) return;
       const teacher = cleanText(pickField(item, HALL_FIELDS.teacher) || '');
       const room = cleanText(pickField(item, HALL_FIELDS.room) || '');
-      const day = parseDayValue(pickField(item, HALL_FIELDS.day));
-      const secs = sectionSpecOf(item);
-      const weeks = weeksOf(item);
-      if (!day || !secs.length || !weeks.length) { skipped++; return; }
       const key = name + '|' + teacher;
       let course = courseMap.get(key);
       if (!course) { course = { name: name, teacher: teacher, location: room, note: '', sessions: [] }; courseMap.set(key, course); }
       if (!course.location && room) course.location = room;
-      secs.forEach(sec => {
-        const sid = [day, sec.start, sec.end, weeks.join(',')].join('|');
-        const exist = course.sessions.find(s => [s.day, s.start, s.end, s.weeks.join(',')].join('|') === sid);
-        if (exist) { if (!exist.location && room) exist.location = room; return; }
-        course.sessions.push({ day: day, start: sec.start, end: sec.end, weeks: weeks.slice(), location: room, teacher: teacher });
-      });
+
+      /* 优先用「已排时间地点」多时段文本（YPSJDD） */
+      const yp = cleanText(pickField(item, ['ypsjdd']) || '');
+      const ypSegs = yp ? parseYPSJDD(yp) : [];
+      if (ypSegs.length) {
+        ypSegs.forEach(seg => addSession(course, seg.day, seg.start, seg.end, seg.weeks, seg.location || room, teacher));
+        return;
+      }
+      /* 兜底：单段字段（星期/起止节次/周次位图） */
+      const day = parseDayValue(pickField(item, HALL_FIELDS.day));
+      const secs = sectionSpecOf(item);
+      const weeks = weeksOf(item);
+      if (!day || !secs.length || !weeks.length) { skipped++; return; }
+      secs.forEach(sec => addSession(course, day, sec.start, sec.end, weeks, room, teacher));
     });
     const courses = [...courseMap.values()].filter(c => c.sessions.length);
     if (skipped) warnings.push('有 ' + skipped + ' 条数据缺少星期/节次/周次，已跳过。');
     if (!courses.length) warnings.push('识别到了课表数据，但没有解析出有效课程。');
-    return { courses: courses, sections: sections, term: opts.term || null, warnings: warnings, meta: { protocol: 'servicehall' } };
+    const term = opts.term || findTerm(obj);
+    return { courses: courses, sections: sections, term: term, warnings: warnings, meta: { protocol: 'servicehall' } };
   }
 
   /* ------------------------------ 服务大厅：网页表格解析（课表可能是网页直接渲染的表格，不是 JSON 接口） ------------------------------ */
@@ -1130,25 +1218,39 @@
   async function fetchServiceHallTimetable(opts) {
     const captured = opts && opts.captured;
     const html = opts && opts.html;
+    let term = null;
     if (Array.isArray(captured) && captured.length) {
-      let firstNoCourse = null;
+      let best = null;
       for (let i = 0; i < captured.length; i++) {
         const c = captured[i];
         if (!c) continue;
         const body = c.body != null ? c.body : c;
+        /* 学期信息（XQKSRQ）可能在任何一次响应里，先扫一遍 */
+        if (!term) {
+          try {
+            const tj = typeof body === 'string' ? JSON.parse(body.replace(/^\uFEFF/, '')) : body;
+            term = findTerm(tj);
+          } catch (e) { /* 忽略 */ }
+        }
         const parsed = parseServiceHallData(body);
         if (parsed && parsed.courses && parsed.courses.length) {
-          parsed.meta = Object.assign({ protocol: 'servicehall', sourceUrl: c.url || '' }, parsed.meta || {});
-          return parsed;
+          /* 同一接口可能被分页多次调用：取课程最多的那次（完整数据） */
+          if (!best || parsed.courses.length > best.courses.length) {
+            best = parsed;
+            best.meta = Object.assign({ protocol: 'servicehall', sourceUrl: c.url || '' }, parsed.meta || {});
+          }
         }
-        if (!firstNoCourse && parsed && !parsed.error) firstNoCourse = parsed;
       }
-      if (firstNoCourse) { firstNoCourse.meta = Object.assign({ protocol: 'servicehall' }, firstNoCourse.meta || {}); return firstNoCourse; }
+      if (best) {
+        if (term && !best.term) best.term = term;
+        return best;
+      }
     }
     /* JSON 没抓到课表：退到网页表格 HTML */
     if (html && String(html).length > 50) {
       const parsed = parseServiceHallHtml(html);
       if (parsed && parsed.courses && parsed.courses.length) {
+        if (term && !parsed.term) parsed.term = term;
         parsed.meta = Object.assign({ protocol: 'servicehall', source: 'html' }, parsed.meta || {});
         return parsed;
       }
@@ -1186,6 +1288,9 @@
     parseDayValue,
     parseServiceHallData,
     parseServiceHallHtml,
+    parseWeeksBitmap,
+    parseYPSJDD,
+    findTerm,
     fetchServiceHallTimetable,
     fetchTimetable,
     stripTags,

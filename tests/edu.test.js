@@ -407,6 +407,34 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(r.meta.source, 'html');
   });
 
+  t('周次位图解析', () => {
+    assert.deepEqual(Edu.parseWeeksBitmap('000000000000001'), [15]);
+    assert.deepEqual(Edu.parseWeeksBitmap('111111111111111111'), Array.from({ length: 18 }, (_, i) => i + 1));
+    assert.deepEqual(Edu.parseWeeksBitmap('01100000000000000000'), [2, 3]);
+    assert.equal(Edu.parseWeeksBitmap('abc'), null);
+  });
+
+  t('学期开始日期提取（XQKSRQ）', () => {
+    const term = Edu.findTerm({ datas: { cxxljc: { rows: [{ XQKSRQ: '2026-09-06 00:00:00', ZJXZC: 18, ZZC: 20 }] } } });
+    assert.deepEqual(term, { start: '2026-09-06', weeks: 18, end: '2027-01-09' });
+  });
+
+  t('暨大风格 JSON（大写字段 + 周次位图 + YPSJDD 多时段）', () => {
+    const body = JSON.stringify({ datas: { xskcb: { totalSize: 2, rows: [
+      { KCM: '自动化专业概论', KCH: '08063061', SKJS: '邓慧', JASMC: '实C205', SKXQ: '4', KSJC: '9', JSJC: '10', SKZC: '000000000000001', YPSJDD: '1-15周,17-18周 星期一 第1节-第2节 实C105,15周 星期四 第9节-第10节 实C205' },
+      { KCM: '复变函数与积分变换', KCH: '07010122', SKJS: '张扬名', JASMC: '教304', SKXQ: '1', KSJC: '7', JSJC: '8', SKZC: '111111111111111111' }
+    ] } } });
+    const r = Edu.parseServiceHallData(body);
+    assert.equal(r.courses.length, 2);
+    const c1 = r.courses.find(c => c.name === '自动化专业概论');
+    assert.equal(c1.sessions.length, 2, 'YPSJDD 应拆出两个时段');
+    assert.equal(c1.sessions[0].day, 1);
+    assert.equal(c1.sessions[0].weeks.length, 17, '1-15 + 17-18');
+    const c2 = r.courses.find(c => c.name === '复变函数与积分变换');
+    assert.equal(c2.sessions.length, 1);
+    assert.equal(c2.sessions[0].weeks.length, 18, '位图 111111111111111111');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.33.1] - 2026-12-18
+
+### Fixed
+- **暨南大学等教务系统课表识别失败**：通用 JSON 解析器新增大小写不敏感字段匹配（`KCM`/`SKJS`/
+  `JASMC`/`SKXQ`/`KSJC`/`JSJC`/`SKZC`）、周次位图解析（`"000000000000001"` → 第 15 周）、
+  「已排时间地点」`YPSJDD` 多时段拆分；编排层在多次接口响应里取「课程最多」的完整数据，并跨
+  响应提取学期开始日期（`XQKSRQ`）+ 总周数（`ZJXZC`/`ZZC`），自动带出开学日期与总周数。
+
 ## [1.33.0] - 2026-12-18
 
 ### Added
@@ -832,7 +840,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.1...HEAD
+[1.33.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.1
 [1.33.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.0
 [1.32.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.2
 [1.32.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.1

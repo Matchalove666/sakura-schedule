@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.33.0';
+  const APP_VERSION = '1.33.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.33.1',
+      date: '2026-12-18',
+      items: [
+        '修复暨南大学等教务系统课表识别失败：支持大写字段、周次位图和「已排时间地点」多时段。',
+        '导入后自动带出学期开始日期和总周数。'
+      ]
+    },
     {
       version: '1.33.0',
       date: '2026-12-18',
