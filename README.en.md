@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.34.1`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.34.2`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -234,7 +234,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (Windows + Edge, run `node serve.js` first):
 
 ```bash
-npm run test:ui                                 # 93 items
+npm run test:ui                                 # 94 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android

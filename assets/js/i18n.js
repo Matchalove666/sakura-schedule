@@ -397,6 +397,8 @@
     '桌面版 AI 助手可以直接用了：请求改由桌面端转发，不再被浏览器跨域限制拦截。': 'The AI assistant now works on desktop: requests are forwarded by the desktop shell instead of being blocked by browser CORS.',
     '导入页更好认了：读取结果和下方卡片留出间距，节次时间与教务系统都改成带单选圆点的选项，选中项一眼可见。': 'The import page is clearer: the result card and the card below no longer touch, and period-time and school-system choices now show radio-style options with an obvious selection.',
     '「选择学校」「算了」等按钮加上边框和底色，能点的地方更明显。': 'Buttons such as "Pick a school" and "Never mind" now have borders and backgrounds, so tappable controls stand out.',
+    '版本检测更稳了：网络慢会自动超时，GitHub 接口连不上时会换备用源检测。': 'Version checks are more reliable: slow requests time out, and a backup source is used when the GitHub API is unreachable.',
+    '点「发现新版本」直接打开应用内更新弹窗，手动检测到新版本也会主动弹窗，不再卡在外链上。': 'Tapping "New version available" now opens the in-app update dialog directly, and manual checks pop it up too — no more dead external links.',
     '网页课表一格多门课（无课程编号）也能拆分，星期表头不带「星期」二字也能识别。': 'A table cell with multiple courses (even without course codes) is now split, and weekday headers without the "星期" prefix are recognized.',
     '导入后自动带出学期开始日期和总周数。': 'The term start date and total weeks are now filled in automatically after import.',
     '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。': 'The school directory lists 41 schools (with official sites) and supports searching by name, province or pinyin initials.',

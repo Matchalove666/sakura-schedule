@@ -36,7 +36,7 @@ UI smoke needs Windows + Edge + the local server:
 ```bash
 node serve.js
 # in another terminal:
-npm run test:ui   # 93
+npm run test:ui   # 94
 ```
 
 `npm run test:ui` uses `EXPR_FILE=...`; on Windows `cmd.exe` use:

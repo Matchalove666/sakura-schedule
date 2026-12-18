@@ -277,7 +277,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync.test.js`：13 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
-- `tests/ui-smoke.js`：93 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。不在 CI 中。
+- `tests/ui-smoke.js`：94 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。不在 CI 中。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
 
@@ -490,7 +490,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 ### 10.6 当前测试（v1.34.0）
 
 - `npm test`：221 通过（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
-- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：93 通过（Windows + Edge + serve.js，不在 CI）。
+- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：94 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
 ### 10.7 当前已知缺口（v1.21.1）

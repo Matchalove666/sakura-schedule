@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.34.2] - 2026-12-19
+
+### Fixed
+- **版本检测与更新更可靠**：版本检测增加 15 秒超时；GitHub API 不可达（部分国内网络）时自动改用
+  jsDelivr 备用源判断最新版本；修正在 WebView 里点「发现新版本」走 `window.open` 无反应的问题
+  ——改为直接打开应用内更新弹窗；手动检测发现新版本会直接弹更新框，且不受「暂不更新」影响。
+
 ## [1.34.1] - 2026-12-18
 
 ### Fixed
@@ -875,6 +882,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.34.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.2
 [1.34.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.1
 [1.34.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.0
 [1.33.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.3

@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.34.1';
+  const APP_VERSION = '1.34.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.34.2',
+      date: '2026-12-19',
+      items: [
+        '版本检测更稳了：网络慢会自动超时，GitHub 接口连不上时会换备用源检测。',
+        '点「发现新版本」直接打开应用内更新弹窗，手动检测到新版本也会主动弹窗，不再卡在外链上。'
+      ]
+    },
     {
       version: '1.34.1',
       date: '2026-12-18',
@@ -2782,58 +2790,80 @@
       return false;
     },
 
-    checkVersion(autoPopup) {
+    /* 拉取发布列表：GitHub API 优先；失败时退回 jsDelivr 上的 package.json（国内部分网络 api 不可达）。
+       返回统一结构的数组：{ tag_name, body, assets } */
+    fetchReleases() {
+      const api = 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30';
+      const cdn = 'https://cdn.jsdelivr.net/gh/Matchalove666/sakura-schedule@main/package.json';
+      const get = (url, ms) => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => { try { ctl.abort(); } catch (e) { /* 忽略 */ } }, ms);
+        return fetch(url, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(timer));
+      };
+      return get(api, 15000)
+        .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(arr => {
+          if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
+          return arr;
+        })
+        .catch(() => get(cdn, 12000)
+          .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+          .then(p => {
+            if (!p || !p.version) throw new Error('empty');
+            return [{ tag_name: 'v' + p.version, body: '', assets: [] }];
+          }));
+    },
+
+    /* 版本检测：对比 GitHub 最新发布；autoPopup=true 时发现新版本自动弹更新框；
+       forcePopup=true（用户手动点版本状态）时忽略「暂不更新」，直接弹更新框 */
+    checkVersion(autoPopup, forcePopup) {
       const el = $('#version-status');
       const done = txt => { const e = $('#version-status'); if (e) { e.textContent = i18nText(txt); e.classList.remove('is-new'); e.dataset.url = ''; e.dataset.version = ''; } };
       if (el) { el.textContent = i18nText('检测中…'); el.classList.remove('is-new'); el.dataset.url = ''; el.dataset.version = ''; }
-      fetch('https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30', { cache: 'no-store' })
-        .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-        .then(arr => {
-          if (!arr || !arr.length) { done('暂无发布版本'); return; }
-          const rel = arr[0];
-          const tag = String(rel.tag_name || '');
-          const latest = tag.replace(/^v/i, '');
-          if (this.versionNewer(latest, APP_VERSION)) {
-            const e = $('#version-status');
-            if (e) {
-              e.textContent = i18nText('发现新版本 v' + latest);
-              e.classList.add('is-new');
-              e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
-              e.dataset.version = latest;
-            }
-            /* 启动时自动弹更新框；用户取消过本次版本就不再打扰 */
-            if (autoPopup && (S.settings.dismissedUpdateVersion || '') !== latest) {
-              /* 通知 / 日历还没开齐时先不弹更新框：强制权限引导排在最前面，开齐后再弹 */
-              if (this.missingMandatory().length) { this._updateDeferred = true; return; }
-              const had = this.state.update;
-              /* 这个版本的 APK 已经下好了：沿用它的状态（保留「安装更新」按钮），不重新下载 */
-              const hasApk = had && had.phase === 'downloaded' && had.apkPath && had.version === latest;
-              if (!hasApk) {
-                const apkAsset = ((rel.assets || []).find(a => /\.apk$/i.test(a.name || ''))) || null;
-                /* 隔多个版本时，把每个新版本的更新内容都收集进来（新→旧） */
-                const notes = arr
-                  .filter(r => this.versionNewer(String(r.tag_name || '').replace(/^v/i, ''), APP_VERSION))
-                  .map(r => ({
-                    version: String(r.tag_name || '').replace(/^v/i, ''),
-                    items: this.updateNoteItems(r.body || '')
-                  }));
-                this.state.update = {
-                  version: latest,
-                  body: rel.body || '',
-                  notes: notes,
-                  apkUrl: apkAsset ? apkAsset.browser_download_url : '',
-                  pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
-                  phase: 'idle'
-                };
-              }
-              this.state.modal = { type: 'update' };
-              this.renderModal();
-            }
-          } else {
-            done('已是最新版本');
-          }
-        })
-        .catch(() => done('版本检测不可用'));
+      this.fetchReleases().then(arr => {
+        if (!arr || !arr.length) { done('暂无发布版本'); return; }
+        const rel = arr[0];
+        const tag = String(rel.tag_name || '');
+        const latest = tag.replace(/^v/i, '');
+        if (!this.versionNewer(latest, APP_VERSION)) { done('已是最新版本'); return; }
+        const e = $('#version-status');
+        if (e) {
+          e.textContent = i18nText('发现新版本 v' + latest);
+          e.classList.add('is-new');
+          e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
+          e.dataset.version = latest;
+        }
+        /* 更新信息始终准备好：手动检测 / 再次点「发现新版本」时也能直接打开更新弹窗 */
+        const had = this.state.update;
+        const hasApk = had && had.phase === 'downloaded' && had.apkPath && had.version === latest;
+        if (!hasApk) {
+          const apkAsset = ((rel.assets || []).find(a => /\.apk$/i.test(a.name || ''))) || null;
+          /* 隔多个版本时，把每个新版本的更新内容都收集进来（新→旧） */
+          const notes = arr
+            .filter(r => this.versionNewer(String(r.tag_name || '').replace(/^v/i, ''), APP_VERSION))
+            .map(r => ({
+              version: String(r.tag_name || '').replace(/^v/i, ''),
+              items: this.updateNoteItems(r.body || '')
+            }));
+          this.state.update = {
+            version: latest,
+            body: rel.body || '',
+            notes: notes,
+            /* 备用源没有 assets：按发布流程固定产物名拼下载地址 */
+            apkUrl: apkAsset ? apkAsset.browser_download_url
+              : 'https://github.com/Matchalove666/sakura-schedule/releases/download/' + tag + '/sakura-schedule.apk',
+            pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
+            phase: 'idle'
+          };
+        }
+        /* 启动时自动弹更新框；用户取消过本次版本就不再打扰（手动检测不受此限） */
+        if ((autoPopup || forcePopup) && (forcePopup || (S.settings.dismissedUpdateVersion || '') !== latest)) {
+          /* 通知 / 日历还没开齐时先不弹更新框：强制权限引导排在最前面，开齐后再弹 */
+          if (this.missingMandatory().length) { this._updateDeferred = true; return; }
+          this.state.modal = { type: 'update' };
+          this.renderModal();
+        }
+      }).catch(() => done('版本检测不可用'));
     },
 
     /* ----------------------------- 弹层 ----------------------------- */
@@ -4311,11 +4341,11 @@
         /* 刚完成长按拖动或左右滑周时忽略这次 click，避免误开课程详情 */
         if (self._dragJustEnded && Date.now() - self._dragJustEnded < 350) return;
         if (self._swipeJustEnded && Date.now() - self._swipeJustEnded < 350) return;
-        /* 发现新版本：安装包已下好就从这里重新打开更新弹窗（直接安装）；否则跳下载页 */
+        /* 发现新版本：已有对应版本的更新信息就直接打开更新弹窗（应用内下载/安装）；否则才跳下载页 */
         const vs = e.target.closest('#version-status.is-new');
         if (vs && vs.dataset.url) {
           const u = self.state.update;
-          if (u && u.phase === 'downloaded' && u.apkPath && (!vs.dataset.version || u.version === vs.dataset.version)) {
+          if (u && (!vs.dataset.version || u.version === vs.dataset.version)) {
             self.state.modal = { type: 'update' };
             self.renderModal();
             return;
@@ -4323,10 +4353,10 @@
           global.open(vs.dataset.url, '_blank', 'noopener');
           return;
         }
-        /* 点击版本状态（不是「发现新版本」时）：重新检查一次 */
+        /* 点击版本状态（不是「发现新版本」时）：重新检查一次；用户主动点则发现新版本直接弹窗 */
         const vsIdle = e.target.closest('#version-status');
         if (vsIdle && !vsIdle.classList.contains('is-new')) {
-          self.checkVersion(false);
+          self.checkVersion(false, true);
           return;
         }
         const overlay = e.target.closest('[data-overlay]');

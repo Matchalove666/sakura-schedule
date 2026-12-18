@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.34.1，2026-12-18**。这是一个 WIP，不是完整版。
+> 快照：**v1.34.2，2026-12-18**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **221 项**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 93 项（Windows + Edge + `node serve.js`，不在 CI）。
+- 测试：`npm test` **221 项**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 94 项（Windows + Edge + `node serve.js`，不在 CI）。
 - 当前最大缺口：默认樱花配色偏艳、图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -54,7 +54,7 @@ node serve.js                 # http://127.0.0.1:5188
 npm test
 
 # UI（Windows + Edge；先起 serve.js）
-npm run test:ui               # 93
+npm run test:ui               # 94
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -144,7 +144,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 7. 背景图片；动态取色。
 8. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.0、221 项测试。
+9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.2、221 项逻辑测试与 94 项 UI 冒烟。
 10. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 11. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 12. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -178,7 +178,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ## 9. 当前测试基线
 
 - `npm test` → **221 通过**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
-- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 93 通过（需 serve.js + Edge）。
+- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 94 通过（需 serve.js + Edge）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含 UI 冒烟/真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

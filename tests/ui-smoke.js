@@ -167,6 +167,18 @@
   window.open = openOrig; vsNew.remove(); U.closeModal();
   ok('关闭已下载的更新后状态仍保留', !!(U.state.update && U.state.update.phase === 'downloaded'));
 
+  // 18b. 未下载时点「发现新版本」：打开应用内更新弹窗，不在 WebView 里跳外链
+  U.state.update = { version: '99.0.0', body: '- x', notes: [{ version: '99.0.0', items: ['x'] }], apkUrl: 'https://x/a.apk', pageUrl: 'https://x', phase: 'idle' };
+  const vsNew2 = document.createElement('span');
+  vsNew2.id = 'version-status'; vsNew2.className = 'is-new';
+  vsNew2.dataset.url = 'https://x/release'; vsNew2.dataset.version = '99.0.0';
+  document.body.appendChild(vsNew2);
+  let opened2 = 0; window.open = () => { opened2++; };
+  vsNew2.click();
+  ok('未下载时点「发现新版本」也打开更新弹窗且不跳外链',
+    !!(U.state.modal && U.state.modal.type === 'update' && document.querySelector('#modal-root .update-modal')) && opened2 === 0);
+  window.open = openOrig; vsNew2.remove(); U.closeModal(); U.state.update = null;
+
   // 19. 点击版本状态重新检查更新
   const vsIdle = document.createElement('span');
   vsIdle.id = 'version-status'; vsIdle.textContent = '已是最新版本';
