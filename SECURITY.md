@@ -22,8 +22,10 @@ issue. If a report involves an API key, revoke it first.
 - The key is sent as a Bearer token only to the user-configured endpoint.
 - On Android, `AndroidSakura.aiRequest` performs the HTTP request from the Java
   side to avoid browser CORS.
-- On the web and Electron shells, requests are made with `fetch`; many providers
-  will reject them because of CORS. Electron has no AI request bridge yet.
+- On Android, `AndroidSakura.aiRequest` performs the HTTP request from the Java side;
+  on Electron, `window.electronAi.request` forwards it through the main process
+  (`ai-request` IPC). On the web, requests use `fetch`; many providers will reject
+  them because of CORS.
 - Use a dedicated, limited key. Do not use a long-lived key with broad account
   access.
 
@@ -61,8 +63,9 @@ GitHub Releases and require the "install unknown apps" permission.
 ## Electron shell
 
 `main.js` uses `contextIsolation: true` and `nodeIntegration: false`, and the
-preload exposes only `saveFile` and a `sakuraKeychain` bridge (backed by
-`safeStorage`). It does not restrict navigation schemes beyond
+preload exposes `saveFile`, `electronAi` (AI request proxy to the user-configured
+endpoint) and a `sakuraKeychain` bridge (backed by `safeStorage`). It does not
+restrict navigation schemes beyond
 `setWindowOpenHandler`; treat the desktop shell as WIP and do not load untrusted
 remote content in it.
 

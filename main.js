@@ -51,6 +51,29 @@ ipcMain.handle('save-file', async (event, payload) => {
   }
 });
 
+/* AI 请求透传：主进程发 POST，绕开渲染进程的 CORS 限制（ai.js 通过 window.electronAi 调用） */
+ipcMain.handle('ai-request', async (event, payload) => {
+  const { url, headers, body, timeoutMs } = payload || {};
+  if (!url) return { ok: false, error: '缺少请求地址' };
+  const ms = Math.max(1000, Number(timeoutMs) || 120000);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: headers || {},
+      body: body || '',
+      signal: ctl.signal
+    });
+    const text = await res.text();
+    return { ok: true, status: res.status, body: text };
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || String(e) };
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
 /* AI Key 保险箱：用系统钥匙串（safeStorage）加密后落盘，不写进网页 localStorage */
 const keyFile = () => path.join(app.getPath('userData'), 'sakura-key.bin');
 

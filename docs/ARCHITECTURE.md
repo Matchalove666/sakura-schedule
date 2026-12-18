@@ -264,10 +264,10 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **211 项**，分 11 个套件：
+`npm test` 共 **221 项**，分 11 个套件：
 
 - `tests/domain.test.js`：57 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
-- `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
+- `tests/ai.test.js`：24 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：15 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：16 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析。
@@ -444,8 +444,11 @@ apksigner sign --ks debug.keystore
 - Key 存系统密钥库/钥匙串（Android Keystore / 桌面 safeStorage / 网页会话级），不写 `localStorage`；请求时作为 `Authorization: Bearer` 发给用户配置的端点。
 - Android：`AndroidSakura.aiRequest(id, url, body, auth)` 在 Java 后台线程发 POST，结果回
   `window.SakuraAI.onResult`；避免 WebView CORS。
-- Web/Electron：`fetch` 直发；很多厂商 CORS 会拒绝，属于已知限制。
-- 改动不自动落库；必须先 preview + confirm。AI 没有自动化测试。
+- Electron：`window.electronAi.request` → 主进程 `ai-request` 转发 POST（`preload.js` 暴露），避免渲染进程 CORS。
+- Web：`fetch` 直发；很多厂商 CORS 会拒绝，属于已知限制。
+- 请求层（v1.34.0）：统一超时（网页 60 秒、Android 桥 155 秒）；网络错误/超时/429/5xx 自动重试 1 次，
+  4xx 不重试；错误按原因分类提示。`tests/ai.test.js` 24 项覆盖网络错误/超时/重试/错误分类与三端路由。
+- 改动不自动落库；必须先 preview + confirm。
 
 ### 10.2 樱花外观
 
@@ -472,10 +475,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 ### 10.4 Electron 桌面壳
 
 - `main.js`：`BrowserWindow` + `contextIsolation: true`、`nodeIntegration: false`；
-  只暴露保存文件 `ipcMain.handle('save-file')`。
-- `preload.js`：`contextBridge.exposeInMainWorld('electronSave', ...)`。
+  暴露 `save-file`、`ai-request`（AI 请求透传）、`sakura-keychain-*` 三类 IPC。
+- `preload.js`：`contextBridge.exposeInMainWorld` 暴露 `electronSave`、`electronAi`、`sakuraKeychain`。
 - `npm start` 开发运行；`npm run build:desktop:{win,mac,linux}` 用 electron-builder 打对应平台包（Windows portable / macOS dmg+zip / Linux AppImage+deb）。
-- **没有 AI 主进程桥**，桌面端 AI 受 CORS；没有自动更新/通知原生集成。
+- 有 AI 主进程桥（`ai-request`），桌面端 AI 不受渲染进程 CORS 限制；没有自动更新/通知原生集成。
 - `release/` 是构建产物，不提交。
 
 ### 10.5 PWA / iOS
@@ -484,9 +487,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.33.3）
+### 10.6 当前测试（v1.34.0）
 
-- `npm test`：211 通过（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
+- `npm test`：221 通过（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：93 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
@@ -494,7 +497,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 - 品牌：产品、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-`、构建产物、日历名均已统一为「樱花课程表」（v1.19.0）。
 - 持久化：IndexedDB 为主 + localStorage 兜底 + `sakura.db.rev` 协调恢复 + 配额预警。
-- AI：Key 已改系统密钥库/钥匙串加密（网页仍会话级）；桌面无 AI 请求桥，网页受 CORS 限制，无网络错误/超时/重试测试。
+- AI：Key 已改系统密钥库/钥匙串加密（网页仍会话级）；Android/桌面均有请求转发桥，网页受 CORS 限制；网络错误/超时/重试与错误分类已覆盖测试（v1.34.0）。
 - 打包：iOS 没有 Xcode 工程；APK 仅 debug 签名；Android 已在真机使用但仍需持续验证。
 - 功能：周日开头未做；小组件代码保留但临时禁用；默认樱花配色仍偏艳。
 - 版本：应用内更新检测 + APK 下载安装（v1.19.0，v1.19.1 修复下载后卡住）；默认 13 节；PDF 导入改为按星期列重建文本。

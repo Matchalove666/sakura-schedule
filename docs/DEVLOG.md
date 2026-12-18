@@ -117,11 +117,11 @@
 
 ---
 
-## 5. 当前状态（v1.33.3，2026-12-18）
+## 5. 当前状态（v1.34.0，2026-12-18）
 
-- 能跑：网页/PWA/Android/Electron 源码；211 项逻辑测试与 93 项 UI 冒烟通过；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；221 项逻辑测试与 93 项 UI 冒烟通过；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
-- 不完整：默认樱花配色偏艳、AI 助手（实验，无桌面桥/网络错误测试）、Electron（仅保存桥）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
+- 不完整：默认樱花配色偏艳、AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
 
 ---
@@ -131,10 +131,9 @@
 优先顺序建议：
 
 1. 收敛默认樱花配色；
-2. AI 硬化：请求/超时/重试测试 + 桌面主进程桥；
-3. Android 真机持续验证（通知/日历/文件/AI 桥/应用内更新），补 release 签名；
-4. iOS 是否做原生 App 的产品决策；
-5. 再考虑周日开头、背景图、动态取色、桌面小组件恢复。
+2. Android 真机持续验证（通知/日历/文件/AI 桥/应用内更新），补 release 签名；
+3. iOS 是否做原生 App 的产品决策；
+4. 再考虑周日开头、背景图、动态取色、桌面小组件恢复。
 
 ---
 
@@ -188,3 +187,16 @@
 - 发现文档数字互相矛盾：README 94 项、CONTRIBUTING 48 项、HANDOFF 68 项、ARCHITECTURE 44/90 项，实际 103。
 - HANDOFF 快照停留在 v1.18.4，未记录 v1.19.0 的品牌统一、持久化与安全改造。
 - 已在 `BUILDING.md` §10 与 `CONTRIBUTING.md` 将**文档同步升级为强制规则**，并把全部文档校准到 v1.19.1 / 103 项。
+
+---
+
+## 9. v1.34.0：AI 请求层硬化与桌面 AI 桥（2026-12-18）
+
+**证据（提交记录、CHANGELOG、代码）**
+
+- `assets/js/ai.js`：请求层重构为 `requestOnce` + `request` 重试包装；三端统一超时（网页 60s / Android 桥 155s），
+  网络错误、超时、HTTP 429/5xx 自动重试 1 次（4xx 不重试），错误按原因分类（Key 无效、接口地址不存在、
+  请求过于频繁、模型服务不可用、请求超时、网络失败）。
+- `main.js` / `preload.js`：新增 `ai-request` 主进程透传（`window.electronAi.request`），桌面端 AI 绕开 CORS。
+- `tests/ai.test.js`：14 → 24 项（新增网络错误、超时、重试、错误分类、桌面桥路由 10 项）。
+- 文档同步：逻辑测试 211 → 221，README / README.en / CONTRIBUTING / ARCHITECTURE / HANDOFF / DEVLOG / USER_GUIDE / SECURITY 一并校准。

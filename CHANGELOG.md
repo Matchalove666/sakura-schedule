@@ -6,6 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-18
+
+### Added
+- **AI 请求层硬化**：网页 fetch / Android 原生桥 / 桌面桥统一超时（网页 60 秒、Android 桥 155 秒，
+  覆盖原生侧 30 秒连接 + 120 秒读取后仍不回调的挂起情况）；网络错误、超时、HTTP 429 / 5xx
+  自动重试 1 次；错误按原因分类提示（API Key 无效、接口地址不存在、请求过于频繁、
+  模型服务不可用、请求超时、网络失败），4xx 不重试。
+- **桌面端 AI 请求桥**：Electron 主进程新增 `ai-request` 透传，渲染进程通过
+  `window.electronAi.request` 转发请求，绕开浏览器 CORS，桌面版 AI 助手可用。
+
+### Changed
+- 逻辑测试 211 → 221：`tests/ai.test.js` 14 → 24 项，新增网络错误 / 超时 / 重试 /
+  错误分类 / 三端路由用例。
+
 ## [1.33.3] - 2026-12-18
 
 ### Changed
@@ -853,6 +867,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.34.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.0
 [1.33.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.3
 [1.33.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.2
 [1.33.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.1

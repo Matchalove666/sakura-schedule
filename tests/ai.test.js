@@ -1,5 +1,5 @@
 /* 樱花课程表 · AI 助手逻辑测试
- * 覆盖：意图解析、动作解析、无 Key 判定、apply/undo。
+ * 覆盖：意图解析、动作解析、无 Key 判定、apply/undo、网络错误/超时/重试/错误分类。
  * 依赖 domain.js 的纯逻辑；SakuraStore 用最小 mock（ai.js 只调用其少数几个方法）。 */
 const assert = require('node:assert/strict');
 const D = require('../assets/js/domain.js');
@@ -125,6 +125,139 @@ const COURSE = {
     assert.equal(AI.undo(), true);
     assert.ok(store.calls.some(c => c[0] === 'importJSON'));
   });
+
+  console.log('\n网络错误 / 超时 / 重试');
+
+  const origFetch = globalThis.fetch;
+  function fakeResp(status, txt) {
+    return { ok: status >= 200 && status < 300, status: status, text: async () => txt };
+  }
+  function chatBody(reply) {
+    const content = JSON.stringify({ reply: reply || '好的', actions: [] });
+    return JSON.stringify({ choices: [{ message: { content: content } }] });
+  }
+
+  await t('网络失败会自动重试并最终提示网络错误', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; throw new TypeError('Failed to fetch'); };
+    await assert.rejects(
+      () => AI.chat('你好', [], { retries: 1, retryDelayMs: 1 }),
+      /网络请求失败/
+    );
+    assert.equal(calls, 2);
+  });
+
+  await t('瞬时失败重试一次后成功', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      if (calls === 1) throw new TypeError('Failed to fetch');
+      return fakeResp(200, chatBody('重试成功'));
+    };
+    const r = await AI.chat('你好', [], { retries: 1, retryDelayMs: 1 });
+    assert.equal(calls, 2);
+    assert.equal(r.reply, '重试成功');
+  });
+
+  await t('HTTP 401 不重试并提示 Key 无效', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return fakeResp(401, '{"error":"bad key"}'); };
+    await assert.rejects(
+      () => AI.chat('你好', [], { retries: 2, retryDelayMs: 1 }),
+      /API Key 无效/
+    );
+    assert.equal(calls, 1);
+  });
+
+  await t('HTTP 5xx 重试后仍失败并提示服务不可用', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return fakeResp(503, 'oops'); };
+    await assert.rejects(
+      () => AI.chat('你好', [], { retries: 1, retryDelayMs: 1 }),
+      /模型服务暂时不可用（HTTP 503）/
+    );
+    assert.equal(calls, 2);
+  });
+
+  await t('HTTP 429 限流重试后成功', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      return calls === 1 ? fakeResp(429, 'rate limit') : fakeResp(200, chatBody('限流后成功'));
+    };
+    const r = await AI.chat('你好', [], { retries: 1, retryDelayMs: 1 });
+    assert.equal(calls, 2);
+    assert.equal(r.reply, '限流后成功');
+  });
+
+  await t('网页 fetch 超时会中止并提示超时', async () => {
+    let calls = 0;
+    globalThis.fetch = (url, init) => new Promise((resolve, reject) => {
+      calls++;
+      init.signal.addEventListener('abort', () => {
+        const e = new Error('The operation was aborted');
+        e.name = 'AbortError';
+        reject(e);
+      });
+    });
+    await assert.rejects(
+      () => AI.chat('你好', [], { timeoutMs: 30, retries: 0 }),
+      /请求超时/
+    );
+    assert.equal(calls, 1);
+  });
+
+  await t('Android 桥超时：回调不来也会拒绝而不是挂起', async () => {
+    globalThis.AndroidSakura = { aiRequest() { /* 永不回调 */ } };
+    await assert.rejects(
+      () => AI.chat('你好', [], { timeoutMs: 30, retries: 0 }),
+      /请求超时/
+    );
+  });
+
+  await t('Android 桥正常回调解析出 reply', async () => {
+    let gotId = '';
+    globalThis.AndroidSakura = {
+      aiRequest(id) {
+        gotId = id;
+        setTimeout(() => AI.onResult(id, { ok: true, status: 200, body: chatBody('桥成功') }), 5);
+      }
+    };
+    const r = await AI.chat('你好', [], { timeoutMs: 500, retries: 0 });
+    assert.equal(gotId.indexOf('ai'), 0);
+    assert.equal(r.reply, '桥成功');
+  });
+
+  await t('Android 桥 HTTP 错误按状态分类', async () => {
+    globalThis.AndroidSakura = {
+      aiRequest(id) {
+        setTimeout(() => AI.onResult(id, { ok: true, status: 429, body: 'rate limit' }), 5);
+      }
+    };
+    await assert.rejects(
+      () => AI.chat('你好', [], { timeoutMs: 500, retries: 0 }),
+      /请求过于频繁/
+    );
+  });
+
+  await t('桌面桥 electronAi 优先于网页 fetch，并带 Bearer 头', async () => {
+    delete globalThis.AndroidSakura;
+    let payload = null;
+    globalThis.fetch = async () => { throw new Error('不应走 fetch'); };
+    globalThis.electronAi = {
+      request: async p => { payload = p; return { ok: true, status: 200, body: chatBody('桌面成功') }; }
+    };
+    const r = await AI.chat('你好', [], { retries: 0 });
+    assert.equal(r.reply, '桌面成功');
+    assert.ok(payload && /\/chat\/completions$/.test(payload.url));
+    assert.equal(payload.headers['Authorization'], 'Bearer sk-test');
+    assert.ok(payload.body.indexOf('"model":"deepseek-chat"') >= 0);
+  });
+
+  /* 清理网络 mock，恢复全局 fetch */
+  delete globalThis.AndroidSakura;
+  delete globalThis.electronAi;
+  globalThis.fetch = origFetch;
 
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exitCode = fail ? 1 : 0;

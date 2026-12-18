@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.33.3，2026-12-18**。这是一个 WIP，不是完整版。
+> 快照：**v1.34.0，2026-12-18**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,8 +9,8 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **211 项**（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 93 项（Windows + Edge + `node serve.js`，不在 CI）。
-- 当前最大缺口：默认樱花配色偏艳、AI 助手未硬化（无桌面桥 / 无网络错误测试）、图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加。
+- 测试：`npm test` **221 项**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 93 项（Windows + Edge + `node serve.js`，不在 CI）。
+- 当前最大缺口：默认樱花配色偏艳、图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
 
@@ -50,7 +50,7 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（211 项：domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）
+# 逻辑（221 项：domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）
 npm test
 
 # UI（Windows + Edge；先起 serve.js）
@@ -117,22 +117,21 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 服务地址：OpenAI 兼容接口；默认 DeepSeek。
 - 模型默认 `deepseek-chat`。
 - Key 存系统密钥库/钥匙串（Android Keystore / 桌面 safeStorage / 网页会话级），不写
-  `localStorage` 与备份；Android 通过 `AndroidSakura.aiRequest` 从 Java 发请求绕 CORS；
-  网页/桌面用 `fetch`。
+  `localStorage` 与备份；Android 通过 `AndroidSakura.aiRequest` 从 Java 发请求绕 CORS，
+  桌面通过 `window.electronAi` 由主进程 `ai-request` 转发，网页用 `fetch`。
 - 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
   支持撤销。
-- 已有逻辑测试（JSON 解析、动作解析、apply/undo、无 Key 判定），**无网络错误/超时/重试的自动化测试**；模型输出必须按「提案」看待。
+- 已有逻辑测试 24 项（JSON 解析、动作解析、apply/undo、无 Key 判定、网络错误/超时/重试/错误分类、三端路由）；
+  模型输出必须按「提案」看待。
 - **已知安全缺口**：
   - 网页端 Key 仅为会话级存储（浏览器本身不提供系统钥匙串）；
-  - 桌面端没有 AI 请求桥；
-  - 没有请求超时/重试/错误分类的完整测试。
+  - 网页端请求仍受浏览器 CORS 限制（浏览器约束，非应用问题）。
 
 ## 6. 当前已知问题 / 优先级
 
 ### P0（接手先处理）
 
 1. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项；截图已改用暮砂主题。
-2. **AI 硬化**：已覆盖 JSON 解析、动作解析、apply/undo、无 Key 判定；网络错误/超时/重试无自动化测试，桌面无 AI 请求桥，网页受 CORS 限制。
 
 ### P1
 
@@ -145,7 +144,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 7. 背景图片；动态取色。
 8. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.33.3、211 项测试。
+9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.0、221 项测试。
 10. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 11. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 12. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -157,6 +156,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 持久化（v1.19.0）：IndexedDB 为主 + localStorage 兜底 + 配额预警。
 - PWA/Electron 一键构建、三平台 CI 桌面壳构建并发布 Release。
 - 13 节默认课表、应用内更新、日期滚轮、PDF 导入按星期列重建文本。
+- AI 硬化（v1.34.0）：请求层超时（网页 60s / Android 桥 155s）、瞬时失败重试 1 次、错误分类提示；Electron 主进程 `ai-request` 透传桥；`tests/ai.test.js` 14 → 24 项。
 
 ## 7. 不要提交 / 不要做
 
@@ -177,7 +177,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **211 通过**（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
+- `npm test` → **221 通过**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 93 通过（需 serve.js + Edge）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含 UI 冒烟/真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。

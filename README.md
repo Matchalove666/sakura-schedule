@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.33.3`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.34.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -48,7 +48,7 @@
   - 网页：直接打开 `index.html`，或 `node serve.js`。
   - PWA：`manifest.webmanifest` + `sw.js`，通过 HTTP 访问后可安装。
   - APK：WebView 壳 + 原生桥，提供非精确闹钟调度（不再申请精确闹钟权限）、高优先级系统横幅提醒、下课提醒、系统日历写入、开机重排与应用内更新下载安装。
-  - 桌面：Electron 壳（WIP）；当前仅提供保存文件桥，桌面端的 AI 请求受浏览器 CORS 限制。
+  - 桌面：Electron 壳（WIP）；提供保存文件桥与 AI 请求透传（主进程转发，绕开浏览器 CORS）。
 
 ---
 
@@ -131,7 +131,7 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 
 - Key 不写入 `localStorage` 或备份文件：Android 采用系统密钥库（Keystore）加密，桌面采用系统钥匙串（safeStorage），网页采用会话级存储；仍建议使用独立、限额的 Key。
 - JSON 备份默认剥离 API Key，不随备份导出。
-- 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidSakura.aiRequest` 转发 HTTP；桌面壳暂无 AI 桥。
+- 网页版受浏览器 CORS 限制；Android 壳通过 `AndroidSakura.aiRequest`、桌面壳通过 `window.electronAi` 转发 HTTP；请求超时/网络错误/429/5xx 自动重试 1 次，错误按原因提示。
 - 该功能为实验性质，模型输出不保证正确；确认清单后再落库（JSON 解析、动作解析、apply/undo 均已覆盖逻辑测试）。
 
 ---
@@ -152,8 +152,8 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：211 项
-                                                # domain 57 + AI 14 + 节假日 10 + store 15
+npm test                                        # 逻辑测试：221 项
+                                                # domain 57 + AI 24 + 节假日 10 + store 15
                                                 # + importer 16 + edu 38 + schools 9 + i18n 11
                                                 # + secret 8 + sync 13 + sync-server 20
 npm run build                                   # 单文件 HTML
@@ -246,7 +246,7 @@ sakura-schedule/
 ## 已知缺口
 
 - Android 版本已在真机使用，但原生桥（系统日历写入、高优先级通知）的真机表现仍需持续验证；精确闹钟权限已取消，统一为非精确调度。
-- AI 助手已覆盖逻辑测试；Key 已改由系统密钥库/钥匙串加密（桌面端暂无 AI 桥，网页端受 CORS 限制）；网络错误/超时/重试无自动化测试。
+- AI 助手已覆盖逻辑测试（含网络错误/超时/重试与错误分类）；Key 由系统密钥库/钥匙串加密；Android 与桌面壳均有请求转发桥，网页端仍受 CORS 限制。
 - iOS 打包产物无统一构建脚本；iOS 仅提供图标包，无 Xcode 工程。
 - 桌面小组件代码保留但已临时禁用（Manifest 中 `android:enabled="false"`）。
 - PDF/Word/Excel 智能导入按「自描述 + 网格」格式解析；扫描件（无文字层）、非标准排版可能识别不全，需以 AI 助手兜底。

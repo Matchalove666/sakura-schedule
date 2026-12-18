@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.33.3`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.34.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -95,8 +95,8 @@ code, resources, fonts or icons were copied. See
     permission was removed), high-priority system banner notifications,
     end-of-class reminders, write to system calendar, reschedule on boot, and
     in-app update download/install.
-  - Desktop: Electron shell (WIP); only a save-file bridge — AI requests may hit
-    CORS limits on desktop.
+  - Desktop: Electron shell (WIP); save-file bridge plus an AI request proxy
+    (forwarded from the main process, bypassing browser CORS).
 
 ---
 
@@ -162,8 +162,8 @@ npm run build:desktop:mac    # macOS dmg / zip
 npm run build:desktop:linux  # Linux AppImage / deb
 ```
 
-`main.js` / `preload.js` only provide a “save file” bridge; AI requests do not go
-through the Electron main process, so browser CORS will block some endpoints.
+`main.js` / `preload.js` provide a save-file bridge and an AI request proxy
+(`ai-request` in the main process); desktop AI requests no longer hit browser CORS.
 
 ### iOS
 
@@ -193,7 +193,8 @@ the store after confirmation, and it can be undone.
   the system Keystore, the desktop shell uses `safeStorage`, and the web build
   keeps it in per-session storage. Still use a separate, limited key.
 - The web build is limited by browser CORS; the Android shell proxies HTTP via
-  `AndroidSakura.aiRequest`; the desktop shell has no AI bridge.
+  `AndroidSakura.aiRequest` and the desktop shell via `window.electronAi`.
+  Requests retry once on network errors/timeouts/429/5xx and report classified errors.
 - This is experimental; model output is not guaranteed — review the list before
   confirming (JSON parse / action resolve / apply-undo are covered by logic tests).
 
@@ -223,8 +224,8 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 211 items
-                                                # domain 57 + AI 14 + holidays 10 + store 15
+npm test                                        # logic tests: 221 items
+                                                # domain 57 + AI 24 + holidays 10 + store 15
                                                 # + importer 16 + edu 38 + schools 9 + i18n 11
                                                 # + secret 8 + sync 13 + sync-server 20
 npm run build                                   # single-file HTML
@@ -339,9 +340,9 @@ A few key decisions:
 - Used on a real Android phone, but the native bridges (system calendar writes,
   high-priority notifications) still need ongoing verification. The exact-alarm
   permission was removed; alarms now use inexact scheduling.
-- The AI assistant has logic tests; the key uses OS keychain/Keystore. There is
-  no desktop AI bridge, no request/timeout/retry tests, and the web build is
-  CORS-limited.
+- The AI assistant has logic tests (including network errors, timeouts, retry
+  and error classification); the key uses OS keychain/Keystore; Android and
+  desktop have request proxy bridges, while the web build is still CORS-limited.
 - iOS packaging has no unified script; iOS is only an icon pack, with no Xcode
   project.
 - The desktop widget's code is kept but temporarily disabled (`android:enabled="false"`

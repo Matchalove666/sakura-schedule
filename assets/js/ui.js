@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.33.3';
+  const APP_VERSION = '1.34.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.34.0',
+      date: '2026-12-18',
+      items: [
+        'AI 请求更稳：网络抖动或服务繁忙会自动重试一次，失败时按原因提示（Key 无效、请求过于频繁、服务不可用、超时等）。',
+        '桌面版 AI 助手可以直接用了：请求改由桌面端转发，不再被浏览器跨域限制拦截。'
+      ]
+    },
     {
       version: '1.33.3',
       date: '2026-12-18',

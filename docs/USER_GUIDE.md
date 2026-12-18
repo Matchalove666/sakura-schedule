@@ -55,7 +55,7 @@ npm run build:desktop:win    # Windows portable（mac/linux 有对应脚本，CI
 - 设置 → 其他 → AI 助手，填写 OpenAI 兼容接口、API Key 与模型名。
 - Key 用系统密钥库/钥匙串加密保存（Android Keystore / 桌面 safeStorage / 网页为会话级），不写进备份，请使用单独的、限额的 Key。
 - 所有改动先列清单、确认后才写入，写错可撤销。
-- 网页版受浏览器 CORS 限制，部分接口可能失败；Android 壳通过原生桥转发，桌面壳暂无 AI 桥。
+- 网页版受浏览器 CORS 限制，部分接口可能失败；Android 壳通过原生桥转发，桌面壳通过主进程透传，均可绕开 CORS。请求超时/网络抖动会自动重试 1 次，失败时会说明原因。
 
 ### 用图片识别课表
 

@@ -45,16 +45,51 @@
     if (!p) return;
     delete pending[id];
     if (payload && payload.ok) {
+      const status = Number(payload.status) || 200;
+      if (status >= 400) { p.reject(httpErr(status, payload.body || '')); return; }
       let data;
       try { data = JSON.parse(payload.body); } catch (e) { data = { _raw: payload.body }; }
-      p.resolve({ data, status: payload.status });
+      p.resolve({ data, status });
     } else {
-      p.reject(new Error((payload && payload.error) || '请求失败'));
+      const msg = String((payload && payload.error) || '请求失败');
+      if (/timeout|timed out|超时/i.test(msg)) { p.reject(timeoutErr(0)); return; }
+      p.reject(errWith('NETWORK', '网络请求失败：' + msg, { retryable: true }));
     }
   }
 
-  /* ------------------------- 请求 ------------------------- */
-  function request(messages, opts) {
+  /* ------------------------- 请求：超时 / 重试 / 错误分类 ------------------------- */
+  /* 默认：网页 fetch 单次 60s；Android 桥 155s（原生侧 连接 30s + 读取 120s，略留余量）；
+     瞬时失败（网络错误 / 超时 / 429 / 5xx）自动重试 1 次，4xx 不重试 */
+  const REQ = { timeoutMs: 60000, bridgeTimeoutMs: 155000, retries: 1, retryDelayMs: 600 };
+
+  function errWith(code, msg, extra) {
+    const e = new Error(msg);
+    e.code = code;
+    e._cls = true;
+    if (extra) Object.assign(e, extra);
+    return e;
+  }
+
+  function timeoutErr(secs) {
+    return errWith('TIMEOUT', '请求超时' + (secs ? '（' + secs + ' 秒）' : '') + '，请检查网络后重试', { retryable: true });
+  }
+
+  function httpErr(status, text) {
+    const raw = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    if (status === 401 || status === 403) return errWith('AUTH', 'API Key 无效或没有权限（HTTP ' + status + '）', { status: status, retryable: false });
+    if (status === 404) return errWith('NOT_FOUND', '接口地址不存在（HTTP 404），请检查服务地址', { status: status, retryable: false });
+    if (status === 429) return errWith('RATE_LIMIT', '请求过于频繁（HTTP 429），请稍后再试', { status: status, retryable: true });
+    if (status >= 500) return errWith('SERVER', '模型服务暂时不可用（HTTP ' + status + '）', { status: status, retryable: true });
+    return errWith('HTTP', '请求失败（HTTP ' + status + '）' + (raw ? '：' + raw : ''), { status: status, retryable: false });
+  }
+
+  function isRetryable(err) {
+    if (!err) return false;
+    if (typeof err.retryable === 'boolean') return err.retryable;
+    return err.code === 'NETWORK' || err.code === 'TIMEOUT' || err.code === 'SERVER' || err.code === 'RATE_LIMIT';
+  }
+
+  function requestOnce(messages, opts) {
     const c = cfg();
     const url = c.baseUrl + '/chat/completions';
     const payload = {
@@ -67,19 +102,67 @@
     if (!opts || opts.json !== false) payload.response_format = { type: 'json_object' };
     const body = JSON.stringify(payload);
     const auth = 'Bearer ' + c.apiKey;
+
     return new Promise((resolve, reject) => {
       const id = 'ai' + (++seq) + '_' + Math.random().toString(36).slice(2, 7);
-      pending[id] = { resolve, reject };
+      let settled = false;
+      let timer = null;
+      const done = (err, val) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        delete pending[id];
+        if (err) reject(err); else resolve(val);
+      };
+      pending[id] = {
+        resolve: v => done(null, v),
+        reject: e => done(e)
+      };
 
       const bridge = global.AndroidSakura && global.AndroidSakura.aiRequest;
+      const eai = global.electronAi && global.electronAi.request;
+      const timeoutMs = Math.max(1, Number(opts && opts.timeoutMs) || (bridge ? REQ.bridgeTimeoutMs : REQ.timeoutMs));
+      const secs = Math.max(1, Math.round(timeoutMs / 1000));
+
+      /* Android 壳：Java 后台线程发 POST，onResult 回调；回调不来也会超时清理 */
       if (bridge) {
-        try { bridge(id, url, body, auth); return; }
-        catch (e) { delete pending[id]; reject(e); return; }
+        timer = setTimeout(() => done(timeoutErr(secs)), timeoutMs);
+        try { bridge(id, url, body, auth); }
+        catch (e) { done(errWith('NETWORK', '网络请求失败：' + ((e && e.message) || e), { retryable: true })); }
+        return;
+      }
+
+      /* Electron 桌面壳：主进程转发 POST，绕开渲染进程 CORS */
+      if (eai) {
+        timer = setTimeout(() => done(timeoutErr(secs)), timeoutMs);
+        Promise.resolve()
+          .then(() => eai({
+            url: url,
+            headers: { 'Content-Type': 'application/json', 'Authorization': auth },
+            body: body,
+            timeoutMs: timeoutMs
+          }))
+          .then(res => {
+            const status = Number(res && res.status) || 200;
+            if (!res || !res.ok) { done(httpErr(status, res && res.body)); return; }
+            let data;
+            try { data = JSON.parse(res.body || ''); } catch (e) { data = { _raw: res.body || '' }; }
+            done(null, { data: data, status: status });
+          })
+          .catch(e => {
+            done(errWith('NETWORK', '网络请求失败：' + ((e && e.message) || e), { retryable: true }));
+          });
+        return;
       }
 
       // 网页版兜底：多数厂商不开 CORS，这里大概率会失败，属预期
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 60000);
+      let timedOut = false;
+      timer = setTimeout(() => {
+        timedOut = true;
+        try { ctl.abort(); } catch (e) { /* 忽略 */ }
+        done(timeoutErr(secs));
+      }, timeoutMs);
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': auth },
@@ -88,19 +171,32 @@
       })
         .then(async r => {
           const txt = await r.text();
-          clearTimeout(timer);
-          delete pending[id];
-          if (!r.ok) throw new Error('HTTP ' + r.status + ' · ' + txt.slice(0, 200));
+          if (!r.ok) throw httpErr(r.status, txt);
           let data;
           try { data = JSON.parse(txt); } catch (e) { data = { _raw: txt }; }
-          resolve({ data, status: r.status });
+          done(null, { data: data, status: r.status });
         })
         .catch(err => {
-          clearTimeout(timer);
-          delete pending[id];
-          reject(err);
+          if (err && err._cls) { done(err); return; }
+          if (timedOut) { done(timeoutErr(secs)); return; }
+          done(errWith('NETWORK', '网络请求失败，请检查网络或接口地址（网页版还可能受浏览器 CORS 限制）', { retryable: true }));
         });
     });
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function request(messages, opts) {
+    const o = opts || {};
+    const retries = Number.isInteger(o.retries) ? Math.max(0, Math.min(3, o.retries)) : REQ.retries;
+    const delay = Number.isFinite(o.retryDelayMs) ? Math.max(0, o.retryDelayMs) : REQ.retryDelayMs;
+    for (let attempt = 0; ; attempt++) {
+      try { return await requestOnce(messages, opts); }
+      catch (err) {
+        if (attempt >= retries || !isRetryable(err)) throw err;
+        await sleep(delay);
+      }
+    }
   }
 
   function extractContent(resp) {
@@ -321,14 +417,14 @@
     onResult,
     parseIntent,
 
-    async chat(text, history) {
+    async chat(text, history, opts) {
       if (!configured()) throw new Error('还没配置 AI：去「个人 → AI 助手」填 API Key');
       const messages = [
         { role: 'system', content: systemPrompt() },
         ...(history || []),
         { role: 'user', content: text }
       ];
-      const resp = await request(messages);
+      const resp = await request(messages, opts);
       const parsed = parseIntent(extractContent(resp));
       const resolved = resolveActions(parsed.actions);
       return { reply: parsed.reply, resolved };
@@ -353,18 +449,18 @@
       try { S.importJSON(lastSnapshot, false); lastSnapshot = null; return true; } catch (e) { return false; }
     },
 
-    async test() {
+    async test(opts) {
       if (!configured()) throw new Error('还没填 API Key');
       const resp = await request([
         { role: 'system', content: '你只输出一个 JSON 对象：{"reply":"ok"}' },
         { role: 'user', content: 'ping' }
-      ]);
+      ], opts);
       const parsed = parseIntent(extractContent(resp));
       return { ok: true, reply: parsed.reply || '连接成功' };
     },
 
     /* 识别课程表图片：把 dataURL 交给用户配置的视觉模型，返回结构化课表 */
-    async recognizeImage(dataUrl, totalWeeks) {
+    async recognizeImage(dataUrl, totalWeeks, opts) {
       if (!configured()) throw new Error('先在「设置 → AI 助手」里配置接口和 API Key');
       const TI = global.SakuraImport;
       if (!TI || !TI.parseTimetableJson) throw new Error('识别模块没加载');
@@ -378,7 +474,7 @@
             { type: 'image_url', image_url: { url: dataUrl } }
           ]
         }
-      ], { json: false });
+      ], Object.assign({}, opts, { json: false }));
       try {
         return TI.parseTimetableJson(extractContent(resp), totalWeeks);
       } catch (e) {

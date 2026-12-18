@@ -393,6 +393,8 @@
     '修复暨南大学等教务系统课表识别失败：支持大写字段、周次位图和「已排时间地点」多时段。': 'Fixed timetable recognition for Jinan University and similar systems: uppercase fields, week bitmaps and multi-slot "scheduled time/location" are now parsed.',
     '课表识别更稳：字段带 HTML 标签、大小写混用、时间地点写成一整句都能正确解析。': 'More robust timetable recognition: fields with HTML tags, mixed case, or a single time/location sentence are now parsed correctly.',
     '隔多个版本没更新时，更新公告会把每个版本的更新内容都列出来。': "When you skip several versions, the changelog now lists every version's updates.",
+    'AI 请求更稳：网络抖动或服务繁忙会自动重试一次，失败时按原因提示（Key 无效、请求过于频繁、服务不可用、超时等）。': 'More resilient AI requests: transient network or server failures retry once, and errors now explain themselves (invalid key, rate limit, service unavailable, timeout, etc.).',
+    '桌面版 AI 助手可以直接用了：请求改由桌面端转发，不再被浏览器跨域限制拦截。': 'The AI assistant now works on desktop: requests are forwarded by the desktop shell instead of being blocked by browser CORS.',
     '网页课表一格多门课（无课程编号）也能拆分，星期表头不带「星期」二字也能识别。': 'A table cell with multiple courses (even without course codes) is now split, and weekday headers without the "星期" prefix are recognized.',
     '导入后自动带出学期开始日期和总周数。': 'The term start date and total weeks are now filled in automatically after import.',
     '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。': 'The school directory lists 41 schools (with official sites) and supports searching by name, province or pinyin initials.',
