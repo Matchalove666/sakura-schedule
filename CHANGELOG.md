@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.32.1] - 2026-12-18
+
+### Added
+- 教务导入失败时新增「导出抓取数据」按钮：把抓取到的课表接口 JSON 存成文件，方便反馈排查
+  （发之前可自行删掉姓名/学号等个人信息）。
+
 ## [1.32.0] - 2026-12-18
 
 ### Added
@@ -807,7 +813,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.32.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.32.1...HEAD
+[1.32.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.1
 [1.32.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.0
 [1.31.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.31.0
 [1.30.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.30.0

@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.32.0';
+  const APP_VERSION = '1.32.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.32.1',
+      date: '2026-12-18',
+      items: [
+        '教务导入失败时新增「导出抓取数据」按钮，一键导出课表接口数据，方便反馈排查。'
+      ]
+    },
     {
       version: '1.32.0',
       date: '2026-12-18',
@@ -1312,7 +1319,7 @@
         this.render(true);
         return;
       }
-      t.edu = { protocol: protocol, step: 'fetching', message: '' };
+      t.edu = { protocol: protocol, step: 'fetching', message: '', captured: (loginRes && loginRes.captured) || [] };
       this.render(true);
       try {
         const result = isHall
@@ -1320,7 +1327,7 @@
           : await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
         if (!result || !result.courses || !result.courses.length) {
           const warn = (result && result.warnings && result.warnings[0]) || '没读到课程，可能这学期没有课或教务系统页面改版了';
-          t.edu = { protocol: protocol, step: 'error', message: warn };
+          t.edu = { protocol: protocol, step: 'error', message: warn, captured: t.edu.captured || [] };
           this.render(true);
           return;
         }
@@ -1342,7 +1349,7 @@
           : ('读取到 ' + result.courses.length + ' 门课'));
       } catch (e) {
         const msg = (e && e.message) || '读取课表失败';
-        t.edu = { protocol: protocol, step: 'error', message: msg };
+        t.edu = { protocol: protocol, step: 'error', message: msg, captured: (t.edu && t.edu.captured) || [] };
         this.render(true);
       }
     },
@@ -2000,6 +2007,7 @@
           '<div class="sec-choice-opts">' +
             '<button class="btn btn-sm btn-primary" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
             (edu.step === 'error' ? '<button class="btn btn-sm btn-ghost" data-act="edu-clear">清除登录状态</button>' : '') +
+            (edu.step === 'error' && edu.captured && edu.captured.length ? '<button class="btn btn-sm btn-ghost" data-act="edu-debug-export">导出抓取数据</button>' : '') +
           '</div>' +
         '</div>' +
         (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 文本 / 图片导入，或在安卓 App 里使用。</div>') +
@@ -5421,6 +5429,19 @@
           this.state.transfer.edu = { protocol: this.state.transfer.eduProtocol || 'qz', step: 'idle', message: '' };
           this.render(true);
           this.toast('已清除教务登录状态');
+          break;
+        }
+        case 'edu-debug-export': {
+          const edu = this.state.transfer.edu || {};
+          const captured = Array.isArray(edu.captured) ? edu.captured : [];
+          const payload = JSON.stringify({
+            app: APP_VERSION,
+            protocol: edu.protocol || this.state.transfer.eduProtocol || '',
+            capturedAt: new Date().toISOString(),
+            captured: captured.map(c => ({ url: c && c.url, body: c && c.body }))
+          }, null, 2);
+          download('樱花课程表-抓取数据-调试.json', payload, 'application/json;charset=utf-8');
+          this.toast('已导出抓取数据，把文件发我即可（发之前可删掉姓名/学号等个人信息）');
           break;
         }
         case 'template-csv':

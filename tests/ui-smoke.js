@@ -418,6 +418,17 @@
       pHall && JSON.stringify({ c: pHall.courses.length, n: pHall.courses[0] && pHall.courses[0].name }));
     U.action('cancel-image', {});
     U.state.view = 'week'; U.render();
+
+    /* 解析失败（抓到数据但识别不出课表）时，提供「导出抓取数据」调试按钮 */
+    window.SakuraNative.eduLogin = async (url, opts) => ({ ok: true, captured: [{ url: 'https://jw.jnu.edu.cn/api/kb', body: JSON.stringify({ foo: 'bar' }) }] });
+    U.state.transfer.imagePending = null;
+    U.state.transfer.eduUrl = 'https://jw.jnu.edu.cn';
+    U.state.transfer.eduProtocol = 'servicehall';
+    U.state.view = 'transfer'; U.render();
+    await U.eduStartImport();
+    ok('识别不出课表时进入 error 状态', !!(U.state.transfer.edu && U.state.transfer.edu.step === 'error'));
+    ok('error 状态提供「导出抓取数据」按钮', !!document.querySelector('[data-act="edu-debug-export"]'));
+    U.state.view = 'week'; U.render();
   }
 
   // 26-28. 权限自检：通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
