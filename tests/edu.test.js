@@ -262,6 +262,79 @@ console.log('\n请求编排（模拟 request）');
     await assert.rejects(() => Edu.fetchQiangzhiTimetable({ base: 'http://jw.abc.edu.cn/jsxsd', request: loginReq }), e => e.code === 'LOGIN');
   });
 
+  /* ------------------------------ 服务大厅 / CAS ------------------------------ */
+  t('服务大厅/CAS 协议识别', () => {
+    assert.equal(Edu.detectProtocol('https://icas.jnu.edu.cn/cas/login'), 'servicehall');
+    assert.equal(Edu.detectProtocol('https://ehall.xxx.edu.cn'), 'servicehall');
+    assert.equal(Edu.detectProtocol('https://auth4.jnu.edu.cn/cas_auth/public/casLogin'), 'servicehall');
+    assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/jsxsd/'), 'qz');
+    assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html'), 'zf_new');
+  });
+
+  t('服务大厅地址规范化', () => {
+    const n = Edu.normalizeEduUrl('servicehall', 'jw.jnu.edu.cn');
+    assert.equal(n.protocol, 'servicehall');
+    assert.equal(n.loginUrl, 'http://jw.jnu.edu.cn');
+    assert.equal(n.base, 'http://jw.jnu.edu.cn');
+  });
+
+  t('星期值解析（数字/中文/英文）', () => {
+    assert.equal(Edu.parseDayValue(1), 1);
+    assert.equal(Edu.parseDayValue('一'), 1);
+    assert.equal(Edu.parseDayValue('星期五'), 5);
+    assert.equal(Edu.parseDayValue('Mon'), 1);
+    assert.equal(Edu.parseDayValue('7'), 7);
+    assert.equal(Edu.parseDayValue('日'), 7);
+    assert.equal(Edu.parseDayValue('周六'), 6);
+    assert.equal(Edu.parseDayValue('abc'), 0);
+  });
+
+  t('服务大厅多形态 JSON 解析', () => {
+    const cases = [
+      { kbList: [{ kcmc: '高等数学', xm: '张', cdmc: 'A101', xqj: '1', jcs: '1-2节', zcd: '1-16周' }] },
+      { code: 0, data: { list: [{ courseName: '大学英语', teacherName: '王', room: 'B202', weekday: '2', section: '3-4', weeks: '2-16(双)' }] } },
+      { result: { rows: [{ name: '数据结构', teacher: '李', location: 'C303', day: 3, startSection: 5, endSection: 6, weeks: [1, 3, 5, 7] }] } },
+      { items: [{ title: '物理', instructor: '陈', place: 'D404', xingqi: '四', jcStart: 1, jcEnd: 2, weekRange: '1-8周' }] }
+    ];
+    const expect = [
+      { name: '高等数学', day: 1, s: 1, e: 2, n: 16 },
+      { name: '大学英语', day: 2, s: 3, e: 4, n: 8 },
+      { name: '数据结构', day: 3, s: 5, e: 6, n: 4 },
+      { name: '物理', day: 4, s: 1, e: 2, n: 8 }
+    ];
+    cases.forEach((c, i) => {
+      const r = Edu.parseServiceHallData(c);
+      assert.equal(r.courses.length, 1, 'case ' + i);
+      const cr = r.courses[0];
+      assert.equal(cr.name, expect[i].name);
+      assert.equal(cr.sessions[0].day, expect[i].day);
+      assert.equal(cr.sessions[0].start, expect[i].s);
+      assert.equal(cr.sessions[0].end, expect[i].e);
+      assert.equal(cr.sessions[0].weeks.length, expect[i].n);
+    });
+  });
+
+  t('服务大厅解析：无课表数据时不误报', () => {
+    const r = Edu.parseServiceHallData({ a: 1, user: { name: '张三' } });
+    assert.equal(r.courses.length, 0);
+    assert.equal(r.error, 'NO_COURSES');
+  });
+
+  await ta('服务大厅编排：从捕获响应里挑出课表', async () => {
+    const captured = [
+      { url: 'https://jw.jnu.edu.cn/api/user', body: JSON.stringify({ name: '张三' }) },
+      { url: 'https://jw.jnu.edu.cn/api/kb', body: JSON.stringify({ kbList: [{ kcmc: '高数', xm: '张', cdmc: 'A101', xqj: 1, jcs: '1-2节', zcd: '1-16周' }] }) }
+    ];
+    const r = await Edu.fetchServiceHallTimetable({ captured });
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].name, '高数');
+    assert.equal(r.meta.sourceUrl, 'https://jw.jnu.edu.cn/api/kb');
+    // 全是无关 JSON：给明确错误
+    await assert.rejects(() => Edu.fetchServiceHallTimetable({ captured: [{ url: 'x', body: '{"a":1}' }] }), e => e.code === 'PARSE');
+    // 没有捕获数据：CAPTURE 错误
+    await assert.rejects(() => Edu.fetchServiceHallTimetable({ captured: [] }), e => e.code === 'CAPTURE');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

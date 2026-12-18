@@ -260,13 +260,15 @@
     eduAvailable() {
       return !!(bridge && bridge.eduOpenLogin && bridge.eduRequest);
     },
-    eduLogin(url) {
+    eduLogin(url, opts) {
       return new Promise(resolve => {
-        if (!bridge || !bridge.eduOpenLogin) { resolve(false); return; }
-        if (eduLoginResolve) { const old = eduLoginResolve; eduLoginResolve = null; old(false); }
+        const done = { ok: false, captured: [] };
+        if (!bridge || !bridge.eduOpenLogin) { resolve(done); return; }
+        if (eduLoginResolve) { const old = eduLoginResolve; eduLoginResolve = null; old(done); }
         eduLoginResolve = resolve;
-        try { bridge.eduOpenLogin(String(url || '')); }
-        catch (e) { eduLoginResolve = null; resolve(false); }
+        const capture = !!(opts && opts.capture);
+        try { bridge.eduOpenLogin(String(url || ''), capture); }
+        catch (e) { eduLoginResolve = null; resolve(done); }
       });
     },
     eduRequest(opts) {
@@ -341,12 +343,19 @@
       if (!data) return;
       global.dispatchEvent(new CustomEvent('sakura:open-today', { detail: data }));
     },
-    /* 教务登录覆盖层关闭：ok=true 表示用户点了「完成登录，读取课表」 */
-    onEduLoginDone(ok) {
+    /* 教务登录覆盖层关闭：ok=true 表示用户点了「完成登录，读取课表」；captured 为抓取的课表接口响应 */
+    onEduLoginDone(ok, capturedJson) {
       const r = eduLoginResolve;
       eduLoginResolve = null;
-      if (r) r(!!ok);
-      global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: { ok: !!ok } }));
+      let captured = [];
+      try {
+        if (capturedJson != null) {
+          captured = typeof capturedJson === 'string' ? (JSON.parse(capturedJson) || []) : capturedJson;
+        }
+      } catch (e) { captured = []; }
+      const data = { ok: !!ok, captured: Array.isArray(captured) ? captured : [] };
+      if (r) r(data);
+      global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: data }));
     },
     /* 原生 eduRequest 的响应：{ id, status, body, url, contentType, error } */
     onEduResult(payload) {

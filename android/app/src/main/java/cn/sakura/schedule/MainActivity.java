@@ -41,6 +41,38 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private View eduOverlay;
     private WebView eduWeb;
+    private boolean eduCapture = false;
+
+    /**
+     * 服务大厅型教务（CAS/统一身份认证）的课表藏在 SPA 接口里，没有固定地址。
+     * 这段脚本在登录 WebView 里注入 fetch/XHR 钩子，把页面加载中出现的 JSON 响应
+     * 收集进 window.__sakuraCapture，供关闭登录页时回传给页面做课表解析。
+     */
+    private static final String CAPTURE_JS =
+        "(function(){" +
+        "if(window.__sakuraHooked)return;" +
+        "window.__sakuraHooked=true;" +
+        "window.__sakuraCapture=window.__sakuraCapture||[];" +
+        "function rec(u,b){" +
+        "try{var s=(typeof b==='string')?b:JSON.stringify(b);" +
+        "if(!s)return;var t=s.trim();" +
+        "if(t.charAt(0)!=='{'&&t.charAt(0)!=='[')return;" +
+        "if(t.length>300000)return;" +
+        "for(var i=0;i<window.__sakuraCapture.length;i++){if(window.__sakuraCapture[i].url===u&&window.__sakuraCapture[i].body===t)return;}" +
+        "window.__sakuraCapture.push({url:u,body:t});" +
+        "if(window.__sakuraCapture.length>60)window.__sakuraCapture.shift();" +
+        "}catch(e){}}" +
+        "var of=window.fetch;" +
+        "if(of){window.fetch=function(){var a=arguments[0];" +
+        "var u=(typeof a==='string')?a:((a&&a.url)?a.url:'');" +
+        "var p=of.apply(this,arguments);" +
+        "if(p&&typeof p.then==='function'){p.then(function(r){try{if(r&&r.clone){r.clone().text().then(function(x){rec(u,x);}).catch(function(){});}}catch(e){}}).catch(function(){});}" +
+        "return p;};}" +
+        "var oo=XMLHttpRequest.prototype.open;" +
+        "var os=XMLHttpRequest.prototype.send;" +
+        "XMLHttpRequest.prototype.open=function(m,u){this.__sk=u;return oo.apply(this,arguments);};" +
+        "XMLHttpRequest.prototype.send=function(){var s=this;this.addEventListener('load',function(){try{rec(s.__sk,s.responseText);}catch(e){}});return os.apply(this,arguments);};" +
+        "})();";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -136,7 +168,7 @@ public class MainActivity extends Activity {
      * 账号、验证码、统一身份认证都在学校自己的页面里完成；学校系统的 Cookie 留在 WebView 的
      * CookieManager 里，随后原生 eduRequest 会复用它去读课表，App 不接触也不保存密码。
      */
-    void showEduLoginTab(final String url) {
+    void showEduLoginTab(final String url, final boolean capture) {
         runOnUiThread(() -> {
             if (root == null) return;
             if (eduOverlay != null) {
@@ -144,6 +176,7 @@ public class MainActivity extends Activity {
                 eduOverlay = null;
                 eduWeb = null;
             }
+            eduCapture = capture;
             FrameLayout overlay = new FrameLayout(this);
             overlay.setBackgroundColor(Color.WHITE);
             LinearLayout box = new LinearLayout(this);
@@ -207,6 +240,14 @@ public class MainActivity extends Activity {
                 public boolean shouldOverrideUrlLoading(WebView view, String link) {
                     return link == null || !(link.startsWith("http://") || link.startsWith("https://"));
                 }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    if (eduCapture) {
+                        view.evaluateJavascript(CAPTURE_JS, null);
+                    }
+                }
             });
             ew.setWebChromeClient(new WebChromeClient());
             box.addView(ew, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -224,19 +265,34 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             if (overlayClosing) return;
             overlayClosing = true;
+            final boolean needCapture = eduCapture;
+            final WebView ew = eduWeb;
             try {
-                if (eduWeb != null) {
-                    CookieManager.getInstance().flush();
-                }
-                if (eduOverlay != null && root != null) root.removeView(eduOverlay);
+                if (ew != null) CookieManager.getInstance().flush();
             } catch (Throwable ignored) { }
-            eduOverlay = null;
-            eduWeb = null;
-            overlayClosing = false;
-            if (web != null) {
-                web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduLoginDone(" + ok + ");", null);
+            if (needCapture && ew != null) {
+                try {
+                    ew.evaluateJavascript("(function(){var c=window.__sakuraCapture||[];try{return c;}catch(e){return [];}})()",
+                        value -> finishEduLogin(ok, value));
+                    return;
+                } catch (Throwable ignored) { }
             }
+            finishEduLogin(ok, "[]");
         });
+    }
+
+    private void finishEduLogin(final boolean ok, final String capturedJson) {
+        try {
+            if (eduOverlay != null && root != null) root.removeView(eduOverlay);
+        } catch (Throwable ignored) { }
+        eduOverlay = null;
+        eduWeb = null;
+        eduCapture = false;
+        overlayClosing = false;
+        String c = (capturedJson == null || "null".equals(capturedJson)) ? "[]" : capturedJson;
+        if (web != null) {
+            web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduLoginDone(" + ok + ", " + c + ");", null);
+        }
     }
     private boolean overlayClosing = false;
 

@@ -329,7 +329,7 @@
     const per = JSON.stringify([{ jcmc: '1', qssj: '08:00', jssj: '08:45' }, { jcmc: '2', qssj: '08:55', jssj: '09:40' }, { jcmc: '3', qssj: '10:00', jssj: '10:45' }]);
     let loginUrl = '';
     window.SakuraNative.eduAvailable = () => true;
-    window.SakuraNative.eduLogin = async url => { loginUrl = url; return true; };
+    window.SakuraNative.eduLogin = async (url, opts) => { loginUrl = url; return { ok: true, captured: [] }; };
     window.SakuraNative.eduRequest = async req => {
       if (/XskbcxIndex/.test(req.url)) return { status: 200, body: idxHtml, url: req.url };
       if (/cxXsKb/.test(req.url)) return { status: 200, body: kb, url: req.url };
@@ -366,6 +366,29 @@
     ok('强智读取到课表并回退到择节次时间', !!pQz && pQz.source === 'edu' && pQz.courses.length === 1 &&
       pQz.sections === null && pQz.sectionsChoice === 'current' && pQz.warnings.some(w => w.indexOf('逐节时间') >= 0),
       pQz && JSON.stringify({ c: pQz.courses.length, sc: pQz.sectionsChoice }));
+    U.action('cancel-image', {});
+    U.state.view = 'week'; U.render();
+
+    /* 服务大厅/CAS：登录后靠原生抓取桥捕获课表接口 JSON，再解析 */
+    const capJson = JSON.stringify({ code: 0, data: { list: [
+      { courseName: '离散数学', teacherName: '刘老师', room: '信B205', weekday: 5, section: '3-4', weeks: '1-16周' }
+    ] } });
+    let hallLoginUrl = '';
+    window.SakuraNative.eduLogin = async (url, opts) => {
+      hallLoginUrl = url;
+      return { ok: true, captured: [{ url: 'https://jw.jnu.edu.cn/api/kb', body: capJson }] };
+    };
+    U.state.transfer.imagePending = null;
+    U.state.transfer.eduUrl = 'https://jw.jnu.edu.cn';
+    U.state.transfer.eduProtocol = 'servicehall';
+    U.state.view = 'transfer'; U.render();
+    ok('导入页有服务大厅/CAS 协议入口', !!document.querySelector('[data-act="edu-protocol"][data-protocol="servicehall"]'));
+    await U.eduStartImport();
+    ok('服务大厅登录带 capture 打开学校页面', hallLoginUrl === 'https://jw.jnu.edu.cn', hallLoginUrl);
+    const pHall = U.state.transfer.imagePending;
+    ok('服务大厅从捕获 JSON 解析出课表', !!pHall && pHall.source === 'edu' && pHall.courses.length === 1 &&
+      pHall.courses[0].name === '离散数学' && pHall.courses[0].sessions[0].day === 5,
+      pHall && JSON.stringify({ c: pHall.courses.length, n: pHall.courses[0] && pHall.courses[0].name }));
     U.action('cancel-image', {});
     U.state.view = 'week'; U.render();
   }

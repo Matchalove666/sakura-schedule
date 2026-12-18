@@ -6,6 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-18
+
+### Added
+- **服务大厅 / CAS 教务导入**：新增「服务大厅/CAS」协议族，支持统一身份认证的学校
+  （如暨南大学）。登录后由原生抓取桥注入 fetch/XHR 钩子，把「我的课表」等接口的 JSON
+  响应收集回来，再用通用解析器（字段别名容错：课程名/教师/教室/星期/节次/周次多种写法）
+  还原成课表。通用解析器也支持强智/正方之外的任意 JSON 结构。
+- `assets/js/edu.js` 新增 `detectProtocol`（CAS/服务大厅识别）、`parseDayValue`、
+  `parseServiceHallData`、`fetchServiceHallTimetable`；Android 原生 `eduOpenLogin` 加
+  `capture` 参数、`MainActivity` 注入抓取脚本并回传 `onEduLoginDone(ok, captured)`。
+
+### Changed
+- `native.js` 的 `eduLogin` 现在返回 `{ ok, captured }`（原来是布尔值），服务大厅走
+  `fetchServiceHallTimetable` 解析捕获数据，强智/新正方仍走原来的 `fetchTimetable`。
+
 ## [1.30.0] - 2026-12-18
 
 ### Added
@@ -784,7 +799,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.30.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.31.0
 [1.30.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.30.0
 [1.29.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.4
 [1.29.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.3

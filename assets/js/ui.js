@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.30.0';
+  const APP_VERSION = '1.31.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.31.0',
+      date: '2026-12-18',
+      items: [
+        '新增「服务大厅/CAS」教务导入，支持统一身份认证的学校（如暨南大学）。',
+        '登录后自动抓取「我的课表」接口数据，解析出课程、老师、教室和节次。'
+      ]
+    },
     {
       version: '1.30.0',
       date: '2026-12-18',
@@ -1287,9 +1295,10 @@
       t.imagePending = null;
       t.edu = { protocol: protocol, step: 'login', message: '' };
       this.render(true);
-      let ok = false;
-      try { ok = await nat.eduLogin(norm.loginUrl); } catch (e) { ok = false; }
-      if (!ok) {
+      const isHall = protocol === 'servicehall';
+      let loginRes = null;
+      try { loginRes = await nat.eduLogin(norm.loginUrl, { capture: isHall }); } catch (e) { loginRes = null; }
+      if (!loginRes || !loginRes.ok) {
         t.edu = { protocol: protocol, step: 'error', message: '已取消教务登录' };
         this.render(true);
         return;
@@ -1297,7 +1306,9 @@
       t.edu = { protocol: protocol, step: 'fetching', message: '' };
       this.render(true);
       try {
-        const result = await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
+        const result = isHall
+          ? await Edu.fetchServiceHallTimetable({ captured: loginRes.captured })
+          : await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
         if (!result || !result.courses || !result.courses.length) {
           const warn = (result && result.warnings && result.warnings[0]) || '没读到课程，可能这学期没有课或教务系统页面改版了';
           t.edu = { protocol: protocol, step: 'error', message: warn };
@@ -1962,17 +1973,20 @@
       const eduMsg = edu.step === 'error' && edu.message
         ? '<div class="result-note is-warn">' + esc(edu.message) + '</div>'
         : (edu.step === 'login'
-          ? '<div class="result-note">已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。</div>'
+          ? '<div class="result-note">' + (eduProto === 'servicehall'
+            ? '已打开教务登录页：登录成功后，请打开「我的课表」、等课表加载出来，再点右上角「完成登录，读取课表」。'
+            : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
           : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : ''));
       const eduCard = '<section class="tool" data-feature-card="edu">' +
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
-        '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方；账号密码只填在学校官方页面里。</p></div></div>' +
+        '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方、服务大厅/CAS（如暨南大学）；账号密码只填在学校官方页面里。</p></div></div>' +
         '<div class="edu-form">' +
           '<div class="edu-proto">' +
             '<button type="button" class="btn btn-sm' + (eduProto === 'qz' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="qz">强智教务</button>' +
             '<button type="button" class="btn btn-sm' + (eduProto === 'zf_new' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="zf_new">新正方教务</button>' +
+            '<button type="button" class="btn btn-sm' + (eduProto === 'servicehall' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="servicehall">服务大厅/CAS</button>' +
           '</div>' +
-          '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html 或 http://jw.xxx.edu.cn/jsxsd/">' +
+          '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
           '<div class="sec-choice-opts">' +
             '<button class="btn btn-sm btn-primary" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
             (edu.step === 'error' ? '<button class="btn btn-sm btn-ghost" data-act="edu-clear">清除登录状态</button>' : '') +
@@ -5273,7 +5287,8 @@
           this.render(true);
           break;
         case 'edu-protocol': {
-          this.state.transfer.eduProtocol = el.dataset.protocol === 'zf_new' ? 'zf_new' : 'qz';
+          const p = el.dataset.protocol;
+          this.state.transfer.eduProtocol = (p === 'zf_new' || p === 'servicehall') ? p : 'qz';
           const curEdu = this.state.transfer.edu;
           if (curEdu && curEdu.step !== 'fetching' && curEdu.step !== 'login') {
             this.state.transfer.edu = { protocol: this.state.transfer.eduProtocol, step: 'idle', message: '' };

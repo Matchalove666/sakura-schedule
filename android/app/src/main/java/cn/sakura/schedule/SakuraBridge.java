@@ -315,14 +315,14 @@ public class SakuraBridge {
 
     /* ------------------------- 教务系统导入（WebView 官方登录页 + Cookie 请求桥） ------------------------- */
 
-    /** 打开内嵌教务登录页；关闭后页面会收到 window.sakuraNative.onEduLoginDone(ok) */
+    /** 打开内嵌教务登录页；关闭后页面会收到 window.sakuraNative.onEduLoginDone(ok, captured) */
     @JavascriptInterface
-    public void eduOpenLogin(final String url) {
+    public void eduOpenLogin(final String url, final boolean capture) {
         if (url == null) return;
         final String u = url.trim();
         if (!(u.startsWith("http://") || u.startsWith("https://"))) return;
         activity.runOnUiThread(() -> {
-            if (activity instanceof MainActivity) ((MainActivity) activity).showEduLoginTab(u);
+            if (activity instanceof MainActivity) ((MainActivity) activity).showEduLoginTab(u, capture);
         });
     }
 
