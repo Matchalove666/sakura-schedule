@@ -429,6 +429,22 @@
     ok('识别不出课表时进入 error 状态', !!(U.state.transfer.edu && U.state.transfer.edu.step === 'error'));
     ok('error 状态提供「导出抓取数据」按钮', !!document.querySelector('[data-act="edu-debug-export"]'));
     U.state.view = 'week'; U.render();
+
+    /* 网页表格（HTML）兜底：没 JSON 接口时，从渲染出的表格 HTML 解析课表 */
+    const hallHtml = '<table><tr><th>节次</th><th>星期一</th><th>星期二</th></tr>' +
+      '<tr><th>第1-2节</th><td>大学英语<br>王老师<br>1-16周<br>A101</td><td>高等数学<br>李老师<br>1-8周<br>B202</td></tr></table>';
+    window.SakuraNative.eduLogin = async (url, opts) => ({ ok: true, captured: [], html: hallHtml });
+    U.state.transfer.imagePending = null;
+    U.state.transfer.eduUrl = 'https://jw.jnu.edu.cn';
+    U.state.transfer.eduProtocol = 'servicehall';
+    U.state.view = 'transfer'; U.render();
+    await U.eduStartImport();
+    const pHtml = U.state.transfer.imagePending;
+    ok('服务大厅从网页表格解析出课表', !!pHtml && pHtml.source === 'edu' && pHtml.courses.length === 2 &&
+      pHtml.courses.some(c => c.name === '大学英语') && pHtml.courses.some(c => c.name === '高等数学'),
+      pHtml && JSON.stringify({ c: pHtml.courses.length }));
+    U.action('cancel-image', {});
+    U.state.view = 'week'; U.render();
   }
 
   // 26-28. 权限自检：通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限

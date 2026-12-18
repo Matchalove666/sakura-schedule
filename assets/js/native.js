@@ -343,17 +343,23 @@
       if (!data) return;
       global.dispatchEvent(new CustomEvent('sakura:open-today', { detail: data }));
     },
-    /* 教务登录覆盖层关闭：ok=true 表示用户点了「完成登录，读取课表」；captured 为抓取的课表接口响应 */
-    onEduLoginDone(ok, capturedJson) {
+    /* 教务登录覆盖层关闭：ok=true 表示用户点了「完成登录，读取课表」；payload 为 {capture,html} */
+    onEduLoginDone(ok, payloadJson) {
       const r = eduLoginResolve;
       eduLoginResolve = null;
-      let captured = [];
+      let captured = [], html = '';
       try {
-        if (capturedJson != null) {
-          captured = typeof capturedJson === 'string' ? (JSON.parse(capturedJson) || []) : capturedJson;
+        if (payloadJson != null) {
+          const p = typeof payloadJson === 'string' ? JSON.parse(payloadJson) : payloadJson;
+          if (Array.isArray(p)) {
+            captured = p;
+          } else if (p && typeof p === 'object') {
+            captured = Array.isArray(p.capture) ? p.capture : [];
+            html = typeof p.html === 'string' ? p.html : '';
+          }
         }
-      } catch (e) { captured = []; }
-      const data = { ok: !!ok, captured: Array.isArray(captured) ? captured : [] };
+      } catch (e) { captured = []; html = ''; }
+      const data = { ok: !!ok, captured: captured, html: html };
       if (r) r(data);
       global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: data }));
     },

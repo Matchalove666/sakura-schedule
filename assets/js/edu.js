@@ -963,9 +963,151 @@
     return { courses: courses, sections: sections, term: opts.term || null, warnings: warnings, meta: { protocol: 'servicehall' } };
   }
 
-  /** 从抓取桥捕获到的 JSON 响应里找出课表（逐个尝试，取第一个能解析出课程的） */
+  /* ------------------------------ 服务大厅：网页表格解析（课表可能是网页直接渲染的表格，不是 JSON 接口） ------------------------------ */
+
+  /** 把 <table> 内部拆成 rows[][{text,html}]（text 保留换行） */
+  function gridRowsOf(tableHtml) {
+    const rows = [];
+    const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+    let tr;
+    while ((tr = trRe.exec(tableHtml))) {
+      const cells = [];
+      const cellRe = /<(td|th)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+      let c;
+      while ((c = cellRe.exec(tr[1]))) cells.push({ text: stripTags(c[2]), html: c[2] });
+      if (cells.length) rows.push(cells);
+    }
+    return rows;
+  }
+
+  function cellLines(cellText) {
+    return String(cellText == null ? '' : cellText).split(/\n+/).map(cleanText).filter(Boolean);
+  }
+
+  const DAY_ZH = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
+
+  /** 从一个课表格子里解析课程（常见一格一门课） */
+  function parseCellCourses(cellText, day, rowSec) {
+    const lines = cellLines(cellText);
+    if (!lines.length) return [];
+    const isNum = ln => /^[A-Za-z0-9#()（）\-〔〕\[\]]{3,}$/.test(ln) && /\d/.test(ln) && !/[\u4e00-\u9fff]/.test(ln);
+    const isWeeks = ln => (/周/.test(ln) && /\d/.test(ln)) || /单双|全学期/.test(ln);
+    const isRoom = ln => /楼|室|馆|场|校区|实验|机房|教\s*\d/i.test(ln) && !/老师|教师|周|节/.test(ln);
+    const isPeriod = ln => /第?\s*\d+\s*[-–—~]\s*\d+\s*节/.test(ln) || /^\d+\s*节\s*$/.test(ln);
+    const isTeacher = ln => /(老师|教师|任课|主讲)[:：]/.test(ln) || /[、,，]/.test(ln);
+
+    let name = '', teacher = '', room = '', weeks = [];
+    let start = rowSec ? rowSec.start : null, end = rowSec ? rowSec.end : null;
+    lines.forEach(ln => {
+      if (isWeeks(ln)) { const w = parseWeeksText(ln, 30); if (w.length && !weeks.length) weeks = w; return; }
+      if (isPeriod(ln)) { const p = parseSectionSpec(ln); if (p[0]) { start = p[0].start; end = p[0].end; } return; }
+      if (isRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
+      if (isTeacher(ln)) { if (!teacher) teacher = ln.replace(/^(老师|教师|任课教师|主讲)[:：]?/i, '').trim(); return; }
+      if (isNum(ln)) return; /* 课程编号 */
+      if (!name) { name = ln.replace(/[\[〔].*?[\]〕]\s*$/, '').trim(); return; }
+      if (!teacher && !/周|节/.test(ln) && !isRoom(ln)) { teacher = ln; return; }
+      if (!room) room = ln;
+    });
+    if (!name) return [];
+    if (start == null || end == null) return [];
+    if (!weeks.length) return []; /* 缺周次视为不可靠，跳过（导入后用户可手动补） */
+    return [{ name: name, teacher: teacher, room: room, weeks: weeks, start: start, end: end }];
+  }
+
+  /** 通用课表网页表格解析（服务大厅课表可能不走 JSON 接口） */
+  function parseServiceHallHtml(html, opts) {
+    opts = opts || {};
+    const warnings = [];
+    const mk = () => ({ courses: [], sections: null, term: opts.term || null, warnings: warnings, meta: { protocol: 'servicehall' } });
+    const raw = String(html == null ? '' : html).replace(/<!--[\s\S]*?-->/g, '');
+    if (!raw) { const e = mk(); e.error = 'PARSE'; warnings.push('页面是空的，没抓到课表内容。'); return e; }
+
+    /* 1. 挑最像课表的表格：星期表头 + 节次关键词 */
+    const tables = raw.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
+    let best = null, bestScore = -1;
+    tables.forEach(t => {
+      const txt = stripTags(t);
+      const days = (txt.match(/星期[一二三四五六日天]|周[一二三四五六日天]/g) || []).length;
+      const hasJc = /节次|第\s*\d+|上午|下午|晚上/.test(txt);
+      const score = days * 12 + (hasJc ? 2 : 0) + Math.min(Math.floor(txt.length / 300), 4);
+      if (score > bestScore) { bestScore = score; best = t; }
+    });
+    if (!best || bestScore < 6) {
+      const e = mk(); e.error = 'NO_TABLE'; warnings.push('没有在页面里找到课表表格。'); return e;
+    }
+
+    const rows = gridRowsOf(best);
+    if (rows.length < 2) { const e = mk(); e.error = 'NO_TABLE'; warnings.push('课表表格结构不对（行数太少）。'); return e; }
+
+    /* 2. 找星期表头 → 列 → 天 */
+    let dayCols = null;
+    for (let i = 0; i < Math.min(rows.length, 6); i++) {
+      const found = [];
+      rows[i].forEach((cell, idx) => {
+        const m = cell.text.match(/(?:星期|周)([一二三四五六日天])/);
+        if (m) found.push({ day: DAY_ZH[m[1]], idx: idx });
+      });
+      if (found.length >= 5) { dayCols = found; break; }
+    }
+    if (!dayCols) {
+      const w = rows[0] ? rows[0].length : 8;
+      dayCols = [1, 2, 3, 4, 5, 6, 7].map((d, i) => ({ day: d, idx: i + 1 })).filter(c => c.idx < w);
+    }
+
+    /* 3. 数据行 → 节次 + 课程 */
+    const courseMap = new Map();
+    const secTimes = {};
+    const addSession = (name, teacher, room, day, start, end, weeks) => {
+      const key = name + '|' + (teacher || '');
+      let course = courseMap.get(key);
+      if (!course) { course = { name: name, teacher: teacher || '', location: room || '', note: '', sessions: [] }; courseMap.set(key, course); }
+      if (!course.location && room) course.location = room;
+      const sid = [day, start, end, weeks.join(',')].join('|');
+      const exist = course.sessions.find(s => [s.day, s.start, s.end, s.weeks.join(',')].join('|') === sid);
+      if (exist) { if (!exist.location && room) exist.location = room; if (!exist.teacher && teacher) exist.teacher = teacher; return; }
+      course.sessions.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: room || '', teacher: teacher || '' });
+    };
+
+    rows.forEach(cells => {
+      const first = cells[0] ? cells[0].text : '';
+      if (!first) return;
+      /* 表头/说明行：没有数字节次，跳过 */
+      if (/星期|节次|课程|时间/.test(first) && !/\d/.test(first)) return;
+      let rowSec = parseSectionSpec(first)[0] || null;
+      if (!rowSec) {
+        const nm = first.match(/第?\s*(\d+)\s*(?:[-–—~]\s*(\d+))?\s*节/);
+        if (nm) rowSec = { start: Number(nm[1]), end: nm[2] ? Number(nm[2]) : Number(nm[1]) };
+      }
+      if (!rowSec) return;
+      const tm = first.match(/(\d{1,2}):(\d{2})\s*[-–—~]\s*(\d{1,2}):(\d{2})/);
+      if (tm && rowSec.start === rowSec.end) secTimes[rowSec.start] = { start: pad2(tm[1]) + ':' + tm[2], end: pad2(tm[3]) + ':' + tm[4] };
+
+      dayCols.forEach(col => {
+        const cell = cells[col.idx];
+        if (!cell || !cell.text) return;
+        parseCellCourses(cell.text, col.day, rowSec).forEach(c => addSession(c.name, c.teacher, c.room, col.day, c.start, c.end, c.weeks));
+      });
+    });
+
+    const out = mk();
+    out.courses = [...courseMap.values()].filter(c => c.sessions.length);
+    const keys = Object.keys(secTimes).map(Number).sort((a, b) => a - b);
+    if (keys.length >= 2 && keys[0] === 1 && keys.every((k, i) => k === i + 1)) {
+      out.sections = keys.map(k => ({ no: k, start: secTimes[k].start, end: secTimes[k].end }));
+    }
+    if (!out.courses.length) {
+      out.error = 'NO_COURSES';
+      warnings.push('识别到了课表表格，但没有解析出有效课程。');
+    } else if (!out.sections) {
+      warnings.push('没取到逐节作息时间，请在下方选择或自定义上课节次时间。');
+    }
+    return out;
+  }
+
+  /** 从抓取桥捕获到的 JSON 响应或网页表格里找出课表（先 JSON 接口，再网页表格） */
   async function fetchServiceHallTimetable(opts) {
     const captured = opts && opts.captured;
+    const html = opts && opts.html;
     if (Array.isArray(captured) && captured.length) {
       let firstNoCourse = null;
       for (let i = 0; i < captured.length; i++) {
@@ -980,9 +1122,20 @@
         if (!firstNoCourse && parsed && !parsed.error) firstNoCourse = parsed;
       }
       if (firstNoCourse) { firstNoCourse.meta = Object.assign({ protocol: 'servicehall' }, firstNoCourse.meta || {}); return firstNoCourse; }
-      throw eduErr('PARSE', '登录成功，但没有抓到课表数据：请在服务大厅里打开「我的课表」页面、等课表加载出来，再点「完成」。');
     }
-    throw eduErr('CAPTURE', '没有捕获到课表接口数据：请先登录服务大厅并打开「我的课表」。');
+    /* JSON 没抓到课表：退到网页表格 HTML */
+    if (html && String(html).length > 50) {
+      const parsed = parseServiceHallHtml(html);
+      if (parsed && parsed.courses && parsed.courses.length) {
+        parsed.meta = Object.assign({ protocol: 'servicehall', source: 'html' }, parsed.meta || {});
+        return parsed;
+      }
+    }
+    /* 完全没有任何数据 */
+    if ((!Array.isArray(captured) || !captured.length) && (!html || !String(html).length)) {
+      throw eduErr('CAPTURE', '没有捕获到课表接口数据：请先登录服务大厅并打开「我的课表」。');
+    }
+    throw eduErr('PARSE', '登录成功，但没有识别出课表：请在服务大厅里打开「我的课表」、等课表加载出来，再点「完成」。');
   }
 
   async function fetchTimetable(protocol, base, request) {
@@ -1010,6 +1163,7 @@
     fetchZhengfangTimetable,
     parseDayValue,
     parseServiceHallData,
+    parseServiceHallHtml,
     fetchServiceHallTimetable,
     fetchTimetable,
     stripTags,

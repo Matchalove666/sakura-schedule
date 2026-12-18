@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.32.2] - 2026-12-18
+
+### Added
+- 服务大厅教务导入支持**直接读取网页渲染的课表表格**：登录 WebView 关闭时同时抓取页面
+  HTML，若 JSON 接口没抓到课表，就用通用网格表解析器（星期表头 + 节次行 + 单元格课程）
+  还原课表（针对暨南大学这类课表直接渲染成网页表格的情况）。「导出抓取数据」也带上页面 HTML。
+
 ## [1.32.1] - 2026-12-18
 
 ### Added
@@ -813,7 +820,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.32.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.32.2...HEAD
+[1.32.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.2
 [1.32.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.1
 [1.32.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.0
 [1.31.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.31.0

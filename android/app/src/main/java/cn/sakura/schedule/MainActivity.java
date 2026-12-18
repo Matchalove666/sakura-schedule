@@ -272,16 +272,22 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) { }
             if (needCapture && ew != null) {
                 try {
-                    ew.evaluateJavascript("(function(){var c=window.__sakuraCapture||[];try{return c;}catch(e){return [];}})()",
+                    /* 抓取 JSON 接口响应 + 渲染后的页面 HTML（服务大厅课表可能是网页表格，不是接口） */
+                    ew.evaluateJavascript(
+                        "(function(){var c=window.__sakuraCapture||[];var h='';" +
+                        "try{h=(document.documentElement&&document.documentElement.outerHTML)?document.documentElement.outerHTML:'';}" +
+                        "catch(e){try{h=document.body?document.body.innerHTML:'';}catch(e2){h='';}}" +
+                        "if(h.length>600000)h=h.slice(0,600000);" +
+                        "return {capture:c,html:h};})()",
                         value -> finishEduLogin(ok, value));
                     return;
                 } catch (Throwable ignored) { }
             }
-            finishEduLogin(ok, "[]");
+            finishEduLogin(ok, "{\"capture\":[],\"html\":\"\"}");
         });
     }
 
-    private void finishEduLogin(final boolean ok, final String capturedJson) {
+    private void finishEduLogin(final boolean ok, final String payloadJson) {
         try {
             if (eduOverlay != null && root != null) root.removeView(eduOverlay);
         } catch (Throwable ignored) { }
@@ -289,9 +295,9 @@ public class MainActivity extends Activity {
         eduWeb = null;
         eduCapture = false;
         overlayClosing = false;
-        String c = (capturedJson == null || "null".equals(capturedJson)) ? "[]" : capturedJson;
+        String p = (payloadJson == null || "null".equals(payloadJson)) ? "{\"capture\":[],\"html\":\"\"}" : payloadJson;
         if (web != null) {
-            web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduLoginDone(" + ok + ", " + c + ");", null);
+            web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduLoginDone(" + ok + ", " + p + ");", null);
         }
     }
     private boolean overlayClosing = false;

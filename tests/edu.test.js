@@ -335,6 +335,48 @@ console.log('\n请求编排（模拟 request）');
     await assert.rejects(() => Edu.fetchServiceHallTimetable({ captured: [] }), e => e.code === 'CAPTURE');
   });
 
+  t('服务大厅网页表格解析', () => {
+    const html = '<html><body><table border="1">' +
+      '<tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th><th>星期六</th><th>星期日</th></tr>' +
+      '<tr><th>第1-2节<br>08:30-10:05</th>' +
+      '<td>08063061<br>自动化专业概论[01]<br>姚琦、阿榜<br>1-15周<br>实验楼 C105</td>' +
+      '<td>01040002<br>体育Ⅱ<br>李明<br>1-16周<br>田径场</td>' +
+      '<td></td><td></td><td></td><td></td><td></td></tr>' +
+      '<tr><th>第3-4节<br>10:20-11:55</th>' +
+      '<td>07009378<br>大学生心理成长<br>王芳<br>1-8周<br>教学楼 A203</td>' +
+      '<td></td><td></td><td></td><td></td><td></td><td></td></tr>' +
+      '</table></body></html>';
+    const r = Edu.parseServiceHallHtml(html);
+    assert.equal(r.courses.length, 3);
+    const c1 = r.courses.find(c => c.name === '自动化专业概论');
+    assert.ok(c1, '应解析出自动化专业概论');
+    assert.equal(c1.sessions[0].day, 1);
+    assert.equal(c1.sessions[0].start, 1);
+    assert.equal(c1.sessions[0].end, 2);
+    assert.equal(c1.sessions[0].weeks.length, 15);
+    assert.equal(c1.teacher, '姚琦、阿榜');
+    assert.equal(c1.location, '实验楼 C105');
+    const c2 = r.courses.find(c => c.name === '体育Ⅱ');
+    assert.equal(c2.sessions[0].day, 2);
+  });
+
+  t('服务大厅网页表格：无表格时不误报', () => {
+    const r = Edu.parseServiceHallHtml('<html><body><div>没有表格</div></body></html>');
+    assert.equal(r.error, 'NO_TABLE');
+    assert.equal(r.courses.length, 0);
+  });
+
+  await ta('服务大厅编排：JSON 没课表时退回网页表格', async () => {
+    const html = '<html><body><table><tr><th>节次</th><th>星期一</th></tr>' +
+      '<tr><th>第1-2节</th><td>大学英语<br>王老师<br>1-16周<br>A101</td></tr>' +
+      '</table></body></html>';
+    // captured 里只有无关 JSON，html 里有课表表格 → 应回退到 HTML
+    const r = await Edu.fetchServiceHallTimetable({ captured: [{ url: 'x', body: '{"a":1}' }], html: html });
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].name, '大学英语');
+    assert.equal(r.meta.source, 'html');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

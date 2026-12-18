@@ -386,6 +386,7 @@
     '新增「服务大厅/CAS」教务导入，支持统一身份认证的学校（如暨南大学）。': 'New "Service Hall / CAS" import for schools using unified sign-on (e.g. Jinan University).',
     '新增「选择学校」：从学校目录一键选中，自动填入教务系统地址和协议。': 'New "Pick a school": choose from the school directory to auto-fill the timetable system URL and protocol.',
     '教务导入失败时新增「导出抓取数据」按钮，一键导出课表接口数据，方便反馈排查。': 'Added an "Export captured data" button when import fails, so you can export the timetable API data for troubleshooting.',
+    '教务导入支持直接读取网页里的课表表格（如暨南大学），不再只依赖接口数据。': 'School import now reads the timetable table directly from the page (e.g. Jinan University), no longer relying only on API data.',
     '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。': 'The school directory lists 41 schools (with official sites) and supports searching by name, province or pinyin initials.',
     '登录后自动抓取「我的课表」接口数据，解析出课程、老师、教室和节次。': 'After sign-in, the "My timetable" API data is captured and parsed into courses, teachers, rooms and periods.',
     '首批支持强智、新正方两种主流教务系统。': 'First batch supports the Qiangzhi and Zhengfang campus systems.',
