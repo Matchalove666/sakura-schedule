@@ -223,10 +223,10 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 159 items
-                                                # domain 57 + AI 14 + holidays 10 + store 14
-                                                # + importer 16 + i18n 7 + secret 8
-                                                # + sync 13 + sync-server 20
+npm test                                        # logic tests: 211 items
+                                                # domain 57 + AI 14 + holidays 10 + store 15
+                                                # + importer 16 + edu 38 + schools 9 + i18n 11
+                                                # + secret 8 + sync 13 + sync-server 20
 npm run build                                   # single-file HTML
 ```
 

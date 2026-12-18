@@ -152,10 +152,10 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：159 项
-                                                # domain 57 + AI 14 + 节假日 10 + store 14
-                                                # + importer 16 + i18n 7 + secret 8
-                                                # + sync 13 + sync-server 20
+npm test                                        # 逻辑测试：211 项
+                                                # domain 57 + AI 14 + 节假日 10 + store 15
+                                                # + importer 16 + edu 38 + schools 9 + i18n 11
+                                                # + secret 8 + sync 13 + sync-server 20
 npm run build                                   # 单文件 HTML
 ```
 

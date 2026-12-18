@@ -119,7 +119,7 @@
 
 ## 5. 当前状态（v1.33.3，2026-12-18）
 
-- 能跑：网页/PWA/Android/Electron 源码；159 项逻辑测试与 29 项 UI 冒烟通过；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；211 项逻辑测试与 29 项 UI 冒烟通过；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：默认樱花配色偏艳、AI 助手（实验，无桌面桥/网络错误测试）、Electron（仅保存桥）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。

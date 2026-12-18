@@ -264,14 +264,16 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **159 项**，分 9 个套件：
+`npm test` 共 **211 项**，分 11 个套件：
 
 - `tests/domain.test.js`：57 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：14 项，JSON/意图/动作解析、apply/undo、无 Key 判定。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
-- `tests/store.test.js`：14 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
+- `tests/store.test.js`：15 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：16 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析。
-- `tests/i18n.test.js`：7 项，简中/繁中/英文词条与系统语言检测。
+- `tests/edu.test.js`：38 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断。
+- `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
+- `tests/i18n.test.js`：11 项，简中/繁中/英文词条、动态文案与系统语言检测。
 - `tests/sync.test.js`：13 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
@@ -482,9 +484,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.21.1）
+### 10.6 当前测试（v1.33.3）
 
-- `npm test`：159 通过（domain 57 + AI 14 + 节假日 10 + store 14 + importer 16 + i18n 7 + secret 8 + sync 13 + sync-server 20）。
+- `npm test`：211 通过（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
 - `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs`：29 通过（Windows + Edge + serve.js，不在 CI）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 与 Electron 三平台桌面壳，并发布到 Release；不含 UI 冒烟/真机。
 
