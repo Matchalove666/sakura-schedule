@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.32.2';
+  const APP_VERSION = '1.33.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.33.0',
+      date: '2026-12-18',
+      items: [
+        '教务导入新增金智、URP、青果、超星等主流教务系统，登录后自动读取课表。',
+        '抓取成功率提升：一格多课拆分、更早注入抓取、教室号识别更准。',
+        '导入后明确提示读取结果和来源，失败时显示抓取到的接口/页面数量。'
+      ]
+    },
     {
       version: '1.32.2',
       date: '2026-12-18',
@@ -1318,7 +1327,7 @@
       t.imagePending = null;
       t.edu = { protocol: protocol, step: 'login', message: '' };
       this.render(true);
-      const isHall = protocol === 'servicehall';
+      const isHall = protocol !== 'qz' && protocol !== 'zf_new';
       let loginRes = null;
       try { loginRes = await nat.eduLogin(norm.loginUrl, { capture: isHall }); } catch (e) { loginRes = null; }
       if (!loginRes || !loginRes.ok) {
@@ -1353,9 +1362,12 @@
           meta: result.meta || {}
         };
         this.render(true);
-        this.toast(result.sections && result.sections.length
-          ? ('读取到 ' + result.courses.length + ' 门课和逐节作息')
-          : ('读取到 ' + result.courses.length + ' 门课'));
+        const srcLabel = result.meta && result.meta.source === 'html' ? '网页表格'
+          : (result.meta && result.meta.sourceUrl ? '教务接口' : '');
+        const srcNote = srcLabel ? '（来源：' + srcLabel + '）' : '';
+        this.toast((result.sections && result.sections.length
+          ? '读取到 ' + result.courses.length + ' 门课和逐节作息'
+          : '读取到 ' + result.courses.length + ' 门课') + srcNote);
       } catch (e) {
         const msg = (e && e.message) || '读取课表失败';
         t.edu = { protocol: protocol, step: 'error', message: msg, captured: (t.edu && t.edu.captured) || [], html: (t.edu && t.edu.html) || '' };
@@ -1995,11 +2007,20 @@
       const eduProto = edu.protocol || t.eduProtocol || (S.settings.eduLast && S.settings.eduLast.protocol) || 'qz';
       const eduUrl = t.eduUrl || (S.settings.eduLast && S.settings.eduLast.url) || '';
       const eduBusy = edu.step === 'login' || edu.step === 'fetching';
+      const isGeneric = eduProto !== 'qz' && eduProto !== 'zf_new';
+      const eduReport = (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)))
+        ? (() => {
+            const parts = [];
+            if (edu.captured && edu.captured.length) parts.push('抓到 ' + edu.captured.length + ' 个接口响应');
+            if (edu.html && edu.html.length) parts.push('页面 HTML 已捕获（约 ' + Math.round(edu.html.length / 1024) + ' KB）');
+            return '<div class="tool-hint">' + esc(parts.join(' · ')) + '</div>';
+          })()
+        : '';
       const eduMsg = edu.step === 'error' && edu.message
-        ? '<div class="result-note is-warn">' + esc(edu.message) + '</div>'
+        ? '<div class="result-note is-warn">' + esc(edu.message) + '</div>' + eduReport
         : (edu.step === 'login'
-          ? '<div class="result-note">' + (eduProto === 'servicehall'
-            ? '已打开教务登录页：登录成功后，请打开「我的课表」、等课表加载出来，再点右上角「完成登录，读取课表」。'
+          ? '<div class="result-note">' + (isGeneric
+            ? '已打开教务登录页：登录成功后，请打开课表页面、等它加载出来，再点右上角「完成登录，读取课表」。'
             : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
           : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : ''));
       const eduCard = '<section class="tool" data-feature-card="edu">' +
@@ -2008,9 +2029,8 @@
         '<div class="edu-form">' +
           '<button type="button" class="btn btn-sm btn-ghost school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
           '<div class="edu-proto">' +
-            '<button type="button" class="btn btn-sm' + (eduProto === 'qz' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="qz">强智教务</button>' +
-            '<button type="button" class="btn btn-sm' + (eduProto === 'zf_new' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="zf_new">新正方教务</button>' +
-            '<button type="button" class="btn btn-sm' + (eduProto === 'servicehall' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="servicehall">服务大厅/CAS</button>' +
+            [['qz', '强智教务'], ['zf_new', '新正方教务'], ['servicehall', '服务大厅/CAS'], ['wisedu', '金智'], ['urp', 'URP'], ['kingo', '青果'], ['chaoxing', '超星']]
+              .map(p => '<button type="button" class="btn btn-sm' + (eduProto === p[0] ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="' + p[0] + '">' + p[1] + '</button>').join('') +
           '</div>' +
           '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
           '<div class="sec-choice-opts">' +
@@ -5377,7 +5397,7 @@
           break;
         case 'edu-protocol': {
           const p = el.dataset.protocol;
-          this.state.transfer.eduProtocol = (p === 'zf_new' || p === 'servicehall') ? p : 'qz';
+          this.state.transfer.eduProtocol = p || 'qz';
           const curEdu = this.state.transfer.edu;
           if (curEdu && curEdu.step !== 'fetching' && curEdu.step !== 'login') {
             this.state.transfer.edu = { protocol: this.state.transfer.eduProtocol, step: 'idle', message: '' };

@@ -242,6 +242,15 @@ public class MainActivity extends Activity {
                 }
 
                 @Override
+                public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                    super.onPageStarted(view, url, favicon);
+                    /* 尽量早注入钩子：课表数据可能在页面加载早期就请求，晚注入会漏掉 */
+                    if (eduCapture) {
+                        try { view.evaluateJavascript(CAPTURE_JS, null); } catch (Throwable ignored) { }
+                    }
+                }
+
+                @Override
                 public void onPageFinished(WebView view, String url) {
                     super.onPageFinished(view, url);
                     if (eduCapture) {

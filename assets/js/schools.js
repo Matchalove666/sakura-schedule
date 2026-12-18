@@ -15,8 +15,10 @@
     qz: '强智教务',
     zf_new: '新正方教务',
     servicehall: '服务大厅 / CAS',
-    kingo: '青果教务',
+    wisedu: '金智教务',
     urp: 'URP 教务',
+    kingo: '青果教务',
+    chaoxing: '超星教务',
     custom: '学校自建'
   };
 

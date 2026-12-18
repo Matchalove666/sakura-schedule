@@ -271,6 +271,23 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html'), 'zf_new');
   });
 
+  t('其余主流教务系统协议识别', () => {
+    assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/eams/login.action'), 'wisedu');
+    assert.equal(Edu.detectProtocol('http://urp.abc.edu.cn/loginAction.do'), 'urp');
+    assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/kingo/login'), 'kingo');
+    assert.equal(Edu.detectProtocol('http://jw.abc.cn/fanya/chaoxing'), 'chaoxing');
+    // 不误判
+    assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html'), 'zf_new');
+    assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/jsxsd/'), 'qz');
+  });
+
+  t('其余主流教务系统地址规范化（通用流程）', () => {
+    const n = Edu.normalizeEduUrl('wisedu', 'jw.abc.edu.cn/eams/login.action');
+    assert.equal(n.protocol, 'wisedu');
+    assert.equal(n.loginUrl, 'http://jw.abc.edu.cn/eams/login.action');
+    assert.equal(n.base, 'http://jw.abc.edu.cn');
+  });
+
   t('服务大厅地址规范化', () => {
     const n = Edu.normalizeEduUrl('servicehall', 'jw.jnu.edu.cn');
     assert.equal(n.protocol, 'servicehall');
@@ -358,6 +375,19 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(c1.location, '实验楼 C105');
     const c2 = r.courses.find(c => c.name === '体育Ⅱ');
     assert.equal(c2.sessions[0].day, 2);
+  });
+
+  t('服务大厅网页表格：一格多课拆分', () => {
+    const html = '<table><tr><th>节次</th><th>星期一</th></tr>' +
+      '<tr><th>第1-2节</th><td>08063061<br>自动化概论[01]<br>张三、李四<br>1-8周<br>A101<br>01040002<br>体育Ⅱ<br>王五<br>9-16周<br>田径场</td></tr></table>';
+    const r = Edu.parseServiceHallHtml(html);
+    assert.equal(r.courses.length, 2);
+    const c1 = r.courses.find(c => c.name === '自动化概论');
+    assert.equal(c1.location, 'A101');
+    assert.equal(c1.sessions[0].weeks.length, 8);
+    const c2 = r.courses.find(c => c.name === '体育Ⅱ');
+    assert.equal(c2.location, '田径场');
+    assert.equal(c2.sessions[0].weeks.length, 8);
   });
 
   t('服务大厅网页表格：无表格时不误报', () => {

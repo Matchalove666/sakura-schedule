@@ -13,8 +13,14 @@
   const PROTOCOLS = {
     qz: { id: 'qz', name: '强智教务（jsxsd）' },
     zf_new: { id: 'zf_new', name: '新正方教务（jwglxt）' },
-    servicehall: { id: 'servicehall', name: '服务大厅 / CAS 统一认证' }
+    servicehall: { id: 'servicehall', name: '服务大厅 / CAS 统一认证' },
+    wisedu: { id: 'wisedu', name: '金智教务（eams）' },
+    urp: { id: 'urp', name: 'URP 教务' },
+    kingo: { id: 'kingo', name: '青果教务' },
+    chaoxing: { id: 'chaoxing', name: '超星教务' }
   };
+  /* 通用流程协议：没有专属解析器，走「内嵌登录 + 抓取 JSON/网页表格」 */
+  const GENERIC_PROTOCOLS = ['servicehall', 'wisedu', 'urp', 'kingo', 'chaoxing'];
 
   const pad2 = n => String(n).padStart(2, '0');
 
@@ -83,6 +89,10 @@
     const s = String(input || '').toLowerCase();
     if (/jsxsd|qiangzhi|强智/.test(s)) return 'qz';
     if (/jwglxt|xtgl\/login|xskbcx|zhengfang|正方/.test(s)) return 'zf_new';
+    if (/chaoxing|fanya|超星/.test(s)) return 'chaoxing';
+    if (/kingo|青果/.test(s)) return 'kingo';
+    if (/loginAction\.do|\/urp\/|urp\./.test(s)) return 'urp';
+    if (/eams|wisedu|金智|login\.action/.test(s)) return 'wisedu';
     if (/cas\/login|cas_auth|\/cas\b|authserver|icas\.|auth4\.|ehall|统一身份认证|一网通办|服务大厅|\bsso\b/.test(s)) return 'servicehall';
     return '';
   }
@@ -116,10 +126,10 @@
       const base = u.origin + basePath;
       return { protocol: 'zf_new', origin: u.origin, base: base, loginUrl: base + '/xtgl/login_slogin.html' };
     }
-    if (protocol === 'servicehall') {
-      /* 服务大厅：登录页就是用户给的门户/CAS 地址，WebView 会自己跟到统一身份认证；
-         课表靠原生抓取桥捕获接口响应，这里只整理出一个可加载的入口地址。 */
-      return { protocol: 'servicehall', origin: u.origin, base: u.origin, loginUrl: raw };
+    if (GENERIC_PROTOCOLS.indexOf(protocol) >= 0) {
+      /* 通用协议（服务大厅 / 金智 / URP / 青果 / 超星）：登录页就是用户给的门户/CAS 地址，
+         课表靠原生抓取桥捕获接口 JSON 或网页表格，这里只整理出一个可加载的入口地址。 */
+      return { protocol: protocol, origin: u.origin, base: u.origin, loginUrl: raw };
     }
     return null;
   }
@@ -986,32 +996,44 @@
 
   const DAY_ZH = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
 
-  /** 从一个课表格子里解析课程（常见一格一门课） */
+  /** 从一个课表格子里解析课程（支持一格多课：按课程编号行切块） */
   function parseCellCourses(cellText, day, rowSec) {
     const lines = cellLines(cellText);
     if (!lines.length) return [];
-    const isNum = ln => /^[A-Za-z0-9#()（）\-〔〕\[\]]{3,}$/.test(ln) && /\d/.test(ln) && !/[\u4e00-\u9fff]/.test(ln);
+    const isNum = ln => /^\d{5,}$/.test(ln); /* 课程编号：纯数字 5 位以上（区分 A101 这类教室号） */
     const isWeeks = ln => (/周/.test(ln) && /\d/.test(ln)) || /单双|全学期/.test(ln);
-    const isRoom = ln => /楼|室|馆|场|校区|实验|机房|教\s*\d/i.test(ln) && !/老师|教师|周|节/.test(ln);
+    const isRoom = ln => /楼|室|馆|场|校区|实验|机房|教\s*\d/i.test(ln) || /^[A-Za-z]{1,3}\s*[-–—]?\d{3,}$/.test(ln);
     const isPeriod = ln => /第?\s*\d+\s*[-–—~]\s*\d+\s*节/.test(ln) || /^\d+\s*节\s*$/.test(ln);
     const isTeacher = ln => /(老师|教师|任课|主讲)[:：]/.test(ln) || /[、,，]/.test(ln);
 
-    let name = '', teacher = '', room = '', weeks = [];
-    let start = rowSec ? rowSec.start : null, end = rowSec ? rowSec.end : null;
+    /* 一格多课：以「课程编号行」为边界切块（每门课以编号开头） */
+    let blocks = [];
+    let cur = [];
     lines.forEach(ln => {
-      if (isWeeks(ln)) { const w = parseWeeksText(ln, 30); if (w.length && !weeks.length) weeks = w; return; }
-      if (isPeriod(ln)) { const p = parseSectionSpec(ln); if (p[0]) { start = p[0].start; end = p[0].end; } return; }
-      if (isRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
-      if (isTeacher(ln)) { if (!teacher) teacher = ln.replace(/^(老师|教师|任课教师|主讲)[:：]?/i, '').trim(); return; }
-      if (isNum(ln)) return; /* 课程编号 */
-      if (!name) { name = ln.replace(/[\[〔].*?[\]〕]\s*$/, '').trim(); return; }
-      if (!teacher && !/周|节/.test(ln) && !isRoom(ln)) { teacher = ln; return; }
-      if (!room) room = ln;
+      if (isNum(ln) && cur.some(x => !isNum(x))) { blocks.push(cur); cur = []; }
+      cur.push(ln);
     });
-    if (!name) return [];
-    if (start == null || end == null) return [];
-    if (!weeks.length) return []; /* 缺周次视为不可靠，跳过（导入后用户可手动补） */
-    return [{ name: name, teacher: teacher, room: room, weeks: weeks, start: start, end: end }];
+    if (cur.length) blocks.push(cur);
+    if (blocks.length === 1) blocks = [lines];
+
+    const out = [];
+    blocks.forEach(block => {
+      let name = '', teacher = '', room = '', weeks = [];
+      let start = rowSec ? rowSec.start : null, end = rowSec ? rowSec.end : null;
+      block.forEach(ln => {
+        if (isWeeks(ln)) { const w = parseWeeksText(ln, 30); if (w.length && !weeks.length) weeks = w; return; }
+        if (isPeriod(ln)) { const p = parseSectionSpec(ln); if (p[0]) { start = p[0].start; end = p[0].end; } return; }
+        if (isRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
+        if (isTeacher(ln)) { if (!teacher) teacher = ln.replace(/^(老师|教师|任课教师|主讲)[:：]?/i, '').trim(); return; }
+        if (isNum(ln)) return;
+        if (!name) { name = ln.replace(/[\[〔].*?[\]〕]\s*$/, '').trim(); return; }
+        if (!teacher && !/周|节/.test(ln) && !isRoom(ln)) { teacher = ln; return; }
+        if (!room) room = ln;
+      });
+      if (!name || start == null || end == null || !weeks.length) return;
+      out.push({ name: name, teacher: teacher, room: room, weeks: weeks, start: start, end: end });
+    });
+    return out;
   }
 
   /** 通用课表网页表格解析（服务大厅课表可能不走 JSON 接口） */

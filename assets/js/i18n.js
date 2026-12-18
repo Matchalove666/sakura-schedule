@@ -387,6 +387,9 @@
     '新增「选择学校」：从学校目录一键选中，自动填入教务系统地址和协议。': 'New "Pick a school": choose from the school directory to auto-fill the timetable system URL and protocol.',
     '教务导入失败时新增「导出抓取数据」按钮，一键导出课表接口数据，方便反馈排查。': 'Added an "Export captured data" button when import fails, so you can export the timetable API data for troubleshooting.',
     '教务导入支持直接读取网页里的课表表格（如暨南大学），不再只依赖接口数据。': 'School import now reads the timetable table directly from the page (e.g. Jinan University), no longer relying only on API data.',
+    '教务导入新增金智、URP、青果、超星等主流教务系统，登录后自动读取课表。': 'School import now supports Wisedu, URP, Qingguo, Chaoxing and more mainstream systems; sign in and read the timetable.',
+    '抓取成功率提升：一格多课拆分、更早注入抓取、教室号识别更准。': 'Capture success improved: multi-course cells split, earlier capture injection, and better room-number detection.',
+    '导入后明确提示读取结果和来源，失败时显示抓取到的接口/页面数量。': 'Import now reports the result and its source, and shows how many API responses / pages were captured on failure.',
     '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。': 'The school directory lists 41 schools (with official sites) and supports searching by name, province or pinyin initials.',
     '登录后自动抓取「我的课表」接口数据，解析出课程、老师、教室和节次。': 'After sign-in, the "My timetable" API data is captured and parsed into courses, teachers, rooms and periods.',
     '首批支持强智、新正方两种主流教务系统。': 'First batch supports the Qiangzhi and Zhengfang campus systems.',
@@ -888,6 +891,11 @@
     '强智教务': 'Qiangzhi',
     '新正方教务': 'Zhengfang (new)',
     '服务大厅/CAS': 'Service Hall / CAS',
+    '金智': 'Wisedu',
+    'URP': 'URP',
+    '青果': 'Qingguo',
+    '超星': 'Chaoxing',
+    '已打开教务登录页：登录成功后，请打开课表页面、等它加载出来，再点右上角「完成登录，读取课表」。': 'School login page opened: after signing in, open the timetable page and let it load, then tap "Logged in · Read" at the top right.',
     '选择学校（自动填地址）': 'Pick a school (auto-fill URL)',
     '选择学校': 'Pick a school',
     '选中的学校会自动填入教务系统地址；只收录官网的学校可查看官网。': 'The selected school auto-fills its timetable system URL; schools with only a website entry open their official site.',
@@ -1176,7 +1184,9 @@
     [/^有 (\d+) 条数据缺少星期\/节次\/周次，已跳过。$/, (m) => m[1] + ' entr' + (m[1] === '1' ? 'y was' : 'ies were') + ' missing weekday/period/week info and ' + (m[1] === '1' ? 'was' : 'were') + ' skipped.'],
     [/^没能读取课表数据：(.+)$/, (m) => 'Could not read timetable data: ' + translate(m[1])],
     [/^已选「(.+)」，地址已自动填入$/, (m) => 'Picked "' + m[1] + '" — URL auto-filled'],
-    [/^已选「(.+)」，请手动补全教务系统地址$/, (m) => 'Picked "' + m[1] + '" — please fill in the timetable system URL manually']
+    [/^已选「(.+)」，请手动补全教务系统地址$/, (m) => 'Picked "' + m[1] + '" — please fill in the timetable system URL manually'],
+    [/^抓到 (\d+) 个接口响应$/, (m) => m[1] + ' API response' + (m[1] === '1' ? '' : 's') + ' captured'],
+    [/^页面 HTML 已捕获（约 (\d+) KB）$/, (m) => 'page HTML captured (~' + m[1] + ' KB)']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

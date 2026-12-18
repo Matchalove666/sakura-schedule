@@ -322,6 +322,8 @@
   {
     U.state.view = 'transfer'; U.render();
     ok('导入页有「选择学校」入口', !!document.querySelector('[data-act="open-schools"]'));
+    ok('导入页有七种教务协议可选', ['qz', 'zf_new', 'servicehall', 'wisedu', 'urp', 'kingo', 'chaoxing']
+      .every(p => !!document.querySelector('[data-act="edu-protocol"][data-protocol="' + p + '"]')));
     U.action('open-schools', {});
     ok('学校弹窗打开且有列表', !!(U.state.modal && U.state.modal.type === 'school') &&
       document.querySelectorAll('#school-list .school-item').length > 0,

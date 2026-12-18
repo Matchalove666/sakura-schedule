@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-18
+
+### Added
+- **其余主流教务系统适配**：新增金智（eams）、URP、青果（kingo）、超星（chaoxing）协议识别与入口；
+  这些系统与「服务大厅/CAS」一起走通用流程（内嵌登录 + 抓取 JSON 接口 / 网页表格）。
+- **抓取成功率优化**：网页表格解析支持一格多课拆分（按课程编号切块）；教室号（如 A101）与
+  课程编号（纯数字）区分更准；Android 在 `onPageStarted` 更早注入抓取钩子，减少早期请求漏抓。
+
+### Changed
+- **抓取结果反馈**：导入成功提示「读取到 N 门课 + 来源（网页表格/教务接口）」；失败时显示
+  具体原因 + 抓到几个接口响应 / 页面 HTML 是否捕获，并保留「导出抓取数据」。
+
 ## [1.32.2] - 2026-12-18
 
 ### Added
@@ -820,7 +832,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.32.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.0...HEAD
+[1.33.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.33.0
 [1.32.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.2
 [1.32.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.1
 [1.32.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.0
