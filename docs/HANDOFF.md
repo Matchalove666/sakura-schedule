@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **211 项**（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 29 项（Windows + Edge + `node serve.js`，不在 CI）。
+- 测试：`npm test` **211 项**（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 93 项（Windows + Edge + `node serve.js`，不在 CI）。
 - 当前最大缺口：默认樱花配色偏艳、AI 助手未硬化（无桌面桥 / 无网络错误测试）、图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加。
 
 ## 1. 先读什么
@@ -54,7 +54,7 @@ node serve.js                 # http://127.0.0.1:5188
 npm test
 
 # UI（Windows + Edge；先起 serve.js）
-npm run test:ui               # 29
+npm run test:ui               # 93
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -178,7 +178,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ## 9. 当前测试基线
 
 - `npm test` → **211 通过**（domain 57 + AI 14 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
-- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 29 通过（需 serve.js + Edge）。
+- `EXPR_FILE=tests/ui-smoke.js node tools/cdp.mjs` → 93 通过（需 serve.js + Edge）。
 - CI 跑语法、逻辑测试、单文件构建、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含 UI 冒烟/真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

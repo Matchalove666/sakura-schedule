@@ -233,7 +233,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (Windows + Edge, run `node serve.js` first):
 
 ```bash
-npm run test:ui                                 # 29 items
+npm run test:ui                                 # 93 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android

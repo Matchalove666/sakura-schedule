@@ -162,7 +162,7 @@ npm run build                                   # 单文件 HTML
 真实浏览器交互测试（Windows + Edge，需先 `node serve.js`）：
 
 ```bash
-npm run test:ui                                 # 29 项
+npm run test:ui                                 # 93 项
 ```
 
 `tools/cdp.mjs` 支持注入 `tests/mock-bridge.js`，在桌面浏览器中模拟 Android 原生桥：
