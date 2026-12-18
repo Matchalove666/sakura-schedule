@@ -318,6 +318,33 @@
     ok('闹钟条目带 date / session / course', !!alA && alA.id.indexOf(alA.session) === 0);
   }
 
+  // 25a. 选择学校：弹窗 + 搜索 + 选中自动回填教务地址与协议
+  {
+    U.state.view = 'transfer'; U.render();
+    ok('导入页有「选择学校」入口', !!document.querySelector('[data-act="open-schools"]'));
+    U.action('open-schools', {});
+    ok('学校弹窗打开且有列表', !!(U.state.modal && U.state.modal.type === 'school') &&
+      document.querySelectorAll('#school-list .school-item').length > 0,
+      String(document.querySelectorAll('#school-list .school-item').length));
+    // 搜索拼音首字母
+    U.state.schools.q = 'jndx';
+    const box = document.querySelector('#school-list');
+    box.innerHTML = U._schoolList();
+    ok('按拼音首字母能搜到暨南大学', !!document.querySelector('#school-list [data-id="jnu"]'));
+    // 省份筛选
+    U.state.schools.q = '';
+    U.state.schools.province = '广东';
+    box.innerHTML = U._schoolList();
+    ok('省份筛选后都是广东', Array.from(document.querySelectorAll('#school-list .school-item')).length > 0 &&
+      U.state.schools.province === '广东');
+    U.state.schools.province = '';
+    // 选中暨南大学 → 自动回填
+    U.action('pick-school', { dataset: { id: 'jnu' } });
+    ok('选中学校自动回填地址与协议', U.state.transfer.eduUrl === 'https://jw.jnu.edu.cn' &&
+      U.state.transfer.eduProtocol === 'servicehall' && !U.state.modal,
+      U.state.transfer.eduUrl + '/' + U.state.transfer.eduProtocol);
+  }
+
   // 25b. 教务系统导入（新正方：课表 + 校历 + 逐节作息；强智：HTML 课表）
   {
     const idxHtml = '<select id="xnm"><option value="2026" selected>2026</option></select><select id="xqm"><option value="3" selected>1</option></select><select id="xqh_id"><option value="2" selected>东校区</option></select>';

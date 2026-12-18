@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.31.0';
+  const APP_VERSION = '1.32.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.32.0',
+      date: '2026-12-18',
+      items: [
+        '新增「选择学校」：从学校目录一键选中，自动填入教务系统地址和协议。',
+        '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。'
+      ]
+    },
     {
       version: '1.31.0',
       date: '2026-12-18',
@@ -558,6 +566,7 @@
       transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null, edu: null, eduUrl: '', eduProtocol: 'qz' },
       secDraft: null,
       secCustom: null,
+      schools: { q: '', province: '' },
     },
 
     /* 生命周期 */
@@ -1981,6 +1990,7 @@
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
         '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方、服务大厅/CAS（如暨南大学）；账号密码只填在学校官方页面里。</p></div></div>' +
         '<div class="edu-form">' +
+          '<button type="button" class="btn btn-sm btn-ghost school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
           '<div class="edu-proto">' +
             '<button type="button" class="btn btn-sm' + (eduProto === 'qz' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="qz">强智教务</button>' +
             '<button type="button" class="btn btn-sm' + (eduProto === 'zf_new' ? ' btn-primary' : ' btn-ghost') + '" data-act="edu-protocol" data-protocol="zf_new">新正方教务</button>' +
@@ -2769,6 +2779,7 @@
         case 'changelog': html = this.changelogModal(); break;
         case 'permissions': html = this.permissionsModal(); break;
         case 'update': html = this.updateModal(); break;
+        case 'school': html = this.schoolModal(); break;
       }
       root.innerHTML = html;
       if (global.SakuraI18n) global.SakuraI18n.apply(root);
@@ -3723,6 +3734,60 @@
       );
     },
 
+    schoolModal() {
+      const Ss = global.SakuraSchools;
+      if (!Ss) return '';
+      const st = this.state.schools || { q: '', province: '' };
+      const provChips = ['全部'].concat(Ss.provinces()).map(p => {
+        const val = p === '全部' ? '' : p;
+        const on = st.province === val;
+        return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-act="school-province" data-province="' + esc(val) + '">' + esc(p) + '</button>';
+      }).join('');
+      return this.overlayWrap(
+        '<div class="modal is-narrow school-modal">' +
+          '<div class="modal-head"><div><h2>选择学校</h2><p>选中的学校会自动填入教务系统地址；只收录官网的学校可查看官网。</p></div>' +
+          '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' +
+            '<div class="search-box">' + ICON.search +
+            '<input id="school-q" placeholder="搜学校名、省份或拼音首字母…" value="' + esc(st.q) + '" autocomplete="off"></div>' +
+            '<div class="school-prov">' + provChips + '</div>' +
+            '<div class="result-list school-list" id="school-list">' + this._schoolList() + '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    },
+
+    _schoolList() {
+      const Ss = global.SakuraSchools;
+      if (!Ss) return '';
+      const st = this.state.schools || { q: '', province: '' };
+      const list = Ss.search(st.q, st.province);
+      const rows = list.slice(0, 80).map(s => {
+        const edu = s.edu;
+        const sub = '<span class="school-item-sub" data-no-i18n>' + esc(s.province + ' · ' + s.city) + '</span>';
+        const name = '<b data-no-i18n>' + esc(s.name) + '</b>';
+        const arrow = '<em class="school-arrow">' + ICON.right + '</em>';
+        if (edu && edu.url) {
+          const tag = '<span class="school-tag is-ok">' + esc(Ss.protocolName(edu.protocol)) + '</span>';
+          return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
+            '<div class="school-item-main">' + name + sub + '</div>' +
+            '<div class="school-item-side">' + tag + arrow + '</div></button>';
+        }
+        if (edu && edu.protocol) {
+          const tag = '<span class="school-tag">' + esc(Ss.protocolName(edu.protocol)) + ' · 待填地址</span>';
+          return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
+            '<div class="school-item-main">' + name + sub + '</div>' +
+            '<div class="school-item-side">' + tag + arrow + '</div></button>';
+        }
+        /* 只收录官网：点击直接打开学校官网 */
+        const tag = '<span class="school-tag is-web">官网</span>';
+        return '<a class="school-item" href="' + esc(s.website) + '" target="_blank" rel="noopener">' +
+          '<div class="school-item-main">' + name + sub + '</div>' +
+          '<div class="school-item-side">' + tag + arrow + '</div></a>';
+      }).join('');
+      return rows || '<div class="search-empty">没找到匹配的学校，试试简称或拼音首字母。</div>';
+    },
+
     searchModal() {
       return this.overlayWrap(
         '<div class="modal is-narrow">' +
@@ -4213,6 +4278,13 @@
           const box = $('#search-results');
           if (box) {
             box.innerHTML = self.searchResults(t.value);
+            if (global.SakuraI18n) global.SakuraI18n.apply(box);
+          }
+        } else if (t.id === 'school-q') {
+          self.state.schools.q = t.value;
+          const box = $('#school-list');
+          if (box && typeof self._schoolList === 'function') {
+            box.innerHTML = self._schoolList();
             if (global.SakuraI18n) global.SakuraI18n.apply(box);
           }
         } else if (t.dataset.tr) {
@@ -5299,6 +5371,50 @@
         case 'edu-login':
           this.eduStartImport();
           break;
+        case 'open-schools': {
+          this.state.schools = { q: '', province: '' };
+          this.state.modal = { type: 'school' };
+          this.renderModal();
+          break;
+        }
+        case 'school-province': {
+          this.state.schools.province = el.dataset.province || '';
+          const box = $('#school-list');
+          if (box) {
+            box.innerHTML = this._schoolList();
+            if (global.SakuraI18n) global.SakuraI18n.apply(box);
+          }
+          this.renderModal();
+          break;
+        }
+        case 'pick-school': {
+          const Ss = global.SakuraSchools;
+          const s = Ss && Ss.byId(el.dataset.id);
+          if (!s) break;
+          const edu = s.edu;
+          if (edu && edu.url) {
+            this.state.transfer.eduProtocol = edu.protocol;
+            this.state.transfer.eduUrl = edu.url;
+            this.state.transfer.edu = { protocol: edu.protocol, step: 'idle', message: '' };
+            this.state.modal = null;
+            this.renderModal();
+            this.render(true);
+            if (window.SakuraNative && window.SakuraNative.available) {
+              this.eduStartImport();
+            } else {
+              this.toast('已选「' + s.name + '」，地址已自动填入');
+            }
+          } else if (edu && edu.protocol) {
+            this.state.transfer.eduProtocol = edu.protocol;
+            this.state.transfer.eduUrl = '';
+            this.state.transfer.edu = { protocol: edu.protocol, step: 'idle', message: '' };
+            this.state.modal = null;
+            this.renderModal();
+            this.render(true);
+            this.toast('已选「' + s.name + '」，请手动补全教务系统地址');
+          }
+          break;
+        }
         case 'edu-clear': {
           const nat = global.SakuraNative;
           if (nat && nat.eduClearCookies) nat.eduClearCookies();

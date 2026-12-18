@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-12-18
+
+### Added
+- **选择学校**：导入页新增「选择学校」入口，内置学校目录（41 所，含官网 + 已核实的教务系统
+  地址/协议）。按校名、省份、拼音首字母搜索；选中后自动回填教务地址与协议，安卓端直接进入
+  登录，只收录官网的学校点击后打开官网。数据为种子，可持续补充（`assets/js/schools.js`）。
+- 新增 `assets/js/schools.js`（学校目录 + 查询）与 `tests/schools.test.js`。
+
 ## [1.31.0] - 2026-12-18
 
 ### Added
@@ -799,7 +807,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.31.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.32.0...HEAD
+[1.32.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.32.0
 [1.31.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.31.0
 [1.30.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.30.0
 [1.29.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.29.4

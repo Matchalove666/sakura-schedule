@@ -384,6 +384,8 @@
     '修复格子不透明度设为 0 时，导出的课表图片仍残留课程文字的问题。': 'Fixed course text still appearing in the shared timetable image when block opacity is set to 0.',
     '新增「从教务系统导入」：登录学校教务系统后一键读取课表、节次时间和开学日期。': 'New "Import from campus system": sign in and pull your timetable, class times and term start date in one tap.',
     '新增「服务大厅/CAS」教务导入，支持统一身份认证的学校（如暨南大学）。': 'New "Service Hall / CAS" import for schools using unified sign-on (e.g. Jinan University).',
+    '新增「选择学校」：从学校目录一键选中，自动填入教务系统地址和协议。': 'New "Pick a school": choose from the school directory to auto-fill the timetable system URL and protocol.',
+    '学校目录收录 41 所学校（含官网），支持按校名、省份、拼音首字母搜索。': 'The school directory lists 41 schools (with official sites) and supports searching by name, province or pinyin initials.',
     '登录后自动抓取「我的课表」接口数据，解析出课程、老师、教室和节次。': 'After sign-in, the "My timetable" API data is captured and parsed into courses, teachers, rooms and periods.',
     '首批支持强智、新正方两种主流教务系统。': 'First batch supports the Qiangzhi and Zhengfang campus systems.',
     '登录走学校官方页面，账号密码只提交给学校、不落盘不上传。': 'Sign-in uses the school\'s official page; your password goes only to the school and is never stored or uploaded.',
@@ -884,6 +886,13 @@
     '强智教务': 'Qiangzhi',
     '新正方教务': 'Zhengfang (new)',
     '服务大厅/CAS': 'Service Hall / CAS',
+    '选择学校（自动填地址）': 'Pick a school (auto-fill URL)',
+    '选择学校': 'Pick a school',
+    '选中的学校会自动填入教务系统地址；只收录官网的学校可查看官网。': 'The selected school auto-fills its timetable system URL; schools with only a website entry open their official site.',
+    '搜学校名、省份或拼音首字母…': 'Search school, province or pinyin initials…',
+    '待填地址': 'URL needed',
+    '官网': 'Website',
+    '没找到匹配的学校，试试简称或拼音首字母。': 'No matching school — try a short name or pinyin initials.',
     '教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）': 'Timetable system URL, e.g. https://jw.jnu.edu.cn (Service Hall) or https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html (Zhengfang)',
     '打开教务系统登录': 'Open school login',
     '正在读取…': 'Reading…',
@@ -1161,7 +1170,9 @@
     [/^有 (\d+) 个课程格子没认出，导入后请核对。$/, (m) => m[1] + ' course cell' + (m[1] === '1' ? '' : 's') + ' could not be parsed — please check after import.'],
     [/^有 (\d+) 条课程缺少星期\/节次\/周次，已跳过。$/, (m) => m[1] + ' course entr' + (m[1] === '1' ? 'y was' : 'ies were') + ' missing weekday/period/week info and ' + (m[1] === '1' ? 'was' : 'were') + ' skipped.'],
     [/^有 (\d+) 条数据缺少星期\/节次\/周次，已跳过。$/, (m) => m[1] + ' entr' + (m[1] === '1' ? 'y was' : 'ies were') + ' missing weekday/period/week info and ' + (m[1] === '1' ? 'was' : 'were') + ' skipped.'],
-    [/^没能读取课表数据：(.+)$/, (m) => 'Could not read timetable data: ' + translate(m[1])]
+    [/^没能读取课表数据：(.+)$/, (m) => 'Could not read timetable data: ' + translate(m[1])],
+    [/^已选「(.+)」，地址已自动填入$/, (m) => 'Picked "' + m[1] + '" — URL auto-filled'],
+    [/^已选「(.+)」，请手动补全教务系统地址$/, (m) => 'Picked "' + m[1] + '" — please fill in the timetable system URL manually']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

@@ -3538,3 +3538,26 @@ thead button,
 .edu-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
 .edu-form .input { width: 100%; }
 .edu-proto { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* --------------------- 选择学校（教务导入） --------------------- */
+.school-pick-btn { width: 100%; justify-content: center; }
+.school-prov { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.school-prov .chip { border-radius: 999px; }
+.school-list { max-height: 46vh; overflow: auto; }
+.school-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px;
+  background: transparent; border: none; cursor: pointer; color: inherit;
+  transition: background .15s ease;
+}
+.school-item:hover { background: var(--hover, rgba(0,0,0,.05)); }
+a.school-item { text-decoration: none; }
+.school-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.school-item-main b { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.school-item-sub { font-size: 12px; opacity: .55; }
+.school-item-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.school-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--chip-bg, rgba(0,0,0,.06)); opacity: .8; }
+.school-tag.is-ok { color: #2f7d5d; background: rgba(47,125,93,.12); }
+.school-tag.is-web { color: var(--primary, #e15a95); background: rgba(225,90,149,.12); }
+.school-arrow { display: flex; color: var(--muted, #999); }
+.school-arrow svg { width: 16px; height: 16px; }
