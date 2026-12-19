@@ -114,17 +114,10 @@
     return lines.join('\n');
   }
 
-  /* 问卷 URL：附带 version / platform / ua 三个短参数（建问卷时开启对应题的 URL 预填即可） */
+  /* 问卷 URL：直接打开问卷链接本身，不带任何 query 参数。
+     诊断信息靠剪贴板复制传递，不依赖 URL 预填；多带参数无益，反而可能干扰问卷页渲染。 */
   function feedbackUrl() {
-    const d = diagnostics();
-    const params = [
-      ['version', d.version],
-      ['platform', d.platform],
-      ['ua', d.ua.slice(0, 200)]
-    ];
-    const qs = params.map(p => encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1])).join('&');
-    if (!FEEDBACK_URL) return '';
-    return FEEDBACK_URL + (FEEDBACK_URL.indexOf('?') >= 0 ? '&' : '?') + qs;
+    return FEEDBACK_URL;
   }
 
   async function copyDiagnostics() {

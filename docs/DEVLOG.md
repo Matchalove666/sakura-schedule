@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.36.1，2026-12-19）
+## 5. 当前状态（v1.36.2，2026-12-19）
 
 - 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -300,3 +300,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 
 - `FEEDBACK_URL` 填入真实腾讯问卷链接（`https://wj.qq.com/s2/29129922/m2wh/`），「反馈问题」直达问卷填写。
 - 配置型改动，无功能逻辑变化；逻辑 233、UI 冒烟 108 不变。
+
+---
+
+## 19. v1.36.2（2026-12-19）：修复安卓反馈按钮打不开
+
+- 「反馈问题」按钮原来用 `window.open`，Android WebView 壳 `setJavaScriptCanOpenWindowsAutomatically(false)` 禁用了它，点了没反应。改为 `<a target="_blank">` 模拟点击（`openLink()`），走 `shouldOverrideUrlLoading` 交给系统浏览器；「发现新版本跳下载页」的 `window.open` 一并替换。
+- `feedbackUrl()` 不再拼 `version/platform/ua` query 参数（对腾讯问卷无意义且可能干扰渲染），直接返回问卷链接。
+- 测试：`feedback.test.js` 的 feedbackUrl 断言改为「返回链接本身、不带参数」；逻辑 233、UI 冒烟 108 不变。

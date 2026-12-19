@@ -69,11 +69,10 @@ async function t(name, fn) {
     assert.ok(txt.indexOf('版本：v') >= 0);
     assert.ok(txt.indexOf('最近报错') >= 0);
   });
-  await t('feedbackUrl 拼接 version/platform/ua 参数', () => {
+  await t('feedbackUrl 返回问卷链接本身（不带参数）', () => {
     const u = FB.feedbackUrl();
-    assert.ok(u.indexOf('?version=') >= 0);
-    assert.ok(u.indexOf('&platform=') >= 0);
-    assert.ok(u.indexOf('&ua=') >= 0);
+    assert.equal(u, FB.url);
+    assert.equal(u.indexOf('?'), -1);
   });
 
   console.log('\n复制诊断');

@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.1';
+  const APP_VERSION = '1.36.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.2',
+      date: '2026-12-19',
+      items: [
+        '修复安卓上点「反馈问题」打不开问卷的问题。'
+      ]
+    },
     {
       version: '1.36.1',
       date: '2026-12-19',
@@ -627,6 +634,19 @@
       ta.remove();
       return ok;
     }
+  }
+
+  /* 打开外部链接：用 <a target="_blank"> 模拟点击。Android WebView 里 window.open 被
+     setJavaScriptCanOpenWindowsAutomatically(false) 禁用，只有 <a> 的导航才会走
+     shouldOverrideUrlLoading 交给系统浏览器；网页 / 桌面壳则新标签打开。 */
+  function openLink(url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   /* ------------------------------- 主对象 ------------------------------- */
@@ -4468,7 +4488,7 @@
             self.renderModal();
             return;
           }
-          global.open(vs.dataset.url, '_blank', 'noopener');
+          openLink(vs.dataset.url);
           return;
         }
         /* 点击版本状态（不是「发现新版本」时）：重新检查一次；用户主动点则发现新版本直接弹窗 */
@@ -5767,7 +5787,7 @@
               else this.toast('诊断信息已复制，粘贴到问卷里即可');
             });
           }
-          if (url) global.open(url, '_blank', 'noopener');
+          if (url) openLink(url);
           break;
         }
         case 'import-share': {

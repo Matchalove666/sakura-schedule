@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.2] - 2026-12-19
+
+### Fixed
+- **安卓点「反馈问题」打不开问卷**：按钮用 `window.open`，而 Android WebView 壳 `setJavaScriptCanOpenWindowsAutomatically(false)` 禁用了它；改为 `<a target="_blank">` 模拟点击（`openLink()`），走 `shouldOverrideUrlLoading` 交给系统浏览器；「发现新版本跳下载页」的 `window.open` 一并替换。
+- `FEEDBACK_URL` 不再拼 `version/platform/ua` query 参数（对腾讯问卷无意义，且可能干扰问卷页渲染），直接返回问卷链接。
+
 ## [1.36.1] - 2026-12-19
 
 ### Changed
@@ -963,7 +969,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.2...HEAD
+[1.36.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.2
 [1.36.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.1
 [1.36.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.0
 [1.35.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.3
