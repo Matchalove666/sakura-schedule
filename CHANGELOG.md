@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.1] - 2026-12-19
+
+### Changed
+- **反馈问卷上线**：`FEEDBACK_URL` 填入真实腾讯问卷链接，点「反馈问题」直达问卷填写。
+
 ## [1.36.0] - 2026-12-19
 
 ### Added
@@ -958,7 +963,9 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.1...HEAD
+[1.36.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.1
+[1.36.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.0
 [1.35.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.3
 [1.35.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.2
 [1.35.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.1

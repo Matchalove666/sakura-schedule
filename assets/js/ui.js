@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.0';
+  const APP_VERSION = '1.36.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.1',
+      date: '2026-12-19',
+      items: [
+        '反馈问卷已上线：点「反馈问题」直达问卷填写。'
+      ]
+    },
     {
       version: '1.36.0',
       date: '2026-12-19',

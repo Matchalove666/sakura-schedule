@@ -8,8 +8,8 @@
 (function (global) {
   'use strict';
 
-  /* 腾讯问卷分享链接（无需登录即可填写）。替换成你自己的问卷链接。 */
-  const FEEDBACK_URL = 'https://wj.qq.com/';
+  /* 腾讯问卷分享链接（无需登录即可填写）。 */
+  const FEEDBACK_URL = 'https://wj.qq.com/s2/29129922/m2wh/';
 
   const ERROR_LIMIT = 20;
   const errors = [];
