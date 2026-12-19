@@ -539,8 +539,6 @@ UI 冒烟 +6 项断言。）
   （每周都不一样/几乎不一样）不再堆满半透明块。
 
 ### Known issues (as of v1.19.1)
-- Default sakura palette still being tuned; screenshots now use the calmer dusk
-  theme, and the saturation note was removed from the README.
 - AI hardening: request/response error tests and a desktop main-process request
   bridge are not done; the web build remains CORS-limited.
 - Android: real-device testing is ongoing (the build is in daily use); release

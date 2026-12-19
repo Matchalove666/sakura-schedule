@@ -10,7 +10,7 @@
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
 - 测试：`npm test` **221 项**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 94 项（Windows + Edge + `node serve.js`，不在 CI）。
-- 当前最大缺口：默认樱花配色偏艳、图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
+- 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
 
@@ -129,27 +129,23 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 6. 当前已知问题 / 优先级
 
-### P0（接手先处理）
+### P1（接手先处理）
 
-1. **默认樱花配色**：当前主色/饱和度偏高，先把默认值收敛到可读、耐看，再保留强色作为选项；截图已改用暮砂主题。
-
-### P1
-
-3. Android 真机持续验证：通知、日历、文件、AI 桥、应用内更新下载安装；补 `adb logcat` 记录。精确闹钟权限已取消，统一为非精确调度（v1.19.0）。
-4. APK release 签名与版本流程；当前只有 debug keystore。
-5. UI 测试纳入 CI 的可行方案（Windows runner / Playwright）或明确不在 CI（当前明确不在）。
-6. iOS 原生 App：目前只有图标包与启动图，无 Xcode 工程。
+1. Android 真机持续验证：通知、日历、文件、AI 桥、应用内更新下载安装；补 `adb logcat` 记录。精确闹钟权限已取消，统一为非精确调度（v1.19.0）。
+2. APK release 签名与版本流程；当前只有 debug keystore。
+3. UI 测试纳入 CI 的可行方案（Windows runner / Playwright）或明确不在 CI（当前明确不在）。
+4. iOS 原生 App：目前只有图标包与启动图，无 Xcode 工程。
 
 ### P2
 
-7. 背景图片；动态取色。
-8. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-9. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.2、221 项逻辑测试与 94 项 UI 冒烟。
-10. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
-11. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
-12. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
+5. 背景图片；动态取色。
+6. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
+7. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.2、221 项逻辑测试与 94 项 UI 冒烟。
+8. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
+9. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
+10. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
 
-### 已完成（原 P0/P1，供对照）
+### 已完成（供对照）
 
 - 品牌统一（v1.19.0）：UI/标题、系统日历名、下载目录、通知提示、构建产物、图标 title、代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-` 均已统一。
 - AI Key（v1.19.0）：导出 JSON 自动剥离 `settings.ai.apiKey`；Android Keystore / 桌面 safeStorage / 网页会话级存储。
@@ -186,7 +182,6 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 - 最终产品名：樱花课程表 / Sakura Schedule（已定，历史名 Tide Schedule 不再使用）。
 - 包名 / bundle id：已统一为 `cn.sakura.schedule`（Android 与 Electron 一致）。
-- 默认配色走柔和樱花还是高饱和？（未决，当前偏艳）
 - AI 是否作为正式功能？是否补桌面请求桥与代理/自定义 headers？（未决，当前为实验功能）
 - 是否公开发布 APK？是否换 release keystore？（未决，当前 debug 签名只适合朋友安装）
 - iOS 是否要做原生 App，还是维持图标包？（未决）
