@@ -403,6 +403,8 @@
     '安卓返回键不再一按就退出：先关弹层、再退设置子页、再回课表，最后才退出。': 'Android back no longer exits on the first press: it closes modals, leaves settings sub-pages, returns to the timetable, and only then exits.',
     '课表能换背景图了：外观与配色 → 课表背景图里选一张照片，自动压缩后只存在这台设备。': 'You can now set a timetable background: Appearance & colors → Timetable background, pick a photo — it is compressed and stays on this device.',
     '修好了选完背景图不生效的问题：从系统相册选完图片，背景图会立刻换成新图。': 'Fixed picking a background image not applying: after choosing a photo from the system picker, the new image is used right away.',
+    '点按更跟手了：按钮、课程块点完不再卡在“悬浮”高亮；快速连点也不会误触放大页面。': 'Taps feel more responsive: buttons and course blocks no longer stick in a hover highlight, and rapid taps no longer trigger accidental zoom.',
+    '弹层内部加删时间段、搜索过滤时不再“抖一下”；键盘弹起时弹层按钮不会被遮住。': 'Pop-ups no longer flicker when you add or remove time slots or filter search, and their buttons stay visible when the keyboard opens.',
     '设了背景图之后云同步也能正常上传了：背景图只留在本机，不会再把备份撑大。': 'Cloud sync now uploads fine with a background image set: the image stays on this device and no longer bloats the backup.',
     '下面的遮罩浓度可以随手拖，图片越淡文字越清楚；不想用了点「移除图片」。': 'Drag the overlay strength below to fade the photo or make text clearer; tap "Remove image" when you no longer want it.',
     '修好了安卓上 AI 助手连接失败的问题（测试连接、聊天、图片识别都恢复了）。': 'Fixed the AI assistant failing to connect on Android (test connection, chat and image recognition all work again).',

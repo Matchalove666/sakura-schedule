@@ -6,6 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.35.2] - 2026-12-19
+
+### Changed
+- **触屏手感优化**：全部 `:hover` 视觉态（按钮、课程块、设置行、卡片、芯片等 41 处）收进 `@media (hover: hover)`，
+  触屏上点完不再卡在「悬浮 / 高亮」态；可点控件加 `touch-action: manipulation`（快速连点不误触双击缩放）
+  与 `user-select: none`（不长按选中文字）。
+- 同一弹层内部重绘（加 / 删时间段、搜索过滤等）不再重放入场动画，避免「抖一下」（`#modal-root.is-same`）。
+- 弹层高度改用 `dvh`，键盘弹起时底部按钮不会被软键盘盖住；弹层内滚动到顶 / 底不带动页面背景
+  （`overscroll-behavior: contain`）。
+- `prefers-reduced-motion` 下连入场、闪烁动画也一起关闭。
+
+### Added
+- 回归测试：`tests/ui-smoke.js` 106 → 108（同一弹层重绘标 `is-same`、不重放入场动画）；逻辑测试合计 226 不变。
+
 ## [1.35.1] - 2026-12-19
 
 ### Fixed
@@ -934,6 +948,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.35.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.2
 [1.35.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.1
 [1.35.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.0
 [1.34.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.4

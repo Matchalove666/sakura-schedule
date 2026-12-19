@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.35.1，2026-12-19**。这是一个 WIP，不是完整版。
+> 快照：**v1.35.2，2026-12-19**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **226 项**（domain 58 + AI 25 + 节假日 10 + store 16 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 14 + sync-server 20）；`npm run test:ui` 106 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **226 项**（domain 58 + AI 25 + 节假日 10 + store 16 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 14 + sync-server 20）；`npm run test:ui` 108 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -54,7 +54,7 @@ node serve.js                 # http://127.0.0.1:5188
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 106
+npm run test:ui               # 108
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -139,7 +139,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.35.1、226 项逻辑测试与 106 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.35.2、226 项逻辑测试与 108 项 UI 冒烟。
 7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -154,6 +154,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - AI 硬化（v1.34.0）：请求层超时（网页 60s / Android 桥 155s）、瞬时失败重试 1 次、错误分类提示；Electron 主进程 `ai-request` 透传桥；`tests/ai.test.js` 14 → 24 项。
 - UI 冒烟进 CI（v1.34.3）：`npm run test:ui` 改为跨平台入口 `tools/ui-test.mjs`（自动起服务、找 Edge/Chrome、失败非零退出）；CI 新增 `ui-smoke` job，在 `windows-latest` + 无头 Edge 上跑 94 项。
 - 背景图与同步修复（v1.35.1）：选图 input 移到 `body`（从系统相册返回时 `sakura:resume` 重绘 `#app` 不再丢 `change`）；云同步载荷剔除 `settings.bgImage`（修复设背景图后上传 413「备份太大」），下载 / 找回保留本机背景图；切后台 / 页面隐藏时立即 flush IndexedDB；逻辑 225 → 226、UI 冒烟 105 → 106，同步 13 → 14。
+- 触屏手感（v1.35.2）：`:hover` 视觉态全部收进 `@media (hover: hover)`（触屏不卡悬浮）、可点控件禁双击缩放与长按选字、同弹层重绘不重放入场动画、弹层 `dvh` 适配软键盘；UI 冒烟 106 → 108。
 - 课表背景图（v1.35.0）：外观页选图（canvas 压到 ≤1024px JPEG、≤700KB，存 `settings.bgImage`，只在本机、随备份导出），遮罩浓度 0–85 实时预览；周视图课表板 `.board.has-bg` 叠照片；`store.normalize` 校验 data URL；逻辑 224 → 225、UI 冒烟 100 → 105。
 - 模拟器深测与修复（v1.34.4）：在 AVD（Android 14）上走查全部页面 / 导入导出 / 教务登录 / 更新，修复系统返回键直接退出、Android 上 AI 桥调不通（non-injected object）、加时间段跳顶弹键盘、i18n 缺词与单复数、坏 CSV 写入按钮、错误提示漏英文异常、toast 遮挡底栏；逻辑测试 221 → 224，UI 冒烟 94 → 100。
 
@@ -177,7 +178,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ## 9. 当前测试基线
 
 - `npm test` → **226 通过**（domain 58 + AI 25 + 节假日 10 + store 16 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 14 + sync-server 20）。
-- `npm run test:ui` → 106 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm run test:ui` → 108 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

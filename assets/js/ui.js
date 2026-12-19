@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.35.1';
+  const APP_VERSION = '1.35.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.35.2',
+      date: '2026-12-19',
+      items: [
+        '点按更跟手了：按钮、课程块点完不再卡在“悬浮”高亮；快速连点也不会误触放大页面。',
+        '弹层内部加删时间段、搜索过滤时不再“抖一下”；键盘弹起时弹层按钮不会被遮住。'
+      ]
+    },
     {
       version: '1.35.1',
       date: '2026-12-19',
@@ -3017,6 +3025,8 @@
       }
       root.innerHTML = html;
       root.dataset.modalType = modal.type;
+      /* 同一弹层内部重绘（加/删时间段、搜索过滤等）不再重放入场动画，避免“抖一下” */
+      root.classList.toggle('is-same', sameModal);
       if (prevScroll != null) {
         const body = root.querySelector('.modal-body');
         if (body) body.scrollTop = prevScroll;

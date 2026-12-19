@@ -616,6 +616,13 @@
     ok('移除背景图后恢复纯色课表板', !S.settings.bgImage && !!board2 && !board2.classList.contains('has-bg'));
   }
 
+  // 手感：同一弹层内部重绘不再重放入场动画
+  U.state.modal = { type: 'add-menu' }; U.renderModal();
+  ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));
+  U.renderModal();
+  ok('同一弹层内部重绘带上 is-same（不重放入场动画）', document.getElementById('modal-root').classList.contains('is-same'));
+  U.closeModal();
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

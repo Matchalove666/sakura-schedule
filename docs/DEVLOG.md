@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.35.1，2026-12-19）
+## 5. 当前状态（v1.35.2，2026-12-19）
 
-- 能跑：网页/PWA/Android/Electron 源码；226 项逻辑测试与 106 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；226 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -265,3 +265,15 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
      修复：`SakuraSync.cloudPayload()` 上传前删除 `settings.bgImage`；`download()` 与找回流程在 `importJSON` 后补回本机原有背景图；账号页同步说明同步更新。
 - 另：切后台 / `pagehide` 立即 `Store.flush()` 落盘 IndexedDB，减小 250ms 合并窗口被强杀丢最后一次改动。
 - 测试：sync 13 → 14、UI 冒烟 105 → 106（选图 input 挂在 body、重绘后仍在），逻辑 225 → 226。
+
+---
+
+## 15. v1.35.2（2026-12-19）：触屏手感优化
+
+- 全部 `:hover` 视觉态（按钮 / 课程块 / 设置行 / 卡片 / 芯片等 41 处）收进 `@media (hover: hover)`：触屏上点完
+  不再卡在「悬浮 / 高亮」态（`.drop` 的 `.is-over` 仍保留非悬停态）。
+- 可点控件加 `touch-action: manipulation`（快速连点不误触双击缩放）+ `user-select: none`（不长按选中文字）；
+  `html` 关闭 `-webkit-tap-highlight-color` 与 `-webkit-touch-callout`。
+- 同一弹层内部重绘（`#modal-root.is-same`）不重放入场动画，避免「抖一下」；弹层高度改用 `dvh`（键盘弹起不遮底部按钮）；
+  `.modal-body` 加 `overscroll-behavior: contain`；`prefers-reduced-motion` 连入场 / 闪烁动画一并关闭。
+- 测试：UI 冒烟 106 → 108（同一弹层重绘标 `is-same`、不重放入场动画）；逻辑 226 不变。
