@@ -589,6 +589,11 @@
     S.updateSettings({ bgImage: '', bgDim: 62 });
     U.state.view = 'settings'; U.state.settingsPage = 'look'; U.state.modal = null; U.render();
     ok('外观页有背景图入口与遮罩滑块', !!document.querySelector('[data-act="pick-bg"]') && !!document.querySelector('[data-bg-dim]'));
+    U.ensureBgInput();
+    const bgInp = document.getElementById('bg-file');
+    U.render(true);
+    ok('选图 input 挂在 body 上，重绘 #app 后仍在（选图返回不丢 change）',
+      !!bgInp && bgInp.parentElement === document.body && document.getElementById('bg-file') === bgInp && !document.querySelector('#app #bg-file'));
     U.state.view = 'week'; U.render();
     const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 900;
     const ctx = cv.getContext('2d');

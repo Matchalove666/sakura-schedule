@@ -6,6 +6,22 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.35.1] - 2026-12-19
+
+### Fixed
+- **选完背景图不生效**：从系统照片选择器返回时 `sakura:resume` 会重绘 `#app`，把设置页里的 `<input type="file">`
+  替换成新元素，选图结果的 `change` 落在被移除的旧元素上。改为选图 input 挂在 `body` 上（`ensureBgInput()`），
+  重绘后仍在；真机 WebView 实测选图后背景图立即替换并持久化。
+- **设了背景图后云同步报「备份太大」**：`exportJSON()` 含最大 700KB 的背景图 data URL，密文会超过服务端 256KB 上限。
+  上传前经 `SakuraSync.cloudPayload()` 剔除 `settings.bgImage`（只在本机的显示设置）；下载 / 找回恢复后
+  用本机原有背景图补回，账号页同步说明已同步更新。
+- **切后台立即落盘**：`visibilitychange`（隐藏）与 `pagehide` 时立刻 `flush` 待写的 IndexedDB，
+  缩小 250ms 合并窗口内被强杀时丢最后一次改动的窗口。
+
+### Added
+- 回归测试：`tests/sync.test.js` 13 → 14（云同步载荷剔除背景图）、`tests/ui-smoke.js` 105 → 106
+  （选图 input 挂在 `body` 上，重绘 `#app` 后仍在）；逻辑测试合计 225 → 226。
+
 ## [1.35.0] - 2026-12-19
 
 ### Added
@@ -918,6 +934,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.35.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.1
 [1.35.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.0
 [1.34.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.4
 [1.34.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.3

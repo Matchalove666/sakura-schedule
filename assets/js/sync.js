@@ -164,11 +164,24 @@
     return C.b64ToBytes(st.encKey);
   }
 
+  /* 云端载荷：背景图（settings.bgImage，最大 700KB）是「只在本机」的显示设置，
+     放进密文会让 blob 超过服务端 256KB 上限（→ 413 备份太大），上传前剔除；
+     下载 / 找回后本机原有的背景图保留。 */
+  function cloudPayload(json) {
+    try {
+      const o = JSON.parse(json);
+      if (o && o.db && o.db.settings) delete o.db.settings.bgImage;
+      return JSON.stringify(o);
+    } catch (e) {
+      return json;
+    }
+  }
+
   async function upload(opts) {
     if (!signedIn()) throw new Error('登录已过期，请重新登录');
     const o = opts || {};
     const encKey = encKeyOrThrow();
-    const plain = S.exportJSON();
+    const plain = cloudPayload(S.exportJSON());
     const blob = await C.encrypt(encKey, plain, st.name);
     const baseRev = o.force ? await latestRev() : Number(st.rev || 0);
 
@@ -194,7 +207,10 @@
       return { empty: true };
     }
     const plain = await C.decrypt(encKey, data.blob, st.name);
+    /* 云端备份不含背景图（见 cloudPayload）；恢复后别把本机已设的图冲掉 */
+    const keepBg = (S.settings && S.settings.bgImage) || '';
     S.importJSON(plain);
+    if (keepBg) S.updateSettings({ bgImage: keepBg });
     st.rev = Number(data.rev || 0);
     st.lastSync = Date.now();
     st.lastDownload = st.lastSync;
@@ -276,7 +292,7 @@
     status, setEndpoint, signedIn,
     register, login, logout,
     upload, download, recover, remove,
-    describe, cachedKey
+    describe, cachedKey, cloudPayload
   };
 
   global.SakuraSync = API;

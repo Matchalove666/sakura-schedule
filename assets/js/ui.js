@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.35.0';
+  const APP_VERSION = '1.35.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.35.1',
+      date: '2026-12-19',
+      items: [
+        '修好了选完背景图不生效的问题：从系统相册选完图片，背景图会立刻换成新图。',
+        '设了背景图之后云同步也能正常上传了：背景图只留在本机，不会再把备份撑大。'
+      ]
+    },
     {
       version: '1.35.0',
       date: '2026-12-19',
@@ -752,6 +760,22 @@
       if (global.AndroidSakura && global.AndroidSakura.setBars) {
         try { global.AndroidSakura.setBars(bg, eff !== 'night'); } catch (e) { /* 网页版忽略 */ }
       }
+    },
+
+    /* 选图用的 input 挂在 body 上，不放在设置页里：从系统选图返回时 sakura:resume 会重绘 #app，
+       若 input 在 #app 里会被替换成新元素，选图结果的 change 事件就落在已移除的旧元素上（选了图没反应）。 */
+    ensureBgInput() {
+      let f = document.getElementById('bg-file');
+      if (!f) {
+        f = document.createElement('input');
+        f.type = 'file';
+        f.id = 'bg-file';
+        f.accept = 'image/*';
+        f.hidden = true;
+        f.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(f);
+      }
+      return f;
     },
 
     /* 课表背景图：选择 → canvas 压到 ≤1024px 的 JPEG → 存 settings.bgImage（只在本机） */
@@ -2372,7 +2396,7 @@
           '<em class="sec-time">' + esc(s.endpoint) + '</em></div></div>' +
           '</section>' +
 
-          head('同步', '上传会覆盖云端；下载会用云端整份替换本机课表。') +
+          head('同步', '上传会覆盖云端；下载会用云端整份替换本机课表（背景图只在本机，不上传也不被覆盖）。') +
           '<div class="sync-actions">' +
           '<button class="btn btn-primary" data-act="sync-upload">上传当前课表</button>' +
           '<button class="btn" data-act="sync-download">从云端恢复</button>' +
@@ -2615,7 +2639,6 @@
         '<section class="panel"><div class="panel-head"><div><h2>课表背景图</h2><p>给周视图垫一张图片，文字照样看得清；图片压缩后只存在这台设备。</p></div>' +
         (bgImg ? '<button class="btn btn-sm btn-ghost" data-act="clear-bg">移除图片</button>' : '') + '</div>' +
         row('背景图片', bgImg ? '已设置；可以换一张或移除' : '选一张 JPG / PNG，自动压缩后保存',
-          '<input type="file" accept="image/*" id="bg-file" hidden>' +
           '<button class="btn btn-sm' + (bgImg ? '' : ' btn-primary') + '" data-act="pick-bg">' + (bgImg ? '更换图片' : '选择图片') + '</button>') +
         (bgImg ? '<div class="bg-preview" style="background-image:url(&quot;' + bgImg + '&quot;)"></div>' : '') +
         '<div class="row"><div class="row-label"><b>遮罩浓度</b><span>越高图片越淡、文字越清楚</span></div>' +
@@ -4901,6 +4924,10 @@
         self.applyTheme(S.settings.theme);
         if (document.documentElement.getAttribute('data-theme') !== before) self.render(true);
       });
+      /* 切到后台 / 离开页面时，把还在 250ms 合并窗口里的 IndexedDB 写入立刻落盘（减小被强杀时丢最后一次改动的窗口） */
+      const flushNow = () => { try { if (S.flush) S.flush(); } catch (e) { /* 忽略 */ } };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
+      window.addEventListener('pagehide', flushNow);
       window.addEventListener('sakura:resume', () => {
         /* 回到前台时兜底复查一次系统深浅色（跟随系统时） */
         if (S.settings && S.settings.themeFollow) {
@@ -5062,8 +5089,9 @@
           this.toast('配色已恢复原样');
           break;
         case 'pick-bg': {
-          const f = $('#bg-file');
-          if (f) { f.value = ''; f.click(); }
+          const f = this.ensureBgInput();
+          f.value = '';
+          f.click();
           break;
         }
         case 'clear-bg':
@@ -5832,7 +5860,10 @@
             if (!r.hasBackup) { ui.toast('密码已重设，云端还没有备份'); return; }
             ui.confirm('用找回的备份覆盖本机课表？', '本机现在的课表会被云端那份替换。', '恢复', true, () => {
               try {
+                /* 云端备份不含背景图（见 SakuraSync.cloudPayload），找回时保留本机那张 */
+                const keepBg = (S.settings && S.settings.bgImage) || '';
                 S.importJSON(r.plain);
+                if (keepBg) S.updateSettings({ bgImage: keepBg });
                 ui.render(true);
                 ui.toast('已恢复云端课表');
               } catch (e) {

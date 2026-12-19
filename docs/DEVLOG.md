@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.35.0，2026-12-19）
+## 5. 当前状态（v1.35.1，2026-12-19）
 
-- 能跑：网页/PWA/Android/Electron 源码；225 项逻辑测试与 105 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；226 项逻辑测试与 106 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -252,3 +252,16 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 测试：store 15 → 16（data URL 校验 + 遮罩夹紧）、UI 冒烟 100 → 105（入口、压缩保存、计算样式含背景图、预览/移除）；
   逻辑合计 224 → 225。
 - 动态取色仍留在 HANDOFF P2。
+
+---
+
+## 14. v1.35.1（2026-12-19）：背景图选图 / 云同步修复
+
+- 复机验证 v1.35.0 时发现两个 bug：
+  1. 系统照片选择器选完图，背景图没变：`sakura:resume` 在返回时对设置页 `render(true)`，把设置页里的
+     `<input type="file" id="bg-file">` 换掉，Chromium 把选图结果交给已被移除的旧元素 → `change` 不触发。
+     修复：`ensureBgInput()` 把 input 挂在 `body`（不随 `#app` 重绘销毁）；实测真机 WebView 选图后立即生效（26619 → 16323 字节）并强杀重启后仍在。
+  2. 设背景图后云同步必失败：上传 `exportJSON()`（含 ≤700KB 背景图）加密后超过服务端 256KB 上限 → 413「备份太大」。
+     修复：`SakuraSync.cloudPayload()` 上传前删除 `settings.bgImage`；`download()` 与找回流程在 `importJSON` 后补回本机原有背景图；账号页同步说明同步更新。
+- 另：切后台 / `pagehide` 立即 `Store.flush()` 落盘 IndexedDB，减小 250ms 合并窗口被强杀丢最后一次改动。
+- 测试：sync 13 → 14、UI 冒烟 105 → 106（选图 input 挂在 body、重绘后仍在），逻辑 225 → 226。

@@ -152,6 +152,28 @@ function ok(v, msg) {
     ok(threw, '错误的恢复码应该失败');
   });
 
+  await ta('同步载荷剔除本机背景图（避免密文超过服务端 256KB 上限），其余设置保留', async () => {
+    const mem = {};
+    globalThis.localStorage = {
+      getItem: k => (k in mem ? mem[k] : null),
+      setItem: (k, v) => { mem[k] = String(v); },
+      removeItem: k => { delete mem[k]; }
+    };
+    globalThis.SakuraStore = { settings: { bgImage: 'x', bgDim: 45 } };
+    globalThis.SakuraSyncCrypto = C;
+    require('../assets/js/sync.js');
+    const Sync = globalThis.SakuraSync;
+    const json = JSON.stringify({
+      app: 'sakura-schedule',
+      db: { settings: { bgImage: 'data:image/jpeg;base64,' + 'A'.repeat(800), bgDim: 45, theme: 'sakura' } }
+    });
+    const out = JSON.parse(Sync.cloudPayload(json));
+    eq(out.db.settings.bgImage, undefined);
+    eq(out.db.settings.bgDim, 45);
+    eq(out.db.settings.theme, 'sakura');
+    eq(Sync.cloudPayload('{bad json'), '{bad json');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {
