@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.34.4`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.35.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -35,6 +35,7 @@
 - **多课表**：按学期分别建表，支持复制、重命名与删除；每张课表拥有独立的外观与显示范围。
 - **显示范围**：周次、节次、星期均可限定区间；可仅保留工作日。
 - **外观**：多套主题；每张课表可独立配置格子高度、圆角、透明度、课程字号、表头字号、文字 / 课程 / 线条颜色、颜色叠加、居中对齐、网格与虚线、显示时间 / 地点 / 教师 / 备注、`@` 前缀、非本周透明度、详情时间条、底部留白、深色覆盖；另提供主色色盘、跟随比例、课程饱和度、色块浓度与花体星期标签。
+- **课表背景图**：给周视图垫一张图片，自动压缩后只存本机；遮罩浓度可调，保证课表文字清晰。
 - **课程时间**：设置 → 课程时间，用滚轮调整一天几节（1–20）和每节的起止时间；保存后立即应用到课表、提醒与日历。
 - **上课提醒**：按课表提前提醒；同一门课连着上多节（连堂）只在第一节开始时提醒一次，下课提醒在整段结束时响。
 - **功能开关**：三十余项功能可单独关闭，关闭后入口隐藏而数据保留。
@@ -152,8 +153,8 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：224 项
-                                                # domain 58 + AI 25 + 节假日 10 + store 15
+npm test                                        # 逻辑测试：225 项
+                                                # domain 58 + AI 25 + 节假日 10 + store 16
                                                 # + importer 16 + edu 38 + schools 9 + i18n 12
                                                 # + secret 8 + sync 13 + sync-server 20
 npm run build                                   # 单文件 HTML
@@ -162,7 +163,7 @@ npm run build                                   # 单文件 HTML
 真实浏览器交互测试（跨平台，本机有 Edge 或 Chrome 即可；会自动起本地服务与无头浏览器）：
 
 ```bash
-npm run test:ui                                 # 100 项
+npm run test:ui                                 # 105 项
 ```
 
 `tools/cdp.mjs` 支持注入 `tests/mock-bridge.js`，在桌面浏览器中模拟 Android 原生桥：
@@ -171,7 +172,7 @@ npm run test:ui                                 # 100 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 100 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
+CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 105 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
 
 ---
 

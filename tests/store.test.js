@@ -236,6 +236,22 @@ const Store = require('../assets/js/store.js');
     assert.equal(Store.db.settings.ai.apiKey, undefined);
   });
 
+  console.log('\n课表背景图设置');
+  await t('背景图只接受压缩后的图片 data URL，遮罩浓度限制在 0–85', () => {
+    Store.init();
+    const snap = JSON.parse(Store.exportJSON());
+    snap.db.settings.bgImage = 'javascript:alert(1)';
+    snap.db.settings.bgDim = 999;
+    Store.importJSON(JSON.stringify(snap), false);
+    assert.equal(Store.settings.bgImage, '');
+    assert.equal(Store.settings.bgDim, 85);
+    snap.db.settings.bgImage = 'data:image/jpeg;base64,' + 'A'.repeat(1200);
+    snap.db.settings.bgDim = -5;
+    Store.importJSON(JSON.stringify(snap), false);
+    assert.ok(Store.settings.bgImage.startsWith('data:image/jpeg;base64,'));
+    assert.equal(Store.settings.bgDim, 0);
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

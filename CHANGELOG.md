@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-19
+
+### Added
+- **课表背景图**：外观与配色页新增「课表背景图」——选一张 JPG / PNG，前端用 canvas 压到 ≤1024px 的 JPEG
+  （≤700KB）后存本机；「遮罩浓度」0–85 可实时拖，越高图片越淡、课表文字越清楚；可随时更换或移除。
+  图片存于 `settings.bgImage`（`normalize()` 只接受图片 data URL 并限制长度），随 JSON 备份导出但不上传。
+  周视图课表板以 `.board.has-bg` 用主题色渐变叠加照片，浅色 / 深色主题都保持可读。
+- 新增测试：`tests/store.test.js` 15 → 16（背景图 data URL 校验与遮罩范围夹紧）、`tests/ui-smoke.js`
+  100 → 105（外观页入口、选图压缩保存、课表板计算样式含背景图与遮罩、预览与移除）；逻辑测试合计 224 → 225。
+
 ## [1.34.4] - 2026-12-19
 
 ### Fixed
@@ -908,6 +918,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.35.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.35.0
 [1.34.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.4
 [1.34.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.3
 [1.34.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.2

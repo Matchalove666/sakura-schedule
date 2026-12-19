@@ -584,6 +584,33 @@
     U.state.transfer.pending = null; U.state.transfer.message = null; U.state.view = 'week'; U.render();
   }
 
+  // 32. 课表背景图：入口、压缩保存、套用样式、移除
+  {
+    S.updateSettings({ bgImage: '', bgDim: 62 });
+    U.state.view = 'settings'; U.state.settingsPage = 'look'; U.state.modal = null; U.render();
+    ok('外观页有背景图入口与遮罩滑块', !!document.querySelector('[data-act="pick-bg"]') && !!document.querySelector('[data-bg-dim]'));
+    U.state.view = 'week'; U.render();
+    const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 900;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#336699'; ctx.fillRect(0, 0, 1600, 900);
+    ctx.fillStyle = '#ffee88'; ctx.fillRect(100, 100, 600, 300);
+    const blob = await new Promise(res => cv.toBlob(b => res(b), 'image/jpeg', 0.9));
+    const applied = await U.setBgFromFile(new File([blob], 'bg.jpg', { type: 'image/jpeg' }));
+    const saved = S.settings.bgImage || '';
+    ok('选图后压缩成 data URL 并保存', applied === true && saved.indexOf('data:image/jpeg;base64,') === 0 && saved.length <= 700000, 'len=' + saved.length);
+    const board = document.querySelector('.board');
+    const bst = board ? (board.getAttribute('style') || '') : '';
+    const bbg = board ? getComputedStyle(board).backgroundImage : '';
+    ok('周视图课表板套用背景图与遮罩', !!board && board.classList.contains('has-bg') &&
+      /--board-photo:\s*url\(/.test(bst) && /--photo-dim:\s*62%/.test(bst) && bbg.indexOf('data:image/jpeg') >= 0, String(bbg).slice(0, 60));
+    U.state.view = 'settings'; U.state.settingsPage = 'look'; U.render();
+    ok('外观页出现背景预览与移除按钮', !!document.querySelector('.bg-preview') && !!document.querySelector('[data-act="clear-bg"]'));
+    document.querySelector('[data-act="clear-bg"]').click();
+    U.state.view = 'week'; U.render();
+    const board2 = document.querySelector('.board');
+    ok('移除背景图后恢复纯色课表板', !S.settings.bgImage && !!board2 && !board2.classList.contains('has-bg'));
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

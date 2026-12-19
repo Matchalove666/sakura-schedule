@@ -538,6 +538,24 @@ html[data-theme="night"] .btn-primary:hover { color: #08171A; }
   box-shadow: var(--shadow-sm);
 }
 
+/* 周视图背景图：照片在最底层，上面盖一层主题色遮罩（浓度由 --photo-dim 控制），文字仍清晰 */
+.board.has-bg {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--board-bg) var(--photo-dim, 62%), transparent), color-mix(in srgb, var(--board-bg) var(--photo-dim, 62%), transparent)),
+    var(--board-photo);
+  background-size: 100% 100%, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
+}
+.bg-preview {
+  height: 96px;
+  margin: 0 18px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background-size: cover;
+  background-position: center;
+}
+
 .board-head {
   position: sticky;
   top: var(--topbar-h);
@@ -2359,7 +2377,7 @@ html[data-theme="night"] .nav-item.is-active { background: rgba(36, 58, 64, .72)
 .row.is-stack .row-control { display: block; }
 
 /* ---- 可配置课表外观（对齐原 APK 的 TableConfig / ScheduleStyleConfig） ---- */
-.board { background: var(--board-bg, var(--surface)); }
+.board { background-color: var(--board-bg, var(--surface)); }
 .board-head { background: color-mix(in srgb, var(--board-bg, var(--surface-solid)) 90%, transparent); }
 .board .head-cell, .board .head-gutter, .board .time-rail { border-color: var(--line-col, var(--line-2)); }
 .board .day-col { border-left-color: var(--line-col, var(--line-2)); }
@@ -2517,7 +2535,7 @@ html[data-theme="night"] .nav-item.is-active { background: rgba(36, 58, 64, .72)
 .week-page .board {
   border: 0;
   border-radius: 16px;
-  background: var(--surface-solid);
+  background-color: var(--surface-solid);
   box-shadow: none;
 }
 

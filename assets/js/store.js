@@ -44,6 +44,8 @@
     hapticsLevel: 2,
     themeBoost: 50,
     themeFollow: false,
+    bgImage: '',            // 周视图背景图（压缩后的 data URL，存本机，随备份导出）
+    bgDim: 62,              // 背景图遮罩浓度：越高图越淡、文字越清楚
     dailyDigest: false,
     dailyDigestTime: '07:30',
     eduLast: null,
@@ -354,6 +356,13 @@
     baseSettings.haptics = bool(baseSettings.haptics, false);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
+    {
+      /* 背景图只收压缩后的图片 data URL（防注入 / 防配额被超大字符串撑爆） */
+      const img = baseSettings.bgImage;
+      baseSettings.bgImage = (typeof img === 'string' && img.length <= 700000 &&
+        /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(img)) ? img : '';
+      baseSettings.bgDim = num(baseSettings.bgDim, 62, 0, 85);
+    }
     {
       const e = baseSettings.eduLast && typeof baseSettings.eduLast === 'object' ? baseSettings.eduLast : null;
       baseSettings.eduLast = e && (e.protocol === 'qz' || e.protocol === 'zf_new') && e.url

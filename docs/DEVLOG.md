@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.34.4，2026-12-19）
+## 5. 当前状态（v1.35.0，2026-12-19）
 
-- 能跑：网页/PWA/Android/Electron 源码；224 项逻辑测试与 100 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；225 项逻辑测试与 105 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -239,3 +239,16 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 
 观察未改（设计取舍 / 低优先级）：连续「再加一个时间段」默认都是周一 1–2 节，容易自冲突；今日页顶部「周末，没有课」
 与下方已取消课程并列；导出 CSV 同名时保存为「xxx (1).csv」但提示文字不带序号。
+
+---
+
+## 13. v1.35.0（2026-12-19）：课表背景图
+
+- 设置项：`settings.bgImage`（压缩后的图片 data URL，≤700KB；`normalize()` 只接受 `data:image/(png|jpeg|webp);base64,…`）、
+  `settings.bgDim`（遮罩浓度 0–85，默认 62）。
+- 外观与配色页新增「课表背景图」分区：选图（`pick-bg` → canvas 缩到 ≤1024px JPEG）、预览、遮罩滑块（实时改 `--photo-dim`）、移除。
+- 周视图课表板加 `.board.has-bg`，`--board-photo` / `--photo-dim` 内联变量 + `linear-gradient(color-mix(--board-bg dim), …)` 叠层；
+  顺手把两处覆盖 `background` 简写的规则改成 `background-color`，否则 `background-image` 会被重置为 none。
+- 测试：store 15 → 16（data URL 校验 + 遮罩夹紧）、UI 冒烟 100 → 105（入口、压缩保存、计算样式含背景图、预览/移除）；
+  逻辑合计 224 → 225。
+- 动态取色仍留在 HANDOFF P2。

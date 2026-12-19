@@ -264,12 +264,12 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **224 项**，分 11 个套件：
+`npm test` 共 **225 项**，分 11 个套件：
 
 - `tests/domain.test.js`：58 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
-- `tests/store.test.js`：15 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
+- `tests/store.test.js`：16 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：16 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析。
 - `tests/edu.test.js`：38 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
@@ -277,7 +277,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync.test.js`：13 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
-- `tests/ui-smoke.js`：100 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：105 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -464,6 +464,11 @@ apksigner sign --ks debug.keystore
 全局 `settings.themeBoost` 控制主题强度，`settings.haptics` 控制按键震动。
 默认主题为 `sakura`。
 
+周视图背景图：`settings.bgImage` 存压缩后的图片 data URL（`data:image/(png|jpeg|webp);base64,…`，≤ 700KB，
+`normalize()` 拒绝其它形式与大字符串，随 JSON 备份导出但不离开本机），`settings.bgDim` 为遮罩浓度（0–85，默认 62）。
+前端选图后经 canvas 缩到 ≤1024px JPEG（q 0.72，超 620KB 降 q 0.5）；渲染时把 `--board-photo` / `--photo-dim`
+写到 `.board.has-bg` 上，CSS 以 `linear-gradient(color-mix(in srgb, var(--board-bg) var(--photo-dim), transparent), …)` 叠在照片上。
+
 ### 10.3 设置页
 
 v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
@@ -488,10 +493,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.34.4）
+### 10.6 当前测试（v1.35.0）
 
-- `npm test`：224 通过（domain 58 + AI 25 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 13 + sync-server 20）。
-- `npm run test:ui`：100 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：225 通过（domain 58 + AI 25 + 节假日 10 + store 16 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 13 + sync-server 20）。
+- `npm run test:ui`：105 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）

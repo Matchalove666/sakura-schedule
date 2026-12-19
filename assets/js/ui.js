@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.34.4';
+  const APP_VERSION = '1.35.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.35.0',
+      date: '2026-12-19',
+      items: [
+        '课表能换背景图了：外观与配色 → 课表背景图里选一张照片，自动压缩后只存在这台设备。',
+        '下面的遮罩浓度可以随手拖，图片越淡文字越清楚；不想用了点「移除图片」。'
+      ]
+    },
     {
       version: '1.34.4',
       date: '2026-12-19',
@@ -744,6 +752,49 @@
       if (global.AndroidSakura && global.AndroidSakura.setBars) {
         try { global.AndroidSakura.setBars(bg, eff !== 'night'); } catch (e) { /* 网页版忽略 */ }
       }
+    },
+
+    /* 课表背景图：选择 → canvas 压到 ≤1024px 的 JPEG → 存 settings.bgImage（只在本机） */
+    compressBg(file) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onerror = () => reject(new Error('read'));
+        fr.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('decode'));
+          img.onload = () => {
+            const MAX = 1024;
+            const scale = Math.min(1, MAX / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(1, Math.round((img.width || 1) * scale));
+            const h = Math.max(1, Math.round((img.height || 1) * scale));
+            const cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            const ctx = cv.getContext('2d');
+            if (!ctx) { reject(new Error('canvas')); return; }
+            ctx.drawImage(img, 0, 0, w, h);
+            let out = cv.toDataURL('image/jpeg', 0.72);
+            if (out.length > 620000) out = cv.toDataURL('image/jpeg', 0.5);
+            resolve(out);
+          };
+          img.src = String(fr.result || '');
+        };
+        fr.readAsDataURL(file);
+      });
+    },
+
+    async setBgFromFile(file) {
+      if (!file) return false;
+      if (!/^image\//.test(file.type || '')) { this.toast('请选择图片文件（JPG / PNG）', true); return false; }
+      if (file.size > 12 * 1024 * 1024) { this.toast('图片超过 12MB，换一张小一点的', true); return false; }
+      let data = '';
+      try { data = await this.compressBg(file); }
+      catch (e) { this.toast('这张图片读不出来，换一张试试', true); return false; }
+      if (!data || data.length > 700000) { this.toast('图片处理失败，换一张试试', true); return false; }
+      S.updateSettings({ bgImage: data });
+      this.render(true);
+      this.toast('背景图设好了');
+      return true;
     },
 
     /* 按键震动：原生优先，网页版退回 Vibration API（默认关，需手动打开） */
@@ -1712,9 +1763,16 @@
         '--line-col:' + (!night && style.strokeColor ? style.strokeColor : 'var(--line-2)'),
         '--grid-ink:' + (!night && style.textColor ? style.textColor : 'var(--ink-3)'),
         '--board-bg:' + (!night && style.background ? style.background : 'var(--surface)')
-      ].join(';');
+      ];
+      /* 周视图背景图：压缩后的 data URL 存本机设置，按遮罩浓度淡化保证文字可读 */
+      const bgPhoto = String(S.settings.bgImage || '');
+      if (bgPhoto) {
+        vars.push("--board-photo:url('" + bgPhoto + "')");
+        vars.push('--photo-dim:' + (Number(S.settings.bgDim) || 0) + '%');
+      }
+      const varsStyle = vars.join(';');
       const cols = 'var(--gutter-w) repeat(' + days.length + ', minmax(0,1fr))';
-      const boardCls = 'board no-grid' + (phone ? ' is-compact' : '');
+      const boardCls = 'board no-grid' + (phone ? ' is-compact' : '') + (bgPhoto ? ' has-bg' : '');
 
       let holidayBanner = '';
       if (feat('holiday') && global.SakuraHolidays) {
@@ -1744,7 +1802,7 @@
         changeStrip +
         emptyHint +
         '<div class="board-scroll" style="padding-bottom:' + (Number(style.blankArea) || 0) + 'px">' +
-          '<div class="' + boardCls + '" style="' + vars + '">' +
+          '<div class="' + boardCls + '" style="' + varsStyle + '">' +
             '<div class="board-head" style="grid-template-columns:' + cols + '">' + head + '</div>' +
             '<div class="board-main">' +
               '<div class="time-rail">' + rail + '</div>' +
@@ -2551,12 +2609,26 @@
           '</div>' +
         '</div>';
 
+      const bgImg = String(st.bgImage || '');
+      const bgDim = Number(st.bgDim != null ? st.bgDim : 62) || 0;
+      const bgPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>课表背景图</h2><p>给周视图垫一张图片，文字照样看得清；图片压缩后只存在这台设备。</p></div>' +
+        (bgImg ? '<button class="btn btn-sm btn-ghost" data-act="clear-bg">移除图片</button>' : '') + '</div>' +
+        row('背景图片', bgImg ? '已设置；可以换一张或移除' : '选一张 JPG / PNG，自动压缩后保存',
+          '<input type="file" accept="image/*" id="bg-file" hidden>' +
+          '<button class="btn btn-sm' + (bgImg ? '' : ' btn-primary') + '" data-act="pick-bg">' + (bgImg ? '更换图片' : '选择图片') + '</button>') +
+        (bgImg ? '<div class="bg-preview" style="background-image:url(&quot;' + bgImg + '&quot;)"></div>' : '') +
+        '<div class="row"><div class="row-label"><b>遮罩浓度</b><span>越高图片越淡、文字越清楚</span></div>' +
+        '<div class="row-control"><input class="range" type="range" min="0" max="85" step="1" value="' + bgDim + '" data-bg-dim><span class="range-val">' + bgDim + '%</span></div></div>' +
+        '</section>';
+
       const lookPanel =
         '<section class="panel"><div class="panel-head"><div><h2>主题</h2><p>两套配色；颜色、字号、格子都能单独改。</p></div></div>' +
         '<div class="row"><div class="row-control" style="grid-column:1/-1;display:block;width:100%"><div class="theme-grid">' + themeCards + '</div></div></div>' +
         row('跟随系统深色', '系统切到深色时自动用「深色」主题', '<label class="switch"><input type="checkbox" data-setting="themeFollow"' + (st.themeFollow ? ' checked' : '') + '><i></i></label>') +
         '<div class="row"><div class="row-label"><b>主题浓度</b><span>整体颜色的浓淡和亮度，屏幕色差大就往右调</span></div>' +
         '<div class="row-control"><input class="range" type="range" min="0" max="100" step="1" value="' + (Number(st.themeBoost) || 50) + '" data-theme-boost><span class="range-val">' + (Number(st.themeBoost) || 50) + '%</span></div></div></section>' +
+        bgPanel +
         '<section class="panel"><div class="panel-head"><div><h2>配色</h2><p>给整张课表定一个主色，课程色跟着它换。</p></div>' +
         '<button class="btn btn-sm btn-ghost" data-act="reset-colors">恢复原配色</button></div>' +
         row('主色色盘', '拖动圆点挑颜色，中心就是当前主色', hueWheel) +
@@ -4470,11 +4542,18 @@
           const out = t.parentElement.querySelector('.range-val');
           if (out) out.textContent = t.value + '%';
           applyThemeBoost(document.documentElement, S.settings.theme, Number(t.value));
+        } else if (t.dataset.bgDim != null) {
+          const out = t.parentElement.querySelector('.range-val');
+          if (out) out.textContent = t.value + '%';
+          const b = document.querySelector('.board.has-bg');
+          if (b) b.style.setProperty('--photo-dim', t.value + '%');
         }
       });
 
       document.addEventListener('change', e => {
         const t = e.target;
+        if (t.id === 'bg-file') { self.setBgFromFile(t.files && t.files[0]); return; }
+        if (t.dataset.bgDim != null) { S.updateSettings({ bgDim: Number(t.value) }); return; }
         if (t.dataset.of === 'occurrence') {
           const cut = t.value.lastIndexOf('|');
           const sessionId = t.value.slice(0, cut);
@@ -4981,6 +5060,16 @@
           S.updateStyle({ colorHue: null, colorFollow: 0, colorSat: 190, blockFill: 62 });
           this.render(true);
           this.toast('配色已恢复原样');
+          break;
+        case 'pick-bg': {
+          const f = $('#bg-file');
+          if (f) { f.value = ''; f.click(); }
+          break;
+        }
+        case 'clear-bg':
+          S.updateSettings({ bgImage: '' });
+          this.render(true);
+          this.toast('已移除背景图');
           break;
         case 'week-prev': this.shiftWeek(-1); break;
         case 'week-next': this.shiftWeek(1); break;
