@@ -360,6 +360,10 @@ public class MainActivity extends Activity {
         if (bridge != null) bridge.onConfigChanged();
     }
 
+    private void finishByBack() {
+        super.onBackPressed();
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
@@ -368,8 +372,14 @@ public class MainActivity extends Activity {
             else closeEduLogin(false);
             return;
         }
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web == null) { finishByBack(); return; }
+        /* 先问网页层：关弹层 / 退设置二级页 / 回周视图都算已处理；只有它回 exit 才真正退出 */
+        web.evaluateJavascript("(window.SakuraUI&&SakuraUI.androidBack)?SakuraUI.androidBack():'exit'", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                if (value == null || !value.contains("handled")) finishByBack();
+            }
+        });
     }
 
     @Override

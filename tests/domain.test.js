@@ -214,6 +214,10 @@ t('解码还原课程与周次', () => {
 t('坏码给明确错误', () => {
   assert.throws(() => D.decodeShare('SAKURA1-@@@', 18));
 });
+t('坏码的报错是友好中文，不暴露浏览器异常', () => {
+  assert.throws(() => D.decodeShare('SAKURA1-乱码乱码', 18), /分享码格式不对/);
+  assert.throws(() => D.decodeShare('SAKURA1-xxx', 18), /分享码格式不对/);
+});
 t('ICS 含事件且转义', () => {
   const ics = D.toICS({ ...sems, name: '秋' }, [{ id:'z', name:'A, B; C', sessions:[{weeks:[1,2],day:1,start:1,end:2}] }]);
   assert.ok(ics.includes('BEGIN:VCALENDAR'));

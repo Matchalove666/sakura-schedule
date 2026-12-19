@@ -107,10 +107,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.34.3';
+  const APP_VERSION = '1.34.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.34.4',
+      date: '2026-12-19',
+      items: [
+        '安卓返回键不再一按就退出：先关弹层、再退设置子页、再回课表，最后才退出。',
+        '修好了安卓上 AI 助手连接失败的问题（测试连接、聊天、图片识别都恢复了）。',
+        '课程编辑里点「再加一个时间段」不再跳回顶部、不再自己弹键盘。',
+        '英文界面补齐了漏翻的句子和单复数；无效分享码、损坏备份、空 CSV 的提示更清楚了。'
+      ]
+    },
     {
       version: '1.34.3',
       date: '2026-12-19',
@@ -2027,7 +2037,9 @@
           '<div class="tr-summary">' + '解析到 ' + pending.courses.length + ' 门课、' +
           pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' + '</div>' +
           (pending.warnings.length ? '<div class="tr-warn">' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') + '</div>' : '') +
-          '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>' +
+          '<div class="tr-actions">' + (pending.courses.length
+            ? '<button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>'
+            : '') +
           '<button class="btn btn-sm" data-act="cancel-csv">算了</button></div></div>'
         : '';
       const img = t.imagePending;
@@ -2878,10 +2890,14 @@
     renderModal() {
       const root = $('#modal-root');
       const modal = this.state.modal;
-      if (!modal) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+      if (!modal) { root.innerHTML = ''; delete root.dataset.modalType; document.body.style.overflow = ''; return; }
       /* 记住打开前的焦点，关闭时还原，方便键盘/读屏用户 */
       if (!this._lastFocus) this._lastFocus = document.activeElement;
       document.body.style.overflow = 'hidden';
+      /* 同一弹层内部重绘（如加 / 删时间段）：保持滚动位置，也不重新抢焦点弹键盘 */
+      const sameModal = root.dataset.modalType === modal.type;
+      const prevBody = sameModal ? root.querySelector('.modal-body') : null;
+      const prevScroll = prevBody ? prevBody.scrollTop : null;
       let html = '';
       switch (modal.type) {
         case 'course': html = this.courseModal(); break;
@@ -2905,6 +2921,11 @@
         case 'school': html = this.schoolModal(); break;
       }
       root.innerHTML = html;
+      root.dataset.modalType = modal.type;
+      if (prevScroll != null) {
+        const body = root.querySelector('.modal-body');
+        if (body) body.scrollTop = prevScroll;
+      }
       if (global.SakuraI18n) global.SakuraI18n.apply(root);
       if (modal.type === 'term-date' || modal.type === 'section-count' || modal.type === 'section-time') {
         this.initTermWheels(root);
@@ -2912,21 +2933,31 @@
       if (modal.type === 'ai') {
         this.aiRender();
         const input = $('#ai-text');
-        if (input) setTimeout(() => input.focus(), 40);
+        if (input && !sameModal) setTimeout(() => input.focus(), 40);
       }
       if (modal.type === 'course') {
         const input = $('#form-name');
-        if (input) setTimeout(() => input.focus(), 40);
+        if (input && !sameModal) setTimeout(() => input.focus(), 40);
       }
       if (modal.type === 'search') {
         const input = $('#search-input');
-        if (input) setTimeout(() => input.focus(), 40);
+        if (input && !sameModal) setTimeout(() => input.focus(), 40);
       }
       /* 其它弹层：聚焦第一个可交互元素，保证键盘可操作 */
-      if (!['ai', 'course', 'search'].includes(modal.type)) {
+      if (!['ai', 'course', 'search'].includes(modal.type) && !sameModal) {
         const first = root.querySelector('input, textarea, select, button, a[href], [tabindex]');
         if (first) setTimeout(() => first.focus(), 40);
       }
+    },
+
+    /* Android 系统返回键（原生 onBackPressed 通过 evaluateJavascript 调用）：
+       先关弹层 → 退设置二级页 → 回周视图；都处理完返回 'exit' 交还原生退出。
+       此前依赖 web.canGoBack()，但本应用不写浏览器历史，导致任何页面按返回键都直接退出。 */
+    androidBack() {
+      if (this.state.modal) { this.closeModal(); return 'handled'; }
+      if (this.state.settingsPage) { this.state.settingsPage = null; this.render(); return 'handled'; }
+      if (this.state.view !== 'week') { this.state.view = 'week'; this.render(); return 'handled'; }
+      return 'exit';
     },
 
     closeModal() {
@@ -5485,6 +5516,7 @@
         case 'confirm-csv': {
           const pending = this.state.transfer.pending;
           if (!pending) break;
+          if (!pending.courses.length) { this.toast('没有可写入的课程', true); break; }
           const n = S.addCourses(S.activeSchedule().id, pending.courses);
           this.state.transfer.pending = null;
           this.state.transfer.csv = '';
@@ -5917,7 +5949,8 @@
         this.render();
         this.toast('备份已恢复');
       } catch (err) {
-        this.toast('备份读不出来：' + err.message, true);
+        const msg = String((err && err.message) || '');
+        this.toast('备份读不出来：' + (/[\u4e00-\u9fff]/.test(msg) ? msg : '文件不是有效的备份'), true);
       }
     },
 

@@ -248,6 +248,7 @@
     '浏览器通知只在页面开着时有效；要更可靠，把课表装到桌面并允许通知。':
       'Browser notifications only work while the page is open. For reliability, install the app and allow notifications.',
     '门课待提醒': 'courses to remind',
+    '系统密钥库加密保存，不进备份': 'Stored in the system keystore; not included in backups',
     '开启提醒': 'Enable reminders',
     '到点弹一条': 'One notification at the time',
     '提前多久': 'Lead time',
@@ -399,6 +400,10 @@
     '「选择学校」「算了」等按钮加上边框和底色，能点的地方更明显。': 'Buttons such as "Pick a school" and "Never mind" now have borders and backgrounds, so tappable controls stand out.',
     '版本检测更稳了：网络慢会自动超时，GitHub 接口连不上时会换备用源检测。': 'Version checks are more reliable: slow requests time out, and a backup source is used when the GitHub API is unreachable.',
     '这一版界面和功能都没变：把 94 项界面自动检查接进了持续集成，以后每次改动都会先过一遍，界面问题能更早被发现。': 'No UI or feature changes in this release: the 94 UI smoke checks are now wired into CI, so every change gets checked before shipping.',
+    '安卓返回键不再一按就退出：先关弹层、再退设置子页、再回课表，最后才退出。': 'Android back no longer exits on the first press: it closes modals, leaves settings sub-pages, returns to the timetable, and only then exits.',
+    '修好了安卓上 AI 助手连接失败的问题（测试连接、聊天、图片识别都恢复了）。': 'Fixed the AI assistant failing to connect on Android (test connection, chat and image recognition all work again).',
+    '课程编辑里点「再加一个时间段」不再跳回顶部、不再自己弹键盘。': 'Tapping “Add another time slot” in the course editor no longer jumps to the top or pops up the keyboard.',
+    '英文界面补齐了漏翻的句子和单复数；无效分享码、损坏备份、空 CSV 的提示更清楚了。': 'Filled in missing English strings and plurals; clearer messages for invalid share codes, broken backups and empty CSVs.',
     '点「发现新版本」直接打开应用内更新弹窗，手动检测到新版本也会主动弹窗，不再卡在外链上。': 'Tapping "New version available" now opens the in-app update dialog directly, and manual checks pop it up too — no more dead external links.',
     '网页课表一格多门课（无课程编号）也能拆分，星期表头不带「星期」二字也能识别。': 'A table cell with multiple courses (even without course codes) is now split, and weekday headers without the "星期" prefix are recognized.',
     '导入后自动带出学期开始日期和总周数。': 'The term start date and total weeks are now filled in automatically after import.',
@@ -880,6 +885,11 @@
     '注销': 'Delete account',
     '恢复': 'Restore',
     '备份读不出来：': 'Cannot read the backup: ',
+    '文件不是有效的备份': 'The file is not a valid backup',
+    '分享码是空的': 'Share code is empty',
+    '分享码格式不对，可能复制不完整': 'Invalid share code — it may be copied incompletely',
+    '分享码内容不完整': 'Share code content is incomplete',
+    '没有可写入的课程': 'No courses to import',
     '这个用户名已被占用': 'That username is taken',
     '用户名或密码不对': 'Wrong username or password',
     '登录已过期，请重新登录': 'Session expired, sign in again',
@@ -1060,24 +1070,25 @@
     [/^(.+) · 第 (\d+) 周$/, (m) => m[1] + ' · Week ' + m[2]],
     [/^第 (\d+) 周 \/ 共 (\d+) 周$/, (m) => 'Week ' + m[1] + ' / ' + m[2]],
     [/^第 (\d+) 周$/, (m) => 'Week ' + m[1]],
-    [/^共 (\d+) 周$/, (m) => m[1] + ' weeks'],
-    [/^还剩 (\d+) 周$/, (m) => m[1] + ' weeks left'],
+    [/^共 (\d+) 周$/, (m) => m[1] + (m[1] === '1' ? ' week' : ' weeks')],
+    [/^还剩 (\d+) 周$/, (m) => m[1] + (m[1] === '1' ? ' week left' : ' weeks left')],
     [/^1 周$/, () => '1 wk'],
     [/^([\d]+(?:[–-][\d]+)?(?:、[\d]+(?:[–-][\d]+)?)+) 周$/, (m) => 'Weeks ' + weekTokensEn(m[1])],
     [/^([\d]+(?:[–-][\d]+)?(?:、[\d]+(?:[–-][\d]+)?)*) 周 · 单周$/, (m) => 'Weeks ' + weekTokensEn(m[1]) + ' · odd weeks'],
     [/^([\d]+(?:[–-][\d]+)?(?:、[\d]+(?:[–-][\d]+)?)*) 周 · 双周$/, (m) => 'Weeks ' + weekTokensEn(m[1]) + ' · even weeks'],
-    [/^(\d+) 周$/, (m) => m[1] + ' wks'],
-    [/^(\d+) 节课$/, (m) => m[1] + ' periods'],
-    [/^(\d+) 节$/, (m) => m[1] + ' periods'],
+    [/^(\d+) 周$/, (m) => (+m[1] === 1 ? '1 wk' : m[1] + ' wks')],
+    [/^(\d+) 节课$/, (m) => m[1] + (+m[1] === 1 ? ' period' : ' periods')],
+    [/^(\d+) 节$/, (m) => m[1] + (+m[1] === 1 ? ' period' : ' periods')],
+    [/^(\d+) 节临时取消$/, (m) => (+m[1] === 1 ? '1 class cancelled' : m[1] + ' classes cancelled')],
     [/^(\d+) 门课$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses')],
-    [/^(\d+) 门$/, (m) => m[1] + ' courses'],
+    [/^(\d+) 门$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses')],
     [/^(\d+) 个时间段$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots')],
     [/^(\d+) 段课$/, (m) => m[1] + (m[1] === '1' ? ' block' : ' blocks')],
     [/^(\d+) 段$/, (m) => m[1] + (m[1] === '1' ? ' block' : ' blocks')],
     [/^(\d+) 张课表$/, (m) => (+m[1] === 1 ? '1 timetable' : m[1] + ' timetables')],
     [/^(\d+) 门课待提醒$/, (m) => m[1] + (m[1] === '1' ? ' course to remind' : ' courses to remind')],
     [/^(\d+) 天前备份过。$/, (m) => 'Backed up ' + m[1] + (m[1] === '1' ? ' day ago' : ' days ago')],
-    [/^(\d+) 处临时调整$/, (m) => m[1] + ' changes'],
+    [/^(\d+) 处临时调整$/, (m) => m[1] + (m[1] === '1' ? ' change' : ' changes')],
     [/^(\d+) 节在今天$/, (m) => m[1] + ' today'],
     [/^(\d+) 门冲突$/, (m) => m[1] + ' conflicts'],
     [/^今天 (\d+) 门 · (\d+) 节$/, (m) => 'Today ' + m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · ' + m[2] + (m[2] === '1' ? ' period' : ' periods')],
@@ -1113,9 +1124,9 @@
     [/^(.+) · (星期.)$/, (m) => m[1] + ' · ' + (W[m[2]] || m[2])],
     [/^(星期[一二三四五六日])$/, (m) => W[m[1]] || m[1]],
     [/^(.+)段$/, (m) => m[1] + ' block' + (m[1] === '1' ? '' : 's')],
-    [/^(\d+)门$/, (m) => m[1] + ' courses'],
-    [/^(\d+)节$/, (m) => m[1] + ' periods'],
-    [/^(\d+)周$/, (m) => m[1] + ' wks'],
+    [/^(\d+)门$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses')],
+    [/^(\d+)节$/, (m) => m[1] + (+m[1] === 1 ? ' period' : ' periods')],
+    [/^(\d+)周$/, (m) => (+m[1] === 1 ? '1 wk' : m[1] + ' wks')],
     /* 课程时间（滚轮） */
     [/^(\d{2}:\d{2}) 开始 · (\d{2}:\d{2}) 结束$/, (m) => m[1] + ' – ' + m[2]],
     [/^已保存，但第 (\d+) 节早于上一节，课表可能显示异常$/,
@@ -1159,7 +1170,8 @@
     [/^解析到 (\d+) 门课$/, (m) => 'Found ' + m[1] + ' courses'],
     [/^已写入 (\d+) 门课，去周视图看看。$/, (m) => 'Wrote ' + m[1] + ' courses — check the week view.'],
     [/^导入了一张课表，共 (\d+) 门$/, (m) => 'Imported a timetable with ' + m[1] + ' courses'],
-    [/^这段码读不出来：(.+)$/, (m) => 'Could not read this code: ' + m[1]],
+    [/^这段码读不出来：(.+)$/, (m) => 'Could not read this code: ' + translate(m[1])],
+    [/^备份读不出来：(.+)$/, (m) => 'Cannot read the backup: ' + translate(m[1])],
     [/^添加了「(.+)」$/, (m) => 'Added "' + m[1] + '"'],
     [/^发送失败：(.+)$/, (m) => 'Failed to send: ' + m[1]],
     [/^按图片识别（(\d+) 节 · (.+)）$/, (m) => 'From the image (' + m[1] + ' periods · ' + m[2] + ')'],
@@ -1276,6 +1288,11 @@
       }
       return text;
     };
+    /* 数字在 <b> 里、单位在文本节点里（如 <b>1</b> 节课）时，translate 只看得到单位词；父级以 1 开头就用单数 */
+    const SINGULAR = {
+      'periods': 'period', 'courses': 'course', 'courses to remind': 'course to remind', 'slots': 'slot',
+      'blocks': 'block', 'timetables': 'timetable', 'weeks': 'week', 'days': 'day', 'changes': 'change', 'times': 'time'
+    };
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
     let n;
@@ -1284,6 +1301,10 @@
       const p = node.parentElement;
       if (!p || p.closest('[data-no-i18n], script, style, textarea')) return;
       let v = convert(node.nodeValue);
+      const coreV = v.trim();
+      if (en && SINGULAR[coreV] && v !== node.nodeValue && /^1(\s|$)/.test(p.textContent.trim())) {
+        v = v.replace(coreV, SINGULAR[coreV]);
+      }
       if (twelve) v = to12(v);
       if (v !== node.nodeValue) node.nodeValue = v;
     });

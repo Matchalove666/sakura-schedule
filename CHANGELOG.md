@@ -6,6 +6,26 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.34.4] - 2026-12-19
+
+### Fixed
+- **Android 系统返回键不再一按就退出应用**：改为先在网页层逐级返回——关闭弹层 → 退出设置二级页 →
+  回到周视图，都没有可退的才退出；教务登录页内的返回键行为保持不变。
+- **AI 助手在 Android 上恢复可用**：`ai.js` 调用原生桥时把 Java 桥方法摘出来单独调用，真机 WebView 会报
+  `Java bridge method can't be invoked on a non-injected object`，导致测试连接、聊天、图片识别全部失败；
+  改为带接收者调用（`AndroidSakura.aiRequest(...)`），并补回归测试。
+- **课程编辑器添加时间段不再跳回顶部**：同一弹层内部重绘时保留滚动位置，不再重新聚焦课程名输入框弹出键盘
+  （此前点「再加一个时间段」会滚回顶部并弹键盘）。
+- **英文界面**：补齐缺失词条（「系统密钥库加密保存，不进备份」「1 节临时取消」）；修正 `1 periods` /
+  `1 courses` / `1 wks` 等单复数；无效分享码、损坏备份等错误提示在英文下也完整翻译。
+- **坏 CSV 解析出 0 门课**：不再显示「写入当前课表」按钮；即使被触发也只提示「没有可写入的课程」。
+- **错误提示更友好**：无效分享码不再暴露浏览器 `atob` 异常，损坏的备份文件提示「文件不是有效的备份」。
+- **Toast 位置**：移动端提示移到下方导航栏之上，不再遮挡标签文字。
+
+### Added
+- 回归测试：`tests/domain.test.js` 57 → 58、`tests/ai.test.js` 24 → 25、`tests/i18n.test.js` 11 → 12、
+  `tests/ui-smoke.js` 94 → 100（返回键逐级返回、0 门课 CSV 不显示写入按钮）；逻辑测试合计 221 → 224。
+
 ## [1.34.3] - 2026-12-19
 
 ### Added
@@ -888,6 +908,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.34.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.4
 [1.34.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.3
 [1.34.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.2
 [1.34.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.1

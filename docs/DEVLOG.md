@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.34.3，2026-12-19）
+## 5. 当前状态（v1.34.4，2026-12-19）
 
-- 能跑：网页/PWA/Android/Electron 源码；221 项逻辑测试与 94 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；224 项逻辑测试与 100 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -216,3 +216,26 @@
 - 新增 `tools/ui-test.mjs` 作为跨平台入口：自动起 `serve.js` → 调 `tools/cdp.mjs` 跑 `tests/ui-smoke.js` → 打印通过/失败数，有失败或求值抛错时非零退出；不再依赖 POSIX 的 `EXPR_FILE=...` 写法。
 - `tools/cdp.mjs` 支持自动查找 Edge / Chrome（`SAKURA_BROWSER` 可覆盖），求值抛错时非零退出。
 - 测试数不变（逻辑 221、UI 冒烟 94）；文档同步 6 处「不在 CI」表述，HANDOFF P1 移除「UI 测试纳入 CI」并记入已完成。
+
+---
+
+## 12. v1.34.4（2026-12-19）：模拟器深度核查与修复
+
+用 `D:\android-build` 的 AVD（sakura，Android 14）装 v1.34.3 APK，用 adb 输入 + uiautomator + WebView CDP 走查：
+更新公告 / 权限审计、四个标签页、设置各子页、加 / 改 / 删课程、单次调课、搜索、课表切换与新建、分享码生成与导入、
+CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / ICS / 分享图片、日历同步（写入 8 周）、测试通知、
+版本检测、教务登录覆盖层（真实暨大 CAS 页）与其中的返回键、主题切换、节次滚轮等。
+
+发现并修复：
+- 系统返回键在任意子页 / 弹层直接退出应用（`onBackPressed` 只看 `web.canGoBack()`，而 SPA 不写历史）。
+  改为调用 `SakuraUI.androidBack()`：弹层 → 设置子页 → 周视图 → `exit`。
+- **AI 在 Android 上完全不可用**（v1.34.0 引入）：`const bridge = AndroidSakura.aiRequest; bridge(...)` 脱离接收者调用，
+  WebView 抛 `Java bridge method can't be invoked on a non-injected object`。改为 `global.AndroidSakura.aiRequest(...)`。
+- 点「再加一个时间段」后弹层滚回顶部并自动弹键盘（`renderModal` 每次重绘都聚焦课程名 + 丢失滚动位置）。
+- i18n：缺「系统密钥库加密保存，不进备份」「1 节临时取消」；英文单复数 `1 periods / 1 courses / 1 wks / 1 changes`。
+- 坏 CSV（0 门课）仍显示「写入当前课表」按钮，点击提示「已写入 0 门课」。
+- 无效分享码 / 坏 JSON 备份把 `atob`、`JSON.parse` 的英文异常原样弹给用户。
+- 移动端 toast 固定在 28px，遮挡底部导航文字。
+
+观察未改（设计取舍 / 低优先级）：连续「再加一个时间段」默认都是周一 1–2 节，容易自冲突；今日页顶部「周末，没有课」
+与下方已取消课程并列；导出 CSV 同名时保存为「xxx (1).csv」但提示文字不带序号。

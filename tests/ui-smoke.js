@@ -566,6 +566,24 @@
     S.updateSettings({ lastSeenVersion: U.version });
   }
 
+  // 30. Android 系统返回键：关弹层 → 退设置二级页 → 回周视图 → 交给原生退出
+  {
+    U.state.view = 'week'; U.state.settingsPage = null; U.state.modal = { type: 'add-menu' }; U.renderModal();
+    ok('返回键先关弹层', U.androidBack() === 'handled' && !U.state.modal, U.state.modal && U.state.modal.type);
+    U.state.view = 'settings'; U.state.settingsPage = 'look'; U.state.modal = null; U.render();
+    ok('返回键从设置二级页回列表', U.androidBack() === 'handled' && U.state.settingsPage === null && U.state.view === 'settings', String(U.state.settingsPage));
+    ok('返回键从其它标签回周视图', U.androidBack() === 'handled' && U.state.view === 'week', U.state.view);
+    ok('周视图无弹层时返回 exit 交给原生退出', U.androidBack() === 'exit');
+  }
+
+  // 31. 坏 CSV 解析出 0 门课时，不显示「写入当前课表」按钮
+  {
+    U.state.view = 'transfer'; U.state.transfer.pending = { courses: [], warnings: ['缺少必要表头：课程 / 星期 / 开始节次。'] }; U.render();
+    ok('0 门课时不显示写入按钮', !document.querySelector('[data-act="confirm-csv"]'));
+    ok('0 门课时仍可点「算了」清掉预览', !!document.querySelector('[data-act="cancel-csv"]'));
+    U.state.transfer.pending = null; U.state.transfer.message = null; U.state.view = 'week'; U.render();
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

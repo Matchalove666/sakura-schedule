@@ -854,13 +854,19 @@
   }
 
   function decodeShare(code, maxWeeks) {
-    let raw = String(code || '').trim();
-    if (!raw) throw new Error('分享码是空的');
-    raw = raw.replace(/\s+/g, '');
+    const rawSrc = String(code || '').trim();
+    if (!rawSrc) throw new Error('分享码是空的');
+    let raw = rawSrc.replace(/\s+/g, '');
     const idx = raw.indexOf('SAKURA1-');
     if (idx >= 0) raw = raw.slice(idx + 8);
-    const text = new TextDecoder().decode(b64urlDecode(raw));
-    const data = JSON.parse(text);
+    let data;
+    try {
+      const text = new TextDecoder().decode(b64urlDecode(raw));
+      data = JSON.parse(text);
+    } catch (e) {
+      /* atob / JSON.parse 的原始英文异常不直接暴露给用户 */
+      throw new Error('分享码格式不对，可能复制不完整');
+    }
     if (!data || !Array.isArray(data.c)) throw new Error('分享码内容不完整');
     const total = Math.max(1, Number(data.w) || 18);
     const courses = data.c.map((c, i) => ({

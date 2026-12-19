@@ -228,6 +228,20 @@ const COURSE = {
     assert.equal(r.reply, '桥成功');
   });
 
+  await t('Android 桥必须以对象方法调用（脱离接收者会报 non-injected object）', async () => {
+    let receiverOk = false;
+    globalThis.AndroidSakura = {
+      aiRequest(id) {
+        receiverOk = this === globalThis.AndroidSakura;
+        if (!receiverOk) throw new Error("Java bridge method can't be invoked on a non-injected object");
+        setTimeout(() => AI.onResult(id, { ok: true, status: 200, body: chatBody('带接收者成功') }), 5);
+      }
+    };
+    const r = await AI.chat('你好', [], { timeoutMs: 500, retries: 0 });
+    assert.equal(receiverOk, true);
+    assert.equal(r.reply, '带接收者成功');
+  });
+
   await t('Android 桥 HTTP 错误按状态分类', async () => {
     globalThis.AndroidSakura = {
       aiRequest(id) {

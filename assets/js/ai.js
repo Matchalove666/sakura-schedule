@@ -119,24 +119,26 @@
         reject: e => done(e)
       };
 
-      const bridge = global.AndroidSakura && global.AndroidSakura.aiRequest;
-      const eai = global.electronAi && global.electronAi.request;
-      const timeoutMs = Math.max(1, Number(opts && opts.timeoutMs) || (bridge ? REQ.bridgeTimeoutMs : REQ.timeoutMs));
+      const hasBridge = !!(global.AndroidSakura && typeof global.AndroidSakura.aiRequest === 'function');
+      const hasDesktop = !!(global.electronAi && typeof global.electronAi.request === 'function');
+      const timeoutMs = Math.max(1, Number(opts && opts.timeoutMs) || (hasBridge ? REQ.bridgeTimeoutMs : REQ.timeoutMs));
       const secs = Math.max(1, Math.round(timeoutMs / 1000));
 
-      /* Android 壳：Java 后台线程发 POST，onResult 回调；回调不来也会超时清理 */
-      if (bridge) {
+      /* Android 壳：Java 后台线程发 POST，onResult 回调；回调不来也会超时清理。
+         注意：Java 桥方法必须带接收者调用（global.AndroidSakura.aiRequest(...)），
+         摘出来单独调会抛 “Java bridge method can't be invoked on a non-injected object”。 */
+      if (hasBridge) {
         timer = setTimeout(() => done(timeoutErr(secs)), timeoutMs);
-        try { bridge(id, url, body, auth); }
+        try { global.AndroidSakura.aiRequest(id, url, body, auth); }
         catch (e) { done(errWith('NETWORK', '网络请求失败：' + ((e && e.message) || e), { retryable: true })); }
         return;
       }
 
       /* Electron 桌面壳：主进程转发 POST，绕开渲染进程 CORS */
-      if (eai) {
+      if (hasDesktop) {
         timer = setTimeout(() => done(timeoutErr(secs)), timeoutMs);
         Promise.resolve()
-          .then(() => eai({
+          .then(() => global.electronAi.request({
             url: url,
             headers: { 'Content-Type': 'application/json', 'Authorization': auth },
             body: body,

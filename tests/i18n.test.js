@@ -92,5 +92,17 @@ t('教务系统导入文案有英文', () => {
   assert.equal(I18n.translate('读取到 2 门课和逐节作息'), 'Read 2 courses and period times');
 });
 
+t('英文单复数与新增词条', () => {
+  assert.equal(I18n.translate('1 节课'), '1 period');
+  assert.equal(I18n.translate('13 节课'), '13 periods');
+  assert.equal(I18n.translate('1 节'), '1 period');
+  assert.equal(I18n.translate('1 节临时取消'), '1 class cancelled');
+  assert.equal(I18n.translate('2 节临时取消'), '2 classes cancelled');
+  assert.equal(I18n.translate('1 门'), '1 course');
+  assert.equal(I18n.translate('1 周'), '1 wk');
+  assert.equal(I18n.translate('1 处临时调整'), '1 change');
+  assert.equal(I18n.translate('系统密钥库加密保存，不进备份'), 'Stored in the system keystore; not included in backups');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

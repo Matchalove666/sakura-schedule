@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.34.3，2026-12-19**。这是一个 WIP，不是完整版。
+> 快照：**v1.34.4，2026-12-19**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **221 项**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 94 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **224 项**（domain 58 + AI 25 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 13 + sync-server 20）；`npm run test:ui` 100 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -50,11 +50,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（221 项：domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）
+# 逻辑（224 项：domain 58 + AI 25 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 13 + sync-server 20）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 94
+npm run test:ui               # 100
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -131,7 +131,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ### P1（接手先处理）
 
-1. Android 真机持续验证：通知、日历、文件、AI 桥、应用内更新下载安装；补 `adb logcat` 记录。精确闹钟权限已取消，统一为非精确调度（v1.19.0）。
+1. Android 真机持续验证：通知、日历、文件、AI 桥、应用内更新下载安装；补 `adb logcat` 记录。精确闹钟权限已取消，统一为非精确调度（v1.19.0）。已在 AVD 模拟器上全流程走查一轮并修掉发现的问题（v1.34.4，见 DEVLOG §12），真机仍要持续验证。
 2. APK release 签名与版本流程；当前只有 debug keystore。
 3. iOS 原生 App：目前只有图标包与启动图，无 Xcode 工程。
 
@@ -139,7 +139,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 背景图片；动态取色。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.3、221 项逻辑测试与 94 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.34.4、224 项逻辑测试与 100 项 UI 冒烟。
 7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -153,6 +153,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 13 节默认课表、应用内更新、日期滚轮、PDF 导入按星期列重建文本。
 - AI 硬化（v1.34.0）：请求层超时（网页 60s / Android 桥 155s）、瞬时失败重试 1 次、错误分类提示；Electron 主进程 `ai-request` 透传桥；`tests/ai.test.js` 14 → 24 项。
 - UI 冒烟进 CI（v1.34.3）：`npm run test:ui` 改为跨平台入口 `tools/ui-test.mjs`（自动起服务、找 Edge/Chrome、失败非零退出）；CI 新增 `ui-smoke` job，在 `windows-latest` + 无头 Edge 上跑 94 项。
+- 模拟器深测与修复（v1.34.4）：在 AVD（Android 14）上走查全部页面 / 导入导出 / 教务登录 / 更新，修复系统返回键直接退出、Android 上 AI 桥调不通（non-injected object）、加时间段跳顶弹键盘、i18n 缺词与单复数、坏 CSV 写入按钮、错误提示漏英文异常、toast 遮挡底栏；逻辑测试 221 → 224，UI 冒烟 94 → 100。
 
 ## 7. 不要提交 / 不要做
 
@@ -173,8 +174,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **221 通过**（domain 57 + AI 24 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 11 + secret 8 + sync 13 + sync-server 20）。
-- `npm run test:ui` → 94 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **224 通过**（domain 58 + AI 25 + 节假日 10 + store 15 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 13 + sync-server 20）。
+- `npm run test:ui` → 100 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 
