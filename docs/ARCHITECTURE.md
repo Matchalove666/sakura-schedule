@@ -264,7 +264,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **226 项**，分 11 个套件：
+`npm test` 共 **233 项**，分 12 个套件：
 
 - `tests/domain.test.js`：58 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -495,7 +495,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 ### 10.6 当前测试（v1.35.2）
 
-- `npm test`：226 通过（domain 58 + AI 25 + 节假日 10 + store 16 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 14 + sync-server 20）。
+- `npm test`：233 通过（domain 58 + AI 25 + 节假日 10 + store 16 + importer 16 + edu 38 + schools 9 + i18n 12 + secret 8 + sync 14 + sync-server 20 + feedback 7）。
 - `npm run test:ui`：108 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 

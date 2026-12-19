@@ -24,7 +24,7 @@ npm start
 ## Test
 
 ```bash
-npm test          # logic tests: 226
+npm test          # logic tests: 233
                   # domain 58 + AI 25 + holidays 10 + store 16
                   # + importer 16 + edu 38 + schools 9 + i18n 12
                   # + secret 8 + sync 14 + sync-server 20

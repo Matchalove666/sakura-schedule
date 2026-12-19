@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.35.3';
+  const APP_VERSION = '1.36.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.0',
+      date: '2026-12-19',
+      items: [
+        '新增「反馈问题」入口：一键复制诊断信息，跳转问卷填写（无需登录）。'
+      ]
+    },
     {
       version: '1.35.3',
       date: '2026-12-19',
@@ -476,7 +483,8 @@
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.5L12 16.4l-5 2.5.9-5.5-4-3.9 5.6-.8L12 3.6z"/></svg>',
     github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18.91-.25 1.89-.38 2.87-.38.98 0 1.96.13 2.87.38 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.25 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56C20.71 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>',
     up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>',
-    reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14L3.5 9l5-5"/><path d="M3.5 9h10.5a6 6 0 0 1 0 12H9"/></svg>'
+    reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14L3.5 9l5-5"/><path d="M3.5 9h10.5a6 6 0 0 1 0 12H9"/></svg>',
+    feedback: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11h-8.5L6 21v-4.5H4z"/><path d="M12 9.5v3.5"/><path d="M12 15.5v.01"/></svg>'
   };
 
   /* 樱花标志（五瓣），与 App / PWA / iOS 图标一致，替代旧的海浪 logo */
@@ -2838,6 +2846,8 @@
         '</div>' +
         '<a class="btn btn-primary support-btn" href="https://github.com/Matchalove666/sakura-schedule" target="_blank" rel="noopener">' +
         ICON.github + '<span>去 GitHub 点 Star</span></a>' +
+        '<button class="btn support-btn" data-act="feedback">' +
+        ICON.feedback + '<span>反馈问题</span></button>' +
         '</section>' +
         '<div class="version-row"><span>版本 v' + APP_VERSION + '</span><span id="version-status">检测中…</span></div>' +
         '</div>';
@@ -5738,6 +5748,19 @@
           const text = (ta && ta.value) || this.state.transfer.code || '';
           if (!text) { this.toast('还没有分享码，先点「生成我的」', true); break; }
           copyText(text).then(ok => this.toast(ok ? '复制好了' : '复制失败，手动选一下'));
+          break;
+        }
+        case 'feedback': {
+          const F = global.SakuraFeedback;
+          const url = F ? F.feedbackUrl() : '';
+          if (F) {
+            F.copyDiagnostics().then(ok => {
+              if (!url) this.toast(ok ? '诊断信息已复制，把问题和这段信息发给开发者' : '复制失败，手动选一下');
+              else if (!ok) this.toast('问卷已打开，简单描述一下问题即可');
+              else this.toast('诊断信息已复制，粘贴到问卷里即可');
+            });
+          }
+          if (url) global.open(url, '_blank', 'noopener');
           break;
         }
         case 'import-share': {

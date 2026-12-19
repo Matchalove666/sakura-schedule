@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-19
+
+### Added
+- **用户反馈**：设置页新增「反馈问题」按钮——一键复制诊断信息（版本 / 平台 / UA / 屏幕 / 存储 / 近期报错），并跳转腾讯问卷填写（无需登录）；`assets/js/feedback.js` 挂全局错误监听做环形缓冲（最近 20 条）。
+- 回归测试：新增 `tests/feedback.test.js`（7 项，诊断信息 / 错误缓冲 / 问卷 URL / 复制）；逻辑测试合计 226 → 233。
+
 ## [1.35.3] - 2026-12-19
 
 ### Changed
