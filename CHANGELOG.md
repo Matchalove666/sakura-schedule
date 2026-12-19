@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.34.3] - 2026-12-19
+
+### Added
+- **UI 冒烟测试纳入 CI**：新增 `ui-smoke` job，在 `windows-latest` 上用无头 Edge 跑 94 项界面交互断言，
+  失败会让 CI 变红（与构建并行，不阻塞产物发布）。
+- 新增跨平台入口 `tools/ui-test.mjs`（`npm run test:ui`）：自动起本地服务、跑无头浏览器、汇总通过/失败数
+  并设置退出码；`tools/cdp.mjs` 自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定），求值抛错时非零退出。
+
 ## [1.34.2] - 2026-12-19
 
 ### Fixed
@@ -880,6 +888,7 @@ UI 冒烟 +6 项断言。）
 - Domain and browser smoke tests.
 
 [Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.33.3...HEAD
+[1.34.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.3
 [1.34.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.2
 [1.34.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.1
 [1.34.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.34.0

@@ -190,16 +190,16 @@ npm test          # domain + AI 逻辑测试
 npm run build     # 单文件 HTML 构建
 ```
 
-UI 冒烟需要 Windows + Edge + 本地服务。`tools/cdp.mjs` 每次会建一个 Edge 配置目录，
+UI 冒烟需要本机有 Edge 或 Chrome（Windows / macOS / Linux 均可，找不到时用 `SAKURA_BROWSER` 指定可执行文件）。
+`npm run test:ui` 会自动起本地服务并调用 `tools/cdp.mjs`；`tools/cdp.mjs` 每次会建一个浏览器配置目录，
 结束时自动删；两小时前的遗留会在下次启动时扫掉。历史遗留用 `node tools/clean-temp.mjs --yes` 清。
 
 ```bash
-node serve.js              # 先起服务
-npm run test:ui            # 交互冒烟
+npm run test:ui            # 交互冒烟（自动起服务；有失败则非零退出）
 node tools/clean-temp.mjs  # 查看/清理 UI 验证留下的浏览器临时目录（默认只列清单）
 ```
 
-CI 跑语法检查、逻辑测试、单文件构建、Android APK 构建与 Electron 三平台桌面壳构建，并发布到 Release；UI 冒烟（桌面浏览器）与真机不在 CI。
+CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）与 Android APK / Electron 三平台桌面壳构建，并发布到 Release；真机不在 CI。
 
 ---
 

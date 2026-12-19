@@ -47,6 +47,21 @@ jobs:
           path: dist/樱花课程表.html
           if-no-files-found: error
 
+  ui-smoke:
+    name: UI smoke (Windows + Edge)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run UI smoke tests
+        run: npm run test:ui
+
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest

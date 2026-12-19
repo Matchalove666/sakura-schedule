@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.34.2，2026-12-18）
+## 5. 当前状态（v1.34.3，2026-12-19）
 
-- 能跑：网页/PWA/Android/Electron 源码；221 项逻辑测试与 94 项 UI 冒烟通过；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；221 项逻辑测试与 94 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -207,3 +207,12 @@
 - v1.34.1：导入页界面清晰化（结果卡与下方卡片留距、节次选项单选圆点、教务协议胶囊按钮、可点按钮可见边框）。
 - v1.34.2：版本检测加 15s 超时 + jsDelivr 备用源（`api.github.com` 不可达时仍可检测）；点「发现新版本」直接打开
   应用内更新弹窗（WebView 里 `window.open` 外链不可用）；手动检测发现新版本直接弹窗；UI 冒烟 93 → 94。
+
+---
+
+## 11. v1.34.3（2026-12-19）
+
+- **UI 冒烟纳入 CI**：`.github/workflows/ci.yml` 新增 `ui-smoke` job（`windows-latest` + 无头 Edge），运行 94 项界面交互断言；失败会让 CI 变红（与构建并行，不阻塞产物发布）。
+- 新增 `tools/ui-test.mjs` 作为跨平台入口：自动起 `serve.js` → 调 `tools/cdp.mjs` 跑 `tests/ui-smoke.js` → 打印通过/失败数，有失败或求值抛错时非零退出；不再依赖 POSIX 的 `EXPR_FILE=...` 写法。
+- `tools/cdp.mjs` 支持自动查找 Edge / Chrome（`SAKURA_BROWSER` 可覆盖），求值抛错时非零退出。
+- 测试数不变（逻辑 221、UI 冒烟 94）；文档同步 6 处「不在 CI」表述，HANDOFF P1 移除「UI 测试纳入 CI」并记入已完成。

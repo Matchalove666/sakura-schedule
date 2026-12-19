@@ -31,24 +31,19 @@ npm test          # logic tests: 221
 npm run build     # single-file HTML
 ```
 
-UI smoke needs Windows + Edge + the local server:
+UI smoke (`npm run test:ui`) works on Windows / macOS / Linux with Edge or Chrome
+installed: `tools/ui-test.mjs` starts the local server, runs `tests/ui-smoke.js`
+in a headless browser via `tools/cdp.mjs`, prints pass/fail counts and exits
+non-zero on failure. If the browser lives in a non-standard place, point
+`SAKURA_BROWSER` at its executable.
 
 ```bash
-node serve.js
-# in another terminal:
 npm run test:ui   # 94
 ```
 
-`npm run test:ui` uses `EXPR_FILE=...`; on Windows `cmd.exe` use:
-
-```bat
-set EXPR_FILE=tests\ui-smoke.js
-node tools/cdp.mjs
-```
-
-CI runs syntax checks, logic tests, the single-file build, the Android APK build
-and the Electron desktop builds for Windows/macOS/Linux. The UI smoke test (needs
-a desktop browser) and real-device testing are not in CI.
+CI runs syntax checks, logic tests, the single-file build, the UI smoke test
+(windows-latest + headless Edge) and the Android APK + Electron desktop builds for
+Windows/macOS/Linux. Real-device testing is still manual.
 
 ## Code notes
 

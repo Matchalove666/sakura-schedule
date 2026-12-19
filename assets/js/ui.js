@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.34.2';
+  const APP_VERSION = '1.34.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.34.3',
+      date: '2026-12-19',
+      items: [
+        '这一版界面和功能都没变：把 94 项界面自动检查接进了持续集成，以后每次改动都会先过一遍，界面问题能更早被发现。'
+      ]
+    },
     {
       version: '1.34.2',
       date: '2026-12-19',

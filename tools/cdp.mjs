@@ -5,7 +5,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+/* 浏览器可执行文件：优先环境变量 SAKURA_BROWSER，其次各平台常见的 Edge / Chrome 路径 */
+const BROWSER_CANDIDATES = process.env.SAKURA_BROWSER ? [process.env.SAKURA_BROWSER] : (
+  process.platform === 'win32' ? [
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'
+  ] : process.platform === 'darwin' ? [
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  ] : [
+    '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
+  ]
+);
+const EDGE = BROWSER_CANDIDATES.find(p => fs.existsSync(p));
+if (!EDGE) {
+  console.error('找不到可用的浏览器（Edge / Chrome）。可用环境变量 SAKURA_BROWSER 指定可执行文件路径。');
+  process.exit(1);
+}
 const PORT = 9333;
 const profile = path.join(os.tmpdir(), 'sakura-cdp-' + Date.now());
 
@@ -136,7 +154,7 @@ await sleep(2200);
 
 const res = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
 console.log(typeof res.result?.value === 'string' ? res.result.value : JSON.stringify(res.result?.value, null, 2));
-if (res.exceptionDetails) console.log('EVAL ERROR', res.exceptionDetails.text);
+if (res.exceptionDetails) { console.log('EVAL ERROR', res.exceptionDetails.text); process.exitCode = 1; }
 
 if (shot) {
   await sleep(500);
