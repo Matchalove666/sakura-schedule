@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.41.1] - 2026-12-20
+
+### Fixed
+- **服务大厅课表 iframe 抓取盲区**：教务抓取桥此前只 hook 顶层 window，漏掉 iframe 内嵌课表页（如广州中医药大学 `new/student/xsgrkb/main.page`）的数据，导致服务大厅类学校课表导入失败。现改为递归 hook 所有同源 iframe 的 fetch/XHR（数据汇总到顶层），并在「完成登录」时递归读取每个 iframe 的页面 HTML。
+
+### Changed
+- 学校目录补广州中医药大学官网与教务地址（`servicehall` 协议）。
+
 ## [1.41.0] - 2026-12-20
 
 ### Added
@@ -1020,7 +1028,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.41.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.41.1...HEAD
+[1.41.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.1
 [1.41.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.0
 [1.40.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.40.0
 [1.39.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.39.0

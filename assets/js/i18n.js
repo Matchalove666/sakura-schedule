@@ -421,6 +421,7 @@
     '导出新增 XLS 格式：Excel / WPS 直接打开，中文不乱码。': 'Added XLS export: opens directly in Excel / WPS with correct Chinese text.',
     '智能识别新增文本格式：支持 .pdf .docx .xlsx .xls .txt。': 'Smart import now supports text files: .pdf .docx .xlsx .xls .txt.',
     '智能识别新增横向周课表解析，教务导出的 xls 也能识别。': 'Smart import now parses horizontal week timetables exported by school systems (.xls).',
+    '修复服务大厅课表导入：内嵌课表页的学校（如广州中医药大学）也能导入了。': 'Fixed service-hall timetable import: schools with embedded timetable pages (e.g. Guangzhou University of Chinese Medicine) now import correctly.',
     '教务系统自动识别：选学校或填网址后自动判断教务系统类型。': 'Auto-detects the school system: pick a school or enter a URL and the system type is recognised automatically.',
     '学校目录扩充至全部本科院校（1400 余所），官网与教务地址持续补充。': 'The school directory now covers all undergraduate institutions (1400+); websites and system URLs keep being added.',
     '修复安卓上点「反馈问题」打不开问卷的问题。': 'Fixed the "Report an issue" button not opening the form on Android.',

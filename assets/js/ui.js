@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.41.0';
+  const APP_VERSION = '1.41.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.41.1',
+      date: '2026-12-20',
+      items: [
+        '修复服务大厅课表导入：内嵌课表页的学校（如广州中医药大学）也能导入了。'
+      ]
+    },
     {
       version: '1.41.0',
       date: '2026-12-20',

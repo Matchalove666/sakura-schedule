@@ -50,28 +50,40 @@ public class MainActivity extends Activity {
      */
     private static final String CAPTURE_JS =
         "(function(){" +
-        "if(window.__sakuraHooked)return;" +
-        "window.__sakuraHooked=true;" +
-        "window.__sakuraCapture=window.__sakuraCapture||[];" +
+        "var top=window.top||window;" +
+        "top.__sakuraCapture=top.__sakuraCapture||[];" +
         "function rec(u,b){" +
         "try{var s=(typeof b==='string')?b:JSON.stringify(b);" +
         "if(!s)return;var t=s.trim();" +
         "if(t.charAt(0)!=='{'&&t.charAt(0)!=='[')return;" +
         "if(t.length>300000)return;" +
-        "for(var i=0;i<window.__sakuraCapture.length;i++){if(window.__sakuraCapture[i].url===u&&window.__sakuraCapture[i].body===t)return;}" +
-        "window.__sakuraCapture.push({url:u,body:t});" +
-        "if(window.__sakuraCapture.length>60)window.__sakuraCapture.shift();" +
+        "for(var i=0;i<top.__sakuraCapture.length;i++){if(top.__sakuraCapture[i].url===u&&top.__sakuraCapture[i].body===t)return;}" +
+        "top.__sakuraCapture.push({url:u,body:t});" +
+        "if(top.__sakuraCapture.length>150)top.__sakuraCapture.shift();" +
         "}catch(e){}}" +
-        "var of=window.fetch;" +
-        "if(of){window.fetch=function(){var a=arguments[0];" +
+        "function hook(w){" +
+        "try{" +
+        "if(!w||w.__sakuraHooked)return;" +
+        "w.__sakuraHooked=true;" +
+        "var of=w.fetch;" +
+        "if(of){w.fetch=function(){var a=arguments[0];" +
         "var u=(typeof a==='string')?a:((a&&a.url)?a.url:'');" +
         "var p=of.apply(this,arguments);" +
         "if(p&&typeof p.then==='function'){p.then(function(r){try{if(r&&r.clone){r.clone().text().then(function(x){rec(u,x);}).catch(function(){});}}catch(e){}}).catch(function(){});}" +
         "return p;};}" +
-        "var oo=XMLHttpRequest.prototype.open;" +
-        "var os=XMLHttpRequest.prototype.send;" +
-        "XMLHttpRequest.prototype.open=function(m,u){this.__sk=u;return oo.apply(this,arguments);};" +
-        "XMLHttpRequest.prototype.send=function(){var s=this;this.addEventListener('load',function(){try{rec(s.__sk,s.responseText);}catch(e){}});return os.apply(this,arguments);};" +
+        "if(w.XMLHttpRequest){var oo=w.XMLHttpRequest.prototype.open;" +
+        "var os=w.XMLHttpRequest.prototype.send;" +
+        "w.XMLHttpRequest.prototype.open=function(m,u){this.__sk=u;return oo.apply(this,arguments);};" +
+        "w.XMLHttpRequest.prototype.send=function(){var s=this;this.addEventListener('load',function(){try{rec(s.__sk,s.responseText);}catch(e){}});return os.apply(this,arguments);};}" +
+        "scan(w);" +
+        "}catch(e){}}" +
+        "function scan(w){" +
+        "try{for(var i=0;i<w.frames.length;i++){try{hook(w.frames[i]);}catch(e){}}}" +
+        "catch(e){}}" +
+        "hook(window);" +
+        "if(window.top===window&&!window.__sakuraTimer){" +
+        "window.__sakuraTimer=setInterval(function(){try{scan(window);}catch(e){}},600);" +
+        "}" +
         "})();";
 
     @Override
@@ -281,12 +293,18 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) { }
             if (needCapture && ew != null) {
                 try {
-                    /* 抓取 JSON 接口响应 + 渲染后的页面 HTML（服务大厅课表可能是网页表格，不是接口） */
+                    /* 抓取 JSON 接口响应 + 渲染后的页面 HTML（服务大厅课表常在 iframe 里，需递归取所有同源 iframe 的 HTML） */
                     ew.evaluateJavascript(
-                        "(function(){var c=window.__sakuraCapture||[];var h='';" +
-                        "try{h=(document.documentElement&&document.documentElement.outerHTML)?document.documentElement.outerHTML:'';}" +
-                        "catch(e){try{h=document.body?document.body.innerHTML:'';}catch(e2){h='';}}" +
+                        "(function(){var parts=[];" +
+                        "try{if(document.documentElement&&document.documentElement.outerHTML)parts.push(document.documentElement.outerHTML);}catch(e){}" +
+                        "function grab(w,d){if(d>8)return;" +
+                        "try{for(var i=0;i<w.frames.length;i++){try{var f=w.frames[i];var dd=f.document;" +
+                        "if(dd&&dd.documentElement&&dd.documentElement.outerHTML){parts.push(dd.documentElement.outerHTML);grab(f,d+1);}" +
+                        "}catch(e){}}}catch(e){}}" +
+                        "try{grab(window,0);}catch(e){}" +
+                        "var h=parts.join('\\n<!--sakura-iframe-->\\n');" +
                         "if(h.length>600000)h=h.slice(0,600000);" +
+                        "var c=(window.top&&window.top.__sakuraCapture)?window.top.__sakuraCapture:(window.__sakuraCapture||[]);" +
                         "return {capture:c,html:h};})()",
                         value -> finishEduLogin(ok, value));
                     return;

@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.41.0，2026-12-20）
+## 5. 当前状态（v1.41.1，2026-12-20）
 
 - 能跑：网页/PWA/Android/Electron 源码；238 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -389,3 +389,12 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 需求：用户反馈教务导出的 `.xls`（按周横向展开）智能识别不出来。
 - 实现：`importer.js` 新增 `parseWeekGrid()`——识别「星期」单字行确定列→星期，遍历「大节」行按单元格切分课程块（`hSplitBlocks` 以「课程名[类型]」为块首），`hWeekPeriod` 解析「周次-节次」编码（`1-0102`=第 1 周第 1、2 节），按同名+同星期+同节次合并周次；作为 xlsx 分支里 `parseGrid` 失败后的兜底。location 取「周次-节次」紧邻下一行并收紧特征词（`楼|室|场|馆|池|栋`），避免把线上课内容（U校园）误判为教室。
 - 测试：`importer.test.js` 增横向周课表解析与回退断言；逻辑 236 → 238。真实验证：解析真实「大二上课表(1).xls」得 46 门课、字段齐全。
+
+---
+
+## 30. v1.41.1（2026-12-20）：修复服务大厅课表 iframe 抓取盲区
+
+- 需求：用户反馈广州中医药大学（jw.gzucm.edu.cn，servicehall 协议）课表导入失败。
+- 根因：课表页 `new/student/xsgrkb/main.page` 是 iframe 嵌套，抓取桥 CAPTURE_JS 只 hook 顶层 window、closeEduLogin 只读顶层 document，iframe 内课表 JSON 请求与表格全漏。
+- 实现：`MainActivity.java` 的 CAPTURE_JS 改为递归 hook 所有同源 iframe（frames 遍历 + setInterval 600ms 扫描动态 iframe），数据统一写 top.__sakuraCapture（上限 60→150）；closeEduLogin 递归读取所有 iframe 的 document.outerHTML 合并。`schools.js` 补广州中医药大学官网 + 教务地址。
+- 测试：Node 端到端模拟验证 iframe 递归 hook 与 HTML 递归读取通过；schools.test.js 9/9；本地 build.sh 构建通过（versionCode 125）。

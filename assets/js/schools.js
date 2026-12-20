@@ -1055,7 +1055,7 @@
     { id: 'gzykdx', name: '广州医科大学', province: '广东', city: '广州', website: '', py: 'gzykdx', edu: null },
     { id: 'gzyykjxy', name: '广州应用科技学院', province: '广东', city: '广州', website: '', py: 'gzyykjxy', edu: null },
     { id: 'gzzyjsdx', name: '广州职业技术大学', province: '广东', city: '广州', website: '', py: 'gzzyjsdx', edu: null },
-    { id: 'gzzyydx', name: '广州中医药大学', province: '广东', city: '广州', website: '', py: 'gzzyydx', edu: null },
+    { id: 'gzzyydx', name: '广州中医药大学', province: '广东', city: '广州', website: 'https://www.gzucm.edu.cn', py: 'gzzyydx', edu: { protocol: 'servicehall', url: 'https://jw.gzucm.edu.cn' } },
     { id: 'hssfxy', name: '韩山师范学院', province: '广东', city: '潮州', website: 'https://www.hstc.edu.cn', py: 'hssfxy', edu: null },
     { id: 'scut', name: '华南理工大学', province: '广东', city: '广州', website: 'https://www.scut.edu.cn', py: 'hnlgdx', edu: null },
     { id: 'hnnydx3', name: '华南农业大学', province: '广东', city: '广州', website: 'https://www.scau.edu.cn', py: 'hnnydx', edu: null },
