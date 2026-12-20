@@ -15,6 +15,17 @@
 
 ---
 
+## 下载安装
+
+**安卓手机（最常用）**：点下面直接下载 APK，安装时允许「安装未知应用」即可。
+
+> [下载最新版 APK](https://github.com/Matchalove666/sakura-schedule/releases/latest/download/sakura-schedule.apk)
+
+- 历史版本与桌面版（Windows / macOS / Linux）见 [Releases](https://github.com/Matchalove666/sakura-schedule/releases)。
+- 安装步骤：① 用手机浏览器打开上面的链接下载；② 打开下载的 APK，按系统提示允许「来自此来源的应用」；③ 桌面出现「樱花课程表」图标即完成。
+
+---
+
 ## 当前状态
 
 - **已可用**：网页版、PWA、Android WebView 壳、单次临时调课、提醒与日历、导入导出、每张课表独立的外观与显示范围、简体中文 / 繁体中文 / English 三语界面（含软件名与桌面图标名）、四套主题（暮砂 / 樱花 / 素雅 / 深色）、IndexedDB 持久化与配额预警、应用内版本更新检测与 APK 下载安装。

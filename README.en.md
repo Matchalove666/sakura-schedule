@@ -22,6 +22,21 @@
 
 ---
 
+## Download
+
+**Android (most common)**: tap the link below to download the APK, then allow
+"install unknown apps" when prompted.
+
+> [Download latest APK](https://github.com/Matchalove666/sakura-schedule/releases/latest/download/sakura-schedule.apk)
+
+- Older versions and desktop builds (Windows / macOS / Linux) are on the
+  [Releases](https://github.com/Matchalove666/sakura-schedule/releases) page.
+- To install: ① open the link above in a mobile browser and download; ② open the
+  APK and allow installs from this source when asked; ③ the "Sakura Schedule"
+  icon appears on your home screen.
+
+---
+
 ## Current status
 
 - **Working**: web, PWA, Android WebView shell, one-off temporary changes,
