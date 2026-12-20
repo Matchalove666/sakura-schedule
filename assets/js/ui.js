@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.2';
+  const APP_VERSION = '1.36.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.3',
+      date: '2026-12-20',
+      items: [
+        '发布前安全加固：修复导出文件名路径穿越，关闭系统备份。'
+      ]
+    },
     {
       version: '1.36.2',
       date: '2026-12-19',

@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.36.2，2026-12-19）
+## 5. 当前状态（v1.36.3，2026-12-20）
 
 - 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -308,3 +308,12 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 「反馈问题」按钮原来用 `window.open`，Android WebView 壳 `setJavaScriptCanOpenWindowsAutomatically(false)` 禁用了它，点了没反应。改为 `<a target="_blank">` 模拟点击（`openLink()`），走 `shouldOverrideUrlLoading` 交给系统浏览器；「发现新版本跳下载页」的 `window.open` 一并替换。
 - `feedbackUrl()` 不再拼 `version/platform/ua` query 参数（对腾讯问卷无意义且可能干扰渲染），直接返回问卷链接。
 - 测试：`feedback.test.js` 的 feedbackUrl 断言改为「返回链接本身、不带参数」；逻辑 233、UI 冒烟 108 不变。
+
+---
+
+## 20. v1.36.3（2026-12-20）：发布前安全加固
+
+- 自检发现 `SakuraBridge.saveFile/saveImage` 的 filename 直接来自 JS（课表名），未过滤路径分隔符与 `..`，恶意课表名（如 `../../x.csv`）可致导出文件路径穿越。新增 `sanitizeFilename()`（去目录部分 / 非法字符 / `..`，限长 100），saveFile / saveImage 统一清洗；模拟器实测 `../evil_selfcheck.txt` 落盘为 `evil_selfcheck.txt`。
+- `android:allowBackup` true → false，课表数据不再被系统备份到云端。
+- 自检其余项无问题：Electron 壳 contextIsolation / nodeIntegration 正确；教务内嵌 WebView 未暴露桥接口；XSS 防线 esc() 覆盖用户数据；store.normalize 数据校验健壮；exportJSON 剥离 apiKey；权限无过度申请。
+- 逻辑 233、UI 冒烟 108 不变。

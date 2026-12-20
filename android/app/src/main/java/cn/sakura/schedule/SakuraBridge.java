@@ -542,13 +542,14 @@ public class SakuraBridge {
     /** 浏览器里是 a[download]；到了 WebView 里改由原生写进下载目录 */
     @JavascriptInterface
     public void saveFile(String filename, String mime, String text) {
+        final String safeName = sanitizeFilename(filename);
         new Thread(() -> {
             try {
                 String where;
                 byte[] bytes = (text == null ? "" : text).getBytes(StandardCharsets.UTF_8);
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues cv = new ContentValues();
-                    cv.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+                    cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
                     cv.put(MediaStore.Downloads.MIME_TYPE, mime == null || mime.length() == 0 ? "text/plain" : mime);
                     cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/樱花课程表");
                     Uri uri = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
@@ -557,11 +558,11 @@ public class SakuraBridge {
                     if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
                     out.write(bytes);
                     out.close();
-                    where = Lang.tr(activity, "已保存到「下载 / 樱花课程表 / " + filename + "」", "Saved to Downloads / 樱花课程表 / " + filename);
+                    where = Lang.tr(activity, "已保存到「下载 / 樱花课程表 / " + safeName + "」", "Saved to Downloads / 樱花课程表 / " + safeName);
                 } else {
                     File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "樱花课程表");
                     if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建目录", "Cannot create folder"));
-                    File file = new File(dir, filename);
+                    File file = new File(dir, safeName);
                     FileOutputStream out = new FileOutputStream(file);
                     out.write(bytes);
                     out.close();
@@ -580,6 +581,7 @@ public class SakuraBridge {
     /** 保存分享用的课表图片（data URL base64）到系统图库 */
     @JavascriptInterface
     public void saveImage(String filename, String dataUrl) {
+        final String safeName = sanitizeFilename(filename);
         new Thread(() -> {
             try {
                 int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
@@ -588,7 +590,7 @@ public class SakuraBridge {
                 String where;
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues cv = new ContentValues();
-                    cv.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+                    cv.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
                     cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
                     cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/樱花课程表");
                     Uri uri = activity.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
@@ -597,11 +599,11 @@ public class SakuraBridge {
                     if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
                     out.write(bytes);
                     out.close();
-                    where = Lang.tr(activity, "已保存到「图库 / 樱花课程表 / " + filename + "」", "Saved to Pictures / 樱花课程表 / " + filename);
+                    where = Lang.tr(activity, "已保存到「图库 / 樱花课程表 / " + safeName + "」", "Saved to Pictures / 樱花课程表 / " + safeName);
                 } else {
                     File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "樱花课程表");
                     if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建目录", "Cannot create folder"));
-                    File file = new File(dir, filename);
+                    File file = new File(dir, safeName);
                     FileOutputStream out = new FileOutputStream(file);
                     out.write(bytes);
                     out.close();
@@ -738,6 +740,25 @@ public class SakuraBridge {
 
     private static String safeStr(String s) {
         return s == null ? "" : s;
+    }
+
+    /** 文件名清洗：去掉路径分隔与非法字符，防路径穿越（filename 来自 JS，不可信） */
+    private static String sanitizeFilename(String name) {
+        if (name == null) return "导出";
+        String s = name.replace('\\', '/');
+        int slash = s.lastIndexOf('/');
+        if (slash >= 0) s = s.substring(slash + 1);
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '/' || c == ':' || c == '*' || c == '?' || c == '"' ||
+                c == '<' || c == '>' || c == '|' || c < 0x20) continue;
+            sb.append(c);
+        }
+        String out = sb.toString().replace("..", "").trim();
+        if (out.isEmpty()) return "导出";
+        if (out.length() > 100) out = out.substring(0, 100);
+        return out;
     }
 
     void onHostResume() {

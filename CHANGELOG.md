@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.3] - 2026-12-20
+
+### Security
+- **导出文件名路径穿越**：`SakuraBridge.saveFile/saveImage` 的 filename 直接来自 JS（课表名），未过滤路径分隔符与 `..`，恶意课表名可致导出文件写到目录外。新增 `sanitizeFilename()` 清洗（去目录部分 / 非法字符 / `..`，限长 100），saveFile / saveImage 统一走清洗。
+- **关闭系统备份**：`android:allowBackup` 由 true 改为 false，课表数据不再被系统自动备份到云端（契合「本地优先」定位）。
+
 ## [1.36.2] - 2026-12-19
 
 ### Fixed
@@ -969,7 +975,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.3...HEAD
+[1.36.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.3
 [1.36.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.2
 [1.36.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.1
 [1.36.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.0
