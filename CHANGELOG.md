@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-20
+
+### Added
+- **导出新增 XLS 格式**：`domain.js` 新增 `coursesToXLS()`，生成 Excel 2003 XML（SpreadsheetML）纯文本 `.xls`，Excel / WPS 直接打开、中文不乱码（含 XML 转义）；抽出 `coursesToRows()` 供 CSV 与 XLS 共用；导入导出页新增「导出 XLS」按钮，跟随 CSV 功能开关。
+
 ## [1.38.0] - 2026-12-20
 
 ### Added
@@ -1005,7 +1010,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.38.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.39.0...HEAD
+[1.39.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.39.0
 [1.38.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.38.0
 [1.37.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.37.0
 [1.36.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.7

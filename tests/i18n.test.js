@@ -92,6 +92,12 @@ t('教务系统导入文案有英文', () => {
   assert.equal(I18n.translate('读取到 1 门课'), 'Read 1 course');
   assert.equal(I18n.translate('读取到 2 门课和逐节作息'), 'Read 2 courses and period times');
 });
+t('导出格式文案有英文', () => {
+  assert.notEqual(I18n.translate('导出 XLS'), '导出 XLS');
+  assert.notEqual(I18n.translate('XLS 导出了，Excel / WPS 直接打开'), 'XLS 导出了，Excel / WPS 直接打开');
+  assert.notEqual(I18n.translate('CSV / XLS 给 Excel，ICS 给系统日历，JSON 用来完整备份。'),
+    'CSV / XLS 给 Excel，ICS 给系统日历，JSON 用来完整备份。');
+});
 
 t('英文单复数与新增词条', () => {
   assert.equal(I18n.translate('1 节课'), '1 period');

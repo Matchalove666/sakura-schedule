@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.38.0，2026-12-20）
+## 5. 当前状态（v1.39.0，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；235 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -365,3 +365,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 现实约束：全国普通高校约 2919 所（本科 1365/1412、专科 1554），教育部名单不含官网网址，公开数据集官网最多覆盖约 580 所。经与用户对齐，选定「全部本科院校」。
 - 实现：脚本合并教育部名单（cn-universities，1412 所本科）+ 软科主榜 582 所官网 + 211 名单官网 + 已有 37 所（含 edu 教务地址），生成 1414 所（1412 本科 + 2 所已核实教务的专科）；`pinyin-pro` 生成拼音首字母 `py`；省份/城市清洗为简称；官网 580 所、其余 `website:''` 标记待补充。`ui.js` 的 `_schoolList` 与 `pick-school` 增加「官网待补充」分支与提示；i18n 补词条。
 - 测试：`schools.test.js` 的官网校验改为「非空才校验 URL」；逻辑 233 不变。
+
+---
+
+## 27. v1.39.0（2026-12-20）：导出新增 XLS 格式
+
+- 需求：导出格式增加常见类型（如 xls）。
+- 实现：`domain.js` 抽出 `coursesToRows()`（表头 + 每时间段一行的二维数组，CSV 与 XLS 共用）；新增 `coursesToXLS()` 生成 Excel 2003 XML（SpreadsheetML）纯文本 `.xls`，含 XML 转义（`xmlEscape`），Excel / WPS 直接打开、中文不乱码；`coursesToCSV()` 改为复用 `coursesToRows()`。`ui.js` 导入导出页新增「导出 XLS」按钮（`export-xls`，MIME `application/vnd.ms-excel`），并在 `pruneTransfer` 里让 XLS 跟随 CSV 功能开关；i18n 补「导出 XLS」「XLS 导出了…」等词条。
+- 测试：`domain.test.js` 增 XLS 转义断言、`i18n.test.js` 增导出文案断言；逻辑 233 → 235。

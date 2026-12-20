@@ -709,18 +709,47 @@
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
-  function coursesToCSV(courses) {
-    const lines = [CSV_HEADER.map(csvCell).join(',')];
+  /* 课程表导出用的统一二维行（表头 + 每个时间段一行），CSV 与 XLS 共用 */
+  function coursesToRows(courses) {
+    const rows = [CSV_HEADER.slice()];
     (courses || []).forEach(course => {
       (course.sessions || []).forEach(s => {
-        lines.push([
+        rows.push([
           course.name, s.teacher || course.teacher || '', s.location || course.location || '',
           WEEKDAYS[Number(s.day) - 1] || '', s.start, s.end,
           (s.weeks || []).join(','), course.note || ''
-        ].map(csvCell).join(','));
+        ]);
       });
     });
-    return '\ufeff' + lines.join('\r\n');
+    return rows;
+  }
+
+  function coursesToCSV(courses) {
+    return '\ufeff' + coursesToRows(courses).map(row => row.map(csvCell).join(',')).join('\r\n');
+  }
+
+  /* ---------------- XLS（Excel 2003 XML / SpreadsheetML，纯文本，Excel/WPS 直接打开） ---------------- */
+
+  function xmlEscape(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function coursesToXLS(courses) {
+    const rowXml = coursesToRows(courses).map(row =>
+      '<Row>' + row.map(cell => '<Cell><Data ss:Type="String">' + xmlEscape(cell) + '</Data></Cell>').join('') + '</Row>'
+    ).join('');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<?mso-application progid="Excel.Sheet"?>\n' +
+      '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
+      'xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+      'xmlns:x="urn:schemas-microsoft-com:office:excel" ' +
+      'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+      '<Worksheet ss:Name="课表"><Table>' + rowXml + '</Table></Worksheet></Workbook>';
   }
 
   function parseCSVText(text) {
@@ -939,7 +968,7 @@
     todaySessions, sessionsOnDate, mergeAdjacentSessions, nowState, stateFromList,
     dateOfWeek, timeToPos, findOverride, weekOccurrences, layoutOccurrences,
     occurrenceConflicts, occurrencesBetween, dayOccurrences,
-    coursesToCSV, parseCSVText, csvToCourses, parseWeekday,
+    coursesToCSV, coursesToXLS, parseCSVText, csvToCourses, parseWeekday,
     encodeShare, decodeShare, toICS
   };
 

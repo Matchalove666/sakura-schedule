@@ -224,6 +224,15 @@ t('ICS 含事件且转义', () => {
   assert.ok(ics.includes('SUMMARY:A\\, B\\; C'));
   assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
 });
+t('XLS 是 Excel 表格并转义中文与特殊字符', () => {
+  const xls = D.coursesToXLS([{ id:'z', name:'高数<1>&"', note:'带教材', sessions:[{ day:1, start:1, end:2, weeks:[1,2], location:'A<B', teacher:'王"老师' }] }]);
+  assert.ok(xls.startsWith('<?xml version="1.0"'));
+  assert.ok(xls.includes('ss:Name="课表"'));
+  assert.ok(xls.includes('高数&lt;1&gt;&amp;&quot;'));
+  assert.ok(xls.includes('A&lt;B'));
+  assert.ok(xls.includes('王&quot;老师'));
+  assert.equal((xls.match(/<Row>/g) || []).length, 2); // 表头 + 1 个时间段
+});
 
 console.log('\n节次越界钳制');
 t('sessionSpan 越界节次夹到最后一节', () => {

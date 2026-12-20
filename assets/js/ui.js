@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.38.0';
+  const APP_VERSION = '1.39.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.39.0',
+      date: '2026-12-20',
+      items: [
+        '导出新增 XLS 格式：Excel / WPS 直接打开，中文不乱码。'
+      ]
+    },
     {
       version: '1.38.0',
       date: '2026-12-20',
@@ -1052,6 +1059,11 @@
             if (b) b.remove();
           }
         });
+        /* XLS 与 CSV 同为 Excel 导出，跟随 csv 功能开关 */
+        if (!this.feat('csv')) {
+          const xb = exp.querySelector('[data-feature-btn="xls"]');
+          if (xb) xb.remove();
+        }
         if (!exp.querySelector('[data-feature-btn]')) exp.remove();
       }
       if (!grid.children.length) {
@@ -2329,10 +2341,12 @@
 
           '<section class="tool" data-feature-card="export">' +
             '<div class="tool-head"><div class="tool-ico">' + ICON.download + '</div><div><h3>导出</h3>' +
-            '<p>CSV 给 Excel，ICS 给系统日历，JSON 用来完整备份。</p></div></div>' +
+            '<p>CSV / XLS 给 Excel，ICS 给系统日历，JSON 用来完整备份。</p></div></div>' +
             '<div class="code-hint">CSV · 每行一个时间段，Excel / WPS 直接打开</div>' +
+            '<div class="code-hint">XLS · Excel 表格，中文不乱码，Excel / WPS 打开</div>' +
             '<div class="code-hint">ICS · 导入系统日历，提醒交给日历也行</div>' +
             '<div class="tool-foot"><button class="btn btn-sm" data-act="export-csv" data-feature-btn="csv">导出 CSV</button>' +
+            '<button class="btn btn-sm" data-act="export-xls" data-feature-btn="xls">导出 XLS</button>' +
             '<button class="btn btn-sm" data-act="export-ics" data-feature-btn="ics">导出 ICS</button>' +
             '<button class="btn btn-sm" data-act="export-json" data-feature-btn="backup">完整备份</button></div>' +
           '</section>' +
@@ -5853,6 +5867,12 @@
           const sem = S.activeSchedule();
           download(sem.name + '.csv', D.coursesToCSV(S.coursesOf(sem.id)), 'text/csv;charset=utf-8');
           this.toast('CSV 导出了');
+          break;
+        }
+        case 'export-xls': {
+          const sem = S.activeSchedule();
+          download(sem.name + '.xls', D.coursesToXLS(S.coursesOf(sem.id)), 'application/vnd.ms-excel;charset=utf-8');
+          this.toast('XLS 导出了，Excel / WPS 直接打开');
           break;
         }
         case 'export-ics': {
