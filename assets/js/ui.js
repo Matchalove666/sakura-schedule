@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.6';
+  const APP_VERSION = '1.36.7';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.7',
+      date: '2026-12-20',
+      items: [
+        '上课提醒改为精确闹钟：到点即响，不再延迟几分钟。'
+      ]
+    },
     {
       version: '1.36.6',
       date: '2026-12-20',

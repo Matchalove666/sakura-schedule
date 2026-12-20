@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.36.6，2026-12-20）
+## 5. 当前状态（v1.36.7，2026-12-20）
 
 - 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -340,3 +340,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 问题：下载页（GitHub Release，由 `release-notes.mjs` 从 CHANGELOG 拼装）与下载后 App 内公告（`ui.js` 的 `RELEASE_NOTES`）是两套文案，风格不一致。
 - 修复：`release-notes.mjs` 改为直接提取 `RELEASE_NOTES`（单一来源），生成与 App 内完全一致的严谨简洁公告；公告统一采用「书面、专业、一句话」风格（如「微调界面滑动灵敏度」「恢复系统数据备份」），i18n 英文同步。
 - 内容型改动，无功能变化；逻辑 233、UI 冒烟 108 不变。
+
+---
+
+## 24. v1.36.7（2026-12-20）：上课提醒改精确闹钟
+
+- 问题：上课提醒用 `setAndAllowWhileIdle`（非精确闹钟），系统为省电会合并/错峰触发，通常晚几分钟，不踩点。
+- 修复：`AlarmScheduler.schedule` 改为 `setExactAndAllowWhileIdle` 精确到点；声明 `SCHEDULE_EXACT_ALARM` 权限；Android 12+ 未授权精确闹钟权限（Android 14 默认拒绝）时自动降级为 `setAlarmClock`（零权限、同样精确、最不易被系统延迟），不退回非精确。
+- Android 侧改动；逻辑 233、UI 冒烟 108 不变。

@@ -414,6 +414,7 @@
     '发布前安全加固：修复导出文件名路径穿越，关闭系统备份。': 'Pre-release security hardening: fixed a path-traversal issue in export filenames and disabled system backup.',
     '微调界面滑动灵敏度：手指拖动跟手比例上调，更接近原生手感。': 'Slightly increased scroll sensitivity: drag tracking now feels closer to native.',
     '统一更新公告：下载页面与 App 内更新说明保持一致。': 'Unified update notes: the download page and in-app notes now match.',
+    '上课提醒改为精确闹钟：到点即响，不再延迟几分钟。': 'Class reminders now use exact alarms: they fire on time instead of a few minutes late.',
     '修复安卓上点「反馈问题」打不开问卷的问题。': 'Fixed the "Report an issue" button not opening the form on Android.',
     '反馈问卷已上线：点「反馈问题」直达问卷填写。': 'The feedback form is live: tap "Report an issue" to fill it in.',
     '新增「反馈问题」入口：一键复制诊断信息，跳转问卷填写（无需登录）。': 'Added a "Report an issue" button: copy diagnostics and open the form (no login needed).',

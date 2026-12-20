@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.7] - 2026-12-20
+
+### Fixed
+- **上课提醒改精确闹钟**：`AlarmScheduler.schedule` 由 `setAndAllowWhileIdle`（非精确，可能延迟几分钟）改为 `setExactAndAllowWhileIdle` 精确到点；声明 `SCHEDULE_EXACT_ALARM` 权限；Android 12+ 未授权精确闹钟时自动降级为 `setAlarmClock`（零权限、同样精确、最不容易被系统延迟）。
+
 ## [1.36.6] - 2026-12-20
 
 ### Changed
@@ -990,7 +995,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.6...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.7...HEAD
+[1.36.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.7
 [1.36.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.6
 [1.36.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.5
 [1.36.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.4
