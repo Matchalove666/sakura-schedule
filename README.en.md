@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.43.1`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.43.2`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -104,14 +104,15 @@ code, resources, fonts or icons were copied. See
   confirm page directly.
 - **Class reminders**: reminders follow the timetable; a course that runs several periods
   in a row (a double/triple period) reminds you once at its first period, and the
-  end-of-class reminder fires when the whole block ends. On Android 12+ without
-  the "Alarms & reminders" access it falls back to an inexact reminder (may be a
-  few minutes late); Settings → Reminders & notifications shows the exact-alarm
-  status with a shortcut to turn it on.
+  end-of-class reminder fires when the whole block ends. On Android 12+ you must
+  allow "Alarms & reminders" (startup shows a mandatory prompt you cannot skip
+  until it is allowed), or reminders cannot fire on time; Settings → Reminders &
+  notifications shows the exact-alarm status with a shortcut to turn it on.
 - **Test class reminder**: in Settings → Reminders & notifications, the
   "Test class reminder" button creates a temporary "Test course" that starts in
   5 seconds and fires a real class-start notification — it is never saved to the
-  timetable, so you can verify the notification path safely.
+  timetable, so you can verify the notification path safely (if exact alarms are
+  not allowed yet, it first guides you to allow them).
 - **Feature toggles**: 30+ features can be individually disabled — the entry
   disappears but the data stays.
 - **Language**: Settings → Language, Simplified Chinese / Traditional Chinese /
@@ -135,8 +136,8 @@ code, resources, fonts or icons were copied. See
   - Web: double-click `index.html` or run `node serve.js`.
   - PWA: `manifest.webmanifest` + `sw.js`, installable over HTTP.
   - APK: WebView shell + native bridge; exact alarm scheduling (on Android 12+
-    allow "Alarms & reminders"; without it alarms fall back to inexact and may
-    be a few minutes late), high-priority system banner notifications,
+    you must allow "Alarms & reminders" — startup guides you until it is
+    allowed, with an inexact fallback kept on the native side), high-priority system banner notifications,
     end-of-class reminders, write to system calendar, reschedule on boot, and
     in-app update download/install.
   - Desktop: Electron shell (WIP); save-file bridge plus an AI request proxy
@@ -278,7 +279,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 143 items
+npm run test:ui                                 # 150 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -289,7 +290,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 143-check UI smoke test (windows-latest + headless Edge), then builds the
+the 150-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 
@@ -383,8 +384,9 @@ A few key decisions:
 
 - Used on a real Android phone, but the native bridges (system calendar writes,
   high-priority notifications) still need ongoing verification. On Android 12+
-  "Alarms & reminders" must be allowed for exact timing; without it alarms fall
-  back to inexact scheduling and may be a few minutes late.
+  "Alarms & reminders" is required: the app blocks startup with a mandatory
+  prompt until it is allowed; the native side still falls back to inexact
+  scheduling as a safety net.
 - The AI assistant has logic tests (including network errors, timeouts, retry
   and error classification); the key uses OS keychain/Keystore; Android and
   desktop have request proxy bridges, while the web build is still CORS-limited.

@@ -7,7 +7,7 @@
 - 网页做不到的几件事交给 Java：**闹钟调度（精确到点，无权限时自动降级非精确）**、**高优先级系统通知**、**写入系统日历**、**文件导入导出**、**AI 请求转发（绕 CORS）**、**应用内更新下载安装**、**AI Key 系统密钥库存储**；
 - 另外补了 WebView 的**文件选择器**、**通知文案**（三语由 JS 生成，Java 只负责发）。
 
-整套代码 10 个类、约 1200 行，不依赖 AndroidX / Gradle。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 没有「闹钟和提醒」特殊访问权限时自动降级为 `setAndAllowWhileIdle`（可能晚几分钟），设置页可查看「精确闹钟」状态并跳转开启。
+整套代码 10 个类、约 1200 行，不依赖 AndroidX / Gradle。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 的「闹钟和提醒」特殊访问权限是**必须权限**：未允许时启动会弹出不可跳过的强制引导去系统设置开启，开齐才放行；原生侧在无权限时仍保留 `setAndAllowWhileIdle` 非精确兜底（不会一条都排不上）。
 
 ---
 
@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.43.1`（`versionCode=128`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.43.2`（`versionCode=129`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。
@@ -26,7 +26,7 @@
 2. 设置 → 手机 → **授权日历** → **同步未来 8 周**（日历权限需手动授权）；
 3. 设置 → 提醒 确认开启；下课提醒、常驻、振动也在这里。
 
-> Android 12+ 需在系统设置允许「闹钟和提醒」（`SCHEDULE_EXACT_ALARM`）才能到点即响；没有该权限时自动降级为非精确调度（`setAndAllowWhileIdle`，可能晚几分钟），不会排不上。设置 → 提醒与通知 的「精确闹钟」一行可查看状态并一键去开启。
+> Android 12+ 必须允许「闹钟和提醒」（`SCHEDULE_EXACT_ALARM`）才能到点即响：未允许时启动会强制引导去系统设置开启，开齐才放行；设置 → 提醒与通知 的「精确闹钟」一行可查看状态并一键去开启。原生侧在无权限时保留非精确调度（`setAndAllowWhileIdle`）兜底，不会一条都排不上。
 
 ---
 
@@ -35,7 +35,7 @@
 | 权限 | 用途 |
 |---|---|
 | `POST_NOTIFICATIONS` | 上课通知（Android 13+ 运行时授权） |
-| `SCHEDULE_EXACT_ALARM` | 精确闹钟（Android 12+ 的「闹钟和提醒」特殊访问权限；未允许时降级为非精确） |
+| `SCHEDULE_EXACT_ALARM` | 精确闹钟（Android 12+「闹钟和提醒」特殊访问权限；应用层强制引导开启，原生侧未允许时降级为非精确兜底） |
 | `RECEIVE_BOOT_COMPLETED` | 开机/更新后重排闹钟 |
 | `WAKE_LOCK` / `VIBRATE` | 唤醒与震动 |
 | `READ_CALENDAR` / `WRITE_CALENDAR` | 写入「樱花课程表」日历（单向） |
@@ -104,11 +104,12 @@ Java 侧注册为 `AndroidSakura`，JS 侧包装成 `window.SakuraNative`（`ass
 
 | JS → Java | 作用 |
 |---|---|
-| `status()` | 返回通知/日历权限状态（无精确闹钟字段） |
+| `status()` | 返回通知 / 精确闹钟 / 日历权限状态（含 `exact`、`sdk` 等） |
 | `syncAlarms(json)` | 重排未来 60 天闹钟；空数组表示全部取消 |
 | `syncCalendar(json)` | 写入未来 8 周日历事件 |
 | `requestNotifications()` / `requestCalendar()` | 申请运行时权限 |
 | `openNotificationSettings()` | 跳系统通知设置 |
+| `openExactAlarmSettings()` | 跳系统「闹钟和提醒」特殊访问权限页（Android 12+） |
 | `openCalendarApp()` | 打开系统日历 |
 | `secretGet()` / `secretSet(v)` / `secretDelete()` | AI Key 密钥库读写 |
 | `aiRequest(id, url, body, auth)` | 后台发 AI POST，结果回 `SakuraAI.onResult`（绕 CORS） |

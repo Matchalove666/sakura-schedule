@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.43.1，2026-12-20）
+## 5. 当前状态（v1.43.2，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；253 项逻辑测试与 143 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 14+ 无权限时自动降级非精确，不会排不上）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；253 项逻辑测试与 150 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 12+ 精确闹钟为必须权限：启动强制引导允许，开齐才放行；原生保留非精确兜底）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -433,3 +433,17 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 修复：`AlarmScheduler` 无权限时降级为不需要权限的 `setAndAllowWhileIdle`（可能晚几分钟但能响），有权限继续 `setExactAndAllowWhileIdle` 精确到点；`sync()` 改为逐条 try/catch；新增 `exactAllowed()`。
 - 引导：`SakuraBridge.status()` 增加 `exact`，新增 `openExactAlarmSettings()`（`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`）；`native.js` 增 `openExactAlarmSettings()` 包装；`ui.js` 的 `permissionState()` 增 `exact`，设置 → 提醒与通知新增「精确闹钟」行（可以精确响铃 / 受系统限制 + 去开启），未开启时测试提醒提示可能延迟；返回 App 时 `onResume → syncAlarms()` 自动改回精确排程。
 - 测试：`tests/native.test.js` 4 → 6（`status().exact`、`openExactAlarmSettings` 透传）；逻辑 251 → 253；UI 冒烟 139 → 143（精确闹钟状态 / 去开启入口 / 未开启时测试提醒仍排上并提示 / 已开启显示可精确响铃）。本地 `build.sh` 构建通过（versionCode 128）。版本 v1.43.1。
+
+---
+
+## 34. v1.43.2（2026-12-20）：精确闹钟改为必须权限
+
+- 需求：精确闹钟强制需要，让用户允许（不再只是提示「可能延迟」）。
+- 实现：
+  - `ui.js`：`missingMandatory()` 加入 `exact`（通知 → 精确闹钟 → 日历），复用启动强制权限引导：缺精确闹钟时弹不可跳过的 `permissions` 弹窗（无关闭按钮、安卓返回键也关不掉），「一键开启」跳系统「闹钟和提醒」设置页，返回 App 后 `sakura:resume → afterPermissionChange()` 自动复查放行并续申请下一项。
+  - `permissionsModal()` 新增「精确闹钟」行（`ICON.clock`、标「必须」、状态 已允许/未开启、`perm-request data-perm="exact"`），副标题改为「通知、精确闹钟和日历必须开启……」；审计弹窗同样列出，缺精确闹钟时隐藏「知道了」只留「一键开启」。
+  - `requestPermission('exact')` 调 `openExactAlarmSettings()`；`requestAllPermissions()` 对 `exact` 单独分支（跳系统设置 + 提示「请在系统设置里打开「闹钟和提醒」」+ `_permAuto` 续申请）。
+  - 设置 → 提醒与通知「精确闹钟」行：未开启显示「未开启」+ 主按钮「去开启」，说明改为「必须允许「闹钟和提醒」，否则无法准时提醒」。
+  - `test-class-reminder`：精确闹钟未允许时不排测试闹钟，弹强制引导并提示「先允许「闹钟和提醒」，才能准时提醒」。
+  - 原生 `AlarmScheduler` 的无权限降级兜底保留（系统层不漏提醒）；i18n 新增强制引导文案英文；`RELEASE_NOTES` 追加 1.43.2。
+- 测试：逻辑 253 项不变（i18n 15 项内补充新文案断言）；UI 冒烟 143 → 150（缺精确闹钟强制引导 / 三项必须且无关闭 / 关不掉 / 一键开启跳系统设置 / 返回自动放行 / 提醒页未开启状态与入口 / 未允许时测试提醒被拦截 / 允许后正常排上 5 秒提醒）。版本 v1.43.2（versionCode 129）。

@@ -280,7 +280,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：6 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）与精确闹钟桥（`status().exact`、`openExactAlarmSettings`）。
-- `tests/ui-smoke.js`：143 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟状态与去开启入口**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：150 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.43.1）
+### 10.6 当前测试（v1.43.2）
 
 - `npm test`：253 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）。
-- `npm run test:ui`：143 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm run test:ui`：150 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -607,3 +607,16 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - 根因：Android 14 起 `setAlarmClock()` 同样需要 `SCHEDULE_EXACT_ALARM` 权限（新安装默认拒绝）；`AlarmScheduler.schedule()` 在 `canScheduleExactAlarms()` 为 false 时降级调用 `setAlarmClock()` 会抛 `SecurityException`，而 `sync()` 外层 `catch (Exception ignored)` 把异常吞掉并中止整个循环 → **一条闹钟都没排上**。
 - 修复：`AlarmScheduler.schedule()` 在 `exactAllowed()` 为 true 时用 `setExactAndAllowWhileIdle`，否则降级为不需要权限的 `setAndAllowWhileIdle`（可能晚几分钟但能响）；`sync()` 改为逐条 try/catch，单条失败不影响其余闹钟。
 - 引导：`SakuraBridge.status()` 增加 `exact` 字段；新增 `openExactAlarmSettings()` 桥（`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` + package URI）；`ui.js` 的 `permissionState()` 增加 `exact`，设置 → 提醒与通知新增「精确闹钟」行（可以精确响铃 / 受系统限制 + 去开启）；用户去系统设置允许「闹钟和提醒」后返回 App，`onResume → sakuraNative.onResume() → syncAlarms()` 自动改回精确排程；精确闹钟未开启时点测试提醒会提示可能延迟。
+- 后续（v1.43.2）：精确闹钟改为**必须权限**，见 §10.14。
+
+### 10.14 精确闹钟改为必须权限（v1.43.2）
+
+- 需求：精确闹钟强制需要，让用户允许（Android 12+「闹钟和提醒」特殊访问权限）。
+- `missingMandatory(ps)` 加入 `exact`（`if (ps.native && !ps.exact) miss.push('exact')`，排在通知之后、日历之前），复用既有强制权限引导链路：
+  - 启动 `showPermissions()`：原生缺任一必须权限 → 弹出 `permissions` 弹窗；`closeModal()` 在 `missingMandatory` 非空时直接 return，没有关闭按钮、安卓返回键也关不掉；
+  - `permissionsModal()` 新增「精确闹钟」行（`ICON.clock`，说明「到点准时弹出上课提醒；Android 12 起需在系统设置允许「闹钟和提醒」」，状态 已允许 / 未开启，按钮 `data-act="perm-request" data-perm="exact"`）；弹窗副标题改为「通知、精确闹钟和日历必须开启……」；审计弹窗同样列出该行；
+  - `requestPermission('exact')` → `SakuraNative.openExactAlarmSettings()`；`requestAllPermissions()` 遇到 `exact` 先跳系统设置并 `_permAuto = true`，用户允许后返回 App 触发 `sakura:resume → afterPermissionChange()` 自动复查，开齐自动放行，未开齐则续申请下一项；审计模式「一键开启」也先处理 `exact`；
+  - 设置 → 提醒与通知「精确闹钟」行：未开启显示「未开启」+ 主按钮「去开启」，说明「必须允许「闹钟和提醒」，否则无法准时提醒」；
+  - `test-class-reminder`：`ps.exact === false` 时不排测试闹钟，改弹强制引导并提示「先允许「闹钟和提醒」，才能准时提醒」；
+  - `check-permissions` 通过提示改为「通知、精确闹钟和日历都已开启」（网页版仍为「通知已开启」）。
+- 原生 `AlarmScheduler` 保留无权限时降级 `setAndAllowWhileIdle` 的兜底（系统层不漏提醒），应用层强制引导保证用户先允许。

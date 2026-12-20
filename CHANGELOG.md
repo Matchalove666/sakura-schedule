@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.2] - 2026-12-20
+
+### Changed
+- **精确闹钟改为必须权限**：Android 12+ 未允许「闹钟和提醒」时，启动会弹出不可跳过的强制权限引导（与通知、日历并列，标「必须」），点「一键开启」直接跳到系统「闹钟和提醒」权限页；从系统设置允许后返回 App 自动复查放行，并继续申请其他缺失的必须权限。
+  - 设置 → 提醒与通知 的「精确闹钟」行改为「未开启 + 去开启」（主按钮），说明改为「必须允许「闹钟和提醒」，否则无法准时提醒」。
+  - 未允许时点「测试上课提醒」不再排测试闹钟，改为弹出强制引导并提示先允许；允许后测试提醒正常 5 秒后提醒。
+  - 权限自检弹窗（含版本更新后的权限检查）新增「精确闹钟」行；权限自检提示与「都已开启」提示同步更新。
+  - 原生 `AlarmScheduler` 仍保留无权限时降级为非精确的兜底，避免系统层面漏提醒；强制引导在应用层保证用户先允许精确闹钟。
+
+### Tests
+- 逻辑测试 253 项不变（i18n 15 项内补充精确闹钟强制引导文案断言）；UI 冒烟 143 → 150（缺精确闹钟强制引导、不可关闭、一键开启跳系统设置、返回自动放行、提醒页未开启状态与入口、未允许时测试提醒被拦截、允许后正常排上）。
+
 ## [1.43.1] - 2026-12-20
 
 ### Fixed
@@ -1069,7 +1081,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.2...HEAD
+[1.43.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.2
 [1.43.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.1
 [1.43.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.0
 [1.42.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.42.0

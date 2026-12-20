@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.1';
+  const APP_VERSION = '1.43.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.2',
+      date: '2026-12-20',
+      items: [
+        '精确闹钟改为必须开启：启动和提醒设置里都会强制引导去系统里允许「闹钟和提醒」，开齐后才能继续。'
+      ]
+    },
     {
       version: '1.43.1',
       date: '2026-12-20',
@@ -3021,7 +3028,7 @@
           row('安装未知应用', '应用内更新下载后安装用；每次更新检查一次',
             '<span class="stat"><b>' + (ps.installUnknown ? '已允许' : '未开启') + '</b></span>' +
             '<button class="btn btn-sm' + (ps.installUnknown ? ' btn-ghost' : '') + '" data-act="native-install-perm">' + (ps.installUnknown ? '已允许' : '去开启') + '</button>') +
-          row('权限自检', '通知、日历、安装未知应用；缺哪个都会提示',
+          row('权限自检', '通知、精确闹钟、日历、安装未知应用；缺哪个都会提示',
             '<button class="btn btn-sm" data-act="check-permissions">重新检查</button>') +
           '<div class="row is-stack"><div class="row-label"><b>怎么工作</b><span>每次改课表都会重排未来 60 天的闹钟；日历要手动点同步</span></div>' +
           '<div class="row-control"><span style="font-size:11px;color:var(--ink-3);line-height:1.7">' +
@@ -3183,9 +3190,9 @@
           (nat ? (ps.notifications ? '已授权通知' : (!ps.notifyPerm ? '申请通知权限' : '去设置'))
                : (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限')) + '</button>' +
           (nat && !ps.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
-        (nat ? row('精确闹钟', ps.exact ? '已允许，到点即响' : 'Android 12 起需在系统设置允许「闹钟和提醒」，否则提醒可能晚几分钟',
-          '<span class="stat"><b>' + (ps.exact ? '可以精确响铃' : '受系统限制') + '</b></span>' +
-          (ps.exact ? '' : '<button class="btn btn-sm" data-act="native-exact">去开启</button>')) : '') +
+        (nat ? row('精确闹钟', ps.exact ? '已允许，到点即响' : '必须允许「闹钟和提醒」，否则无法准时提醒',
+          '<span class="stat"><b>' + (ps.exact ? '可以精确响铃' : '未开启') + '</b></span>' +
+          (ps.exact ? '' : '<button class="btn btn-sm btn-primary" data-act="native-exact">去开启</button>')) : '') +
         (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
@@ -3549,7 +3556,7 @@
       }
       if (type === 'permissions') {
         const ps = this.permissionState();
-        /* 原生：通知 / 日历必须开启，没开齐不允许关闭 */
+        /* 原生：通知 / 精确闹钟 / 日历必须开启，没开齐不允许关闭 */
         if (ps.native && this.missingMandatory(ps).length) return;
         /* 网页版：跳过一次就不再自动弹 */
         this._permSkipped = true;
@@ -3655,16 +3662,17 @@
       };
     },
 
-    /* 还没开齐的必须权限：通知 + 日历（网页版只有通知） */
+    /* 还没开齐的必须权限：通知 + 精确闹钟 + 日历（网页版只有通知） */
     missingMandatory(ps) {
       ps = ps || this.permissionState();
       const miss = [];
       if (!ps.notifications) miss.push('notifications');
+      if (ps.native && !ps.exact) miss.push('exact');
       if (ps.native && !ps.calendar) miss.push('calendar');
       return miss;
     },
 
-    /* 启动自动检查：通知和日历必须开启，缺一个就弹强制引导（不能跳过）；
+    /* 启动自动检查：通知、精确闹钟和日历必须开启，缺一个就弹强制引导（不能跳过）；
        网页版通知未开只给一次可跳过的引导 */
     showPermissions() {
       const ps = this.permissionState();
@@ -3740,6 +3748,14 @@
       }
       rows.push(permRow(ICON.bell, '通知', '上课前弹出提醒；到点由系统闹钟提醒', nState, ps.notifications, nAction, nat && !audit));
 
+      /* 精确闹钟（Android 12+「闹钟和提醒」）：必须允许，否则只能降级为非精确提醒 */
+      if (nat) {
+        const eAction = ps.exact ? '' :
+          '<button class="btn btn-sm' + (!audit ? ' btn-primary' : '') + '" data-act="perm-request" data-perm="exact">' + (audit ? '去开启' : '开启') + '</button>';
+        rows.push(permRow(ICON.clock, '精确闹钟', '到点准时弹出上课提醒；Android 12 起需在系统设置允许「闹钟和提醒」',
+          ps.exact ? '已允许' : '未开启', ps.exact, eAction, nat && !audit));
+      }
+
       /* 日历（原生才有） */
       if (nat) {
         const cAction = ps.calendar ? '' :
@@ -3758,13 +3774,14 @@
 
       const head = audit
         ? '<div class="modal-head"><div><b>权限检查</b><span>每次更新后把全部权限检查一遍</span></div></div>'
-        : '<div class="modal-head"><div><b>开启必要权限</b><span>通知和日历必须开启，否则无法正常提醒和同步课表</span></div>' +
+        : '<div class="modal-head"><div><b>开启必要权限</b><span>通知、精确闹钟和日历必须开启，否则无法正常提醒和同步课表</span></div>' +
           (nat ? '' : '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button>') + '</div>';
 
-      const anyMissing = !ps.notifications || (nat && (!ps.calendar || !ps.installUnknown));
+      const anyMissing = !ps.notifications || (nat && (!ps.exact || !ps.calendar || !ps.installUnknown));
       let foot;
       if (audit) {
-        foot = '<button class="btn btn-ghost" data-act="close">知道了</button>' +
+        const needExact = nat && !ps.exact;
+        foot = (needExact ? '' : '<button class="btn btn-ghost" data-act="close">知道了</button>') +
           (anyMissing ? '<button class="btn btn-primary" data-act="perm-request-all">一键开启</button>' : '');
       } else {
         foot = (nat ? '' : '<button class="btn btn-ghost" data-act="close">跳过</button>') +
@@ -3799,6 +3816,10 @@
         });
         return;
       }
+      if (name === 'exact') {
+        if (nat && nat.available && nat.openExactAlarmSettings) nat.openExactAlarmSettings();
+        return;
+      }
       if (name === 'calendar') {
         if (nat && nat.available) nat.requestCalendar();
         return;
@@ -3812,6 +3833,7 @@
       const ps = this.permissionState();
       const modal = this.state.modal || {};
       if (modal.audit) {
+        if (ps.native && !ps.exact) { this.requestPermission('exact'); return; }
         if (ps.native && !ps.installUnknown) { this.requestPermission('install'); return; }
         if (this.state.modal && this.state.modal.type === 'permissions') this.closeModal();
         return;
@@ -3831,6 +3853,13 @@
         this._permAuto = false;
         this.requestPermission('notifications');
         this.toast('通知被系统关掉了，在设置里打开');
+        return;
+      }
+      /* 精确闹钟只能去系统「闹钟和提醒」页允许，回来后 onResume 自动复查并接着申请下一项 */
+      if (next === 'exact') {
+        this._permAuto = true;
+        this.requestPermission('exact');
+        this.toast('请在系统设置里打开「闹钟和提醒」');
         return;
       }
       this.toast('请在系统弹窗里允许一下');
@@ -6057,10 +6086,17 @@
           if (nat && nat.available && nat.testClassReminder) {
             const ps = this.permissionState();
             if (!ps.notifications) { this.toast('通知还没开启，先点「申请通知权限」', true); break; }
+            /* 精确闹钟是必须权限：没允许前不排测试提醒，先弹强制引导去系统里允许 */
+            if (!ps.exact) {
+              this._permAuto = false;
+              this.state.modal = { type: 'permissions' };
+              this.renderModal();
+              this.toast('先允许「闹钟和提醒」，才能准时提醒', true);
+              break;
+            }
             const ok = nat.testClassReminder(5000);
             if (!ok) { this.toast('测试提醒没排上，稍后再试', true); break; }
-            if (ps.exact === false) this.toast('已排上测试提醒；精确闹钟未开启，可能会延迟', true);
-            else this.toast('5 秒后会提醒「测试课程」');
+            this.toast('5 秒后会提醒「测试课程」');
           } else {
             const noPerm = (typeof Notification !== 'undefined') && Notification.permission !== 'granted';
             global.dispatchEvent(new CustomEvent('sakura:test-reminder', { detail: { delayMs: 5000 } }));
@@ -6077,7 +6113,7 @@
             this.state.modal = { type: 'permissions' };
             this.renderModal();
           } else {
-            this.toast('通知和日历都已开启');
+            this.toast(this.permissionState().native ? '通知、精确闹钟和日历都已开启' : '通知已开启');
             if (this.state.view === 'settings') this.render(true);
           }
           break;

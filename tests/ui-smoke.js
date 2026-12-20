@@ -463,7 +463,7 @@
     U.state.view = 'week'; U.render();
   }
 
-  // 26-28. 权限自检：通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
+  // 26-28. 权限自检：通知 + 精确闹钟 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
   {
     const permCalls = [];
     let pst = { native: true, sdk: 34, notifications: false, notificationsEnabled: true, notificationsChannel: true, calendar: false, installUnknown: true };
@@ -483,8 +483,8 @@
     // 26. 缺通知 + 日历：强制引导，关不掉；一键开启按顺序申请，开齐自动放行
     U.showPermissions();
     ok('缺通知/日历弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
-    ok('两项都标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 2 &&
-      document.querySelectorAll('#modal-root .perm-tag').length === 2 && !document.querySelector('#modal-root [data-act="close"]'));
+    ok('三项都标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 3 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 3 && !document.querySelector('#modal-root [data-act="close"]'));
     U.closeModal();
     ok('必须权限没开齐时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
     U.requestAllPermissions();
@@ -515,7 +515,7 @@
     S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: '' });
     U.showPermissions();
     ok('更新后检查其他权限并弹出审计', !!(U.state.modal && U.state.modal.type === 'permissions' && U.state.modal.audit &&
-      document.querySelectorAll('#modal-root .perm-row').length === 3 && S.settings.lastPermAuditVersion === U.version));
+      document.querySelectorAll('#modal-root .perm-row').length === 4 && S.settings.lastPermAuditVersion === U.version));
     ok('审计里给出安装未知应用入口', !!document.querySelector('#modal-root [data-act="native-install-perm"]'));
     U.closeModal();
     ok('审计可关闭且同一版本不再重复弹', !U.state.modal && (U.showPermissions(), !U.state.modal));
@@ -794,33 +794,63 @@
     U.state.view = 'week'; U.render();
   }
 
-  // 37. 精确闹钟（Android 12+「闹钟和提醒」）：提醒设置显示状态与开启入口；未开启时测试提醒仍会排上并提示
+  // 37. 精确闹钟（Android 12+「闹钟和提醒」）是必须权限：缺了强制引导去允许，开齐才放行；测试提醒也要先允许
   {
     let exactOpened = 0;
     const testCalls = [];
+    let exactState = false;
     const stub = {
       available: true,
       status() {
-        return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: false, calendar: true, installUnknown: true, sdk: 34 };
+        return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: exactState, calendar: true, installUnknown: true, sdk: 34 };
       },
       openExactAlarmSettings() { exactOpened++; },
       testClassReminder(ms) { testCalls.push(ms); return true; },
       testNotification() {}
     };
     window.SakuraNative = stub;
+    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: U.version });
+    U.state.modal = null; U.renderModal();
+    U.state.view = 'week'; U.render();
+
+    U.showPermissions();
+    ok('缺精确闹钟弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
+    ok('精确闹钟标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 3 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 3 &&
+      !!document.querySelector('#modal-root [data-act="perm-request"][data-perm="exact"]') &&
+      !document.querySelector('#modal-root [data-act="close"]'));
+    U.closeModal();
+    ok('精确闹钟没开时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
+    U.requestAllPermissions();
+    ok('一键开启跳到系统「闹钟和提醒」设置页',
+      exactOpened === 1 && document.getElementById('toast-root').textContent.indexOf('闹钟和提醒') >= 0,
+      'opened=' + exactOpened);
+    exactState = true;
+    window.dispatchEvent(new Event('sakura:resume'));
+    ok('从系统设置允许精确闹钟后回到 App 自动放行', !U.state.modal);
+
+    exactState = false;
     U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
-    ok('精确闹钟未开启时提醒页显示受系统限制与「去开启」入口',
-      !!document.querySelector('[data-act="native-exact"]') && document.getElementById('view').textContent.indexOf('受系统限制') >= 0);
+    ok('精确闹钟未开启时提醒页显示未开启与「去开启」入口',
+      !!document.querySelector('[data-act="native-exact"]') && document.getElementById('view').textContent.indexOf('未开启') >= 0);
     click('[data-act="native-exact"]');
-    ok('点击「去开启」调用原生精确闹钟设置页', exactOpened === 1);
+    ok('点击「去开启」调用原生精确闹钟设置页', exactOpened === 2);
     click('[data-act="test-class-reminder"]');
-    ok('精确闹钟未开启时测试提醒仍排上并提示可能延迟',
-      testCalls.length === 1 && testCalls[0] === 5000 && document.getElementById('toast-root').textContent.indexOf('精确闹钟未开启') >= 0,
+    ok('精确闹钟未开启时测试提醒不排上并强制引导',
+      testCalls.length === 0 && !!(U.state.modal && U.state.modal.type === 'permissions') &&
+      document.getElementById('toast-root').textContent.indexOf('先允许「闹钟和提醒」') >= 0,
       JSON.stringify(testCalls));
-    stub.status = () => ({ native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: true, calendar: true, installUnknown: true, sdk: 34 });
+    exactState = true;
+    window.dispatchEvent(new Event('sakura:resume'));
+    ok('允许精确闹钟后引导自动关闭', !U.state.modal);
     U.render();
     ok('精确闹钟已开启时显示可以精确响铃且不再显示去开启', !document.querySelector('[data-act="native-exact"]') &&
       document.getElementById('view').textContent.indexOf('可以精确响铃') >= 0);
+    click('[data-act="test-class-reminder"]');
+    ok('精确闹钟开启后测试提醒正常排上 5 秒后提醒',
+      testCalls.length === 1 && testCalls[0] === 5000 &&
+      document.getElementById('toast-root').textContent.indexOf('5 秒后会提醒「测试课程」') >= 0,
+      JSON.stringify(testCalls));
     delete window.SakuraNative;
     U.state.view = 'week'; U.render();
   }

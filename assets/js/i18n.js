@@ -1117,7 +1117,16 @@
     '可以精确响铃': 'Exact alarms allowed',
     '受系统限制': 'Limited by system',
     '已排上测试提醒；精确闹钟未开启，可能会延迟': 'Test reminder scheduled; exact alarms are off, so it may be delayed',
-    '修好 Android 14 及以上收不到上课提醒的问题（没有精确闹钟权限时自动改用可用的提醒方式），并在提醒设置里显示「精确闹钟」状态与开启入口。': 'Fixed class reminders not arriving on Android 14+ (now falls back to an allowed reminder method when exact-alarm access is off), and added an "Exact alarms" status with a shortcut in reminder settings.'
+    '修好 Android 14 及以上收不到上课提醒的问题（没有精确闹钟权限时自动改用可用的提醒方式），并在提醒设置里显示「精确闹钟」状态与开启入口。': 'Fixed class reminders not arriving on Android 14+ (now falls back to an allowed reminder method when exact-alarm access is off), and added an "Exact alarms" status with a shortcut in reminder settings.',
+    /* 精确闹钟改为必须权限 */
+    '通知、精确闹钟和日历必须开启，否则无法正常提醒和同步课表': 'Notifications, exact alarms and Calendar are required for reminders and timetable sync to work',
+    '到点准时弹出上课提醒；Android 12 起需在系统设置允许「闹钟和提醒」': 'Fires class reminders right on time; on Android 12+ allow “Alarms & reminders” in system settings',
+    '必须允许「闹钟和提醒」，否则无法准时提醒': 'You must allow “Alarms & reminders”, or reminders cannot fire on time',
+    '请在系统设置里打开「闹钟和提醒」': 'Turn on “Alarms & reminders” in system settings',
+    '先允许「闹钟和提醒」，才能准时提醒': 'Allow “Alarms & reminders” first so reminders can fire on time',
+    '通知、精确闹钟和日历都已开启': 'Notifications, exact alarms and Calendar are all enabled',
+    '通知、精确闹钟、日历、安装未知应用；缺哪个都会提示': 'Notifications, exact alarms, Calendar and Install unknown apps; anything missing gets flagged',
+    '精确闹钟改为必须开启：启动和提醒设置里都会强制引导去系统里允许「闹钟和提醒」，开齐后才能继续。': 'Exact alarms are now required: startup and reminder settings guide you to allow “Alarms & reminders” in system settings before you can continue.'
   };
 
   const W = {
