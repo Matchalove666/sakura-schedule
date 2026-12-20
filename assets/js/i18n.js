@@ -410,6 +410,7 @@
     '点按更跟手了：按钮、课程块点完不再卡在“悬浮”高亮；快速连点也不会误触放大页面。': 'Taps feel more responsive: buttons and course blocks no longer stick in a hover highlight, and rapid taps no longer trigger accidental zoom.',
     '弹层内部加删时间段、搜索过滤时不再“抖一下”；键盘弹起时弹层按钮不会被遮住。': 'Pop-ups no longer flicker when you add or remove time slots or filter search, and their buttons stay visible when the keyboard opens.',
     '更新公告更精简了：每个版本只留一句更新说明。': 'The update notes are more concise: one line per version.',
+    '恢复系统数据备份：课表数据可随系统自动备份到云端。': 'Re-enabled system data backup: schedule data can be backed up to the cloud automatically.',
     '发布前安全加固：修复导出文件名路径穿越，关闭系统备份。': 'Pre-release security hardening: fixed a path-traversal issue in export filenames and disabled system backup.',
     '修复安卓上点「反馈问题」打不开问卷的问题。': 'Fixed the "Report an issue" button not opening the form on Android.',
     '反馈问卷已上线：点「反馈问题」直达问卷填写。': 'The feedback form is live: tap "Report an issue" to fill it in.',

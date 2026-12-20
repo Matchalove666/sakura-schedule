@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.36.3，2026-12-20）
+## 5. 当前状态（v1.36.4，2026-12-20）
 
 - 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -317,3 +317,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - `android:allowBackup` true → false，课表数据不再被系统备份到云端。
 - 自检其余项无问题：Electron 壳 contextIsolation / nodeIntegration 正确；教务内嵌 WebView 未暴露桥接口；XSS 防线 esc() 覆盖用户数据；store.normalize 数据校验健壮；exportJSON 剥离 apiKey；权限无过度申请。
 - 逻辑 233、UI 冒烟 108 不变。
+
+---
+
+## 21. v1.36.4（2026-12-20）：恢复系统数据备份
+
+- 应用户要求，`android:allowBackup` false → true 改回，课表数据可随系统自动备份到云端。
+- 配置回滚，无功能逻辑变化；逻辑 233、UI 冒烟 108 不变。

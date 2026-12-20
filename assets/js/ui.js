@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.3';
+  const APP_VERSION = '1.36.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.4',
+      date: '2026-12-20',
+      items: [
+        '恢复系统数据备份：课表数据可随系统自动备份到云端。'
+      ]
+    },
     {
       version: '1.36.3',
       date: '2026-12-20',

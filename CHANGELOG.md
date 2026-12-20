@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.4] - 2026-12-20
+
+### Changed
+- **恢复系统数据备份**：`android:allowBackup` 由 false 改回 true，课表数据可随系统自动备份到云端。
+
 ## [1.36.3] - 2026-12-20
 
 ### Security
@@ -975,7 +980,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.4...HEAD
+[1.36.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.4
 [1.36.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.3
 [1.36.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.2
 [1.36.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.1
