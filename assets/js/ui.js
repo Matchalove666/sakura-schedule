@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.4';
+  const APP_VERSION = '1.36.5';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.36.5',
+      date: '2026-12-20',
+      items: [
+        '微调界面滑动灵敏度：手指拖动跟手比例上调，更接近原生手感。'
+      ]
+    },
     {
       version: '1.36.4',
       date: '2026-12-20',
@@ -4215,9 +4222,9 @@
         document.addEventListener('pointerup', up);
       });
 
-      /* ---- 全局滑动阻尼：手指拖动按 0.8 折算，松手后给一点克制过的惯性 ---- */
+      /* ---- 全局滑动阻尼：手指拖动按 0.9 折算（参考微信等原生 1:1 跟手，保留轻微克制），松手后给一点克制过的惯性 ---- */
       (function scrollDamp() {
-        const FACTOR = 0.8;
+        const FACTOR = 0.9;
         const sc = document.scrollingElement || document.documentElement;
         const st = { on: false, x0: 0, y0: 0, top0: 0, lastY: 0, lastT: 0, v: 0, moved: false, raf: 0 };
         const innerScrollable = el => {

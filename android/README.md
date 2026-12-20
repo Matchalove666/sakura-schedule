@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.36.4`（`versionCode=116`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.36.5`（`versionCode=117`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。

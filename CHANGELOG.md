@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.5] - 2026-12-20
+
+### Changed
+- **微调滑动灵敏度**：全局滚动阻尼 `FACTOR` 由 0.8 上调至 0.9，手指拖动跟手比例更接近微信等原生 App 的 1:1 跟手，惯性初速度同步等比增强。
+
 ## [1.36.4] - 2026-12-20
 
 ### Changed
@@ -980,7 +985,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.4...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.5...HEAD
+[1.36.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.5
 [1.36.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.4
 [1.36.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.3
 [1.36.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.2

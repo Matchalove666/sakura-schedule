@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.36.4，2026-12-20）
+## 5. 当前状态（v1.36.5，2026-12-20）
 
 - 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -324,3 +324,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 
 - 应用户要求，`android:allowBackup` false → true 改回，课表数据可随系统自动备份到云端。
 - 配置回滚，无功能逻辑变化；逻辑 233、UI 冒烟 108 不变。
+
+---
+
+## 22. v1.36.5（2026-12-20）：微调滑动灵敏度
+
+- 全局滚动阻尼（`ui.js` 的 `scrollDamp`）`FACTOR` 由 0.8 上调至 0.9：手指拖动跟手比例从 80% 提到 90%，更贴近微信等原生 App 的 1:1 跟手，惯性初速度同步等比增强。
+- 调研参考：Android 原生 `ViewConfiguration` 默认 `SCROLL_FRICTION=0.015`、`MINIMUM_FLING_VELOCITY=50 dips/s`、`MAXIMUM_FLING_VELOCITY=8000 dips/s`、减速率 ≈ 2.36；微信/QQ 等原生滚动即 1:1 跟手 + 系统 OverScroller 惯性。WebView 内核 fling 无公开 API，故通过自研阻尼系数逼近。
+- 纯行为微调，逻辑 233、UI 冒烟 108 不变。
