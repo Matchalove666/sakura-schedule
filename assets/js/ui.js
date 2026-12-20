@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.4';
+  const APP_VERSION = '1.43.5';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.5',
+      date: '2026-12-20',
+      items: [
+        '点课程改为底部卡片弹层：内容贴合不占满全屏，周次 / 节次时间 / 地点 / 教师与全部操作按钮都保留。'
+      ]
+    },
     {
       version: '1.43.4',
       date: '2026-12-20',
@@ -611,6 +618,7 @@
     ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.9L19 9.5l-5.2 1.6L12 16l-1.8-4.9L5 9.5l5.2-1.6L12 3z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/><path d="M5.5 15l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6.6-1.5z"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><path d="M12 14.6v2"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.8s6.2-5.2 6.2-10.3a6.2 6.2 0 1 0-12.4 0C5.8 15.6 12 20.8 12 20.8z"/><circle cx="12" cy="10.4" r="2.2"/></svg>',
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.4"/><path d="M20 5v6h-6"/></svg>',
@@ -3639,8 +3647,8 @@
       );
     },
 
-    overlayWrap(inner, drawer) {
-      return '<div class="overlay' + (drawer ? ' is-drawer' : '') + '" data-overlay role="dialog" aria-modal="true">' + inner + '</div>';
+    overlayWrap(inner, variant) {
+      return '<div class="overlay' + (variant === 'sheet' ? ' is-sheet' : (variant ? ' is-drawer' : '')) + '" data-overlay role="dialog" aria-modal="true">' + inner + '</div>';
     },
 
     /* ----------------------------- 权限自检 ----------------------------- */
@@ -4396,7 +4404,6 @@
       const sem = S.schedule(course.scheduleId) || S.activeSchedule();
       const color = safeColor(course.color);
       const sessions = course.sessions.slice().sort((a, b) => a.day - b.day || a.start - b.start);
-      const first = sessions[0];
       const conflicts = [];
       S.coursesOf(sem.id).forEach(other => {
         if (other.id === course.id) return;
@@ -4404,15 +4411,24 @@
         if (hit) conflicts.push(other.name);
       });
 
-      const style = sem.style || {};
-      const rows = sessions.map(s => {
+      /* 每个时间段一组：周次（含星期）、节次 + 起止时间、地点、教师（参考底部卡片弹层的图标信息行） */
+      let hasInfo = false;
+      const sessRows = sessions.map(s => {
+        const span = D.sessionSpan(sem.sections, s);
         const loc = s.location || course.location;
         const t = s.teacher || course.teacher;
-        const timeText = style.showTimeBar !== false ? i18nText('第 ' + s.start + '–' + s.end + ' 节') + ' · ' : '';
-        return '<div class="kv"><span>' + i18nText(D.WEEKDAYS[s.day - 1]) + '</span><b>' + timeText +
-          i18nText(D.summarizeWeeks(s.weeks, sem.totalWeeks)) +
-          (loc ? '<br><span data-no-i18n>' + esc(loc) + '</span>' : '') +
-          (t ? ' · <span data-no-i18n>' + esc(t) + '</span>' : '') + '</b></div>';
+        if (loc || t) hasInfo = true;
+        const dayText = i18nText(D.WEEKDAYS[s.day - 1] || '');
+        const weeksText = i18nText(D.summarizeWeeks(s.weeks, sem.totalWeeks));
+        const periodsText = i18nText('第 ' + s.start + '–' + s.end + ' 节');
+        const timeText = span && span.start && span.end ? span.start + ' – ' + span.end : '';
+        return '<div class="ds-sess">' +
+          '<div class="ds-row"><span class="ds-ico">' + ICON.week + '</span><b class="ds-val">' + esc(dayText) + ' · ' + esc(weeksText) + '</b></div>' +
+          '<div class="ds-row"><span class="ds-ico">' + ICON.clock + '</span><b class="ds-val">' + esc(periodsText) +
+            (timeText ? ' <span class="ds-time">' + esc(timeText) + '</span>' : '') + '</b></div>' +
+          (loc ? '<div class="ds-row"><span class="ds-ico">' + ICON.pin + '</span><b class="ds-val" data-no-i18n>' + esc(loc) + '</b></div>' : '') +
+          (t ? '<div class="ds-row"><span class="ds-ico">' + ICON.user + '</span><b class="ds-val" data-no-i18n>' + esc(t) + '</b></div>' : '') +
+        '</div>';
       }).join('');
 
       const todayStr = D.ymd(new Date());
@@ -4435,32 +4451,37 @@
           (ovRows || '<p class="ovr-empty">停课、换教室、临时改时间，都可以只影响某一天。</p>') + '</div>'
         : '';
 
+      /* 底部操作区：大「编辑」+ 复制 / 删除图标按钮（保留原有功能与文案，收紧为参考布局） */
       const actions = this.feat('editCourse')
-        ? '<div class="detail-actions">' +
-            '<div class="row-btns"><button class="btn btn-sm" data-act="edit-course" data-id="' + course.id + '">' + ICON.edit + ' 编辑</button>' +
-            '<button class="btn btn-sm" data-act="dup-course" data-id="' + course.id + '">' + ICON.copy + ' 复制一门</button></div>' +
-            '<div class="row-btns"><button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">整体提前一周</button>' +
-            '<button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button></div>' +
-            '<button class="btn btn-sm btn-danger btn-block" data-act="del-course" data-id="' + course.id + '">' + ICON.trash + ' 删除这门课</button>' +
+        ? '<div class="ds-foot">' +
+            '<div class="ds-foot-row">' +
+              '<button class="btn ds-edit" data-act="edit-course" data-id="' + course.id + '">' + ICON.edit + ' 编辑</button>' +
+              '<button class="ds-icon-btn" data-act="dup-course" data-id="' + course.id + '" aria-label="复制一门" title="复制一门">' + ICON.copy + '</button>' +
+              '<button class="ds-icon-btn is-danger" data-act="del-course" data-id="' + course.id + '" aria-label="删除这门课" title="删除这门课">' + ICON.trash + '</button>' +
+            '</div>' +
+            '<div class="ds-foot-row is-shift">' +
+              '<button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">整体提前一周</button>' +
+              '<button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
+            '</div>' +
           '</div>'
         : '';
 
       return this.overlayWrap(
-        '<aside class="drawer">' +
-          '<div class="detail-hero" style="--c:' + color + '"><span class="bar"></span>' +
-            '<button class="close" data-act="close" aria-label="关闭" style="position:absolute;top:14px;right:14px">' + ICON.x + '</button>' +
-            '<div class="detail-kicker">' + (first ? D.WEEKDAYS[first.day - 1] + ' · 第 ' + first.start + '–' + first.end + ' 节' : '课程') + '</div>' +
-            '<h2 data-no-i18n>' + esc(course.name) + '</h2>' +
-            '<div class="sub" data-no-i18n>' + esc([course.teacher, first && (first.location || course.location)].filter(Boolean).join(' · ') || '没有填写教师与地点') + '</div>' +
+        '<aside class="detail-sheet" style="--c:' + color + '">' +
+          '<div class="ds-handle" aria-hidden="true"></div>' +
+          '<button class="close ds-close" data-act="close" aria-label="关闭">' + ICON.x + '</button>' +
+          '<div class="ds-scroll">' +
+            '<div class="ds-card">' +
+              '<div class="ds-title"><span class="ds-bar"></span><h2 data-no-i18n>' + esc(course.name) + '</h2></div>' +
+              '<div class="ds-meta">' + sessRows + '</div>' +
+              (!hasInfo ? '<p class="ds-muted">没有填写教师与地点</p>' : '') +
+              (course.note ? '<div class="detail-note" data-no-i18n>' + esc(course.note) + '</div>' : '') +
+              (this.feat('conflict') && conflicts.length ? '<div class="result-note is-warn">与 ' + esc(conflicts.join('、')) + ' 时间重叠。</div>' : '') +
+              ovBlock +
+            '</div>' +
           '</div>' +
-          '<div class="detail-body">' +
-            rows +
-            ovBlock +
-            (course.note ? '<div class="detail-note" data-no-i18n>' + esc(course.note) + '</div>' : '') +
-            (this.feat('conflict') && conflicts.length ? '<div class="result-note is-warn">与 ' + esc(conflicts.join('、')) + ' 时间重叠。</div>' : '') +
-            actions +
-          '</div>' +
-        '</aside>', true
+          actions +
+        '</aside>', 'sheet'
       );
     },
 

@@ -1137,7 +1137,9 @@
     '已允许，锁屏也能看到提醒；没显示就到系统通知管理里检查「锁屏通知」和「悬浮通知」': 'Allowed — reminders also show on the lock screen; if not, check “Lock-screen notifications” and “Heads-up notifications” in system notification settings',
     '必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒；想熄屏自动亮屏再开「亮屏提醒」': 'You must enable “Lock-screen notifications” and “Heads-up notifications” in system notification settings, or reminders won’t show on the lock screen; enable “Wake screen for notifications” to light up the screen',
     '通知、精确闹钟、锁屏通知和日历都已开启': 'Notifications, exact alarms, lock-screen notifications and Calendar are all enabled',
-    '锁屏通知也改为必须权限：启动强制引导里新增「锁屏通知」，按提示到系统通知管理勾选「锁屏通知」和「悬浮通知」后才能继续。': 'Lock-screen notifications are now required too: the mandatory startup guide adds “Lock-screen notifications” and takes you to system notification settings to enable “Lock-screen notifications” and “Heads-up notifications” before you can continue.'
+    '锁屏通知也改为必须权限：启动强制引导里新增「锁屏通知」，按提示到系统通知管理勾选「锁屏通知」和「悬浮通知」后才能继续。': 'Lock-screen notifications are now required too: the mandatory startup guide adds “Lock-screen notifications” and takes you to system notification settings to enable “Lock-screen notifications” and “Heads-up notifications” before you can continue.',
+    /* 课程详情底部卡片 */
+    '点课程改为底部卡片弹层：内容贴合不占满全屏，周次 / 节次时间 / 地点 / 教师与全部操作按钮都保留。': 'Tapping a course now opens a bottom card sheet that hugs its content instead of filling the screen, keeping weeks, period times, room, teacher and all action buttons.'
   };
 
   const W = {

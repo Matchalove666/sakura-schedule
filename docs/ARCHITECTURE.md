@@ -227,7 +227,7 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 - 所有交互走 `data-act` 事件委托，避免给成百上千个格子单独绑事件。
 - 表单用「草稿对象」`state.draft`：输入时只更新草稿，不重渲染（否则丢焦点）；结构变化（加/删时间段）才重渲染弹层。
 - 周次开关直接改草稿并切换按钮 class，不重渲染。
-- 弹层分两种：居中的 `modal` 和右侧的 `drawer`；Esc / 点遮罩关闭。
+- 弹层两类：居中的 `modal` 与底部卡片弹层（`overlay.is-sheet` + `.detail-sheet`，课程详情用，内容贴合不占满全屏）；Esc / 点遮罩关闭。
 - 设置页分 8 个分区（学期 / 外观 / 范围 / 提醒 / 功能 / 语言 / 数据 / 手机），`state.settingsTab` 记住当前分区；外观与范围直接改当前课表的 `style`。
 - 功能开关在 `settings.features`，渲染前用 `feat(key)` 判断；导航、顶栏、侧栏、格子、统计、导入导出卡片都会按开关隐藏，数据不删。
 - 简中 / 繁中 / English 切换是「先渲染中文，再后处理」：`i18n.js` 遍历文本节点与 `placeholder/title/aria-label`，用词典 + 句式替换（繁体由内置简繁字表逐字转换）；课程名、教室、备注这些用户内容带 `data-no-i18n`，不翻译。
@@ -280,7 +280,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：6 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）与精确闹钟桥（`status().exact`、`openExactAlarmSettings`）。
-- `tests/ui-smoke.js`：159 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：164 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.43.4）
+### 10.6 当前测试（v1.43.5）
 
 - `npm test`：253 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）。
-- `npm run test:ui`：159 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm run test:ui`：164 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -640,3 +640,12 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   - 设置 → 提醒与通知「锁屏通知」行：未完成显示「未开启 + 去开启（主按钮）」与说明；完成后显示「已开启 + 去设置（ghost，可复查）」；
   - `check-permissions` 通过提示改为「通知、精确闹钟、锁屏通知和日历都已开启」。
 - 说明：该标记只代表用户已按引导去过系统通知管理页，不校验是否真的勾选（系统不提供接口）；清除应用数据或重装后会重新引导一次。
+
+### 10.17 课程详情改为底部卡片弹层（v1.43.5）
+
+- 需求：点课程后的弹窗参考底部抽屉卡片布局——内容贴合、不占满全屏、不留大段空白；保留全部功能与原有美术风格。
+- 实现：
+  - `overlayWrap(inner, variant)`：`variant === 'sheet'` 输出 `overlay is-sheet`（`place-items: end center; padding: 0`），旧 `is-drawer` 不再使用。
+  - `detailModal(id)` 重写：不再渲染 `.drawer` / `.detail-hero` 全高抽屉，改为 `<aside class="detail-sheet" style="--c:课程色">`：顶部把手 `.ds-handle` + 关闭 `.ds-close` → `.ds-scroll` 内一张 `.ds-card`（标题 `.ds-title` 左侧课程色条 `.ds-bar` + 课程名；`.ds-meta` 按时间段分组 `.ds-sess`，每行 `.ds-row` = 图标（日历 / 时钟 / 定位 / 人物）+ 值：`星期 · 周次总结`、`第 x–y 节` + `D.sessionSpan` 的上/下课时间、地点、教师（缺省显示「没有填写教师与地点」）；备注 `.detail-note`；冲突提示；临时调整 `.ovr-block` 含「只改这一次」与已调整列表）→ 底部 `.ds-foot`：大 `.ds-edit`（编辑）+ `.ds-icon-btn`（复制一门 / 删除这门课，带 `aria-label`、`title`）+ 次行 `.ds-foot-row.is-shift`（整体提前一周 / 推后一周）。`conflict` / `tempOverride` / `editCourse` 功能开关行为不变；`del-course` 仍走确认弹窗。
+  - CSS：移除 `.overlay.is-drawer` / `.drawer` / `.detail-hero` / `.detail-kicker` / `.detail-body` / `.kv` / `.detail-actions` 及对应移动端/媒体规则；新增 `.overlay.is-sheet`、`.detail-sheet`（`width: min(480px, 100%)`；`max-height: min(88vh, 780px)` 再 `min(88dvh, 780px)`；底部安全区；`sheetUp` 入场动画）、`.ds-*` 全部用主题变量（`--surface` / `--surface-solid` / `--line` / `--accent-soft` / `--danger` / `--ink-3` 等），四套主题一致；`.detail-sheet` 加入 `prefers-reduced-motion` 与 `is-same` 的 `animation: none` 规则。
+  - `ICON.pin` 新增定位图标；`i18n` 补充 1.43.5 公告英文。

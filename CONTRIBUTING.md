@@ -38,7 +38,7 @@ non-zero on failure. If the browser lives in a non-standard place, point
 `SAKURA_BROWSER` at its executable.
 
 ```bash
-npm run test:ui   # 159
+npm run test:ui   # 164
 ```
 
 CI runs syntax checks, logic tests, the single-file build, the UI smoke test

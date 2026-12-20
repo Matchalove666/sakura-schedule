@@ -260,16 +260,17 @@
     U.state.week = 1; U.render();
   }
 
-  // 21c. 英文界面：详情弹窗的节次 / 周次 / 星期也要翻（.kv 行整体跳过 apply，需要在渲染时翻好）
+  // 21c. 英文界面：详情弹窗的节次 / 周次 / 星期也要翻（图标信息行在渲染时已翻好）
   {
     const semE = S.activeSchedule();
     S.updateSettings({ lang: 'en' }); SakuraI18n.setLang();
     U.state.view = 'week'; U.state.week = 1;
     const cE = S.coursesOf(semE.id)[0];
     U.openDetail(cE.id);
-    const kv = document.querySelector('#modal-root .kv');
-    const kvText = kv ? kv.textContent : '';
-    ok('英文详情弹窗的节次与周次已翻译', !!kv && !/[\u4e00-\u9fff]/.test(kvText) && /P\d+–\d+ · (Weeks? [\d,–]+|\d+ wk)/.test(kvText), kvText);
+    const meta = document.querySelector('#modal-root .ds-meta');
+    const metaText = meta ? meta.textContent : '';
+    ok('英文详情弹窗的节次与周次已翻译', !!meta && !/[\u4e00-\u9fff]/.test(metaText) &&
+      /P\d+–\d+/.test(metaText) && /(Weeks? [\d,–]+|\d+ wks?|All weeks)/.test(metaText), metaText);
     if (U.state.modal) { U.state.modal = null; U.renderModal(); }
     S.updateSettings({ lang: 'zh' }); SakuraI18n.setLang();
     U.render();
@@ -910,6 +911,44 @@
     delete window.SakuraNative;
     U._lockPending = false;
     U.state.view = 'week'; U.render();
+  }
+
+  // 39. 课程详情改为底部卡片弹层：内容贴合不占满；原有信息与操作全部保留
+  {
+    const semD = S.activeSchedule();
+    S.clearCourses(semD.id);
+    S.addCourses(semD.id, [{
+      name: '模拟电子技术', teacher: '周建国', location: '实C202', color: '#C0563F', note: '实验报告第三周前交',
+      sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3, 4, 5] }]
+    }]);
+    const cD = S.coursesOf(semD.id)[0];
+    const spD = D.sessionSpan(semD.sections, cD.sessions[0]);
+    U.state.view = 'week'; U.state.week = 1; U.render();
+    U.openDetail(cD.id);
+    const root = document.getElementById('modal-root');
+    const sheet = root.querySelector('.detail-sheet');
+    ok('详情是底部卡片弹层而不是全屏抽屉',
+      !!sheet && !root.querySelector('.drawer') && !!root.querySelector('.overlay.is-sheet') && !!root.querySelector('.ds-handle'),
+      sheet ? sheet.className : '');
+    ok('详情保留标题、周次、节次时间、地点、教师与备注',
+      !!sheet && sheet.textContent.indexOf('模拟电子技术') >= 0 &&
+      sheet.textContent.indexOf('1–5 周') >= 0 &&
+      sheet.textContent.indexOf('第 1–2 节') >= 0 &&
+      sheet.textContent.indexOf(spD.start) >= 0 && sheet.textContent.indexOf(spD.end) >= 0 &&
+      sheet.textContent.indexOf('实C202') >= 0 && sheet.textContent.indexOf('周建国') >= 0 &&
+      sheet.textContent.indexOf('实验报告第三周前交') >= 0,
+      sheet ? sheet.textContent.replace(/\s+/g, ' ').slice(0, 160) : '');
+    ok('详情保留全部操作按钮（编辑 / 复制 / 删除 / 提前推后 / 临时调整）',
+      !!sheet && !!sheet.querySelector('[data-act="edit-course"]') &&
+      !!sheet.querySelector('[data-act="dup-course"]') &&
+      !!sheet.querySelector('[data-act="del-course"]') &&
+      sheet.querySelectorAll('[data-act="shift-course"]').length === 2 &&
+      !!sheet.querySelector('[data-act="open-override"]'));
+    ok('复制与删除是图标按钮并有可读标签',
+      !!sheet && sheet.querySelector('[data-act="dup-course"]').getAttribute('aria-label') === '复制一门' &&
+      sheet.querySelector('[data-act="del-course"]').getAttribute('aria-label') === '删除这门课');
+    click('.ds-close');
+    ok('详情底部卡片可关闭', !U.state.modal);
   }
 
   // 手感：同一弹层内部重绘不再重放入场动画

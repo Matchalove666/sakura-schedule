@@ -6,6 +6,19 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.5] - 2026-12-20
+
+### Changed
+- **点课程改为底部卡片弹层**：课程详情从右侧全高抽屉（手机上等于全屏、留大片空白）改为内容贴合的底部卡片（参考底部抽屉布局）：
+  - 遮罩下方底部弹出 `.detail-sheet`（宽 `min(480px, 100%)`、高度随内容自适应、`max-height 88dvh` 超出才滚动），顶部拖拽把手 + 圆角；不再全屏、不再留大段空白；
+  - 卡片结构：课程色竖条 + 课程名标题 → 图标信息行（周次含星期 / 节次与起止时间（新显示上课时钟时间）/ 地点 / 教师，多时间段自动分组）→ 备注 → 冲突提示 → 临时调整（「只改这一次」与已调整列表）；
+  - 底部固定操作区保留全部功能：大「编辑」按钮 + 复制 / 删除图标按钮（带 `aria-label` 与 tooltip）+ 「整体提前一周 / 推后一周」；删除仍走确认弹窗；
+  - 全部沿用樱花设计令牌（`--surface` / `--surface-solid` / `--line` / `--accent-soft` / `--danger` 等），四套主题配色一致；`--c` 取课程颜色渲染色条；关闭按钮、点遮罩、Android 返回键行为不变。
+  - 同步删除旧 `.drawer` / `.detail-hero` / `.kv` / `.detail-actions` 样式，新增 `.detail-sheet` / `.ds-*` 样式；`overlayWrap(inner, 'sheet')` 支持 `is-sheet` 定位。
+
+### Tests
+- 逻辑测试 253 项不变；UI 冒烟 159 → 164（新增课程详情底部卡片与保留操作测试；英文详情翻译断言改查 `.ds-meta`）。
+
 ## [1.43.4] - 2026-12-20
 
 ### Changed
@@ -1102,7 +1115,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.4...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.5...HEAD
+[1.43.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.5
 [1.43.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.4
 [1.43.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.3
 [1.43.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.2
