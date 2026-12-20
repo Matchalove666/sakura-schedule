@@ -1126,7 +1126,11 @@
     '先允许「闹钟和提醒」，才能准时提醒': 'Allow “Alarms & reminders” first so reminders can fire on time',
     '通知、精确闹钟和日历都已开启': 'Notifications, exact alarms and Calendar are all enabled',
     '通知、精确闹钟、日历、安装未知应用；缺哪个都会提示': 'Notifications, exact alarms, Calendar and Install unknown apps; anything missing gets flagged',
-    '精确闹钟改为必须开启：启动和提醒设置里都会强制引导去系统里允许「闹钟和提醒」，开齐后才能继续。': 'Exact alarms are now required: startup and reminder settings guide you to allow “Alarms & reminders” in system settings before you can continue.'
+    '精确闹钟改为必须开启：启动和提醒设置里都会强制引导去系统里允许「闹钟和提醒」，开齐后才能继续。': 'Exact alarms are now required: startup and reminder settings guide you to allow “Alarms & reminders” in system settings before you can continue.',
+    /* 锁屏通知引导 */
+    '锁屏通知': 'Lock-screen notifications',
+    '锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」': 'Not seeing reminders on the lock screen? In system notification settings, enable “Lock-screen notifications” and “Heads-up notifications”; enable “Wake screen for notifications” if you want the screen to light up.',
+    '在系统通知管理里勾选「锁屏通知」和「悬浮通知」': 'In system notification settings, turn on “Lock-screen notifications” and “Heads-up notifications”'
   };
 
   const W = {

@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.3] - 2026-12-20
+
+### Added
+- **锁屏通知引导**：设置 → 提醒与通知新增「锁屏通知」一行（Android），说明「锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」」；点「去设置」直接跳到系统应用通知管理页（`ACTION_APP_NOTIFICATION_SETTINGS`），并用系统 Toast 提示要勾选「锁屏通知」和「悬浮通知」。
+  - 锁屏是否显示由系统/ROM 的「锁屏通知」开关决定（App 已声明高优先级渠道 + `VISIBILITY_PUBLIC`），该引导帮助用户快速找到对应开关。
+
+### Tests
+- 逻辑测试 253 项不变（i18n 15 项内补充锁屏引导文案断言）；UI 冒烟 150 → 152（提醒页锁屏通知引导行、点击跳系统通知管理并提示勾选锁屏 / 悬浮通知）。
+
 ## [1.43.2] - 2026-12-20
 
 ### Changed
@@ -1081,7 +1090,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.3...HEAD
+[1.43.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.3
 [1.43.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.2
 [1.43.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.1
 [1.43.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.0

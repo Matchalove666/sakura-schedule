@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.43.2，2026-12-20**。这是一个 WIP，不是完整版。
+> 快照：**v1.43.3，2026-12-20**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **253 项**（13 个套件：domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）；`npm run test:ui` 150 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **253 项**（13 个套件：domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）；`npm run test:ui` 152 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -55,7 +55,7 @@ node serve.js                 # http://127.0.0.1:5188
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 150
+npm run test:ui               # 152
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -140,7 +140,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.43.2、253 项逻辑测试与 150 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.43.3、253 项逻辑测试与 152 项 UI 冒烟。
 7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -162,6 +162,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 测试上课提醒（v1.43.0）：设置 → 提醒与通知新增「测试上课提醒」按钮，点击后临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒（不写进课表）；Android 走真实闹钟链路（`native.js` 的临时 `testAlarm` 注入 `alarmList()`，关闭提醒时也能验证），网页端 5 秒计时后调用 `sendNotification()`；新增 `tests/native.test.js` 4 项，逻辑 246 → 251、UI 冒烟 135 → 139。
 - Android 14+ 提醒修复与精确闹钟入口（v1.43.1）：Android 14 起 `setAlarmClock()` 也要 `SCHEDULE_EXACT_ALARM`（默认拒绝），旧降级分支抛 `SecurityException` 被 `sync()` 整体吞掉导致一条闹钟都没排上；改为无权限时降级 `setAndAllowWhileIdle`、逐条 try/catch；`status()` 增 `exact`、新增 `openExactAlarmSettings()`；设置 → 提醒与通知新增「精确闹钟」状态行与「去开启」按钮；逻辑 251 → 253、UI 冒烟 139 → 143。
 - 精确闹钟改为必须权限（v1.43.2）：`missingMandatory()` 加入 `exact`，Android 12+ 未允许「闹钟和提醒」时启动弹不可跳过的强制权限引导（与通知、日历并列标「必须」，无关闭按钮），「一键开启」跳系统「闹钟和提醒」页，返回后 `sakura:resume → afterPermissionChange()` 自动复查放行并续申请其余必须权限；权限引导弹窗与审计弹窗新增「精确闹钟」行；设置 → 提醒与通知的「精确闹钟」行改为「未开启 + 去开启（主按钮）」；未允许时点「测试上课提醒」不再排闹钟而是弹强制引导并提示先允许；原生降级兜底保留；逻辑 253 项不变（i18n 补充文案断言）、UI 冒烟 143 → 150。
+- 锁屏通知引导（v1.43.3）：设置 → 提醒与通知新增「锁屏通知」行（原生）——说明「锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」」，「去设置」走新 action `native-lockscreen-guide`：`openNotificationSettings()` 跳系统应用通知管理页 + 系统 Toast 提示勾选锁屏 / 悬浮通知；逻辑 253 项不变（i18n 补充文案断言）、UI 冒烟 150 → 152。
 
 ## 7. 不要提交 / 不要做
 
@@ -183,7 +184,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ## 9. 当前测试基线
 
 - `npm test` → **253 通过**（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）。
-- `npm run test:ui` → 150 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm run test:ui` → 152 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

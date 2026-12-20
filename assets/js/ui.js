@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.2';
+  const APP_VERSION = '1.43.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.3',
+      date: '2026-12-20',
+      items: [
+        '设置 → 提醒与通知新增「锁屏通知」引导：一键跳到系统通知管理，按提示勾选「锁屏通知」和「悬浮通知」。'
+      ]
+    },
     {
       version: '1.43.2',
       date: '2026-12-20',
@@ -3193,6 +3200,8 @@
         (nat ? row('精确闹钟', ps.exact ? '已允许，到点即响' : '必须允许「闹钟和提醒」，否则无法准时提醒',
           '<span class="stat"><b>' + (ps.exact ? '可以精确响铃' : '未开启') + '</b></span>' +
           (ps.exact ? '' : '<button class="btn btn-sm btn-primary" data-act="native-exact">去开启</button>')) : '') +
+        (nat ? row('锁屏通知', '锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」',
+          '<button class="btn btn-sm" data-act="native-lockscreen-guide">去设置</button>') : '') +
         (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
@@ -6078,6 +6087,15 @@
         case 'ask-notify': this.askNotify(true); break;
         case 'native-notify': this.askNotify(true); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
+        /* 锁屏通知引导：跳到系统应用通知管理页，并用系统 Toast 提示要勾选哪两项 */
+        case 'native-lockscreen-guide': {
+          const sn = window.SakuraNative;
+          if (sn && sn.openNotificationSettings) {
+            sn.openNotificationSettings();
+            if (sn.toast) sn.toast(i18nText('在系统通知管理里勾选「锁屏通知」和「悬浮通知」'));
+          }
+          break;
+        }
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
         case 'native-exact': if (window.SakuraNative && window.SakuraNative.openExactAlarmSettings) window.SakuraNative.openExactAlarmSettings(); break;
         /* 测试上课提醒：临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒，不写进课表 */

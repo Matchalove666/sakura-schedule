@@ -280,7 +280,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：6 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）与精确闹钟桥（`status().exact`、`openExactAlarmSettings`）。
-- `tests/ui-smoke.js`：150 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：152 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知引导行与跳转系统通知管理**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.43.2）
+### 10.6 当前测试（v1.43.3）
 
 - `npm test`：253 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）。
-- `npm run test:ui`：150 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm run test:ui`：152 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -620,3 +620,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   - `test-class-reminder`：`ps.exact === false` 时不排测试闹钟，改弹强制引导并提示「先允许「闹钟和提醒」，才能准时提醒」；
   - `check-permissions` 通过提示改为「通知、精确闹钟和日历都已开启」（网页版仍为「通知已开启」）。
 - 原生 `AlarmScheduler` 保留无权限时降级 `setAndAllowWhileIdle` 的兜底（系统层不漏提醒），应用层强制引导保证用户先允许。
+
+### 10.15 锁屏通知引导（v1.43.3）
+
+- 背景：锁屏是否展示通知由系统/ROM 的「锁屏通知」开关决定（App 已声明 `IMPORTANCE_HIGH` 渠道 + `lockscreenVisibility PUBLIC` + `Notification.visibility PUBLIC`），App 无法绕过，只能在应用内引导用户去系统里打开。
+- 实现：设置 → 提醒与通知（原生）在「精确闹钟」行后新增「锁屏通知」行：说明「锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」」，按钮 `data-act="native-lockscreen-guide"`（文案「去设置」）。
+- action `native-lockscreen-guide`：调用 `SakuraNative.openNotificationSettings()`（`ACTION_APP_NOTIFICATION_SETTINGS` + 包名，落到系统「应用通知管理 → 樱花课程表」页），并用系统 Toast 提示「在系统通知管理里勾选「锁屏通知」和「悬浮通知」」（走 `SakuraNative.toast`，覆盖在系统设置页之上）。

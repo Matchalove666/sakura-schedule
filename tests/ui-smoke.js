@@ -797,6 +797,8 @@
   // 37. 精确闹钟（Android 12+「闹钟和提醒」）是必须权限：缺了强制引导去允许，开齐才放行；测试提醒也要先允许
   {
     let exactOpened = 0;
+    let notifySettingsOpened = 0;
+    const nativeToasts = [];
     const testCalls = [];
     let exactState = false;
     const stub = {
@@ -805,6 +807,8 @@
         return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: exactState, calendar: true, installUnknown: true, sdk: 34 };
       },
       openExactAlarmSettings() { exactOpened++; },
+      openNotificationSettings() { notifySettingsOpened++; },
+      toast(m) { nativeToasts.push(m); },
       testClassReminder(ms) { testCalls.push(ms); return true; },
       testNotification() {}
     };
@@ -851,6 +855,14 @@
       testCalls.length === 1 && testCalls[0] === 5000 &&
       document.getElementById('toast-root').textContent.indexOf('5 秒后会提醒「测试课程」') >= 0,
       JSON.stringify(testCalls));
+    ok('提醒页有「锁屏通知」引导行（说明 + 去设置入口）',
+      !!document.querySelector('[data-act="native-lockscreen-guide"]') &&
+      document.getElementById('view').textContent.indexOf('锁屏看不到提醒') >= 0 &&
+      document.getElementById('view').textContent.indexOf('悬浮通知') >= 0);
+    click('[data-act="native-lockscreen-guide"]');
+    ok('点击锁屏通知引导跳到系统通知管理并提示勾选锁屏 / 悬浮通知',
+      notifySettingsOpened === 1 && nativeToasts.some(t => t.indexOf('锁屏通知') >= 0 && t.indexOf('悬浮通知') >= 0),
+      JSON.stringify({ opened: notifySettingsOpened, toasts: nativeToasts }));
     delete window.SakuraNative;
     U.state.view = 'week'; U.render();
   }
