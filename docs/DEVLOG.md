@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.40.0，2026-12-20）
+## 5. 当前状态（v1.41.0，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；236 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；238 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -381,3 +381,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 需求：智能识别（导入）的文件格式补全常见类型（如 xls）。
 - 实现：`importer.js` 的 `detectType` 新增 `.txt/.text/.md/.csv` → `text`（新增 `bufToText` 用 `TextDecoder` 读文本，走 `parseTimetableText` + `detectSectionTimes`）；`.doc` 单列为 `doc` 类型，导入时抛出友好中文提示（mammoth 不支持老版二进制，请另存 `.docx`）；`.xls` 本就由 SheetJS 支持，本次把提示补全。`ui.js` 智能识别卡片文案与 `accept` 明确列出 `.pdf .docx .xlsx .xls .txt`；i18n 同步更新相关词条。
 - 测试：`importer.test.js` 增 `detectType` 扩展名映射断言；逻辑 235 → 236。
+
+---
+
+## 29. v1.41.0（2026-12-20）：智能识别支持横向周课表
+
+- 需求：用户反馈教务导出的 `.xls`（按周横向展开）智能识别不出来。
+- 实现：`importer.js` 新增 `parseWeekGrid()`——识别「星期」单字行确定列→星期，遍历「大节」行按单元格切分课程块（`hSplitBlocks` 以「课程名[类型]」为块首），`hWeekPeriod` 解析「周次-节次」编码（`1-0102`=第 1 周第 1、2 节），按同名+同星期+同节次合并周次；作为 xlsx 分支里 `parseGrid` 失败后的兜底。location 取「周次-节次」紧邻下一行并收紧特征词（`楼|室|场|馆|池|栋`），避免把线上课内容（U校园）误判为教室。
+- 测试：`importer.test.js` 增横向周课表解析与回退断言；逻辑 236 → 238。真实验证：解析真实「大二上课表(1).xls」得 46 门课、字段齐全。

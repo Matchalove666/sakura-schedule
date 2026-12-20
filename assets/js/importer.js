@@ -324,6 +324,99 @@
     return { name, teacher, location, sessions: [{ day, start, end, weeks: wk }] };
   }
 
+  /* --------------------- 横向周课表（教务导出 .xls） --------------------- */
+  /* 某些教务系统导出「按周横向展开」的课表：每块覆盖 N 周，行=大节，列=周内星期，
+     单元格里是多行文本「课程名[类型]\n教师\n周次-节次\n教室\n…」。
+     例：`病理学[理论教学]\n金贺\n1-0102\n教学楼A503\n绪论` 中 `1-0102` = 第 1 周第 1、2 节。
+     星期行是单字「一/二/三…」，非「星期一」；故标准 parseGrid 不适用，需专门解析。 */
+  const H_DAY = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
+
+  function hWeekPeriod(str) {
+    const m = /^(\d+)-(\d+)$/.exec(String(str || '').trim());
+    if (!m) return null;
+    const digits = m[2];
+    const periods = [];
+    for (let i = 0; i < digits.length; i += 2) periods.push(Number(digits.slice(i, i + 2)));
+    if (!periods.length) return null;
+    return { week: Number(m[1]), start: Math.min(...periods), end: Math.max(...periods) };
+  }
+
+  function hParseBlock(lines) {
+    const name = String(lines[0] || '').replace(/\[.*\]$/, '').trim();
+    if (!name) return null;
+    const teacher = String(lines[1] || '').trim();
+    let wp = null, wpIdx = -1;
+    for (let i = 1; i < lines.length; i++) {
+      const w = hWeekPeriod(lines[i]);
+      if (w) { wp = w; wpIdx = i; break; }
+    }
+    if (!wp) return null;
+    let location = '';
+    const cand = String(lines[wpIdx + 1] || '').trim();
+    if (cand && /楼|室|场|馆|池|栋|操场/.test(cand)) location = cand;
+    return { name, teacher, location, week: wp.week, start: wp.start, end: wp.end };
+  }
+
+  function hSplitBlocks(cell) {
+    const lines = String(cell).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const blocks = [];
+    let cur = null;
+    for (const ln of lines) {
+      if (/\[.+?\]/.test(ln) && /[\u4e00-\u9fa5]/.test(ln)) {
+        if (cur) blocks.push(cur);
+        cur = [ln];
+      } else if (cur) {
+        cur.push(ln);
+      }
+    }
+    if (cur) blocks.push(cur);
+    return blocks;
+  }
+
+  function parseWeekGrid(rows) {
+    let dayCol = null;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (String(row[0] || '').trim() === '星期') {
+        const map = {};
+        for (let c = 1; c < row.length; c++) {
+          const d = H_DAY[String(row[c] || '').trim()];
+          if (d) map[c] = d;
+        }
+        if (Object.keys(map).length >= 7) { dayCol = map; break; }
+      }
+    }
+    if (!dayCol) return [];
+
+    const map = new Map();
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (!/大节/.test(String(row[0] || ''))) continue;
+      for (let c = 1; c < row.length; c++) {
+        const day = dayCol[c];
+        if (!day) continue;
+        const cell = String(row[c] || '').trim();
+        if (!cell) continue;
+        for (const b of hSplitBlocks(cell)) {
+          const p = hParseBlock(b);
+          if (!p) continue;
+          const key = p.name + '|' + day + '|' + p.start + '|' + p.end;
+          if (!map.has(key)) {
+            map.set(key, { name: p.name, teacher: p.teacher, location: p.location, sessions: [{ day, start: p.start, end: p.end, weeks: [] }] });
+          }
+          const m = map.get(key);
+          if (!m.teacher && p.teacher) m.teacher = p.teacher;
+          if (!m.location && p.location) m.location = p.location;
+          if (!m.sessions[0].weeks.includes(p.week)) m.sessions[0].weeks.push(p.week);
+        }
+      }
+    }
+    return [...map.values()].map(c => ({
+      name: c.name, teacher: c.teacher, location: c.location,
+      sessions: c.sessions.map(s => ({ day: s.day, start: s.start, end: s.end, weeks: s.weeks.sort((a, b) => a - b) }))
+    }));
+  }
+
   /* ------------------------- 文件 → 文本 ------------------------- */
   function detectType(file) {
     const n = (file.name || '').toLowerCase();
@@ -639,6 +732,7 @@
       text = r.text;
       courses = parseTimetableText(text, totalWeeks);
       if (!courses.length) courses = parseGrid(r.rows, totalWeeks);
+      if (!courses.length) courses = parseWeekGrid(r.rows);
       sections = detectSectionTimes(text);
     } else if (type === 'text') {
       text = bufToText(buf);
@@ -650,7 +744,7 @@
   }
 
   global.SakuraImport = {
-    importFile, detectType, parseTimetableText, parseGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
+    importFile, detectType, parseTimetableText, parseGrid, parseWeekGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
     detectSectionTimes, parseTimetableJson, normalizeSections, normTime, visionPrompt
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;

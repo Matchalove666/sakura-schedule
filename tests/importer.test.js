@@ -217,6 +217,41 @@ t('pdfToColumnText 按星期列重建线性文本并正确解析', () => {
   assert.equal(eng.location, '教B202');
 });
 
+console.log('\n横向周课表解析');
+t('教务导出 xls 横向周课表可解析', () => {
+  const rows = [
+    ['欧思宇课表', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['周次\n日期', '第1周', '', '', '', '', '', '', '第2周', '', '', '', '', '', ''],
+    ['', '09-07', '09-08', '09-09', '09-10', '09-11', '09-12', '09-06', '09-14', '09-15', '09-16', '09-17', '09-18', '09-19', '09-13'],
+    ['星期', '一', '二', '三', '四', '五', '六', '日', '一', '二', '三', '四', '五', '六', '日'],
+    ['第一大节', '病理学[理论教学]\n金贺\n1-0102\n教学楼A503\n绪论', '', '', '', '', '', '', '病理学[理论教学]\n金贺\n2-0102\n教学楼A503\n炎症', '', '', '', '', '', ''],
+    ['第二大节', '大学英语(3)[理论教学]\n龚隆勤\n1-0304\n教学楼A215\n词汇', '', '', '', '', '', '', '大学英语(3)[理论教学]\n龚隆勤\n2-0304\n教学楼A215\n词汇', '', '', '', '', '', ''],
+    ['第四大节', '有机化学[理论教学]\n李熙灿\n1-060708\n教学楼B204\n饱和烃', '', '', '', '', '', '', '', '', '', '', '', '', '']
+  ];
+  const out = T.parseWeekGrid(rows);
+  assert.ok(out.length >= 3, '解析出至少 3 门课');
+  const bingli = out.find(c => c.name === '病理学');
+  assert.ok(bingli, '识别病理学');
+  assert.equal(bingli.teacher, '金贺');
+  assert.equal(bingli.location, '教学楼A503');
+  assert.equal(bingli.sessions[0].day, 1);
+  assert.equal(bingli.sessions[0].start, 1);
+  assert.equal(bingli.sessions[0].end, 2);
+  assert.deepEqual(bingli.sessions[0].weeks, [1, 2], '第1、2周合并');
+  const eng = out.find(c => c.name === '大学英语(3)');
+  assert.equal(eng.sessions[0].day, 1);
+  assert.equal(eng.sessions[0].start, 3);
+  assert.equal(eng.sessions[0].end, 4);
+  assert.deepEqual(eng.sessions[0].weeks, [1, 2]);
+  const yjhx = out.find(c => c.name === '有机化学');
+  assert.equal(yjhx.sessions[0].day, 1);
+  assert.equal(yjhx.sessions[0].start, 6);
+  assert.equal(yjhx.sessions[0].end, 8, '060708 解析为第6-8节');
+});
+t('非横向网格返回空数组（回退）', () => {
+  assert.deepEqual(T.parseWeekGrid([['无', '星期', '一'], ['无', 'x']]), []);
+});
+
 console.log('\n文件类型识别');
 t('常见扩展名映射到对应解析类型', () => {
   assert.equal(T.detectType({ name: '课表.pdf' }), 'pdf');

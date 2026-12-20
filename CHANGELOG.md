@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-20
+
+### Added
+- **智能识别支持横向周课表**：`importer.js` 新增 `parseWeekGrid()`，解析教务系统导出的「按周横向展开」xls 课表（行=大节、列=周内星期、单元格内多行文本含「周次-节次」编码如 `1-0102`）；星期用单字「一/二/三…」时也能识别，作为 `parseGrid` 失败后的兜底。
+
 ## [1.40.0] - 2026-12-20
 
 ### Added
@@ -1015,7 +1020,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.40.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.0
 [1.40.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.40.0
 [1.39.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.39.0
 [1.38.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.38.0
