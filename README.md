@@ -45,6 +45,7 @@
 - **账号与同步（可选）**：注册后把课表加密备份到自己的服务器，换手机登录即可取回；服务端只存密文，另发一串恢复码用于忘记密码时找回。不登录则与之前完全一致。
 - **智能识别**：上传 PDF / Word / Excel 课表或课程表截图，自动提取课程、教师、教室、星期、节次、周次与上课时间，并识别学期起止日期。
 - **作息自动对齐**：识别结果里带节次时间时，会把那套作息写入课表，课程与上课时间一一对应。
+- **问题反馈**：设置页一键「反馈问题」，自动复制诊断信息（版本、平台、屏幕、存储、近期报错）并跳转问卷填写，无需登录。
 - **运行形态**：
   - 网页：直接打开 `index.html`，或 `node serve.js`。
   - PWA：`manifest.webmanifest` + `sw.js`，通过 HTTP 访问后可安装。
@@ -110,7 +111,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Release。
 
-`main.js` / `preload.js` 仅提供「另存为」桥；AI 请求未经过 Electron 主进程，网页端的 CORS 限制可能拦截部分接口。
+`main.js` / `preload.js` 提供「另存为」桥与 AI 请求转发桥（主进程 `ai-request`）；桌面端 AI 请求不再受浏览器 CORS 限制。
 
 ### iOS
 

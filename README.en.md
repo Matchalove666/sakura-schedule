@@ -89,6 +89,9 @@ code, resources, fonts or icons were copied. See
 - **Smart timetable recognition**: upload a PDF / Word / Excel timetable and it
   auto-detects courses, teachers, rooms, days, periods and weeks, plus the term
   start/end dates.
+- **Feedback**: one-tap "Report an issue" in settings copies diagnostics
+  (version / platform / screen / storage / recent errors) and opens a form —
+  no login needed.
 - **Four forms**:
   - Web: double-click `index.html` or run `node serve.js`.
   - PWA: `manifest.webmanifest` + `sw.js`, installable over HTTP.
@@ -351,7 +354,7 @@ A few key decisions:
 - PDF/Word/Excel smart import parses “self-describing + grid” formats; scans
   (no text layer) and unusual layouts may not parse — fall back to the AI
   assistant.
-- Background images and dynamic theming are not implemented.
+- Dynamic color-theming (auto palette from the wallpaper) is not implemented yet.
 - Calendar is write-only; reminder window is 60 days; OEM ROM background limits.
 - Sync needs your own `server/` deployment (`wrangler deploy`); the default
   `*.workers.dev` host is unreliable on some networks in mainland China.
