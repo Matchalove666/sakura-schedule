@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.36.6] - 2026-12-20
+
+### Changed
+- **更新公告统一风格**：将 1.36.x 几条偏书面/技术化的公告（“修复”“系统备份”“路径穿越”等）改写为与历史公告一致的口语化、用户视角、一句话风格。
+
 ## [1.36.5] - 2026-12-20
 
 ### Changed
@@ -985,7 +990,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.5...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.6...HEAD
+[1.36.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.6
 [1.36.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.5
 [1.36.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.4
 [1.36.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.3
