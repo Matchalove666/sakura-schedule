@@ -9,7 +9,7 @@ All notable changes to this project are recorded here. The format follows
 ## [1.36.6] - 2026-12-20
 
 ### Changed
-- **更新公告统一风格**：将 1.36.x 几条偏书面/技术化的公告（“修复”“系统备份”“路径穿越”等）改写为与历史公告一致的口语化、用户视角、一句话风格。
+- **统一更新公告**：下载页（GitHub Release）与 App 内更新说明改为同一来源（`ui.js` 的 `RELEASE_NOTES`）；`release-notes.mjs` 不再从 CHANGELOG 拼装，改为直接提取 `RELEASE_NOTES`，避免两处文案不一致。
 
 ## [1.36.5] - 2026-12-20
 
