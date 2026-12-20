@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.41.1，2026-12-20**。这是一个 WIP，不是完整版。
+> 快照：**v1.42.0，2026-12-20**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **238 项**（domain 59 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 13 + secret 8 + sync 14 + sync-server 20 + feedback 7）；`npm run test:ui` 108 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **246 项**（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 14 + secret 8 + sync 14 + sync-server 20 + feedback 7）；`npm run test:ui` 135 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -24,13 +24,13 @@
 
 ```text
 index.html                 入口；scripts 顺序：domain → store → native → i18n → ai → ui → main
-assets/js/domain.js        纯逻辑：周次、冲突、occurrence、CSV/ICS/分享码
+assets/js/domain.js        纯逻辑：周次、冲突、occurrence、CSV/ICS/分享码、智能调整节次（smartSections）
 assets/js/store.js         IndexedDB + localStorage 仓储；每张课表的 style/范围；默认设置含 ai
 assets/js/native.js        Android 桥：闹钟/日历/文件；不包含 AI（AI 在 ai.js）
 assets/js/feedback.js      反馈：诊断信息收集 + 错误日志环形缓冲 + 问卷链接
 assets/js/i18n.js          中文/English 后处理；data-no-i18n 保护用户数据
 assets/js/ai.js            AI 助手：配置、请求、解析、preview/apply/undo
-assets/js/ui.js            渲染/事件/设置列表/AI 面板
+assets/js/ui.js            渲染/事件/设置列表/AI 面板/导入后配置流程（命名、周数、智能/精细/精确调整）
 assets/js/main.js          启动、Web 通知、原生同步
 assets/css/tokens.css     设计 token/主题
 assets/css/day-font.css    Parisienne 子集（OFL）
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（238 项：domain 59 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 13 + secret 8 + sync 14 + sync-server 20 + feedback 7）
+# 逻辑（246 项：domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 14 + secret 8 + sync 14 + sync-server 20 + feedback 7）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 108
+npm run test:ui               # 135
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -140,7 +140,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.41.1、238 项逻辑测试与 108 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.42.0、246 项逻辑测试与 135 项 UI 冒烟。
 7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -158,6 +158,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 触屏手感（v1.35.2）：`:hover` 视觉态全部收进 `@media (hover: hover)`（触屏不卡悬浮）、可点控件禁双击缩放与长按选字、同弹层重绘不重放入场动画、弹层 `dvh` 适配软键盘；UI 冒烟 106 → 108。
 - 课表背景图（v1.35.0）：外观页选图（canvas 压到 ≤1024px JPEG、≤700KB，存 `settings.bgImage`，只在本机、随备份导出），遮罩浓度 0–85 实时预览；周视图课表板 `.board.has-bg` 叠照片；`store.normalize` 校验 data URL；逻辑 224 → 225、UI 冒烟 100 → 105。
 - 模拟器深测与修复（v1.34.4）：在 AVD（Android 14）上走查全部页面 / 导入导出 / 教务登录 / 更新，修复系统返回键直接退出、Android 上 AI 桥调不通（non-injected object）、加时间段跳顶弹键盘、i18n 缺词与单复数、坏 CSV 写入按钮、错误提示漏英文异常、toast 遮挡底栏；逻辑测试 221 → 224，UI 冒烟 94 → 100。
+- 导入新建课表与配置流程（v1.42.0）：所有导入方式（CSV / 智能识别 / 图片 / 教务 / 分享码）都新建课表、不覆盖现有课表；导入后进入配置流程——命名与周数（含「修改周数和起始开学日」入口跳设置 → 学期页）、上课时间（默认「智能调整」按每节 / 课间时长与早 / 下午 / 晚三个板块起止时间排节次，可切「精细调整」逐节修改）、确认后进入「精确调整」页逐节确认（调整后需重新确认）；自带作息时间的导入跳过智能调整直接进入精确调整页；四套主题各配一张对应色调的进入加载页；逻辑 238 → 246、UI 冒烟 108 → 135。
 
 ## 7. 不要提交 / 不要做
 
@@ -178,8 +179,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **238 通过**（domain 59 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 13 + secret 8 + sync 14 + sync-server 20 + feedback 7）。
-- `npm run test:ui` → 108 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **246 通过**（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 14 + secret 8 + sync 14 + sync-server 20 + feedback 7）。
+- `npm run test:ui` → 135 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

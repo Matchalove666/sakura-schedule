@@ -126,6 +126,47 @@
     return out;
   }
 
+  /** 智能调整：按「每节课时长 + 课间时长」，把早上 / 下午 / 晚上三个板块排成节次表。
+   *  opts = { duration: 每节分钟数, breakMin: 课间分钟数, blocks: [{ start:'HH:MM', end:'HH:MM' }, ...] }
+   *  每个板块从 start 开始往后排，最后一节须在 end 前结束；排不下 0 节。
+   *  返回 { ok, sections:[{no,start,end}], counts:[各板块节数], total, error }（纯函数，可在 Node 里单测）。 */
+  function smartSections(opts) {
+    const o = opts || {};
+    const duration = Math.round(Number(o.duration));
+    const brk = Math.max(0, Math.round(Number(o.breakMin) || 0));
+    const blocks = Array.isArray(o.blocks) ? o.blocks : [];
+    const counts = blocks.map(() => 0);
+    if (!Number.isFinite(duration) || duration < 1 || duration > 180) {
+      return { ok: false, sections: [], counts, total: 0, error: '每节时长需在 1–180 分钟之间' };
+    }
+    if (brk > 180) {
+      return { ok: false, sections: [], counts, total: 0, error: '课间时长需在 0–180 分钟之间' };
+    }
+    const sections = [];
+    for (let b = 0; b < blocks.length; b++) {
+      const blk = blocks[b] || {};
+      const s = hmToMin(blk.start);
+      const e = hmToMin(blk.end);
+      if (s == null || e == null || e <= s) continue;
+      const span = e - s;
+      if (span < duration) continue;
+      const n = Math.floor((span + brk) / (duration + brk));
+      for (let i = 0; i < n; i++) {
+        const st = s + i * (duration + brk);
+        sections.push({ no: sections.length + 1, start: minToHM(st), end: minToHM(st + duration) });
+      }
+      counts[b] = n;
+    }
+    const total = sections.length;
+    if (total < 1) {
+      return { ok: false, sections, counts, total, error: '按当前设置排不出课节，请检查三个板块的起止时间和每节时长' };
+    }
+    if (total > 20) {
+      return { ok: false, sections: sections.slice(0, 20), counts, total, error: '一共排出 ' + total + ' 节，超过上限 20 节' };
+    }
+    return { ok: true, sections, counts, total, error: '' };
+  }
+
   const pad = n => String(n).padStart(2, '0');
 
   function ymd(d) {
@@ -958,7 +999,7 @@
 
   const API = {
     WEEKDAYS, WEEKDAYS_SHORT, PALETTE, shuffledPalette, DEFAULT_SECTIONS, SECTIONS_REV, SECTION_PRESETS,
-    sectionsEqual, matchesLegacySectionPreset, resizeSections, CSV_HEADER,
+    sectionsEqual, matchesLegacySectionPreset, resizeSections, smartSections, CSV_HEADER,
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,
     clampWeek, weekOf, weekDates, semesterProgress, reorderDays,

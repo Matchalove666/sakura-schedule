@@ -260,24 +260,26 @@ weekOccurrences(sem, courses, week, overrides, { includeAll })
 
 CSV 解析是手写状态机（支持双引号转义与字段内逗号），因为一个正则很难正确处理跨行引号。
 
+**导入后配置流程（v1.42.0）**：所有导入方式（教务系统、智能识别、图片、CSV、分享码）都走 `S.createSchedule` 新建课表，不写入当前课表；导入完成后调用 `UI.startImportFlow()` 进入配置流程（`state.importFlow` + `import-flow` 弹层）：`basic`（命名 / 周数 / 入口跳设置 → 学期页）→ `time`（智能调整 / 精细调整，共用 `state.secDraft` 草稿）→ `precise`（逐节确认）。智能调整的节次由 `D.smartSections()` 纯函数算出；导入结果自带作息时 `hasOwnTime=true`，跳过 `time` 直接进入 `precise`。JSON 备份仍走整份覆盖恢复（不是导入课表）。详见 10.11。
+
 ---
 
 ## 7. 测试
 
-`npm test` 共 **238 项**，分 12 个套件：
+`npm test` 共 **246 项**，分 12 个套件：
 
-- `tests/domain.test.js`：59 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**。
+- `tests/domain.test.js`：66 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：16 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：19 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析。
 - `tests/edu.test.js`：38 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：13 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案。
+- `tests/i18n.test.js`：14 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
-- `tests/ui-smoke.js`：108 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：135 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -493,10 +495,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.35.2）
+### 10.6 当前测试（v1.42.0）
 
-- `npm test`：238 通过（domain 59 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 13 + secret 8 + sync 14 + sync-server 20 + feedback 7）。
-- `npm run test:ui`：108 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：246 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 14 + secret 8 + sync 14 + sync-server 20 + feedback 7）。
+- `npm run test:ui`：135 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -577,3 +579,13 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - 可选性：未登录时不发任何请求，`sync.js` 只在用户点按钮时才 `fetch`。
 - 云端载荷：`SakuraSync.cloudPayload()` 上传前剔除 `settings.bgImage`（只在本机的背景图，最大 700KB；带上会让密文超过服务端 256KB 上限）。下载 / 找回后保留本机原有背景图。
 
+
+### 10.11 导入新建课表与配置流程、主题进入加载页（v1.42.0）
+
+- **导入一律新建**：`confirm-csv` / 智能识别（`completeSmartImport`）/ `confirm-image` / `import-share` 都先 `S.createSchedule(...)` 再 `addCourses`，不再写当前课表；JSON 备份恢复保持整份覆盖。
+- **配置流程**：`UI.startImportFlow({ scheduleId, hasOwnTime, termMissing })` 写入 `state.importFlow`，弹层 `import-flow`（`importFlowModal()`）三步：
+  - `basic`：课表名称、学期周数（写回 `S.updateSchedule`），「修改周数和起始开学日」按钮走 `flow-open-term` 跳到设置 → 学期页，`settings-back` / 系统返回键经 `backToImportFlow()` 回到流程；
+  - `time`：`timeMode` 为 `smart`（默认）或 `fine`。智能调整参数 `smart = { duration, breakMin, blocks: [{ start, end } × 3] }`，由 `deriveSmartParams()` 从当前节次推导初始值；`D.smartSections(smart)` 计算 `{ ok, sections, counts, total, error }` 并实时预览；确认后把结果写入 `state.secDraft.sections`（精细调整与精确调整共用同一份草稿，天然同步）。精细调整复用原滚轮弹层（`open-section-time` / `open-section-count` 带 `fromFlow`，关闭 / 确认回到流程）；
+  - `precise`：逐节「确认准确」（`confirmed[]`），可用滚轮「调整」单节（改过的节重新变未确认），「全部准确」一键确认，全部确认后「完成」才可用；`finishImportFlow()` 经 `applySections()` 写回节次（`sectionsPreset: 0`）并夹回越界课程。
+- **自带时间跳过**：教务作息、图片识别作息、智能识别文件里的 `sections` → `hasOwnTime=true`，`basic` 下一步直接到 `precise`。
+- **主题进入加载页**：`index.html` 的 `#splash` 用 CSS 变量按 `data-theme` 切换四套主题配色（暮砂 / 樱花 / 素雅 / 深色）；内联脚本在首帧前读 `localStorage['sakura.db.v1']` 的 `settings.theme`（`themeFollow` 且系统深色时用 `night`），设置 `<html data-theme>`、`#splash[data-theme]`、`theme-color` 与 `window.__sakuraSplash = { theme, top }`；`main.js` 的 `setSplashBars(true)` 用该顶色设置状态栏，主界面渲染后 `applyTheme()` 接管。

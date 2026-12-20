@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.41.1';
+  const APP_VERSION = '1.42.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.42.0',
+      date: '2026-12-20',
+      items: [
+        '导入课表一律新建课表并进入配置流程（命名、周数、智能调整或精细调整上课时间）；每个主题都有了配套的进入加载页。'
+      ]
+    },
     {
       version: '1.41.1',
       date: '2026-12-20',
@@ -757,6 +764,7 @@
       transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null, edu: null, eduUrl: '', eduProtocol: 'qz' },
       secDraft: null,
       secCustom: null,
+      importFlow: null,
       schools: { q: '', province: '' },
     },
 
@@ -2240,7 +2248,7 @@
           pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' + '</div>' +
           (pending.warnings.length ? '<div class="tr-warn">' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') + '</div>' : '') +
           '<div class="tr-actions">' + (pending.courses.length
-            ? '<button class="btn btn-sm btn-primary" data-act="confirm-csv">写入当前课表</button>'
+            ? '<button class="btn btn-sm btn-primary" data-act="confirm-csv">写入新课表</button>'
             : '') +
           '<button class="btn btn-sm" data-act="cancel-csv">算了</button></div></div>'
         : '';
@@ -2388,6 +2396,313 @@
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
         '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,text/plain" data-file="smart" hidden>' +
         '<input type="file" accept="image/*" data-file="image" hidden>';
+    },
+
+    /* ---------------------- 导入后的新课表配置流程 ---------------------- */
+
+    /* 从当前节次推导智能调整的初始参数：时长 / 课间取最常见的值，三个板块取各自首尾节次 */
+    deriveSmartParams(sections) {
+      const list = (sections && sections.length ? sections : D.DEFAULT_SECTIONS).map(s => ({
+        start: s.start, end: s.end, sm: D.hmToMin(s.start), em: D.hmToMin(s.end)
+      })).filter(s => s.sm != null && s.em != null && s.em > s.sm);
+      const tally = arr => {
+        const m = {};
+        arr.forEach(v => { m[v] = (m[v] || 0) + 1; });
+        let best = 0, bestN = 0;
+        Object.keys(m).forEach(k => { if (m[k] > bestN) { bestN = m[k]; best = Number(k); } });
+        return best;
+      };
+      const duration = tally(list.map(s => s.em - s.sm)) || 45;
+      const gaps = [];
+      for (let i = 1; i < list.length; i++) {
+        const gap = list[i].sm - list[i - 1].em;
+        if (gap >= 0 && gap <= 60) gaps.push(gap);
+      }
+      const breakMin = gaps.length ? tally(gaps) : 10;
+      const blocks = [
+        { start: '08:00', end: '11:40' },
+        { start: '13:30', end: '18:00' },
+        { start: '19:00', end: '22:20' }
+      ];
+      const groups = [[], [], []];
+      list.forEach(s => {
+        const h = Math.floor(s.sm / 60);
+        groups[h < 12 ? 0 : (h < 18 ? 1 : 2)].push(s);
+      });
+      groups.forEach((g, i) => {
+        if (!g.length) return;
+        g.sort((a, b) => a.sm - b.sm);
+        blocks[i] = { start: D.minToHM(g[0].sm), end: D.minToHM(g[g.length - 1].em) };
+      });
+      return { duration: duration || 45, breakMin, blocks };
+    },
+
+    /* 导入完成后进入配置流程：新课表已是 active；自带节次时间的跳过智能调整，直接进入精确调整页 */
+    startImportFlow(opts) {
+      opts = opts || {};
+      const sem = S.schedule(opts.scheduleId) || S.activeSchedule();
+      const draft = sem.sections.map(s => ({ no: s.no, start: s.start, end: s.end }));
+      this.state.secDraft = { id: sem.id, sections: draft };
+      this.state.importFlow = {
+        scheduleId: sem.id,
+        hasOwnTime: !!opts.hasOwnTime,
+        termMissing: !!opts.termMissing,
+        step: 'basic',
+        timeMode: 'smart',
+        name: sem.name,
+        totalWeeks: sem.totalWeeks,
+        smart: this.deriveSmartParams(draft),
+        confirmed: draft.map(() => false),
+        returnFromTerm: false
+      };
+      this.state.modal = { type: 'import-flow' };
+      this.renderModal();
+    },
+
+    /* 智能识别（PDF / Word / Excel / 文本）导入：一律新建课表，然后进入配置流程 */
+    completeSmartImport(fileName, result) {
+      const courses = (result && result.courses) || [];
+      if (!courses.length) { this.toast('没识别出课程，换个文件试试', true); return; }
+      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv)$/i, '').trim() || '导入课表';
+      const sem = S.createSchedule(baseName, { copySections: true });
+      const term = (result && result.term) || {};
+      /* 若文件里写了节次时间，直接采用，避免套用错误的默认节次；自带时间则跳过智能调整 */
+      const recSections = (result && result.sections) || null;
+      const hasOwnTime = !!(recSections && recSections.length);
+      if (hasOwnTime) {
+        S.updateSchedule(sem.id, {
+          sections: recSections.map((x, i) => ({ no: i + 1, start: x.start, end: x.end })),
+          sectionsPreset: 0
+        });
+      }
+      if (term.start) {
+        S.updateSchedule(sem.id, { startDate: term.start });
+        if (term.end) {
+          const sd = D.parseYMD(term.start), ed = D.parseYMD(term.end);
+          if (sd && ed) {
+            const w = Math.round(D.daysBetween(sd, ed) / 7);
+            if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
+          }
+        }
+      }
+      const n = S.addCourses(sem.id, courses);
+      this.state.view = 'week';
+      this.state.week = currentWeek(S.activeSchedule());
+      this.render();
+      this.toast('导入完成，' + n + ' 门课');
+      this.startImportFlow({ scheduleId: sem.id, hasOwnTime, termMissing: !term.start });
+    },
+
+    /* 把流程里的名称 / 周数写回课表（切步骤、去学期设置、关闭流程时都会先落盘） */
+    commitFlowBasic() {
+      const f = this.state.importFlow;
+      if (!f) return;
+      const sem = S.schedule(f.scheduleId);
+      if (!sem) return;
+      const name = String(f.name || '').trim().slice(0, 30) || '我的课表';
+      const weeks = Math.max(1, Math.min(30, Number(f.totalWeeks) || sem.totalWeeks || 18));
+      f.name = name;
+      f.totalWeeks = weeks;
+      if (sem.name !== name || sem.totalWeeks !== weeks) S.updateSchedule(sem.id, { name, totalWeeks: weeks });
+    },
+
+    syncFlowFromSchedule() {
+      const f = this.state.importFlow;
+      if (!f) return;
+      const sem = S.schedule(f.scheduleId);
+      if (!sem) return;
+      f.name = sem.name;
+      f.totalWeeks = sem.totalWeeks;
+      f.termMissing = false;
+    },
+
+    /* 把节次写回课表；节数变少时把越界课程时段夹回有效范围。返回 { clamped, badIdx } */
+    applySections(semId, sections) {
+      const list = sections.map((s, i) => ({ no: i + 1, start: s.start, end: s.end }));
+      let badIdx = -1;
+      for (let i = 1; i < list.length; i++) {
+        if (D.hmToMin(list[i].start) < D.hmToMin(list[i - 1].start)) { badIdx = i; break; }
+      }
+      S.updateSchedule(semId, { sections: list, sectionsPreset: 0 });
+      let clamped = 0;
+      S.coursesOf(semId).forEach(c => {
+        const beyond = c.sessions.some(s => Number(s.start) > list.length || Number(s.end) > list.length);
+        if (!beyond) return;
+        S.upsertCourse({
+          id: c.id, scheduleId: c.scheduleId, name: c.name, teacher: c.teacher,
+          location: c.location, color: c.color, note: c.note, sessions: c.sessions
+        });
+        clamped++;
+      });
+      return { clamped, badIdx };
+    },
+
+    finishImportFlow() {
+      const f = this.state.importFlow;
+      if (!f) return;
+      this.commitFlowBasic();
+      const draft = this.state.secDraft && this.state.secDraft.id === f.scheduleId ? this.state.secDraft.sections : null;
+      let clamped = 0;
+      if (draft && draft.length) clamped = this.applySections(f.scheduleId, draft).clamped;
+      this.state.importFlow = null;
+      this.state.secDraft = null;
+      this.state.modal = null;
+      this.renderModal();
+      this.state.week = currentWeek(S.activeSchedule());
+      this.render(true);
+      this.toast(clamped ? '新课表已配置完成，' + clamped + ' 门课超出新节数，已夹到最后一节' : '新课表已配置完成', !!clamped);
+    },
+
+    /* 回到导入配置流程（从「修改周数和起始开学日」设置页返回） */
+    backToImportFlow() {
+      const f = this.state.importFlow;
+      if (!f) return false;
+      f.returnFromTerm = false;
+      this.syncFlowFromSchedule();
+      this.state.settingsPage = null;
+      this.state.view = 'week';
+      this.state.modal = { type: 'import-flow' };
+      this.render();
+      this.renderModal();
+      return true;
+    },
+
+    flowSmartResult(f) {
+      return D.smartSections(f.smart);
+    },
+
+    flowSmartPreviewHtml(f) {
+      const res = this.flowSmartResult(f);
+      const chips = res.sections.map((s, i) =>
+        '<span class="flow-chip"><b>' + (i + 1) + '</b>' + esc(s.start) + '–' + esc(s.end) + '</span>').join('');
+      if (!res.ok) {
+        return '<div class="flow-preview is-bad" id="flow-smart-preview">' +
+          '<div class="flow-preview-head"><b>' + i18nText('排不出来') + '</b><span>' + esc(i18nText(res.error || '')) + '</span></div></div>';
+      }
+      return '<div class="flow-preview" id="flow-smart-preview">' +
+        '<div class="flow-preview-head"><b>' + i18nText('共 ' + res.total + ' 节') + '</b>' +
+        '<span>' + i18nText('确认后进入精确调整页，逐节确认') + '</span></div>' +
+        '<div class="flow-chips">' + chips + '</div></div>';
+    },
+
+    /* 智能调整输入时只刷新预览与按钮状态，不重建弹窗（避免输入框失焦） */
+    patchFlowSmart() {
+      const f = this.state.importFlow;
+      if (!f) return;
+      const res = this.flowSmartResult(f);
+      const box = $('#flow-smart-preview');
+      if (box) box.outerHTML = this.flowSmartPreviewHtml(f);
+      res.counts.forEach((n, i) => {
+        const el = $('[data-flow-count="' + i + '"]');
+        if (el) el.textContent = i18nText(n + ' 节');
+      });
+      const btn = $('[data-act="flow-smart-confirm"]');
+      if (btn) btn.disabled = !res.ok;
+      if (global.SakuraI18n) global.SakuraI18n.apply($('#modal-root'));
+    },
+
+    importFlowModal() {
+      const f = this.state.importFlow;
+      if (!f) return '';
+      const sem = S.schedule(f.scheduleId) || S.activeSchedule();
+      const d = this.ensureSectionDraft();
+      const totalSteps = f.hasOwnTime ? 2 : 3;
+      const stepNo = f.step === 'basic' ? 1 : (f.step === 'time' ? 2 : totalSteps);
+      const sub = f.step === 'basic'
+        ? i18nText('给新课表起个名字，确认周数')
+        : (f.step === 'time' ? i18nText('选择调整方式，设置每节课的时间') : i18nText('逐节确认上课时间是否准确'));
+      const head = '<div class="modal-head"><div><b>' + i18nText('新课表设置') + '</b>' +
+        '<span>' + sub + ' · ' + stepNo + ' / ' + totalSteps + '</span></div>' +
+        '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>';
+
+      let body = '';
+      if (f.step === 'basic') {
+        const opts = Array.from({ length: 30 }, (_, i) => i + 1).map(n =>
+          '<option value="' + n + '"' + (n === Number(f.totalWeeks) ? ' selected' : '') + '>' + i18nText(n + ' 周') + '</option>').join('');
+        body = '<div class="modal-body flow-body">' +
+          '<label class="flow-field"><span>' + i18nText('课表名称') + '</span>' +
+          '<input class="input" data-flow="name" maxlength="30" value="' + esc(f.name) + '" placeholder="' + esc(i18nText('我的课表')) + '"></label>' +
+          '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('学期周数') + '</b>' +
+          '<span>' + i18nText('周次选择器会出现 1 到这一周') + '</span></div>' +
+          '<select class="select" data-flow="weeks" aria-label="' + esc(i18nText('学期周数')) + '">' + opts + '</select></div>' +
+          '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
+          '<span>' + esc(sem.startDate) + (f.termMissing ? ' · ' + i18nText('未识别到开学日期，已默认本周一') : '') + '</span></div>' +
+          '<button class="btn btn-sm" data-act="flow-open-term">' + i18nText('修改周数和起始开学日') + '</button></div>' +
+          '<p class="flow-hint">' + i18nText('周数可以直接在这里改；开学日期和更多学期设置用右侧入口。') + '</p>' +
+          '</div>' +
+          '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">' + i18nText('稍后设置') + '</button>' +
+          '<button class="btn btn-primary" data-act="flow-next">' + i18nText('下一步') + '</button></div>';
+      } else if (f.step === 'time') {
+        const tab = (mode, label) => '<button type="button" class="' + (f.timeMode === mode ? 'is-active' : '') + '" data-act="flow-time-mode" data-mode="' + mode + '" aria-pressed="' + (f.timeMode === mode ? 'true' : 'false') + '">' + i18nText(label) + '</button>';
+        const tabs = '<div class="seg flow-tabs">' + tab('smart', '智能调整') + tab('fine', '精细调整') + '</div>';
+        if (f.timeMode === 'smart') {
+          const res = this.flowSmartResult(f);
+          const names = ['早上', '下午', '晚上'];
+          const blocksHtml = f.smart.blocks.map((b, i) =>
+            '<div class="flow-block">' +
+              '<div class="flow-block-head"><b>' + i18nText(names[i] || ('第 ' + (i + 1) + ' 段')) + '</b><span data-flow-count="' + i + '">' + i18nText((res.counts[i] || 0) + ' 节') + '</span></div>' +
+              '<div class="flow-block-times">' +
+                '<label><span>' + i18nText('开始') + '</span><input class="input" type="time" value="' + esc(b.start) + '" data-flow="block-start" data-bi="' + i + '" aria-label="' + esc(i18nText(names[i] || '') + ' ' + i18nText('开始')) + '"></label>' +
+                '<i class="flow-dash">–</i>' +
+                '<label><span>' + i18nText('结束') + '</span><input class="input" type="time" value="' + esc(b.end) + '" data-flow="block-end" data-bi="' + i + '" aria-label="' + esc(i18nText(names[i] || '') + ' ' + i18nText('结束')) + '"></label>' +
+              '</div>' +
+            '</div>').join('');
+          body = '<div class="modal-body flow-body">' + tabs +
+            '<p class="flow-hint">' + i18nText('先设置每节课时长和课间时长，再分别调整早上、下午、晚上三个板块的开始与结束时间。') + '</p>' +
+            '<div class="flow-grid2">' +
+              '<label class="flow-field"><span>' + i18nText('每节课时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="1" max="180" step="5" value="' + Number(f.smart.duration) + '" data-flow="duration"><i>' + i18nText('分钟') + '</i></div></label>' +
+              '<label class="flow-field"><span>' + i18nText('课间时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="180" step="5" value="' + Number(f.smart.breakMin) + '" data-flow="break"><i>' + i18nText('分钟') + '</i></div></label>' +
+            '</div>' +
+            '<div class="flow-blocks">' + blocksHtml + '</div>' +
+            this.flowSmartPreviewHtml(f) +
+            '</div>' +
+            '<div class="modal-foot"><button class="btn btn-ghost" data-act="flow-back">' + i18nText('上一步') + '</button>' +
+            '<button class="btn btn-primary" data-act="flow-smart-confirm"' + (res.ok ? '' : ' disabled') + '>' + i18nText('确认智能调整') + '</button></div>';
+        } else {
+          const first = d.sections[0] || { start: '08:00', end: '08:45' };
+          const last = d.sections[d.sections.length - 1] || first;
+          const rows = d.sections.map((s, i) =>
+            '<div class="row sec-row"><div class="row-label"><b>' + i18nText('第 ' + (i + 1) + ' 节') + '</b>' +
+            '<em class="sec-time">' + esc(s.start) + ' – ' + esc(s.end) + '</em></div>' +
+            '<div class="row-control"><button class="btn btn-sm" data-act="open-section-time" data-i="' + i + '">' + i18nText('调整') + '</button></div></div>').join('');
+          body = '<div class="modal-body flow-body">' + tabs +
+            '<p class="flow-hint">' + i18nText('逐节修改每一节的开始和结束时间；改完点「下一步」逐节确认。') + '</p>' +
+            '<div class="flow-fine">' +
+              '<div class="row sec-row"><div class="row-label"><b>' + i18nText('一天 ' + d.sections.length + ' 节') + '</b>' +
+              '<em class="sec-time">' + esc(first.start) + ' ' + i18nText('开始') + ' · ' + esc(last.end) + ' ' + i18nText('结束') + '</em></div>' +
+              '<div class="row-control"><button class="btn btn-sm" data-act="open-section-count">' + i18nText('调整节数') + '</button></div></div>' +
+              rows +
+            '</div>' +
+            '<div class="flow-fine-foot"><button class="btn btn-sm btn-ghost" data-act="reset-draft-sections">' + i18nText('恢复默认') + '</button></div>' +
+            '</div>' +
+            '<div class="modal-foot"><button class="btn btn-ghost" data-act="flow-back">' + i18nText('上一步') + '</button>' +
+            '<button class="btn btn-primary" data-act="flow-next">' + i18nText('下一步：确认时间') + '</button></div>';
+        }
+      } else {
+        const list = d.sections;
+        const done = f.confirmed.filter(Boolean).length;
+        const allOk = list.length > 0 && done === list.length;
+        const pct = list.length ? Math.round(done * 100 / list.length) : 0;
+        const rows = list.map((s, i) => {
+          const ok = !!f.confirmed[i];
+          return '<div class="flow-sec-row' + (ok ? ' is-ok' : '') + '">' +
+            '<span class="flow-sec-no">' + i18nText('第 ' + (i + 1) + ' 节') + '</span>' +
+            '<span class="flow-sec-time">' + esc(s.start) + ' – ' + esc(s.end) + '</span>' +
+            '<button class="btn btn-sm flow-ok-btn' + (ok ? ' is-on' : '') + '" data-act="flow-confirm-sec" data-i="' + i + '" aria-pressed="' + (ok ? 'true' : 'false') + '">' + (ok ? '✓ ' + i18nText('已确认') : i18nText('确认准确')) + '</button>' +
+            '<button class="btn btn-sm btn-ghost" data-act="open-section-time" data-i="' + i + '">' + i18nText('调整') + '</button>' +
+          '</div>';
+        }).join('');
+        body = '<div class="modal-body flow-body">' +
+          '<div class="flow-progress"><span>' + i18nText('已确认 ' + done + ' / ' + list.length + ' 节') + '</span>' +
+          '<i class="flow-bar"><em style="width:' + pct + '%"></em></i></div>' +
+          '<p class="flow-hint">' + i18nText('逐节确认每节课的时间是否准确；不对的可以点「调整」修改，改完要重新确认。') + '</p>' +
+          '<div class="flow-sec-list">' + rows + '</div>' +
+          '</div>' +
+          '<div class="modal-foot"><button class="btn btn-ghost" data-act="flow-back">' + i18nText('上一步') + '</button>' +
+          '<button class="btn" data-act="flow-confirm-all">' + i18nText('全部准确') + '</button>' +
+          '<button class="btn btn-primary" data-act="flow-finish"' + (allOk ? '' : ' disabled') + '>' + i18nText('完成') + '</button></div>';
+      }
+      return this.overlayWrap('<div class="modal flow-modal">' + head + body + '</div>');
     },
 
     /* ---------------------- 课程时间（滚轮编辑） ---------------------- */
@@ -3115,13 +3430,17 @@
     renderModal() {
       const root = $('#modal-root');
       const modal = this.state.modal;
-      if (!modal) { root.innerHTML = ''; delete root.dataset.modalType; document.body.style.overflow = ''; return; }
+      if (!modal) { root.innerHTML = ''; delete root.dataset.modalType; delete root.dataset.flowKey; document.body.style.overflow = ''; return; }
       /* 记住打开前的焦点，关闭时还原，方便键盘/读屏用户 */
       if (!this._lastFocus) this._lastFocus = document.activeElement;
       document.body.style.overflow = 'hidden';
-      /* 同一弹层内部重绘（如加 / 删时间段）：保持滚动位置，也不重新抢焦点弹键盘 */
+      /* 同一弹层内部重绘（如加 / 删时间段）：保持滚动位置，也不重新抢焦点弹键盘；
+         导入配置流程切换步骤 / 调整方式时不算「同一屏」，滚回顶部并重放入场动画 */
       const sameModal = root.dataset.modalType === modal.type;
-      const prevBody = sameModal ? root.querySelector('.modal-body') : null;
+      const flowKey = modal.type === 'import-flow' && this.state.importFlow ? this.state.importFlow.step + '|' + this.state.importFlow.timeMode : '';
+      const flowChanged = modal.type === 'import-flow' && !!root.dataset.flowKey && root.dataset.flowKey !== flowKey;
+      const keepSame = sameModal && !flowChanged;
+      const prevBody = keepSame ? root.querySelector('.modal-body') : null;
       const prevScroll = prevBody ? prevBody.scrollTop : null;
       let html = '';
       switch (modal.type) {
@@ -3144,11 +3463,13 @@
         case 'permissions': html = this.permissionsModal(); break;
         case 'update': html = this.updateModal(); break;
         case 'school': html = this.schoolModal(); break;
+        case 'import-flow': html = this.importFlowModal(); break;
       }
       root.innerHTML = html;
       root.dataset.modalType = modal.type;
+      if (flowKey) root.dataset.flowKey = flowKey; else delete root.dataset.flowKey;
       /* 同一弹层内部重绘（加/删时间段、搜索过滤等）不再重放入场动画，避免“抖一下” */
-      root.classList.toggle('is-same', sameModal);
+      root.classList.toggle('is-same', keepSame);
       if (prevScroll != null) {
         const body = root.querySelector('.modal-body');
         if (body) body.scrollTop = prevScroll;
@@ -3182,13 +3503,28 @@
        此前依赖 web.canGoBack()，但本应用不写浏览器历史，导致任何页面按返回键都直接退出。 */
     androidBack() {
       if (this.state.modal) { this.closeModal(); return 'handled'; }
-      if (this.state.settingsPage) { this.state.settingsPage = null; this.render(); return 'handled'; }
+      if (this.state.settingsPage) {
+        if (this.state.importFlow && this.state.importFlow.returnFromTerm) { this.backToImportFlow(); return 'handled'; }
+        this.state.settingsPage = null; this.render(); return 'handled';
+      }
       if (this.state.view !== 'week') { this.state.view = 'week'; this.render(); return 'handled'; }
       return 'exit';
     },
 
     closeModal() {
-      const type = this.state.modal && this.state.modal.type;
+      const modal = this.state.modal || {};
+      const type = modal.type;
+      /* 从导入配置流程里打开的节次滚轮：取消 / 关闭只回到流程，不整个退出 */
+      if ((type === 'section-time' || type === 'section-count') && modal.fromFlow && this.state.importFlow) {
+        this.state.modal = { type: 'import-flow' };
+        this.renderModal();
+        return;
+      }
+      if (type === 'import-flow') {
+        this.commitFlowBasic();
+        this.state.importFlow = null;
+        this.state.secDraft = null;
+      }
       if (type === 'sections-custom') this.state.secCustom = null;
       if (type === 'changelog') {
         S.updateSettings({ lastSeenVersion: APP_VERSION });
@@ -4655,6 +4991,21 @@
           if (row) row.classList.toggle('is-hidden', !t.checked);
           return;
         }
+        if (t.dataset.flow) {
+          const f = self.state.importFlow;
+          if (!f) return;
+          const k = t.dataset.flow;
+          if (k === 'name') f.name = t.value;
+          else if (k === 'weeks') f.totalWeeks = Number(t.value) || f.totalWeeks;
+          else if (k === 'duration') f.smart.duration = Number(t.value);
+          else if (k === 'break') f.smart.breakMin = Number(t.value);
+          else if (k === 'block-start' || k === 'block-end') {
+            const bi = Number(t.dataset.bi) || 0;
+            if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
+          }
+          if (k !== 'name' && k !== 'weeks') self.patchFlowSmart();
+          return;
+        }
         if (t.dataset.f) {
           if (self.state.draft) self.state.draft[t.dataset.f] = t.value;
           self.updatePreview();
@@ -4716,6 +5067,23 @@
       document.addEventListener('change', e => {
         const t = e.target;
         if (t.id === 'bg-file') { self.setBgFromFile(t.files && t.files[0]); return; }
+        if (t.dataset.flow) {
+          const f = self.state.importFlow;
+          if (!f) return;
+          const k = t.dataset.flow;
+          if (k === 'name') { f.name = t.value; self.commitFlowBasic(); }
+          else if (k === 'weeks') { f.totalWeeks = Number(t.value) || f.totalWeeks; self.commitFlowBasic(); }
+          else {
+            if (k === 'duration') f.smart.duration = Number(t.value);
+            else if (k === 'break') f.smart.breakMin = Number(t.value);
+            else if (k === 'block-start' || k === 'block-end') {
+              const bi = Number(t.dataset.bi) || 0;
+              if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
+            }
+            self.patchFlowSmart();
+          }
+          return;
+        }
         if (t.dataset.bgDim != null) { S.updateSettings({ bgDim: Number(t.value) }); return; }
         if (t.dataset.of === 'occurrence') {
           const cut = t.value.lastIndexOf('|');
@@ -4846,38 +5214,7 @@
             self.toast('正在识别 ' + file.name + '…');
             TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
               t.value = '';
-              const courses = (result && result.courses) || [];
-              if (!courses.length) {
-                self.toast('没识别出课程，换个文件试试', true);
-                return;
-              }
-              const baseName = (file && file.name ? file.name : '').replace(/\.(pdf|docx?|xlsx?)$/i, '').trim() || '导入课表';
-              const sem = S.createSchedule(baseName, { copySections: true });
-              const term = (result && result.term) || {};
-              let needTerm = false;
-              /* 若文件里写了节次时间，直接采用，避免套用错误的默认节次 */
-              const recSections = (result && result.sections) || null;
-              if (recSections && recSections.length) {
-                S.updateSchedule(sem.id, { sections: recSections });
-              }
-              if (term.start) {
-                S.updateSchedule(sem.id, { startDate: term.start });
-                if (term.end) {
-                  const sd = D.parseYMD(term.start), ed = D.parseYMD(term.end);
-                  if (sd && ed) {
-                    const w = Math.round(D.daysBetween(sd, ed) / 7);
-                    if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
-                  }
-                }
-              } else {
-                needTerm = true;
-              }
-              const n = S.addCourses(sem.id, courses);
-              self.state.view = 'week';
-              self.state.week = currentWeek(S.activeSchedule());
-              self.render();
-              self.toast('导入完成，' + n + ' 门课');
-              if (needTerm) { self.state.modal = { type: 'term-date' }; self.renderModal(); }
+              self.completeSmartImport(file && file.name, result);
             }).catch(err => {
               self.state.transfer.pending = null;
               self.state.transfer.message = (err && err.message) || '识别失败';
@@ -4967,35 +5304,7 @@
           const TI = window.SakuraImport;
           if (TI) {
             TI.importFile(file, S.activeSchedule().totalWeeks).then(result => {
-              const courses = (result && result.courses) || [];
-              if (!courses.length) { self.toast('没识别出课程，换个文件试试', true); return; }
-              const baseName = (file && file.name ? file.name : '').replace(/\.(pdf|docx?|xlsx?)$/i, '').trim() || '导入课表';
-              const sem = S.createSchedule(baseName, { copySections: true });
-              const term = (result && result.term) || {};
-              let needTerm = false;
-              /* 若文件里写了节次时间，直接采用，避免套用错误的默认节次 */
-              const recSections = (result && result.sections) || null;
-              if (recSections && recSections.length) {
-                S.updateSchedule(sem.id, { sections: recSections });
-              }
-              if (term.start) {
-                S.updateSchedule(sem.id, { startDate: term.start });
-                if (term.end) {
-                  const sd = D.parseYMD(term.start), ed = D.parseYMD(term.end);
-                  if (sd && ed) {
-                    const w = Math.round(D.daysBetween(sd, ed) / 7);
-                    if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
-                  }
-                }
-              } else {
-                needTerm = true;
-              }
-              const n = S.addCourses(sem.id, courses);
-              self.state.view = 'week';
-              self.state.week = currentWeek(S.activeSchedule());
-              self.render();
-              self.toast('导入完成，' + n + ' 门课');
-              if (needTerm) { self.state.modal = { type: 'term-date' }; self.renderModal(); }
+              self.completeSmartImport(file && file.name, result);
             }).catch(err => self.toast('识别失败：' + ((err && err.message) || ''), true));
           }
           return;
@@ -5119,6 +5428,12 @@
         case 'nav': {
           const view = el.dataset.view;
           this.closeModal();
+          /* 从导入配置流程里跳去别的页面：视为放弃配置，把名称 / 周数落盘后结束流程 */
+          if (this.state.importFlow) {
+            this.commitFlowBasic();
+            this.state.importFlow = null;
+            this.state.secDraft = null;
+          }
           this.state.view = view;
           if (view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
           if (view === 'week') this.state.week = currentWeek(S.activeSchedule());
@@ -5340,6 +5655,7 @@
           window.scrollTo(0, 0);
           break;
         case 'settings-back':
+          if (this.state.importFlow && this.state.importFlow.returnFromTerm) { this.backToImportFlow(); break; }
           this.state.settingsPage = null;
           this.render();
           window.scrollTo(0, 0);
@@ -5507,6 +5823,8 @@
             if (pre) secs = pre.sections;
           }
           const sem = S.createSchedule(isEdu ? '教务导入课表' : '图片识别课表', { copySections: !secs });
+          /* 自带时间：导入结果本身带节次时间（教务系统作息 / 图片识别出的作息），跳过智能调整 */
+          const hasOwnTime = choice === 'image' && !!(p.sections && p.sections.length);
           if (secs && secs.length) {
             S.updateSchedule(sem.id, {
               sections: secs.map((x, i) => ({ no: i + 1, start: x.start, end: x.end })),
@@ -5514,7 +5832,7 @@
             });
           }
           this.state.secCustom = null;
-          let needTerm = false;
+          const termMissing = !(p.term && p.term.start);
           if (p.term && p.term.start) {
             S.updateSchedule(sem.id, { startDate: p.term.start });
             if (p.term.end) {
@@ -5525,8 +5843,6 @@
                 if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
               }
             }
-          } else {
-            needTerm = true;
           }
           const n = S.addCourses(sem.id, p.courses);
           this.state.transfer.imagePending = null;
@@ -5535,7 +5851,7 @@
           this.state.week = currentWeek(S.activeSchedule());
           this.render();
           this.toast('导入完成，' + n + ' 门课');
-          if (needTerm) { this.state.modal = { type: 'term-date' }; this.renderModal(); }
+          this.startImportFlow({ scheduleId: sem.id, hasOwnTime, termMissing });
           break;
         }
         case 'image-sections': {
@@ -5593,27 +5909,40 @@
           this.state.secDraft = null;
           this.render();
           break;
-        case 'open-section-count':
-          this.state.modal = { type: 'section-count', value: this.ensureSectionDraft().sections.length };
+        case 'open-section-count': {
+          const fromFlow = !!(this.state.importFlow && this.state.modal && this.state.modal.type === 'import-flow');
+          this.state.modal = { type: 'section-count', value: this.ensureSectionDraft().sections.length, fromFlow };
           this.renderModal();
           break;
-        case 'open-section-time':
-          this.state.modal = { type: 'section-time', index: Number(el.dataset.i) || 0 };
+        }
+        case 'open-section-time': {
+          const fromFlow = !!(this.state.importFlow && this.state.modal && this.state.modal.type === 'import-flow');
+          this.state.modal = { type: 'section-time', index: Number(el.dataset.i) || 0, fromFlow };
           this.renderModal();
           break;
+        }
         case 'apply-section-count': {
+          const fromFlow = !!(this.state.modal && this.state.modal.fromFlow && this.state.importFlow);
           const w = $('#modal-root').querySelector('[data-wheel="count"]');
           const n = Number(w && w.dataset.value) || 0;
           const d = this.ensureSectionDraft();
           if (n) d.sections = D.resizeSections(d.sections, n);
           const short = n && d.sections.length < n ? d.sections.length : 0;
-          this.state.modal = null;
-          this.renderModal();
-          this.render(true);
+          if (fromFlow) {
+            /* 节数变了，之前的逐节确认全部作废，回到精确调整页重新确认 */
+            this.state.importFlow.confirmed = d.sections.map(() => false);
+            this.state.modal = { type: 'import-flow' };
+            this.renderModal();
+          } else {
+            this.state.modal = null;
+            this.renderModal();
+            this.render(true);
+          }
           if (short) this.toast('时间排不下，最多 ' + short + ' 节', true);
           break;
         }
         case 'apply-section-time': {
+          const fromFlow = !!(this.state.modal && this.state.modal.fromFlow && this.state.importFlow);
           const root = $('#modal-root');
           const val = k => {
             const w = root.querySelector('[data-wheel="' + k + '"]');
@@ -5633,50 +5962,40 @@
           }
           const d = this.ensureSectionDraft();
           if (d.sections[i]) d.sections[i] = { no: i + 1, start, end };
-          this.state.modal = null;
-          this.renderModal();
-          this.render(true);
+          if (fromFlow) {
+            /* 改过的这一节要重新确认 */
+            if (this.state.importFlow.confirmed[i] != null) this.state.importFlow.confirmed[i] = false;
+            this.state.modal = { type: 'import-flow' };
+            this.renderModal();
+          } else {
+            this.state.modal = null;
+            this.renderModal();
+            this.render(true);
+          }
           break;
         }
         case 'reset-draft-sections': {
           const d = this.ensureSectionDraft();
           d.sections = D.DEFAULT_SECTIONS.map(s => ({ ...s }));
-          this.render(true);
-          this.toast('已恢复默认，记得点「保存并应用」');
+          if (this.state.importFlow && this.state.modal && this.state.modal.type === 'import-flow') {
+            this.state.importFlow.confirmed = d.sections.map(() => false);
+            this.renderModal();
+            this.toast('已恢复默认');
+          } else {
+            this.render(true);
+            this.toast('已恢复默认，记得点「保存并应用」');
+          }
           break;
         }
         case 'save-sections': {
           const d = this.ensureSectionDraft();
-          const sections = d.sections.map((s, i) => ({ no: i + 1, start: s.start, end: s.end }));
-          /* 软校验：时间不递增时不阻止，只提醒，避免课表块的坐标错乱 */
-          let badIdx = -1;
-          for (let i = 1; i < sections.length; i++) {
-            if (D.hmToMin(sections[i].start) < D.hmToMin(sections[i - 1].start)) { badIdx = i; break; }
-          }
           const semId = S.activeSchedule().id;
-          S.updateSchedule(semId, { sections, sectionsPreset: 0 });
-          /* 节数变少时，把越界的课程时段夹回有效范围，避免它们全堆在最后一节 */
-          let clamped = 0;
-          S.coursesOf(semId).forEach(c => {
-            const beyond = c.sessions.some(s => Number(s.start) > sections.length || Number(s.end) > sections.length);
-            if (!beyond) return;
-            S.upsertCourse({
-              id: c.id,
-              scheduleId: c.scheduleId,
-              name: c.name,
-              teacher: c.teacher,
-              location: c.location,
-              color: c.color,
-              note: c.note,
-              sessions: c.sessions
-            });
-            clamped++;
-          });
+          const r = this.applySections(semId, d.sections);
           this.state.secDraft = null;
-          if (badIdx > 0) {
-            this.toast('已保存，但第 ' + (badIdx + 1) + ' 节早于上一节，课表可能显示异常', true);
-          } else if (clamped) {
-            this.toast('课程时间已更新，' + clamped + ' 门课超出新节数，已夹到最后一节', true);
+          if (r.badIdx > 0) {
+            this.toast('已保存，但第 ' + (r.badIdx + 1) + ' 节早于上一节，课表可能显示异常', true);
+          } else if (r.clamped) {
+            this.toast('课程时间已更新，' + r.clamped + ' 门课超出新节数，已夹到最后一节', true);
           } else {
             this.toast('课程时间已更新');
           }
@@ -5774,15 +6093,19 @@
           const pending = this.state.transfer.pending;
           if (!pending) break;
           if (!pending.courses.length) { this.toast('没有可写入的课程', true); break; }
-          const n = S.addCourses(S.activeSchedule().id, pending.courses);
+          const base = S.activeSchedule();
+          /* 无论哪种导入方式都必须新建课表，不能覆盖现有课表 */
+          const sem = S.createSchedule('CSV 导入课表', { totalWeeks: base.totalWeeks, copySections: true });
+          const n = S.addCourses(sem.id, pending.courses);
           this.state.transfer.pending = null;
           this.state.transfer.csv = '';
-          this.state.transfer.message = '已写入 ' + n + ' 门课，去周视图看看。';
+          this.state.transfer.message = null;
           this.state.transfer.warn = false;
           this.state.view = 'week';
           this.state.week = currentWeek(S.activeSchedule());
           this.render();
           this.toast('导入完成，' + n + ' 门课');
+          this.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: true });
           break;
         }
         case 'cancel-csv':
@@ -5872,6 +6195,89 @@
           this.toast('已导出抓取数据，把文件发我即可（发之前可删掉姓名/学号等个人信息）');
           break;
         }
+        /* ---------------------- 导入后的新课表配置流程 ---------------------- */
+        case 'flow-next': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          if (f.step === 'basic') {
+            this.commitFlowBasic();
+            f.step = f.hasOwnTime ? 'precise' : 'time';
+            f.confirmed = this.ensureSectionDraft().sections.map(() => false);
+          } else if (f.step === 'time') {
+            f.confirmed = this.ensureSectionDraft().sections.map(() => false);
+            f.step = 'precise';
+          }
+          this.renderModal();
+          break;
+        }
+        case 'flow-back': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          if (f.step === 'precise') f.step = f.hasOwnTime ? 'basic' : 'time';
+          else if (f.step === 'time') f.step = 'basic';
+          this.renderModal();
+          break;
+        }
+        case 'flow-open-term': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          this.commitFlowBasic();
+          f.returnFromTerm = true;
+          this.state.modal = null;
+          this.state.view = 'settings';
+          this.state.settingsPage = 'term';
+          this.renderModal();
+          this.render();
+          window.scrollTo(0, 0);
+          break;
+        }
+        case 'flow-time-mode': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          f.timeMode = el.dataset.mode === 'fine' ? 'fine' : 'smart';
+          this.renderModal();
+          break;
+        }
+        case 'flow-smart-confirm': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const res = D.smartSections(f.smart);
+          if (!res.ok) { this.toast(res.error || '排不出来', true); break; }
+          const d = this.ensureSectionDraft();
+          d.sections = res.sections.map(s => ({ no: s.no, start: s.start, end: s.end }));
+          f.confirmed = d.sections.map(() => false);
+          f.step = 'precise';
+          this.renderModal();
+          break;
+        }
+        case 'flow-confirm-sec': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const i = Number(el.dataset.i) || 0;
+          if (i < 0 || i >= f.confirmed.length) break;
+          f.confirmed[i] = !f.confirmed[i];
+          this.renderModal();
+          break;
+        }
+        case 'flow-confirm-all': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const d = this.ensureSectionDraft();
+          f.confirmed = d.sections.map(() => true);
+          this.renderModal();
+          break;
+        }
+        case 'flow-finish': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const d = this.ensureSectionDraft();
+          if (f.confirmed.length !== d.sections.length || f.confirmed.some(x => !x)) {
+            this.toast('还有没确认的节次，逐节确认后再完成', true);
+            break;
+          }
+          this.finishImportFlow();
+          break;
+        }
         case 'template-csv':
           download('樱花课程表模板.csv', D.coursesToCSV([{
             name: '数据结构', teacher: '张明', color: '#3F7DA3', note: '',
@@ -5949,6 +6355,7 @@
             this.state.view = 'week';
             this.render();
             this.toast('导入了一张课表，共 ' + data.courses.length + ' 门');
+            this.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: false });
           } catch (err) {
             this.toast('这段码读不出来：' + err.message, true);
           }

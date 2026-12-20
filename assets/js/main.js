@@ -60,14 +60,15 @@
     navigator.serviceWorker.register('sw.js').catch(() => { /* 离线缓存失败不影响使用 */ });
   }
 
-  /* 开局阶段状态栏：白（开局图）↔ 主题色（主界面）。on=true 置白，on=false 还原主题色 */
+  /* 开局阶段状态栏：进入加载页顶色（随主题）↔ 主题色（主界面）。on=true 置为加载页顶色，on=false 还原主题色 */
   function setSplashBars(on) {
     try {
       if (on) {
+        const sp = window.__sakuraSplash || { theme: 'sakura', top: '#FFFFFF' };
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', '#FFFFFF');
+        if (meta) meta.setAttribute('content', sp.top);
         if (window.AndroidSakura && window.AndroidSakura.setBars) {
-          window.AndroidSakura.setBars('#FFFFFF', true);
+          window.AndroidSakura.setBars(sp.top, sp.theme !== 'night');
         }
       } else {
         UI.applyTheme(S.settings.theme);

@@ -111,5 +111,18 @@ t('英文单复数与新增词条', () => {
   assert.equal(I18n.translate('系统密钥库加密保存，不进备份'), 'Stored in the system keystore; not included in backups');
 });
 
+t('导入配置流程与主题进入页文案有英文', () => {
+  for (const k of ['新课表设置', '智能调整', '精细调整', '确认智能调整', '修改周数和起始开学日', '每节课时长',
+    '课间时长', '全部准确', '确认准确', '已确认', '下一步', '上一步', '完成', '稍后设置', 'CSV 导入课表',
+    '每节时长需在 1–180 分钟之间', '按当前设置排不出课节，请检查三个板块的起止时间和每节时长']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+  assert.equal(I18n.translate('共 12 节'), '12 periods');
+  assert.equal(I18n.translate('已确认 3 / 12 节'), 'Confirmed 3 / 12 periods');
+  assert.equal(I18n.translate('第 5 节'), 'P5');
+  assert.equal(I18n.translate('导入课表一律新建课表并进入配置流程（命名、周数、智能调整或精细调整上课时间）；每个主题都有了配套的进入加载页。'),
+    'Imports now always create a new timetable and open a setup flow (name, weeks, smart or fine class-time setup); every theme has its own launch screen.');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

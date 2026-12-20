@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.41.1，2026-12-20）
+## 5. 当前状态（v1.42.0，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；238 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；246 项逻辑测试与 135 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -398,3 +398,16 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 根因：课表页 `new/student/xsgrkb/main.page` 是 iframe 嵌套，抓取桥 CAPTURE_JS 只 hook 顶层 window、closeEduLogin 只读顶层 document，iframe 内课表 JSON 请求与表格全漏。
 - 实现：`MainActivity.java` 的 CAPTURE_JS 改为递归 hook 所有同源 iframe（frames 遍历 + setInterval 600ms 扫描动态 iframe），数据统一写 top.__sakuraCapture（上限 60→150）；closeEduLogin 递归读取所有 iframe 的 document.outerHTML 合并。`schools.js` 补广州中医药大学官网 + 教务地址。
 - 测试：Node 端到端模拟验证 iframe 递归 hook 与 HTML 递归读取通过；schools.test.js 9/9；本地 build.sh 构建通过（versionCode 125）。
+
+---
+
+## 31. v1.42.0（2026-12-20）：导入新建课表 + 配置流程、主题进入加载页
+
+- 需求：① 无论通过何种方式导入课表都必须新建一张课表，避免覆盖现有课表；导入后进入配置流程——命名、改周数（提供入口调用已有的「修改周数和起始开学日」）、改上课时间（默认「智能调整」：每节时长 / 课间时长 + 早上 / 下午 / 晚上三板块起止时间；原逐节调整改名「精细调整」；智能调整确认后数据同步到精细调整，再进入「精确调整」页逐节确认；自带时间则跳过智能调整直接进入精确调整页）。② 每个颜色主题都有一张对应色调的进入加载页。
+- 实现：
+  - `domain.js` 新增 `smartSections({ duration, breakMin, blocks })`：每板块从开始时间按「一节时长 + 课间」往后排，最后一节不超过结束时间；返回 `{ ok, sections, counts, total, error }`，超过 20 节 / 排不出 / 非法时长返回错误。
+  - `ui.js`：`confirm-csv` 改为新建课表（`CSV 导入课表`，沿用当前周数与节次）；`completeSmartImport()` 收拢文件选择与拖拽两处重复的智能导入代码；`confirm-image`（含教务/图片）与 `import-share` 导入后统一 `startImportFlow()`。
+  - 配置流程弹层 `import-flow`：`basic`（命名 / 周数 / 入口跳设置 → 学期页，返回回到流程）→ `time`（智能调整 / 精细调整，共用 `state.secDraft` 草稿）→ `precise`（逐节确认准确、可单节滚轮调整、全部准确、完成后写回节次并夹回越界课程）。智能调整输入实时刷新预览；自带时间（教务作息 / 图片识别作息 / 文件内节次时间）`hasOwnTime=true` 跳过 `time` 直接到 `precise`。
+  - 主题进入加载页：`index.html` 的 `#splash` 改为 CSS 变量 + `data-theme` 四套配色（暮砂 / 樱花 / 素雅 / 深色），内联脚本首帧前读取已存主题（跟随系统深色时用深色）并同步 `theme-color` / 状态栏顶色；`main.js` 的 `setSplashBars` 改用 `window.__sakuraSplash.top`。
+  - i18n 新增配置流程与公告词条（英文）；`RELEASE_NOTES` 追加 1.42.0 一句话公告。
+- 测试：逻辑 238 → 246（domain 59 → 66 增 `smartSections` 7 项；i18n 13 → 14 增配置流程文案）；UI 冒烟 108 → 135（CSV 新建不覆盖、配置流程命名 / 周数 / 学期入口往返、智能调整预览与确认、精确确认逐节 / 调整后重置 / 全部准确 / 完成、精细与智能同步、自带时间跳过、主题进入加载页）。版本 v1.42.0（versionCode 126）。

@@ -378,5 +378,66 @@ t('合并后按日期与时间排序', () => {
   assert.equal(out[1].dateStr, '2026-12-09');
 });
 
+console.log('\n智能调整（smartSections）');
+
+t('45 分钟一节 + 10 分钟课间：早上板块排满', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '11:40' }] });
+  assert.equal(r.ok, true);
+  assert.equal(r.total, 4);
+  assert.deepEqual(r.sections.map(s => s.start + '-' + s.end), ['08:00-08:45', '08:55-09:40', '09:50-10:35', '10:45-11:30']);
+  assert.equal(r.counts[0], 4);
+  assert.equal(r.sections[3].no, 4);
+});
+
+t('三个板块连续编号，各自从板块开始时间起排', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [
+    { start: '08:00', end: '11:40' }, { start: '13:30', end: '18:00' }, { start: '19:00', end: '22:20' }
+  ] });
+  assert.equal(r.ok, true);
+  assert.equal(r.total, 12);
+  assert.deepEqual(r.counts, [4, 5, 3]);
+  assert.equal(r.sections[4].start, '13:30');
+  assert.equal(r.sections[9].start, '19:00');
+  assert.deepEqual(r.sections.map(s => s.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+});
+
+t('结束时间前放不下就少排一节，不会超出板块', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '09:50' }] });
+  assert.equal(r.total, 2);
+  assert.equal(r.sections[1].end, '09:40');
+  const r2 = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '09:30' }] });
+  assert.equal(r2.total, 1);
+});
+
+t('课间为 0 时连续排课', () => {
+  const r = D.smartSections({ duration: 40, breakMin: 0, blocks: [{ start: '09:00', end: '11:00' }] });
+  assert.equal(r.total, 3);
+  assert.deepEqual(r.sections.map(s => s.start + '-' + s.end), ['09:00-09:40', '09:40-10:20', '10:20-11:00']);
+});
+
+t('板块排不下 0 节或时间非法时该板块跳过；全排不出返回错误', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '08:30' }, { start: '10:00', end: '09:00' }] });
+  assert.equal(r.ok, false);
+  assert.equal(r.total, 0);
+  assert.ok(r.error.length > 0);
+  const r2 = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '08:30' }, { start: '14:00', end: '15:40' }] });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.total, 2);
+  assert.deepEqual(r2.counts, [0, 2]);
+});
+
+t('总节数超过 20 节上限时报错', () => {
+  const r = D.smartSections({ duration: 30, breakMin: 0, blocks: [{ start: '00:00', end: '23:00' }] });
+  assert.equal(r.ok, false);
+  assert.ok(/20 节/.test(r.error));
+  assert.equal(r.total, 46);
+});
+
+t('时长非法时报错', () => {
+  assert.equal(D.smartSections({ duration: 0, breakMin: 10, blocks: [{ start: '08:00', end: '10:00' }] }).ok, false);
+  assert.equal(D.smartSections({ duration: 200, breakMin: 10, blocks: [{ start: '08:00', end: '10:00' }] }).ok, false);
+  assert.equal(D.smartSections({ duration: 45, breakMin: 200, blocks: [{ start: '08:00', end: '10:00' }] }).ok, false);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
 process.exit(fail ? 1 : 0);

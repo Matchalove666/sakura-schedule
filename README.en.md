@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.41.1`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.42.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -40,10 +40,13 @@
 ## Current status
 
 - **Working**: web, PWA, Android WebView shell, one-off temporary changes,
-  reminders / calendar, import-export, per-schedule appearance and range,
-  Simplified Chinese / Traditional Chinese / English (including the app name and
-  Android launcher label), IndexedDB persistence with quota warnings, and
-  in-app update detection with APK download/install.
+  reminders / calendar, import-export, new-timetable + setup flow after import
+  (name / weeks / smart setup / fine-tune / confirm each period), per-schedule
+  appearance and range, Simplified Chinese / Traditional Chinese / English
+  (including the app name and Android launcher label), four themes (dusk /
+  sakura / light / night, each with a matching launch screen), IndexedDB
+  persistence with quota warnings, and in-app update detection with APK
+  download/install.
 - **Experimental**: AI assistant (natural-language schedule edits),
   PDF/Word/Excel smart import, primary-hue palette, Electron desktop shell,
   iOS icon pack.
@@ -82,9 +85,23 @@ code, resources, fonts or icons were copied. See
   `@` prefix, non-current-week opacity, detail time bar, bottom padding, dark
   overlay; plus a primary-hue palette, follow ratio, course saturation, block
   fill, and script day labels.
+- **Theme launch screens**: dusk / sakura / light / night each have a launch
+  screen in their own colour tone; the theme (or system dark when following the
+  system) is detected before first paint and the status bar colour follows.
 - **Timetable background**: put a photo behind the week grid; images are compressed and stored on-device, with an adjustable overlay so text stays readable.
 - **Period times**: Settings → Period times; scroll wheels set how many periods a day
   (1–20) and each period's start/end. Saving applies to the grid, reminders and calendar.
+- **Setup flow after import**: every import path (school system, smart
+  recognition, image, CSV, share code) creates a **new timetable** instead of
+  overwriting the current one, then opens a setup flow: ① name the new
+  timetable; ② change the term's week count, with an entry to "Edit weeks &
+  term start date" in Settings; ③ set class times — "Smart setup" by default
+  (set the class length and break length, then the start/end of the morning,
+  afternoon and evening blocks, with a live preview of periods) or "Fine-tune"
+  to edit period by period; after confirming you go to the "Confirm times" page
+  to confirm each period's time one by one. If the imported timetable already
+  carries its own period times, smart setup is skipped and you land on the
+  confirm page directly.
 - **Class reminders**: reminders follow the timetable; a course that runs several periods
   in a row (a double/triple period) reminds you once at its first period, and the
   end-of-class reminder fires when the whole block ends.
@@ -243,9 +260,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 238 items
-                                                # domain 59 + AI 25 + holidays 10 + store 16
-                                                # + importer 19 + edu 38 + schools 9 + i18n 13
+npm test                                        # logic tests: 246 items
+                                                # domain 66 + AI 25 + holidays 10 + store 16
+                                                # + importer 19 + edu 38 + schools 9 + i18n 14
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7
 npm run build                                   # single-file HTML
 ```
@@ -253,7 +270,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 108 items
+npm run test:ui                                 # 135 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -264,7 +281,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 108-check UI smoke test (windows-latest + headless Edge), then builds the
+the 135-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 

@@ -6,6 +6,25 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-20
+
+### Added
+- **导入一律新建课表 + 导入后配置流程**：CSV、智能识别（PDF / Word / Excel / 文本）、图片识别、教务系统、分享码——所有导入方式都新建一张课表，不再写入当前课表；导入完成后进入配置流程：
+  1. **命名与周数**：为新课表命名、直接修改学期周数，并提供「修改周数和起始开学日」入口调用设置里的学期页（返回后回到流程）。
+  2. **上课时间**：默认「智能调整」——先设置每节课时长和课间时长，再分别调整早上 / 下午 / 晚上三个板块的开始与结束时间，实时预览节次；「精细调整」保留原有逐节滚轮修改；确认智能调整后进入「精确调整」页，逐节确认每节课时间是否准确（可点「调整」修改，改完需重新确认，也可「全部准确」）。
+  3. **自带时间跳过**：教务系统作息、图片识别出的作息、智能识别文件里带的节次时间视为「自带时间」，跳过智能调整，直接进入精确调整页。
+- **`domain.js`**：新增 `smartSections()`——按每节时长 / 课间时长与三个板块起止时间排出节次表（纯函数，7 项单测）。
+- **主题化进入加载页**：暮砂 / 樱花 / 素雅 / 深色四套主题各有一张对应色调的启动页（背景渐变、图标、标题、花瓣与顶部遮罩）；启动前按已存主题预判（跟随系统深色时用深色），状态栏颜色同步。
+
+### Changed
+- 导入页 CSV 预览按钮由「写入当前课表」改为「写入新课表」。
+- 导入后不再弹出单独的「学期日期」滚轮，改为配置流程第 1 步展示开学日期并提供入口。
+- 版本号 v1.42.0（versionCode 126）。
+
+### Tests
+- 逻辑测试 238 → 246：domain 59 → 66（`smartSections` 7 项）、i18n 13 → 14（配置流程文案英文）。
+- UI 冒烟 108 → 135：CSV 导入新建课表不覆盖、配置流程命名 / 周数 / 学期入口往返、智能调整实时预览与确认、精确调整逐节确认 / 调整后重置 / 全部准确 / 完成、精细调整与智能调整同步、自带时间跳过智能调整、主题进入加载页。
+
 ## [1.41.1] - 2026-12-20
 
 ### Fixed
@@ -1028,7 +1047,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.41.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.42.0...HEAD
+[1.42.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.42.0
 [1.41.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.1
 [1.41.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.0
 [1.40.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.40.0

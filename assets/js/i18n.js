@@ -1059,7 +1059,46 @@
     '没取到逐节作息时间': 'Per-period times were not available',
     '读取课表失败': 'Could not read the timetable',
     '请求超时，请检查网络后重试': 'Request timed out — check the network and retry',
-    '当前环境不支持教务系统导入': 'School-system import is not supported in this environment'
+    '当前环境不支持教务系统导入': 'School-system import is not supported in this environment',
+    /* 导入后的新课表配置流程 */
+    '新课表设置': 'New timetable setup',
+    '给新课表起个名字，确认周数': 'Name the new timetable and confirm the weeks',
+    '选择调整方式，设置每节课的时间': 'Choose how to set class times',
+    '逐节确认上课时间是否准确': 'Confirm each period time',
+    '学期周数': 'Total weeks',
+    '修改周数和起始开学日': 'Edit weeks & term start date',
+    '未识别到开学日期，已默认本周一': 'No start date detected; defaulted to this Monday',
+    '周数可以直接在这里改；开学日期和更多学期设置用右侧入口。': 'Change the weeks here; use the button to edit the start date and other term settings.',
+    '稍后设置': 'Later',
+    '下一步': 'Next',
+    '上一步': 'Back',
+    '完成': 'Done',
+    '全部准确': 'All correct',
+    '确认准确': 'Looks right',
+    '已确认': 'Confirmed',
+    '智能调整': 'Smart setup',
+    '精细调整': 'Fine-tune',
+    '每节课时长': 'Class length',
+    '课间时长': 'Break length',
+    '分钟': 'min',
+    '早上': 'Morning',
+    '下午': 'Afternoon',
+    '晚上': 'Evening',
+    '排不出来': 'Cannot fit',
+    '确认智能调整': 'Confirm smart setup',
+    '下一步：确认时间': 'Next: confirm times',
+    '先设置每节课时长和课间时长，再分别调整早上、下午、晚上三个板块的开始与结束时间。': 'Set the class length and break length first, then adjust the start and end times of the morning, afternoon and evening blocks.',
+    '逐节修改每一节的开始和结束时间；改完点「下一步」逐节确认。': 'Edit each period\'s start and end time, then tap Next to confirm them one by one.',
+    '逐节确认每节课的时间是否准确；不对的可以点「调整」修改，改完要重新确认。': 'Confirm each period\'s time is right; tap Edit to fix one — it needs to be confirmed again after editing.',
+    '确认后进入精确调整页，逐节确认': 'Next: confirm each period one by one',
+    '还有没确认的节次，逐节确认后再完成': 'Some periods are not confirmed yet — confirm each one before finishing',
+    '新课表已配置完成': 'New timetable is ready',
+    '已恢复默认': 'Restored defaults',
+    'CSV 导入课表': 'CSV timetable',
+    '每节时长需在 1–180 分钟之间': 'Class length must be between 1 and 180 minutes',
+    '课间时长需在 0–180 分钟之间': 'Break length must be between 0 and 180 minutes',
+    '按当前设置排不出课节，请检查三个板块的起止时间和每节时长': 'No periods fit these settings — check the block start/end times and class length',
+    '导入课表一律新建课表并进入配置流程（命名、周数、智能调整或精细调整上课时间）；每个主题都有了配套的进入加载页。': 'Imports now always create a new timetable and open a setup flow (name, weeks, smart or fine class-time setup); every theme has its own launch screen.'
   };
 
   const W = {
@@ -1126,6 +1165,10 @@
   const weekTokensEn = s => String(s || '').split('、').map(x => x.replace('-', '–')).join(', ');
 
   const PATTERNS = [
+    [/^共 (\d+) 节$/, (m) => m[1] + (m[1] === '1' ? ' period' : ' periods')],
+    [/^已确认 (\d+) \/ (\d+) 节$/, (m) => 'Confirmed ' + m[1] + ' / ' + m[2] + ' periods'],
+    [/^一共排出 (\d+) 节，超过上限 20 节$/, (m) => m[1] + ' periods exceeds the 20-period limit'],
+    [/^新课表已配置完成，(\d+) 门课超出新节数，已夹到最后一节$/, (m) => 'New timetable is ready; ' + m[1] + (m[1] === '1' ? ' course' : ' courses') + ' beyond the new period count were clamped to the last period'],
     [/^(\d+) 门课 · Week (\d+)$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · Week ' + m[2]],
     [/^(\d+) 门课 · 第 (\d+) 周$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · Week ' + m[2]],
     [/^(\d+) 个时间段 · 全学期$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots') + ' · all weeks'],

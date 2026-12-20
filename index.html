@@ -26,23 +26,61 @@
 </head>
 <body>
   <style>
-    #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(165deg,#FEF1F5 0%,#FBDDE6 45%,#F7CDDA 100%);transition:opacity .55s ease}
+    #splash{
+      --sp-1:#FEF1F5; --sp-2:#FBDDE6; --sp-3:#F7CDDA;
+      --sp-icon:#F08BB4; --sp-icon-shadow:rgba(198,76,120,.26);
+      --sp-title:#FFFFFF; --sp-title-shadow:rgba(198,76,120,.18);
+      --sp-petal:#FFFFFF; --sp-rule:rgba(255,255,255,.85);
+      --sp-mask:linear-gradient(to bottom,#FFFFFF 0%,rgba(255,255,255,.92) 26%,rgba(255,255,255,.6) 58%,rgba(255,255,255,0) 100%);
+      position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      background:linear-gradient(165deg,var(--sp-1) 0%,var(--sp-2) 45%,var(--sp-3) 100%);transition:opacity .55s ease
+    }
+    /* 四套主题各有一张对应色调的进入加载页：暮砂（暖琥珀）/ 樱花（粉白）/ 素雅（米白冷灰）/ 深色（夜幕深蓝） */
+    #splash[data-theme="dusk"]{
+      --sp-1:#FDF7EE; --sp-2:#F6E8D6; --sp-3:#EBD6BC;
+      --sp-icon:#A45E3F; --sp-icon-shadow:rgba(164,94,63,.28);
+      --sp-title:#7A4426; --sp-title-shadow:rgba(255,255,255,.55);
+      --sp-petal:#E9C8A3; --sp-rule:rgba(164,94,63,.45);
+      --sp-mask:linear-gradient(to bottom,rgba(255,251,244,.96) 0%,rgba(255,251,244,.72) 30%,rgba(255,251,244,0) 100%);
+    }
+    #splash[data-theme="sakura"]{
+      --sp-1:#FEF1F5; --sp-2:#FBDDE6; --sp-3:#F7CDDA;
+      --sp-icon:#F08BB4; --sp-icon-shadow:rgba(198,76,120,.26);
+      --sp-title:#FFFFFF; --sp-title-shadow:rgba(198,76,120,.18);
+      --sp-petal:#FFFFFF; --sp-rule:rgba(255,255,255,.85);
+      --sp-mask:linear-gradient(to bottom,#FFFFFF 0%,rgba(255,255,255,.92) 26%,rgba(255,255,255,.6) 58%,rgba(255,255,255,0) 100%);
+    }
+    #splash[data-theme="light"]{
+      --sp-1:#FFFFFF; --sp-2:#F5F6F8; --sp-3:#E7EAEF;
+      --sp-icon:#6C7A8D; --sp-icon-shadow:rgba(108,122,141,.26);
+      --sp-title:#3B4452; --sp-title-shadow:rgba(255,255,255,.7);
+      --sp-petal:#D7DDE7; --sp-rule:rgba(108,122,141,.4);
+      --sp-mask:linear-gradient(to bottom,rgba(255,255,255,.98) 0%,rgba(255,255,255,.75) 30%,rgba(255,255,255,0) 100%);
+    }
+    #splash[data-theme="night"]{
+      --sp-1:#16232D; --sp-2:#101A22; --sp-3:#090F14;
+      --sp-icon:#35789F; --sp-icon-shadow:rgba(0,0,0,.55);
+      --sp-title:#E8F1F7; --sp-title-shadow:rgba(0,0,0,.45);
+      --sp-petal:#6FB3DC; --sp-rule:rgba(232,241,247,.55);
+      --sp-mask:linear-gradient(to bottom,rgba(8,13,17,.92) 0%,rgba(8,13,17,.6) 30%,rgba(8,13,17,0) 100%);
+    }
     #splash.is-hide{opacity:0;pointer-events:none}
-    /* 顶部白色渐变遮罩：纯白 → 透明，压住背景与花瓣，位于文字层之下 */
-    #splash::after{content:"";position:absolute;left:0;right:0;top:0;height:34vh;max-height:300px;background:linear-gradient(to bottom,#FFFFFF 0%,rgba(255,255,255,.92) 26%,rgba(255,255,255,.6) 58%,rgba(255,255,255,0) 100%);pointer-events:none;z-index:0}
-    #splash .petal{position:absolute;fill:#fff;z-index:0}
+    /* 顶部渐变遮罩：压住背景与花瓣，位于文字层之下；颜色随主题 */
+    #splash::after{content:"";position:absolute;left:0;right:0;top:0;height:34vh;max-height:300px;background:var(--sp-mask);pointer-events:none;z-index:0}
+    #splash .petal{position:absolute;fill:var(--sp-petal);z-index:0}
     #splash .center{display:flex;flex-direction:column;align-items:center;gap:26px;z-index:1;width:100%;max-width:560px;padding:0 24px;box-sizing:border-box;text-align:center}
-    #splash .icon{width:112px;height:112px;border-radius:32px;background:#F08BB4;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(198,76,120,.26);flex:0 0 auto}
+    #splash .icon{width:112px;height:112px;border-radius:32px;background:var(--sp-icon);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px var(--sp-icon-shadow);flex:0 0 auto}
     #splash .icon svg{width:66px;height:66px}
-    #splash .title{color:#fff;font-size:25px;font-weight:400;line-height:1.42;letter-spacing:.42em;padding-left:.42em;font-family:"Songti SC","STSong","SimSun",serif;text-shadow:0 1px 8px rgba(198,76,120,.18);max-width:100%;margin:0;text-align:center;word-break:normal;overflow-wrap:break-word;text-wrap:balance}
+    #splash .icon svg rect{fill:var(--sp-icon)}
+    #splash .title{color:var(--sp-title);font-size:25px;font-weight:400;line-height:1.42;letter-spacing:.42em;padding-left:.42em;font-family:"Songti SC","STSong","SimSun",serif;text-shadow:0 1px 8px var(--sp-title-shadow);max-width:100%;margin:0;text-align:center;word-break:normal;overflow-wrap:break-word;text-wrap:balance}
     #splash[data-lang="zh-TW"] .title{letter-spacing:.34em;padding-left:.34em}
     #splash[data-lang="en"] .title{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;font-size:23px;letter-spacing:.12em;padding-left:.12em;line-height:1.3}
     @media (max-width:380px){#splash[data-lang="en"] .title{font-size:20px;letter-spacing:.08em;padding-left:.08em}}
     #splash .rule{display:flex;align-items:center;gap:12px;flex:0 0 auto}
     #splash .rule span{width:66px;height:1px}
-    #splash .rule span:first-child{background:linear-gradient(90deg,transparent,rgba(255,255,255,.85))}
-    #splash .rule span:last-child{background:linear-gradient(90deg,rgba(255,255,255,.85),transparent)}
-    #splash .rule svg{width:18px;height:18px;fill:#fff;opacity:.92}
+    #splash .rule span:first-child{background:linear-gradient(90deg,transparent,var(--sp-rule))}
+    #splash .rule span:last-child{background:linear-gradient(90deg,var(--sp-rule),transparent)}
+    #splash .rule svg{width:18px;height:18px;fill:var(--sp-title);opacity:.92}
   </style>
   <div id="splash" data-lang="zh" aria-hidden="true">
     <svg class="petal" style="left:9%;top:11%;width:64px" viewBox="0 0 80 80" opacity=".3"><path d="M40 4 Q20 26 10 54 Q6 70 20 74 Q33 68 40 60 Q47 68 60 74 Q74 70 70 54 Q60 26 40 4 Z" transform="rotate(18 40 40)"/></svg>
@@ -74,16 +112,30 @@
     </div>
   </div>
   <script>
-    /* 入场页语言预判：在任何绘制前确定文案，避免先闪一下简体中文。
-       判定规则与 assets/js/i18n.js 的 currentLang() / detectSystemLang() 保持一致。 */
+    /* 入场页语言与主题预判：在任何绘制前确定文案与配色，避免先闪一下简体中文或别的主题。
+       语言判定规则与 assets/js/i18n.js 的 currentLang() / detectSystemLang() 保持一致；
+       主题读取 localStorage 里的 settings.theme（跟随系统深色时用 night），与 ui.js 的 applyTheme 一致。 */
     (function () {
       var lang = 'zh';
+      var theme = 'sakura';
+      var SPLASH_TOP = { dusk: '#FDF7EE', sakura: '#FEF1F5', light: '#FFFFFF', night: '#16232D' };
       try {
         var saved = '';
         var raw = localStorage.getItem('sakura.db.v1');
-        if (raw) {
-          var db = JSON.parse(raw);
-          saved = (db && db.settings && db.settings.lang) || '';
+        var db = raw ? JSON.parse(raw) : null;
+        var st = (db && db.settings) || {};
+        saved = st.lang || '';
+        if (st.theme === 'dusk' || st.theme === 'sakura' || st.theme === 'light' || st.theme === 'night') theme = st.theme;
+        if (st.themeFollow) {
+          var dark = false;
+          try {
+            if (window.AndroidSakura && window.AndroidSakura.status) {
+              var ns = JSON.parse(window.AndroidSakura.status());
+              if (ns && typeof ns.night === 'boolean') dark = ns.night;
+            }
+          } catch (e3) { /* 网页版忽略 */ }
+          if (!dark && window.matchMedia) dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) theme = 'night';
         }
         if (saved === 'zh' || saved === 'zh-TW' || saved === 'en') {
           lang = saved;
@@ -103,11 +155,16 @@
             break;
           }
         }
-      } catch (e) { /* 存储不可读时按简中 */ }
+      } catch (e) { /* 存储不可读时按简中 / 樱花主题 */ }
+      document.documentElement.setAttribute('data-theme', theme);
+      window.__sakuraSplash = { theme: theme, top: SPLASH_TOP[theme] || SPLASH_TOP.sakura };
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', window.__sakuraSplash.top);
       var names = { zh: '樱花课程表', 'zh-TW': '櫻花課程表', en: 'Sakura Schedule' };
       var splash = document.getElementById('splash');
       if (!splash) return;
       splash.setAttribute('data-lang', lang);
+      splash.setAttribute('data-theme', theme);
       document.documentElement.lang = lang === 'en' ? 'en' : (lang === 'zh-TW' ? 'zh-Hant' : 'zh-CN');
       var title = splash.querySelector('.title');
       if (title) title.textContent = names[lang] || names.zh;
