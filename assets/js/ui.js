@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.37.0';
+  const APP_VERSION = '1.38.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.38.0',
+      date: '2026-12-20',
+      items: [
+        '学校目录扩充至全部本科院校（1400 余所），官网与教务地址持续补充。'
+      ]
+    },
     {
       version: '1.37.0',
       date: '2026-12-20',
@@ -4137,11 +4144,18 @@
             '<div class="school-item-main">' + name + sub + '</div>' +
             '<div class="school-item-side">' + tag + arrow + '</div></button>';
         }
-        /* 只收录官网：点击直接打开学校官网 */
-        const tag = '<span class="school-tag is-web">官网</span>';
-        return '<a class="school-item" href="' + esc(s.website) + '" target="_blank" rel="noopener">' +
+        /* 有官网：点击直接打开学校官网 */
+        if (s.website) {
+          const tag = '<span class="school-tag is-web">官网</span>';
+          return '<a class="school-item" href="' + esc(s.website) + '" target="_blank" rel="noopener">' +
+            '<div class="school-item-main">' + name + sub + '</div>' +
+            '<div class="school-item-side">' + tag + arrow + '</div></a>';
+        }
+        /* 无官网、无教务地址：仅展示，点击提示待补充 */
+        const tag = '<span class="school-tag">官网待补充</span>';
+        return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
           '<div class="school-item-main">' + name + sub + '</div>' +
-          '<div class="school-item-side">' + tag + arrow + '</div></a>';
+          '<div class="school-item-side">' + tag + arrow + '</div></button>';
       }).join('');
       return rows || '<div class="search-empty">没找到匹配的学校，试试简称或拼音首字母。</div>';
     },
@@ -5794,6 +5808,10 @@
             this.renderModal();
             this.render(true);
             this.toast('已选「' + s.name + '」，请手动补全教务系统地址');
+          } else {
+            this.state.modal = null;
+            this.renderModal();
+            this.toast('「' + s.name + '」的官网与教务系统待补充，可先手动填写教务地址');
           }
           break;
         }

@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-20
+
+### Added
+- **学校目录扩充至全部本科院校**：`schools.js` 由 37 所扩至 1414 所（教育部《全国普通高等学校名单》全部 1412 所本科 + 2 所已核实教务地址的专科），每所含名称、省份、城市、拼音首字母；官网覆盖 580 所（软科主榜 + 211 + 已有核实），其余标记「官网待补充」；UI 对无官网学校显示待补充提示。
+
 ## [1.37.0] - 2026-12-20
 
 ### Added
@@ -1000,7 +1005,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.37.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.38.0...HEAD
+[1.38.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.38.0
 [1.37.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.37.0
 [1.36.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.7
 [1.36.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.6

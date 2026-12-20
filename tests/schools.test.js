@@ -58,7 +58,7 @@ t('教务信息完整性', () => {
 t('所有含教务地址的学校 URL 合法', () => {
   Schools.all().forEach(s => {
     if (s.edu && s.edu.url) assert.ok(/^https?:\/\//.test(s.edu.url), s.name + ' 地址非法');
-    assert.ok(/^https?:\/\//.test(s.website), s.name + ' 官网非法');
+    if (s.website) assert.ok(/^https?:\/\//.test(s.website), s.name + ' 官网非法');
   });
 });
 
