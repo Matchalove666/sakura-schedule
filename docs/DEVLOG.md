@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.42.0，2026-12-20）
+## 5. 当前状态（v1.43.0，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；246 项逻辑测试与 135 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；251 项逻辑测试与 139 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -411,3 +411,15 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - 主题进入加载页：`index.html` 的 `#splash` 改为 CSS 变量 + `data-theme` 四套配色（暮砂 / 樱花 / 素雅 / 深色），内联脚本首帧前读取已存主题（跟随系统深色时用深色）并同步 `theme-color` / 状态栏顶色；`main.js` 的 `setSplashBars` 改用 `window.__sakuraSplash.top`。
   - i18n 新增配置流程与公告词条（英文）；`RELEASE_NOTES` 追加 1.42.0 一句话公告。
 - 测试：逻辑 238 → 246（domain 59 → 66 增 `smartSections` 7 项；i18n 13 → 14 增配置流程文案）；UI 冒烟 108 → 135（CSV 新建不覆盖、配置流程命名 / 周数 / 学期入口往返、智能调整预览与确认、精确确认逐节 / 调整后重置 / 全部准确 / 完成、精细与智能同步、自带时间跳过、主题进入加载页）。版本 v1.42.0（versionCode 126）。
+
+---
+
+## 32. v1.43.0（2026-12-20）：测试上课提醒（临时「测试课程」）
+
+- 需求：在通知设置里加一个测试按钮，点击后临时生成一门刚好 5 秒后就会通知上课的课程，叫「测试课程」，不添加到课表，仅做测试。
+- 实现：
+  - `ui.js` 提醒与通知页新增「测试上课提醒」行（`data-act="test-class-reminder"`）；Android 端先检查通知权限，调用 `SakuraNative.testClassReminder(5000)`；网页端派发 `sakura:test-reminder` 事件（`detail.delayMs = 5000`），未授权通知时提示会退化为页内提示。
+  - `native.js`：模块级 `testAlarm`（只存在内存，不写 store / 不落盘），`alarmList()` 把它并入闹钟列表（即使「开启提醒」关闭也返回它，方便单独验证），由真实 `AlarmScheduler → ReminderReceiver` 链路在 5 秒后弹出「上课了 · 测试课程 · HH:MM · 测试提醒」；`testClassReminder(delayMs)` 立即 `bridge.syncAlarms(...)`；超过 30 秒 TTL 自动丢弃。
+  - `main.js`：监听 `sakura:test-reminder`，`setTimeout` 到点调用与真实提醒相同的 `sendNotification()`。
+  - i18n 增测试提醒文案与公告英文；`RELEASE_NOTES` 追加 1.43.0。
+- 测试：新增 `tests/native.test.js` 4 项（Node 里模拟 `AndroidSakura` 桥）；逻辑 246 → 251（13 个套件，i18n 14 → 15）；UI 冒烟 135 → 139。版本 v1.43.0（versionCode 127）。

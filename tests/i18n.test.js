@@ -124,5 +124,14 @@ t('导入配置流程与主题进入页文案有英文', () => {
     'Imports now always create a new timetable and open a setup flow (name, weeks, smart or fine class-time setup); every theme has its own launch screen.');
 });
 
+t('测试上课提醒文案有英文', () => {
+  for (const k of ['测试上课提醒', '5 秒后提醒「测试课程」，不写进课表', '5 秒后提醒', '测试课程', '测试提醒',
+    '5 秒后会提醒「测试课程」', '通知还没开启，先点「申请通知权限」', '测试提醒没排上，稍后再试']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+  assert.notEqual(I18n.translate('设置 → 提醒与通知新增「测试上课提醒」：点一下 5 秒后弹出「测试课程」的上课通知，不写进课表。'),
+    '设置 → 提醒与通知新增「测试上课提醒」：点一下 5 秒后弹出「测试课程」的上课通知，不写进课表。');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

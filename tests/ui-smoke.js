@@ -763,6 +763,37 @@
     ok('切换主题后 html data-theme 同步', document.documentElement.getAttribute('data-theme') === 'sakura');
   }
 
+  // 36. 测试上课提醒：提醒与通知页的按钮，5 秒后按上课提醒格式弹出「测试课程」，不写进课表
+  {
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
+    const btn = document.querySelector('[data-act="test-class-reminder"]');
+    ok('提醒与通知页有「测试上课提醒」按钮', !!btn && document.getElementById('view').textContent.indexOf('测试上课提醒') >= 0);
+    const schedBeforeTest = S.schedules.length;
+    const coursesBeforeTest = S.db.courses.length;
+
+    /* 网页端：按钮派发 5 秒测试事件；把通知换成假的验证到点内容（用 1 秒缩短等待） */
+    let evDetail = null;
+    const onTestEv = ev => { evDetail = ev.detail; };
+    window.addEventListener('sakura:test-reminder', onTestEv);
+    btn.click();
+    window.removeEventListener('sakura:test-reminder', onTestEv);
+    ok('点击测试按钮派发 5 秒后提醒事件', !!(evDetail && evDetail.delayMs === 5000), JSON.stringify(evDetail));
+
+    const realNotif = window.Notification;
+    const notes = [];
+    function FakeNotif(title, opts) { notes.push({ title, opts }); }
+    FakeNotif.permission = 'granted';
+    Object.defineProperty(window, 'Notification', { value: FakeNotif, configurable: true, writable: true });
+    window.dispatchEvent(new CustomEvent('sakura:test-reminder', { detail: { delayMs: 1000 } }));
+    await sleep(1250);
+    Object.defineProperty(window, 'Notification', { value: realNotif, configurable: true, writable: true });
+    ok('5 秒测试提醒按上课提醒格式弹出「测试课程」',
+      notes.length === 1 && notes[0].title === '上课了' && /^测试课程 · \d{2}:\d{2} · 测试提醒$/.test(notes[0].opts.body),
+      JSON.stringify(notes[0]));
+    ok('测试课程不写进课表', S.schedules.length === schedBeforeTest && S.db.courses.length === coursesBeforeTest);
+    U.state.view = 'week'; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

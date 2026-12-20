@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.42.0`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.43.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -105,6 +105,10 @@ code, resources, fonts or icons were copied. See
 - **Class reminders**: reminders follow the timetable; a course that runs several periods
   in a row (a double/triple period) reminds you once at its first period, and the
   end-of-class reminder fires when the whole block ends.
+- **Test class reminder**: in Settings → Reminders & notifications, the
+  "Test class reminder" button creates a temporary "Test course" that starts in
+  5 seconds and fires a real class-start notification — it is never saved to the
+  timetable, so you can verify the notification path safely.
 - **Feature toggles**: 30+ features can be individually disabled — the entry
   disappears but the data stays.
 - **Language**: Settings → Language, Simplified Chinese / Traditional Chinese /
@@ -260,17 +264,17 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 246 items
+npm test                                        # logic tests: 251 items
                                                 # domain 66 + AI 25 + holidays 10 + store 16
-                                                # + importer 19 + edu 38 + schools 9 + i18n 14
-                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7
+                                                # + importer 19 + edu 38 + schools 9 + i18n 15
+                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 4
 npm run build                                   # single-file HTML
 ```
 
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 135 items
+npm run test:ui                                 # 139 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -281,7 +285,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 135-check UI smoke test (windows-latest + headless Edge), then builds the
+the 139-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 

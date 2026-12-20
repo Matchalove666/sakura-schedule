@@ -13,6 +13,9 @@
   let eduLoginResolve = null;
   let eduSeq = 0;
   const eduPending = new Map();
+  /* 设置页「测试上课提醒」生成的临时课程：只存在内存里，不进课表、不落盘，过期自动丢弃 */
+  let testAlarm = null;
+  const TEST_ALARM_TTL = 30000;
   /* 桌面小组件临时禁用（保留代码）：恢复时改为 true 即可 */
   const WIDGET_ENABLED = false;
 
@@ -50,7 +53,10 @@
 
   /** 未来 60 天，按分钟拉起闹钟。最多 200 条，避免系统限制 */
   function alarmList() {
-    if (!S.settings.reminder) return [];
+    const list = [];
+    /* 测试上课提醒（设置页按钮触发）：5 秒后到点的「测试课程」，即使「开启提醒」关着也照常排，方便单独验证通知链路 */
+    if (testAlarm && testAlarm.at > Date.now() - TEST_ALARM_TTL) list.push(testAlarm);
+    if (!S.settings.reminder) return list;
     const ctx = currentContext();
     const from = dayStart(new Date());
     const to = D.addDays(from, 60);
@@ -59,7 +65,6 @@
     const endLead = Math.max(0, Number(S.settings.endLeadMinutes) || 0);
     const vibrate = !!S.settings.notifyVibrate;
     const persistent = !!S.settings.notifyPersistent;
-    const list = [];
     /* 连堂课（同一天同一门课被录成多条节次）合并成一段：只在第一节提醒，整段结束才提醒下课 */
     D.mergeAdjacentSessions(
       D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
@@ -237,6 +242,30 @@
     requestNotifications() { if (bridge) bridge.requestNotifications(); },
     requestCalendar() { if (bridge) bridge.requestCalendar(); },
     testNotification() { if (bridge && bridge.testNotification) bridge.testNotification(); },
+    /* 设置页「测试上课提醒」：临时生成一门 5 秒后开始的「测试课程」，走真实闹钟链路弹上课通知，不写进课表 */
+    testClassReminder(delayMs) {
+      if (!bridge || !bridge.syncAlarms) return false;
+      const ms = Math.max(1000, Math.min(60000, Number(delayMs) || 5000));
+      const at = Date.now() + ms;
+      const d = new Date(at);
+      const hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      testAlarm = {
+        id: 'test|' + at,
+        at, end: 0,
+        date: D.ymd(d),
+        session: 'test-session',
+        course: 'test-course',
+        head: tr('上课了'),
+        title: tr('测试课程'),
+        body: hhmm + ' · ' + tr('测试提醒'),
+        location: '',
+        lead: 0,
+        vibrate: !!S.settings.notifyVibrate,
+        persistent: false
+      };
+      try { bridge.syncAlarms(JSON.stringify(alarmList())); } catch (e) { testAlarm = null; return false; }
+      return true;
+    },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
     downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
     installApk(path) { if (bridge) bridge.installApk(path); },

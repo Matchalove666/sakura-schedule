@@ -6,6 +6,17 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-12-20
+
+### Added
+- **测试上课提醒**：设置 → 提醒与通知新增「测试上课提醒」按钮——点一下临时生成一门 5 秒后开始的「测试课程」，到点按真实上课提醒的格式弹出「上课了 · 测试课程 · HH:MM · 测试提醒」通知；课程只存在内存里，**不写进课表**、不改动任何课表数据。
+  - Android：作为一条临时闹钟注入 `alarmList()` 走真实闹钟链路（`AlarmScheduler` → `ReminderReceiver`），即使「开启提醒」关着也能单独验证；过期自动丢弃。
+  - 网页 / PWA：由 `main.js` 5 秒计时后调用与真实提醒相同的 `sendNotification()`（未授权通知时退化为页内提示）。
+
+### Tests
+- 新增 `tests/native.test.js`（4 项）：测试闹钟 5 秒后到点、标题「测试课程」、lead 0、不写课表 / 不改设置、关闭提醒时仍能排上、过期后不再进入闹钟列表。
+- 逻辑测试 246 → 251（13 个套件：新增 native 4 项，i18n 14 → 15）；UI 冒烟 135 → 139（测试按钮、5 秒事件、提醒格式与不写进课表）。
+
 ## [1.42.0] - 2026-12-20
 
 ### Added
@@ -1047,7 +1058,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.42.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.0...HEAD
+[1.43.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.0
 [1.42.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.42.0
 [1.41.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.1
 [1.41.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.0

@@ -20,6 +20,27 @@
     UI.toast(title + ' · ' + body);
   }
 
+  /* 设置页「测试上课提醒」：临时生成一门 5 秒后开始的「测试课程」，到点按真实上课提醒的格式弹通知，不写进课表 */
+  function scheduleTestReminder(delayMs) {
+    const ms = Math.max(1000, Math.min(60000, Number(delayMs) || 5000));
+    const at = Date.now() + ms;
+    const d = new Date(at);
+    const pad = n => String(n).padStart(2, '0');
+    const hhmm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const I = window.SakuraI18n;
+    const tr = s => {
+      if (!I) return s;
+      const lang = I.currentLang ? I.currentLang() : 'zh';
+      if (lang === 'en') return I.translate(s);
+      if (lang === 'zh-TW' && I.toTraditional) return I.toTraditional(s);
+      return s;
+    };
+    setTimeout(() => {
+      sendNotification(tr('上课了'), tr('测试课程') + ' · ' + hhmm + ' · ' + tr('测试提醒'), 'sakura-test-' + at);
+    }, ms);
+  }
+  window.addEventListener('sakura:test-reminder', ev => scheduleTestReminder(ev.detail && ev.detail.delayMs));
+
   function checkReminder() {
     if (window.SakuraNative && window.SakuraNative.available) return;
     if (!S.settings.reminder) return;

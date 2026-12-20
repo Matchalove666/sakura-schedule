@@ -1098,7 +1098,18 @@
     '每节时长需在 1–180 分钟之间': 'Class length must be between 1 and 180 minutes',
     '课间时长需在 0–180 分钟之间': 'Break length must be between 0 and 180 minutes',
     '按当前设置排不出课节，请检查三个板块的起止时间和每节时长': 'No periods fit these settings — check the block start/end times and class length',
-    '导入课表一律新建课表并进入配置流程（命名、周数、智能调整或精细调整上课时间）；每个主题都有了配套的进入加载页。': 'Imports now always create a new timetable and open a setup flow (name, weeks, smart or fine class-time setup); every theme has its own launch screen.'
+    '导入课表一律新建课表并进入配置流程（命名、周数、智能调整或精细调整上课时间）；每个主题都有了配套的进入加载页。': 'Imports now always create a new timetable and open a setup flow (name, weeks, smart or fine class-time setup); every theme has its own launch screen.',
+    /* 测试上课提醒 */
+    '测试上课提醒': 'Test class reminder',
+    '5 秒后提醒「测试课程」，不写进课表': 'Reminds you of “Test course” in 5 seconds — not saved to the timetable',
+    '5 秒后提醒': 'Remind in 5s',
+    '测试课程': 'Test course',
+    '测试提醒': 'Test reminder',
+    '5 秒后会提醒「测试课程」': 'Will remind you of “Test course” in 5 seconds',
+    '通知还没开启，先点「申请通知权限」': 'Notifications are off — tap “Allow notifications” first',
+    '通知权限未开启，5 秒后会在页面内提示「测试课程」': 'Notification permission is off — “Test course” will pop up in the page in 5 seconds',
+    '测试提醒没排上，稍后再试': 'Could not schedule the test reminder — try again',
+    '设置 → 提醒与通知新增「测试上课提醒」：点一下 5 秒后弹出「测试课程」的上课通知，不写进课表。': 'Settings → Reminders & notifications now has "Test class reminder": tap it and a "Test course" class notification fires 5 seconds later — not saved to the timetable.'
   };
 
   const W = {

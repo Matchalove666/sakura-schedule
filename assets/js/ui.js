@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.42.0';
+  const APP_VERSION = '1.43.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.0',
+      date: '2026-12-20',
+      items: [
+        '设置 → 提醒与通知新增「测试上课提醒」：点一下 5 秒后弹出「测试课程」的上课通知，不写进课表。'
+      ]
+    },
     {
       version: '1.42.0',
       date: '2026-12-20',
@@ -3172,6 +3179,7 @@
         (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
+        row('测试上课提醒', '5 秒后提醒「测试课程」，不写进课表', '<button class="btn btn-sm" data-act="test-class-reminder">5 秒后提醒</button>') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
           [0, 5, 10, 15].map(n => '<option value="' + n + '"' + (Number(st.endLeadMinutes) === n ? ' selected' : '') + '>' + n + ' 分钟</option>').join('') +
@@ -6029,6 +6037,21 @@
         case 'native-notify': this.askNotify(true); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
+        /* 测试上课提醒：临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒，不写进课表 */
+        case 'test-class-reminder': {
+          const nat = global.SakuraNative;
+          if (nat && nat.available && nat.testClassReminder) {
+            const ps = this.permissionState();
+            if (!ps.notifications) { this.toast('通知还没开启，先点「申请通知权限」', true); break; }
+            const ok = nat.testClassReminder(5000);
+            this.toast(ok ? '5 秒后会提醒「测试课程」' : '测试提醒没排上，稍后再试', !ok);
+          } else {
+            const noPerm = (typeof Notification !== 'undefined') && Notification.permission !== 'granted';
+            global.dispatchEvent(new CustomEvent('sakura:test-reminder', { detail: { delayMs: 5000 } }));
+            this.toast(noPerm ? '通知权限未开启，5 秒后会在页面内提示「测试课程」' : '5 秒后会提醒「测试课程」', noPerm);
+          }
+          break;
+        }
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'native-install-perm': if (window.SakuraNative && window.SakuraNative.openInstallSettings) window.SakuraNative.openInstallSettings(); break;
         case 'check-permissions': {
