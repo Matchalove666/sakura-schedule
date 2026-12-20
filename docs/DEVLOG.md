@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.43.0，2026-12-20）
+## 5. 当前状态（v1.43.1，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；251 项逻辑测试与 139 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；253 项逻辑测试与 143 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 14+ 无权限时自动降级非精确，不会排不上）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -423,3 +423,13 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - `main.js`：监听 `sakura:test-reminder`，`setTimeout` 到点调用与真实提醒相同的 `sendNotification()`。
   - i18n 增测试提醒文案与公告英文；`RELEASE_NOTES` 追加 1.43.0。
 - 测试：新增 `tests/native.test.js` 4 项（Node 里模拟 `AndroidSakura` 桥）；逻辑 246 → 251（13 个套件，i18n 14 → 15）；UI 冒烟 135 → 139。版本 v1.43.0（versionCode 127）。
+
+---
+
+## 33. v1.43.1（2026-12-20）：修复 Android 14+ 上课提醒收不到 + 精确闹钟入口
+
+- 反馈：真机上「测试通知」能收到，但「测试上课提醒」和正常上课提醒都收不到。
+- 根因：Android 14 起 `setAlarmClock()` 同样需要 `SCHEDULE_EXACT_ALARM` 权限（新安装默认拒绝）；`AlarmScheduler.schedule()` 在 `canScheduleExactAlarms()` 为 false 时降级调用 `setAlarmClock()` 抛 `SecurityException`，被 `sync()` 外层 `catch (Exception ignored)` 吞掉并中止循环 → 整批闹钟一条都没排上（直接 `nm.notify` 的「测试通知」不走闹钟所以正常）。
+- 修复：`AlarmScheduler` 无权限时降级为不需要权限的 `setAndAllowWhileIdle`（可能晚几分钟但能响），有权限继续 `setExactAndAllowWhileIdle` 精确到点；`sync()` 改为逐条 try/catch；新增 `exactAllowed()`。
+- 引导：`SakuraBridge.status()` 增加 `exact`，新增 `openExactAlarmSettings()`（`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`）；`native.js` 增 `openExactAlarmSettings()` 包装；`ui.js` 的 `permissionState()` 增 `exact`，设置 → 提醒与通知新增「精确闹钟」行（可以精确响铃 / 受系统限制 + 去开启），未开启时测试提醒提示可能延迟；返回 App 时 `onResume → syncAlarms()` 自动改回精确排程。
+- 测试：`tests/native.test.js` 4 → 6（`status().exact`、`openExactAlarmSettings` 透传）；逻辑 251 → 253；UI 冒烟 139 → 143（精确闹钟状态 / 去开启入口 / 未开启时测试提醒仍排上并提示 / 已开启显示可精确响铃）。本地 `build.sh` 构建通过（versionCode 128）。版本 v1.43.1。

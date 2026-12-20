@@ -4,10 +4,10 @@
 
 - 用 `WebView` 承载 `app/src/main/assets/www` 里的同一套页面；
 - 页面通过 `https://sakura.local/` 加载资源，由 `MainActivity.shouldInterceptRequest` 从 assets 返回，所以 `localStorage` 有稳定 origin，也不依赖外网；
-- 网页做不到的几件事交给 Java：**非精确闹钟调度**、**高优先级系统通知**、**写入系统日历**、**文件导入导出**、**AI 请求转发（绕 CORS）**、**应用内更新下载安装**、**AI Key 系统密钥库存储**；
+- 网页做不到的几件事交给 Java：**闹钟调度（精确到点，无权限时自动降级非精确）**、**高优先级系统通知**、**写入系统日历**、**文件导入导出**、**AI 请求转发（绕 CORS）**、**应用内更新下载安装**、**AI Key 系统密钥库存储**；
 - 另外补了 WebView 的**文件选择器**、**通知文案**（三语由 JS 生成，Java 只负责发）。
 
-整套代码 10 个类、约 1200 行，不依赖 AndroidX / Gradle。精确闹钟权限已在 v1.19.0 取消，统一用 `setAndAllowWhileIdle`。
+整套代码 10 个类、约 1200 行，不依赖 AndroidX / Gradle。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 没有「闹钟和提醒」特殊访问权限时自动降级为 `setAndAllowWhileIdle`（可能晚几分钟），设置页可查看「精确闹钟」状态并跳转开启。
 
 ---
 
@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.43.0`（`versionCode=127`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.43.1`（`versionCode=128`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。
@@ -26,7 +26,7 @@
 2. 设置 → 手机 → **授权日历** → **同步未来 8 周**（日历权限需手动授权）；
 3. 设置 → 提醒 确认开启；下课提醒、常驻、振动也在这里。
 
-> v1.19.0 起已取消精确闹钟权限，统一用非精确调度（`setAndAllowWhileIdle`）；提醒可能晚几分钟，但不再弹精确闹钟授权框。
+> Android 12+ 需在系统设置允许「闹钟和提醒」（`SCHEDULE_EXACT_ALARM`）才能到点即响；没有该权限时自动降级为非精确调度（`setAndAllowWhileIdle`，可能晚几分钟），不会排不上。设置 → 提醒与通知 的「精确闹钟」一行可查看状态并一键去开启。
 
 ---
 
@@ -35,13 +35,14 @@
 | 权限 | 用途 |
 |---|---|
 | `POST_NOTIFICATIONS` | 上课通知（Android 13+ 运行时授权） |
+| `SCHEDULE_EXACT_ALARM` | 精确闹钟（Android 12+ 的「闹钟和提醒」特殊访问权限；未允许时降级为非精确） |
 | `RECEIVE_BOOT_COMPLETED` | 开机/更新后重排闹钟 |
 | `WAKE_LOCK` / `VIBRATE` | 唤醒与震动 |
 | `READ_CALENDAR` / `WRITE_CALENDAR` | 写入「樱花课程表」日历（单向） |
 | `REQUEST_INSTALL_PACKAGES` | 应用内更新安装 APK |
 | `INTERNET` | AI 请求与应用内版本检测 |
 
-> `SCHEDULE_EXACT_ALARM` 已在 v1.19.0 移除；闹钟为非精确调度。
+> `SCHEDULE_EXACT_ALARM` 已重新声明（v1.36.7）；Android 14+ 新安装默认拒绝，未允许时闹钟自动降级为非精确，不会丢失提醒。
 
 ---
 
@@ -83,7 +84,7 @@ android/app/src/main/
 ├─ java/cn/sakura/schedule/
 │  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器
 │  ├─ SakuraBridge.java      JS 桥：状态/权限/闹钟/日历/文件/AI/更新
-│  ├─ AlarmScheduler.java    非精确闹钟排程、取消、开机恢复
+│  ├─ AlarmScheduler.java    闹钟排程（精确 / 无权限降级非精确）、取消、开机恢复
 │  ├─ ReminderReceiver.java  发高优先级通知
 │  ├─ BootReceiver.java      开机/更新后重排
 │  ├─ CalendarSync.java      建本地日历、写事件、加 10 分钟提醒

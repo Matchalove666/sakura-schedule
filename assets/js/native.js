@@ -34,8 +34,8 @@
   }
 
   function status() {
-    if (!bridge) return { native: false, notifications: false, calendar: false };
-    return parse(bridge.status(), { native: true, notifications: false, calendar: false });
+    if (!bridge) return { native: false, notifications: false, exact: false, calendar: false };
+    return parse(bridge.status(), { native: true, notifications: false, exact: false, calendar: false });
   }
 
   function dayStart(d) {
@@ -267,6 +267,8 @@
       return true;
     },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
+    /* 精确闹钟（Android 12+「闹钟和提醒」特殊访问权限）设置页 */
+    openExactAlarmSettings() { if (bridge && bridge.openExactAlarmSettings) bridge.openExactAlarmSettings(); },
     downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
     installApk(path) { if (bridge) bridge.installApk(path); },
     openInstallSettings() { if (bridge && bridge.openInstallSettings) bridge.openInstallSettings(); },

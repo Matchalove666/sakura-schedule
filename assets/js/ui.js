@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.0';
+  const APP_VERSION = '1.43.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.1',
+      date: '2026-12-20',
+      items: [
+        '修好 Android 14 及以上收不到上课提醒的问题（没有精确闹钟权限时自动改用可用的提醒方式），并在提醒设置里显示「精确闹钟」状态与开启入口。'
+      ]
+    },
     {
       version: '1.43.0',
       date: '2026-12-20',
@@ -3176,6 +3183,9 @@
           (nat ? (ps.notifications ? '已授权通知' : (!ps.notifyPerm ? '申请通知权限' : '去设置'))
                : (perm === 'granted' ? '已授权通知' : perm === 'denied' ? '通知被拒绝' : '申请通知权限')) + '</button>' +
           (nat && !ps.notifications ? '<button class="btn btn-sm btn-ghost" data-act="native-notify-settings">系统设置</button>' : '')) +
+        (nat ? row('精确闹钟', ps.exact ? '已允许，到点即响' : 'Android 12 起需在系统设置允许「闹钟和提醒」，否则提醒可能晚几分钟',
+          '<span class="stat"><b>' + (ps.exact ? '可以精确响铃' : '受系统限制') + '</b></span>' +
+          (ps.exact ? '' : '<button class="btn btn-sm" data-act="native-exact">去开启</button>')) : '') +
         (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
@@ -3622,6 +3632,8 @@
           native: true,
           notifications: notifyPerm && notifyEnabled && notifyChannel,
           notifyPerm, notifyEnabled, notifyChannel,
+          /* 精确闹钟（Android 12+「闹钟和提醒」）：没开时提醒自动降级为非精确，可能晚几分钟 */
+          exact: st.exact !== false,
           calendar: !!st.calendar,
           installUnknown: st.installUnknown !== false,
           sdk: Number(st.sdk) || 0
@@ -3636,6 +3648,7 @@
         notifyPerm: webOk,
         notifyEnabled: true,
         notifyChannel: true,
+        exact: true,
         calendar: true,
         installUnknown: true,
         sdk: 0
@@ -6037,6 +6050,7 @@
         case 'native-notify': this.askNotify(true); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
+        case 'native-exact': if (window.SakuraNative && window.SakuraNative.openExactAlarmSettings) window.SakuraNative.openExactAlarmSettings(); break;
         /* 测试上课提醒：临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒，不写进课表 */
         case 'test-class-reminder': {
           const nat = global.SakuraNative;
@@ -6044,7 +6058,9 @@
             const ps = this.permissionState();
             if (!ps.notifications) { this.toast('通知还没开启，先点「申请通知权限」', true); break; }
             const ok = nat.testClassReminder(5000);
-            this.toast(ok ? '5 秒后会提醒「测试课程」' : '测试提醒没排上，稍后再试', !ok);
+            if (!ok) { this.toast('测试提醒没排上，稍后再试', true); break; }
+            if (ps.exact === false) this.toast('已排上测试提醒；精确闹钟未开启，可能会延迟', true);
+            else this.toast('5 秒后会提醒「测试课程」');
           } else {
             const noPerm = (typeof Notification !== 'undefined') && Notification.permission !== 'granted';
             global.dispatchEvent(new CustomEvent('sakura:test-reminder', { detail: { delayMs: 5000 } }));

@@ -42,26 +42,37 @@ public final class AlarmScheduler {
             JSONArray arr = new JSONArray(json);
             long now = System.currentTimeMillis();
             for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                long at = o.optLong("at", 0L);
-                int lead = Math.max(0, o.optInt("lead", 0));
-                long trigger = at - lead * 60000L;
-                if (trigger <= now) continue;
-                schedule(ctx, am,
-                        o.optString("id", "class-" + i + "-" + at),
-                        trigger,
-                        o.optString("head", ""),
-                        o.optString("title", Lang.tr(ctx, "上课", "Class")),
-                        o.optString("body", ""),
-                        lead,
-                        o.optBoolean("vibrate", true),
-                        o.optBoolean("persistent", false),
-                        o.optLong("end", 0L),
-                        o.optString("date", ""),
-                        o.optString("session", ""),
-                        o.optString("course", ""));
+                try {
+                    JSONObject o = arr.getJSONObject(i);
+                    long at = o.optLong("at", 0L);
+                    int lead = Math.max(0, o.optInt("lead", 0));
+                    long trigger = at - lead * 60000L;
+                    if (trigger <= now) continue;
+                    schedule(ctx, am,
+                            o.optString("id", "class-" + i + "-" + at),
+                            trigger,
+                            o.optString("head", ""),
+                            o.optString("title", Lang.tr(ctx, "上课", "Class")),
+                            o.optString("body", ""),
+                            lead,
+                            o.optBoolean("vibrate", true),
+                            o.optBoolean("persistent", false),
+                            o.optLong("end", 0L),
+                            o.optString("date", ""),
+                            o.optString("session", ""),
+                            o.optString("course", ""));
+                } catch (Exception ignored) {
+                    /* 单条失败（数据异常 / 权限变化）不影响其余闹钟 */
+                }
             }
         } catch (Exception ignored) { }
+    }
+
+    /** Android 12+ 是否已允许「闹钟和提醒」（精确闹钟）特殊访问权限；低版本恒为 true */
+    static boolean exactAllowed(Context ctx) {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        return am != null && am.canScheduleExactAlarms();
     }
 
     private static int code(String id) {
@@ -87,16 +98,20 @@ public final class AlarmScheduler {
         i.putExtra("courseId", courseId);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        /* 精确到点：Android 12+ 有精确闹钟权限走 setExactAndAllowWhileIdle，
-           否则降级为「闹钟时钟」setAlarmClock（零权限、同样精确、最不容易被系统延迟） */
-        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-            PendingIntent show = PendingIntent.getActivity(ctx, 0,
-                    new Intent(ctx, MainActivity.class),
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(trigger, show), pi);
-        } else {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+        /* 精确到点：Android 12+ 需要「闹钟和提醒」特殊访问权限（SCHEDULE_EXACT_ALARM）。
+           没有权限时 setExactAndAllowWhileIdle 与 setAlarmClock 都会抛 SecurityException
+           （Android 14 起 setAlarmClock 也要该权限，之前在这里降级成 setAlarmClock 反而
+           导致整批闹钟都排不上），所以这里降级为不需要权限的 setAndAllowWhileIdle：
+           可能晚几分钟，但至少能响。用户在设置里开启精确闹钟后会自动恢复精确到点。 */
+        if (exactAllowed(ctx)) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+                return;
+            } catch (SecurityException ignored) {
+                /* 权限刚好被撤销：继续走下面的非精确兜底 */
+            }
         }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
     }
 
     private static void cancel(Context ctx, AlarmManager am, String id) {

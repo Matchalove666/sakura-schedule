@@ -1109,7 +1109,15 @@
     '通知还没开启，先点「申请通知权限」': 'Notifications are off — tap “Allow notifications” first',
     '通知权限未开启，5 秒后会在页面内提示「测试课程」': 'Notification permission is off — “Test course” will pop up in the page in 5 seconds',
     '测试提醒没排上，稍后再试': 'Could not schedule the test reminder — try again',
-    '设置 → 提醒与通知新增「测试上课提醒」：点一下 5 秒后弹出「测试课程」的上课通知，不写进课表。': 'Settings → Reminders & notifications now has "Test class reminder": tap it and a "Test course" class notification fires 5 seconds later — not saved to the timetable.'
+    '设置 → 提醒与通知新增「测试上课提醒」：点一下 5 秒后弹出「测试课程」的上课通知，不写进课表。': 'Settings → Reminders & notifications now has "Test class reminder": tap it and a "Test course" class notification fires 5 seconds later — not saved to the timetable.',
+    /* 精确闹钟（Android 12+ 闹钟和提醒权限） */
+    '精确闹钟': 'Exact alarms',
+    '已允许，到点即响': 'Allowed — reminders fire on time',
+    'Android 12 起需在系统设置允许「闹钟和提醒」，否则提醒可能晚几分钟': 'On Android 12+, allow “Alarms & reminders” in system settings, or reminders may be a few minutes late',
+    '可以精确响铃': 'Exact alarms allowed',
+    '受系统限制': 'Limited by system',
+    '已排上测试提醒；精确闹钟未开启，可能会延迟': 'Test reminder scheduled; exact alarms are off, so it may be delayed',
+    '修好 Android 14 及以上收不到上课提醒的问题（没有精确闹钟权限时自动改用可用的提醒方式），并在提醒设置里显示「精确闹钟」状态与开启入口。': 'Fixed class reminders not arriving on Android 14+ (now falls back to an allowed reminder method when exact-alarm access is off), and added an "Exact alarms" status with a shortcut in reminder settings.'
   };
 
   const W = {

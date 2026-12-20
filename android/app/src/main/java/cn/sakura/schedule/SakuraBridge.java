@@ -90,6 +90,8 @@ public class SakuraBridge {
             o.put("notifications", notifications);
             o.put("notificationsEnabled", notificationsEnabled);
             o.put("notificationsChannel", notificationsChannel);
+            /* 精确闹钟（Android 12+ 的「闹钟和提醒」特殊访问权限）：没开时提醒会自动降级为非精确，可能晚几分钟 */
+            o.put("exact", AlarmScheduler.exactAllowed(activity));
             o.put("calendar", calendar);
             o.put("installUnknown", installUnknown);
             o.put("sdk", Build.VERSION.SDK_INT);
@@ -181,6 +183,25 @@ public class SakuraBridge {
             } catch (Exception e) {
                 toast(Lang.tr(activity, "发送失败：", "Failed to send: ")
                         + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            }
+        });
+    }
+
+    /** 设置页「精确闹钟 · 去开启」：跳到系统的「闹钟和提醒」特殊访问权限页（Android 12+） */
+    @JavascriptInterface
+    public void openExactAlarmSettings() {
+        activity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT < 31) {
+                toast(Lang.tr(activity, "这个系统不需要单独开精确闹钟", "This Android version doesn't need exact-alarm access"));
+                return;
+            }
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                i.setData(Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+            } catch (Exception e) {
+                toast(Lang.tr(activity, "找不到系统设置，手动在「应用信息 → 闹钟和提醒」里打开",
+                        "Settings screen not found — enable \"Alarms & reminders\" in App info manually"));
             }
         });
     }

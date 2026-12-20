@@ -794,6 +794,37 @@
     U.state.view = 'week'; U.render();
   }
 
+  // 37. 精确闹钟（Android 12+「闹钟和提醒」）：提醒设置显示状态与开启入口；未开启时测试提醒仍会排上并提示
+  {
+    let exactOpened = 0;
+    const testCalls = [];
+    const stub = {
+      available: true,
+      status() {
+        return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: false, calendar: true, installUnknown: true, sdk: 34 };
+      },
+      openExactAlarmSettings() { exactOpened++; },
+      testClassReminder(ms) { testCalls.push(ms); return true; },
+      testNotification() {}
+    };
+    window.SakuraNative = stub;
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
+    ok('精确闹钟未开启时提醒页显示受系统限制与「去开启」入口',
+      !!document.querySelector('[data-act="native-exact"]') && document.getElementById('view').textContent.indexOf('受系统限制') >= 0);
+    click('[data-act="native-exact"]');
+    ok('点击「去开启」调用原生精确闹钟设置页', exactOpened === 1);
+    click('[data-act="test-class-reminder"]');
+    ok('精确闹钟未开启时测试提醒仍排上并提示可能延迟',
+      testCalls.length === 1 && testCalls[0] === 5000 && document.getElementById('toast-root').textContent.indexOf('精确闹钟未开启') >= 0,
+      JSON.stringify(testCalls));
+    stub.status = () => ({ native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: true, calendar: true, installUnknown: true, sdk: 34 });
+    U.render();
+    ok('精确闹钟已开启时显示可以精确响铃且不再显示去开启', !document.querySelector('[data-act="native-exact"]') &&
+      document.getElementById('view').textContent.indexOf('可以精确响铃') >= 0);
+    delete window.SakuraNative;
+    U.state.view = 'week'; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

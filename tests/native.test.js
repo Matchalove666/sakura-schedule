@@ -27,9 +27,11 @@ const store = {
 global.SakuraStore = store;
 
 let synced = null;
+let exactOpened = 0;
 global.AndroidSakura = {
-  status() { return JSON.stringify({ native: true, notifications: true, calendar: true }); },
-  syncAlarms(json) { synced = JSON.parse(json || '[]'); }
+  status() { return JSON.stringify({ native: true, notifications: true, exact: false, calendar: true }); },
+  syncAlarms(json) { synced = JSON.parse(json || '[]'); },
+  openExactAlarmSettings() { exactOpened++; }
 };
 
 require('../assets/js/native.js');
@@ -82,6 +84,19 @@ t('过期后的测试闹钟不再进入 alarmList', () => {
   } finally {
     Date.now = realNow;
   }
+});
+
+console.log('\n精确闹钟（Android 12+「闹钟和提醒」）');
+
+t('status 透传精确闹钟状态', () => {
+  const st = N.status();
+  assert.equal(st.exact, false);
+});
+
+t('openExactAlarmSettings 透传到原生设置页', () => {
+  const before = exactOpened;
+  N.openExactAlarmSettings();
+  assert.equal(exactOpened, before + 1);
 });
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');

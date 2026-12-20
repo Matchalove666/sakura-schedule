@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **251 项**，分 13 个套件：
+`npm test` 共 **253 项**，分 13 个套件：
 
 - `tests/domain.test.js`：66 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -279,8 +279,8 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
-- `tests/native.test.js`：4 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟：5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表。
-- `tests/ui-smoke.js`：139 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/native.test.js`：6 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）与精确闹钟桥（`status().exact`、`openExactAlarmSettings`）。
+- `tests/ui-smoke.js`：143 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟状态与去开启入口**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -300,7 +300,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 
 这不是 Compose 原生移植，而是一个极薄的 Java 壳 + WebView。
 
-原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——非精确闹钟调度、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 10 个类（约 1200 行），没有 AndroidX / Gradle 依赖。
+原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——闹钟调度（精确到点，无权限时自动降级非精确）、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 10 个类（约 1200 行），没有 AndroidX / Gradle 依赖。
 
 ### 8.1 结构
 
@@ -350,8 +350,10 @@ JS 每次保存课表都会生成未来 60 天的 `occurrence`，映射成：
 - 开启下课提醒时，同一节课再多一条 `id|end`：`at = 下课时间 + endLead*60000`，`lead: 0`，`head: 下课了`。
 - Java 侧：
   - `trigger = at - lead * 60000`；
-  - v1.19.0 起统一用 `setAndAllowWhileIdle`（非精确调度，不再申请 `SCHEDULE_EXACT_ALARM`）；
-  - 上一批按 `id` 取消，新的 JSON 写进 SharedPreferences；
+  - 有精确闹钟权限（Android 12+ 需在系统设置允许「闹钟和提醒」；低版本恒为允许）时用 `setExactAndAllowWhileIdle` 精确到点；
+  - 没有权限时降级为 `setAndAllowWhileIdle`（非精确，可能晚几分钟，但不需要权限、能响）；
+    **不要用 `setAlarmClock` 兜底**：Android 14 起它同样需要 `SCHEDULE_EXACT_ALARM`，无权限会抛 `SecurityException`（v1.43.1 修复的就是这个问题）；
+  - 上一批按 `id` 取消，新的 JSON 写进 SharedPreferences；`sync()` 逐条 try/catch，单条失败不影响其余闹钟；
   - 开机 / 包更新后从 SharedPreferences 重排（已经过去的跳过）。
 
 固定 request code 用 `id.hashCode()`；`PendingIntent` 匹配忽略 extras，所以取消可以只带 component。
@@ -414,7 +416,7 @@ apksigner sign --ks debug.keystore
 ## 9. 已知取舍
 
 - APK 使用 debug 签名，适合自己与朋友；正式分发要换 keystore 和包名。
-- Android 版本已在真机持续使用；精确闹钟权限已取消（v1.19.0），统一用非精确调度，系统日历/高优先级通知/应用内更新的真机表现仍需持续验证。
+- Android 版本已在真机持续使用；Android 12+ 需允许「闹钟和提醒」才能精确到点，未允许时自动降级为非精确（可能晚几分钟），系统日历/高优先级通知/应用内更新的真机表现仍需持续验证。
 - 日历是单向写入；不读回系统日程。
 - 提醒窗口 60 天；超过窗口且一直没打开 App，不会自动排新的。
 - 网页版的通知只在页面开着时有效；这是浏览器的限制。
@@ -496,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.43.0）
+### 10.6 当前测试（v1.43.1）
 
-- `npm test`：251 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 4）。
-- `npm run test:ui`：139 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：253 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）。
+- `npm run test:ui`：143 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -598,3 +600,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - Android：`native.js` 用模块级 `testAlarm` 保存这条临时闹钟（`id: test|…`、`at = now + 5000`、`lead: 0`、`head: 上课了`、`title: 测试课程`、`body: HH:MM · 测试提醒`），`alarmList()` 把它并入列表（即使「开启提醒」关闭也会返回它），再经 `bridge.syncAlarms()` 走真实的 `AlarmScheduler → ReminderReceiver` 链路；超过 `TEST_ALARM_TTL`（30 秒）后自动从列表丢弃。
 - 网页 / PWA：`ui.js` 派发 `sakura:test-reminder` 事件（`detail.delayMs`），`main.js` 计时结束后调用与真实提醒相同的 `sendNotification()`（未授权通知时退化为页内 toast）。
 - 权限：Android 端 `permissionState().notifications` 未开启时只提示「先点申请通知权限」不排闹钟；网页端未授权时提示会改为页内提示。
+
+### 10.13 Android 14+ 上课提醒收不到（v1.43.1 修复）
+
+- 现象：Android 14+ 真机上「测试通知」（原生直接 `nm.notify`）能收到，但「测试上课提醒」与正常上课提醒都收不到。
+- 根因：Android 14 起 `setAlarmClock()` 同样需要 `SCHEDULE_EXACT_ALARM` 权限（新安装默认拒绝）；`AlarmScheduler.schedule()` 在 `canScheduleExactAlarms()` 为 false 时降级调用 `setAlarmClock()` 会抛 `SecurityException`，而 `sync()` 外层 `catch (Exception ignored)` 把异常吞掉并中止整个循环 → **一条闹钟都没排上**。
+- 修复：`AlarmScheduler.schedule()` 在 `exactAllowed()` 为 true 时用 `setExactAndAllowWhileIdle`，否则降级为不需要权限的 `setAndAllowWhileIdle`（可能晚几分钟但能响）；`sync()` 改为逐条 try/catch，单条失败不影响其余闹钟。
+- 引导：`SakuraBridge.status()` 增加 `exact` 字段；新增 `openExactAlarmSettings()` 桥（`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` + package URI）；`ui.js` 的 `permissionState()` 增加 `exact`，设置 → 提醒与通知新增「精确闹钟」行（可以精确响铃 / 受系统限制 + 去开启）；用户去系统设置允许「闹钟和提醒」后返回 App，`onResume → sakuraNative.onResume() → syncAlarms()` 自动改回精确排程；精确闹钟未开启时点测试提醒会提示可能延迟。

@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.43.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.43.1`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -50,7 +50,7 @@
 - **课表背景图**：给周视图垫一张图片，自动压缩后只存本机；遮罩浓度可调，保证课表文字清晰。
 - **课程时间**：设置 → 课程时间，用滚轮调整一天几节（1–20）和每节的起止时间；保存后立即应用到课表、提醒与日历。
 - **导入后配置流程**：无论从教务系统、智能识别、图片、CSV 还是分享码导入，都**新建一张课表**（不覆盖现有课表），随后进入配置流程：① 为新课表命名；② 修改学期周数，并可点「修改周数和起始开学日」进入设置里的学期页；③ 设置上课时间——默认「智能调整」（先设每节课时长与课间时长，再分别调整早上 / 下午 / 晚上三个板块的开始与结束时间，实时预览节次），也可切到「精细调整」逐节修改；确认后进入「精确调整」页逐节确认每节课时间是否准确。导入结果自带作息时间时跳过智能调整，直接进入精确调整页。
-- **上课提醒**：按课表提前提醒；同一门课连着上多节（连堂）只在第一节开始时提醒一次，下课提醒在整段结束时响。
+- **上课提醒**：按课表提前提醒；同一门课连着上多节（连堂）只在第一节开始时提醒一次，下课提醒在整段结束时响。Android 12+ 没有「闹钟和提醒」权限时自动降级为非精确提醒（可能晚几分钟），设置 → 提醒与通知可查看「精确闹钟」状态并一键去开启。
 - **测试上课提醒**：设置 → 提醒与通知里的「测试上课提醒」按钮，点一下临时生成一门 5 秒后开始的「测试课程」，到点按真实提醒格式弹出上课通知，不写进课表，方便验证通知链路。
 - **功能开关**：三十余项功能可单独关闭，关闭后入口隐藏而数据保留。
 - **语言**：简体中文 / 繁體中文 / English，支持跟随系统语言；软件名与 Android 桌面图标名同步切换；12 / 24 小时制。
@@ -63,7 +63,7 @@
 - **运行形态**：
   - 网页：直接打开 `index.html`，或 `node serve.js`。
   - PWA：`manifest.webmanifest` + `sw.js`，通过 HTTP 访问后可安装。
-  - APK：WebView 壳 + 原生桥，提供非精确闹钟调度（不再申请精确闹钟权限）、高优先级系统横幅提醒、下课提醒、系统日历写入、开机重排与应用内更新下载安装。
+  - APK：WebView 壳 + 原生桥，提供精确闹钟调度（Android 12+ 需允许「闹钟和提醒」，未允许时自动降级为非精确，可能晚几分钟）、高优先级系统横幅提醒、下课提醒、系统日历写入、开机重排与应用内更新下载安装。
   - 桌面：Electron 壳（WIP）；提供保存文件桥与 AI 请求透传（主进程转发，绕开浏览器 CORS）。
 
 ---
@@ -168,17 +168,17 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：251 项
+npm test                                        # 逻辑测试：253 项
                                                 # domain 66 + AI 25 + 节假日 10 + store 16
                                                 # + importer 19 + edu 38 + schools 9 + i18n 15
-                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 4
+                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6
 npm run build                                   # 单文件 HTML
 ```
 
 真实浏览器交互测试（跨平台，本机有 Edge 或 Chrome 即可；会自动起本地服务与无头浏览器）：
 
 ```bash
-npm run test:ui                                 # 139 项
+npm run test:ui                                 # 143 项
 ```
 
 `tools/cdp.mjs` 支持注入 `tests/mock-bridge.js`，在桌面浏览器中模拟 Android 原生桥：
@@ -187,7 +187,7 @@ npm run test:ui                                 # 139 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 139 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
+CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 143 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
 
 ---
 
@@ -261,7 +261,7 @@ sakura-schedule/
 
 ## 已知缺口
 
-- Android 版本已在真机使用，但原生桥（系统日历写入、高优先级通知）的真机表现仍需持续验证；精确闹钟权限已取消，统一为非精确调度。
+- Android 版本已在真机使用，但原生桥（系统日历写入、高优先级通知）的真机表现仍需持续验证；Android 12+ 需在系统设置允许「闹钟和提醒」才能精确到点，未允许时自动降级为非精确（可能晚几分钟）。
 - AI 助手已覆盖逻辑测试（含网络错误/超时/重试与错误分类）；Key 由系统密钥库/钥匙串加密；Android 与桌面壳均有请求转发桥，网页端仍受 CORS 限制。
 - iOS 打包产物无统一构建脚本；iOS 仅提供图标包，无 Xcode 工程。
 - 桌面小组件代码保留但已临时禁用（Manifest 中 `android:enabled="false"`）。

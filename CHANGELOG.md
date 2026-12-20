@@ -6,6 +6,17 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.1] - 2026-12-20
+
+### Fixed
+- **Android 14+ 收不到上课提醒（含测试上课提醒）**：Android 14 起 `setAlarmClock()` 同样需要 `SCHEDULE_EXACT_ALARM` 权限，而新安装默认拒绝该权限；`AlarmScheduler` 在无权限时降级调用 `setAlarmClock()` 会抛 `SecurityException`，又被 `sync()` 的 `catch (Exception ignored)` 整体吞掉，导致**整批闹钟一条都没排上**（直接弹通知的「测试通知」不受影响，所以能收到）。现改为：无精确闹钟权限时降级为不需要权限的 `setAndAllowWhileIdle()`（可能晚几分钟，但能响）；有权限时继续 `setExactAndAllowWhileIdle()` 精确到点；`sync()` 改为逐条 try/catch，单条失败不影响其余闹钟。
+
+### Added
+- **精确闹钟状态与开启入口**：设置 → 提醒与通知新增「精确闹钟」行（Android 12+），显示「可以精确响铃 / 受系统限制」，未开启时提供「去开启」按钮跳系统「闹钟和提醒」权限页；返回 App 后自动重新排程。`SakuraBridge.status()` 增加 `exact` 字段，新增 `openExactAlarmSettings()` 桥方法；测试提醒在精确闹钟未开启时会提示可能延迟。
+
+### Tests
+- 逻辑测试 251 → 253（`tests/native.test.js` 4 → 6：`status().exact` 透传、`openExactAlarmSettings` 透传）；i18n 15 项不变（补充精确闹钟文案断言）；UI 冒烟 139 → 143（精确闹钟状态 / 去开启入口 / 未开启时测试提醒仍排上并提示 / 已开启时显示可精确响铃）。
+
 ## [1.43.0] - 2026-12-20
 
 ### Added
@@ -1058,7 +1069,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.1...HEAD
+[1.43.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.1
 [1.43.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.0
 [1.42.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.42.0
 [1.41.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.41.1
