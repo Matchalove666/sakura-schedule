@@ -1,5 +1,5 @@
 /* ============================================================================
- * importer.js — 智能导入：PDF / Word(.docx) / Excel(.xlsx) → 识别课程表
+ * importer.js — 智能导入：PDF / Word(.docx) / Excel(.xlsx/.xls) / 文本(.txt) → 识别课程表
  * 依赖：pdf.js(带 worker)、mammoth、SheetJS；解析复用 SakuraDomain.parseWeeks
  * 暴露：global.SakuraImport
  * ==========================================================================*/
@@ -328,9 +328,15 @@
   function detectType(file) {
     const n = (file.name || '').toLowerCase();
     if (n.endsWith('.pdf')) return 'pdf';
-    if (n.endsWith('.docx') || n.endsWith('.doc')) return 'docx';
+    if (n.endsWith('.docx')) return 'docx';
+    if (n.endsWith('.doc')) return 'doc';   // 老版 Word 二进制，mammoth 不支持，走友好提示
     if (n.endsWith('.xlsx') || n.endsWith('.xls')) return 'xlsx';
+    if (n.endsWith('.txt') || n.endsWith('.text') || n.endsWith('.md') || n.endsWith('.csv')) return 'text';
     return '';
+  }
+
+  function bufToText(arrayBuffer) {
+    return new TextDecoder('utf-8').decode(arrayBuffer);
   }
 
   async function extractPdf(arrayBuffer) {
@@ -601,7 +607,7 @@
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
-    if (!type) throw new Error('只支持 PDF / Word / Excel 文件');
+    if (!type) throw new Error('只支持 PDF / Word / Excel / 文本文件');
     const buf = await file.arrayBuffer();
     let courses = [];
     let text = '';
@@ -622,6 +628,8 @@
         }
       }
       sections = detectSectionTimes(text);
+    } else if (type === 'doc') {
+      throw new Error('老版 .doc 暂不支持，请在 Word / WPS 里另存为 .docx 后重试');
     } else if (type === 'docx') {
       text = await extractDocx(buf);
       courses = parseTimetableText(text, totalWeeks);
@@ -632,13 +640,17 @@
       courses = parseTimetableText(text, totalWeeks);
       if (!courses.length) courses = parseGrid(r.rows, totalWeeks);
       sections = detectSectionTimes(text);
+    } else if (type === 'text') {
+      text = bufToText(buf);
+      courses = parseTimetableText(text, totalWeeks);
+      sections = detectSectionTimes(text);
     }
     if (!courses.length) throw new Error('没能识别出课程，试试换个文件，或用 AI 助手粘贴文字');
     return { courses, term: detectTermDates(text), sections };
   }
 
   global.SakuraImport = {
-    importFile, parseTimetableText, parseGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
+    importFile, detectType, parseTimetableText, parseGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
     detectSectionTimes, parseTimetableJson, normalizeSections, normTime, visionPrompt
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;

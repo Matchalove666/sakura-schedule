@@ -217,5 +217,19 @@ t('pdfToColumnText 按星期列重建线性文本并正确解析', () => {
   assert.equal(eng.location, '教B202');
 });
 
+console.log('\n文件类型识别');
+t('常见扩展名映射到对应解析类型', () => {
+  assert.equal(T.detectType({ name: '课表.pdf' }), 'pdf');
+  assert.equal(T.detectType({ name: '课表.PDF' }), 'pdf');
+  assert.equal(T.detectType({ name: '课表.docx' }), 'docx');
+  assert.equal(T.detectType({ name: '课表.doc' }), 'doc');
+  assert.equal(T.detectType({ name: '课表.xlsx' }), 'xlsx');
+  assert.equal(T.detectType({ name: '课表.xls' }), 'xlsx');
+  assert.equal(T.detectType({ name: '课表.txt' }), 'text');
+  assert.equal(T.detectType({ name: '课表.csv' }), 'text');
+  assert.equal(T.detectType({ name: '课表.md' }), 'text');
+  assert.equal(T.detectType({ name: '课表.unknown' }), '');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

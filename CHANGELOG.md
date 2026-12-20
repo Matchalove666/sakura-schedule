@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-20
+
+### Added
+- **智能识别扩充文件格式**：`importer.js` 的 `detectType` 新增 `.txt/.text/.md/.csv` → 文本解析（`bufToText` + `parseTimetableText`）；老版 `.doc` 单列为 `doc` 类型并在导入时给出友好提示（mammoth 不支持，请另存为 `.docx`）；智能识别 UI 提示与 `accept` 明确列出 `.pdf .docx .xlsx .xls .txt`。
+
 ## [1.39.0] - 2026-12-20
 
 ### Added
@@ -1010,7 +1015,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.39.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.40.0
 [1.39.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.39.0
 [1.38.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.38.0
 [1.37.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.37.0

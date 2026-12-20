@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.39.0，2026-12-20）
+## 5. 当前状态（v1.40.0，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；235 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；236 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -373,3 +373,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 需求：导出格式增加常见类型（如 xls）。
 - 实现：`domain.js` 抽出 `coursesToRows()`（表头 + 每时间段一行的二维数组，CSV 与 XLS 共用）；新增 `coursesToXLS()` 生成 Excel 2003 XML（SpreadsheetML）纯文本 `.xls`，含 XML 转义（`xmlEscape`），Excel / WPS 直接打开、中文不乱码；`coursesToCSV()` 改为复用 `coursesToRows()`。`ui.js` 导入导出页新增「导出 XLS」按钮（`export-xls`，MIME `application/vnd.ms-excel`），并在 `pruneTransfer` 里让 XLS 跟随 CSV 功能开关；i18n 补「导出 XLS」「XLS 导出了…」等词条。
 - 测试：`domain.test.js` 增 XLS 转义断言、`i18n.test.js` 增导出文案断言；逻辑 233 → 235。
+
+---
+
+## 28. v1.40.0（2026-12-20）：智能识别扩充文件格式
+
+- 需求：智能识别（导入）的文件格式补全常见类型（如 xls）。
+- 实现：`importer.js` 的 `detectType` 新增 `.txt/.text/.md/.csv` → `text`（新增 `bufToText` 用 `TextDecoder` 读文本，走 `parseTimetableText` + `detectSectionTimes`）；`.doc` 单列为 `doc` 类型，导入时抛出友好中文提示（mammoth 不支持老版二进制，请另存 `.docx`）；`.xls` 本就由 SheetJS 支持，本次把提示补全。`ui.js` 智能识别卡片文案与 `accept` 明确列出 `.pdf .docx .xlsx .xls .txt`；i18n 同步更新相关词条。
+- 测试：`importer.test.js` 增 `detectType` 扩展名映射断言；逻辑 235 → 236。

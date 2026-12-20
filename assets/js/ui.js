@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.39.0';
+  const APP_VERSION = '1.40.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.40.0',
+      date: '2026-12-20',
+      items: [
+        '智能识别新增文本格式：支持 .pdf .docx .xlsx .xls .txt。'
+      ]
+    },
     {
       version: '1.39.0',
       date: '2026-12-20',
@@ -2308,8 +2315,8 @@
 
           '<section class="tool" data-feature-card="smart">' +
             '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表</h3>' +
-            '<p>上传 PDF / Word / Excel，自动认出课程、时间、周次和教室。</p></div></div>' +
-            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择 PDF / Word / Excel 文件</b>支持 .pdf .docx .xlsx，识别完先预览再写入</div>' +
+            '<p>上传 PDF / Word / Excel / 文本，自动认出课程、时间、周次和教室。</p></div></div>' +
+            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择 PDF / Word / Excel / 文本文件</b>支持 .pdf .docx .xlsx .xls .txt，识别完先预览再写入</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件识别</button></div>' +
           '</section>' +
 
@@ -2365,7 +2372,7 @@
         '所有解析都在浏览器里完成，没有请求离开这台机器。</p>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
-        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls" data-file="smart" hidden>' +
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,text/plain" data-file="smart" hidden>' +
         '<input type="file" accept="image/*" data-file="image" hidden>';
     },
 
