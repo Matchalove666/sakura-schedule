@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.4] - 2026-12-20
+
+### Changed
+- **锁屏通知改为必须权限**：系统没有查询应用「锁屏通知」开关的接口，采用「强制引导 + 完成后记录」的方式——`missingMandatory()` 加入 `lockscreen`（通知 → 精确闹钟 → 锁屏通知 → 日历），Android 未完成锁屏通知引导时启动弹出不可跳过的强制权限引导（无关闭按钮，安卓返回键也关不掉）。
+  - 权限引导弹窗新增「锁屏通知」行（锁形图标、标「必须」、状态 已开启/未开启、`perm-request data-perm="lockscreen"`）；副标题改为「通知、精确闹钟、锁屏通知和日历必须开启……」；审计弹窗同样列出，缺精确闹钟 / 锁屏通知时隐藏「知道了」只留「一键开启」。
+  - 点「一键开启 / 开启」跳到系统应用通知管理页并用系统 Toast 提示「在系统通知管理里勾选「锁屏通知」和「悬浮通知」」；从系统设置返回 App（`sakura:resume → afterPermissionChange`）即记为已完成（`settings.lockScreenGuided = true`，持久化），随后自动放行并续申请下一项必须权限。
+  - 设置 → 提醒与通知「锁屏通知」行显示状态：未完成时为「未开启 + 去开启（主按钮）」+「必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒……」；完成后为「已开启 + 去设置（ghost，可复查）」。
+  - 权限自检通过提示改为「通知、精确闹钟、锁屏通知和日历都已开启」。
+
+### Tests
+- 逻辑测试 253 项不变（i18n 15 项内补充锁屏必须权限文案断言）；UI 冒烟 152 → 159（缺锁屏通知强制引导 / 四项必须且不可关闭 / 一键开启跳系统通知管理并提示 / 返回后记为已完成自动放行 / 后续自动申请日历 / 提醒页已开启状态 / 复查入口）。
+
 ## [1.43.3] - 2026-12-20
 
 ### Added
@@ -1090,7 +1102,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.4...HEAD
+[1.43.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.4
 [1.43.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.3
 [1.43.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.2
 [1.43.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.1

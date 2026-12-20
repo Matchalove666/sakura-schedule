@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.43.3`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.43.4`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -107,11 +107,12 @@ code, resources, fonts or icons were copied. See
   end-of-class reminder fires when the whole block ends. On Android 12+ you must
   allow "Alarms & reminders" (startup shows a mandatory prompt you cannot skip
   until it is allowed), or reminders cannot fire on time; Settings → Reminders &
-  notifications shows the exact-alarm status with a shortcut to turn it on. If
-  reminders don't show on the lock screen, the "Lock-screen notifications" guide
-  on the same page jumps to the system notification manager and tells you to
-  enable "Lock-screen notifications" and "Heads-up notifications" (plus "Wake
-  screen for notifications" if you want the screen to light up).
+  notifications shows the exact-alarm status with a shortcut to turn it on.
+  Lock-screen notifications are required too: the mandatory guide takes you to
+  the system notification manager to enable "Lock-screen notifications" and
+  "Heads-up notifications" (plus "Wake screen for notifications" if you want
+  the screen to light up) before you can continue; the "Lock-screen
+  notifications" row on the same page lets you check it again any time.
 - **Test class reminder**: in Settings → Reminders & notifications, the
   "Test class reminder" button creates a temporary "Test course" that starts in
   5 seconds and fires a real class-start notification — it is never saved to the
@@ -283,7 +284,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 152 items
+npm run test:ui                                 # 159 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -294,7 +295,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 152-check UI smoke test (windows-latest + headless Edge), then builds the
+the 159-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 

@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.3';
+  const APP_VERSION = '1.43.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.4',
+      date: '2026-12-20',
+      items: [
+        '锁屏通知也改为必须权限：启动强制引导里新增「锁屏通知」，按提示到系统通知管理勾选「锁屏通知」和「悬浮通知」后才能继续。'
+      ]
+    },
     {
       version: '1.43.3',
       date: '2026-12-20',
@@ -603,6 +610,7 @@
     palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.7 1.8-1.6 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5h1.6c2 0 3.4-1.4 3.4-3.4A7.9 7.9 0 0 0 12 3.5z"/><circle cx="8" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="9" r="1.1" fill="currentColor" stroke="none"/></svg>',
     ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.9L19 9.5l-5.2 1.6L12 16l-1.8-4.9L5 9.5l5.2-1.6L12 3z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/><path d="M5.5 15l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6.6-1.5z"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><path d="M12 14.6v2"/></svg>',
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M4 12h16M4 17h7"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.4"/><path d="M20 5v6h-6"/></svg>',
@@ -3035,7 +3043,7 @@
           row('安装未知应用', '应用内更新下载后安装用；每次更新检查一次',
             '<span class="stat"><b>' + (ps.installUnknown ? '已允许' : '未开启') + '</b></span>' +
             '<button class="btn btn-sm' + (ps.installUnknown ? ' btn-ghost' : '') + '" data-act="native-install-perm">' + (ps.installUnknown ? '已允许' : '去开启') + '</button>') +
-          row('权限自检', '通知、精确闹钟、日历、安装未知应用；缺哪个都会提示',
+          row('权限自检', '通知、精确闹钟、锁屏通知、日历、安装未知应用；缺哪个都会提示',
             '<button class="btn btn-sm" data-act="check-permissions">重新检查</button>') +
           '<div class="row is-stack"><div class="row-label"><b>怎么工作</b><span>每次改课表都会重排未来 60 天的闹钟；日历要手动点同步</span></div>' +
           '<div class="row-control"><span style="font-size:11px;color:var(--ink-3);line-height:1.7">' +
@@ -3200,8 +3208,11 @@
         (nat ? row('精确闹钟', ps.exact ? '已允许，到点即响' : '必须允许「闹钟和提醒」，否则无法准时提醒',
           '<span class="stat"><b>' + (ps.exact ? '可以精确响铃' : '未开启') + '</b></span>' +
           (ps.exact ? '' : '<button class="btn btn-sm btn-primary" data-act="native-exact">去开启</button>')) : '') +
-        (nat ? row('锁屏通知', '锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」',
-          '<button class="btn btn-sm" data-act="native-lockscreen-guide">去设置</button>') : '') +
+        (nat ? row('锁屏通知', ps.lockScreen
+            ? '已允许，锁屏也能看到提醒；没显示就到系统通知管理里检查「锁屏通知」和「悬浮通知」'
+            : '必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒；想熄屏自动亮屏再开「亮屏提醒」',
+          '<span class="stat"><b>' + (ps.lockScreen ? '已开启' : '未开启') + '</b></span>' +
+          '<button class="btn btn-sm' + (ps.lockScreen ? ' btn-ghost' : ' btn-primary') + '" data-act="native-lockscreen-guide">去设置</button>') : '') +
         (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
@@ -3565,7 +3576,7 @@
       }
       if (type === 'permissions') {
         const ps = this.permissionState();
-        /* 原生：通知 / 精确闹钟 / 日历必须开启，没开齐不允许关闭 */
+        /* 原生：通知 / 精确闹钟 / 锁屏通知 / 日历必须开启，没开齐不允许关闭 */
         if (ps.native && this.missingMandatory(ps).length) return;
         /* 网页版：跳过一次就不再自动弹 */
         this._permSkipped = true;
@@ -3650,6 +3661,8 @@
           notifyPerm, notifyEnabled, notifyChannel,
           /* 精确闹钟（Android 12+「闹钟和提醒」）：没开时提醒自动降级为非精确，可能晚几分钟 */
           exact: st.exact !== false,
+          /* 锁屏通知：系统没有查询锁屏开关的接口，强制引导去系统通知管理页允许后，返回 App 记一个持久化标记 */
+          lockScreen: S.settings.lockScreenGuided === true,
           calendar: !!st.calendar,
           installUnknown: st.installUnknown !== false,
           sdk: Number(st.sdk) || 0
@@ -3665,23 +3678,25 @@
         notifyEnabled: true,
         notifyChannel: true,
         exact: true,
+        lockScreen: true,
         calendar: true,
         installUnknown: true,
         sdk: 0
       };
     },
 
-    /* 还没开齐的必须权限：通知 + 精确闹钟 + 日历（网页版只有通知） */
+    /* 还没开齐的必须权限：通知 + 精确闹钟 + 锁屏通知 + 日历（网页版只有通知） */
     missingMandatory(ps) {
       ps = ps || this.permissionState();
       const miss = [];
       if (!ps.notifications) miss.push('notifications');
       if (ps.native && !ps.exact) miss.push('exact');
+      if (ps.native && !ps.lockScreen) miss.push('lockscreen');
       if (ps.native && !ps.calendar) miss.push('calendar');
       return miss;
     },
 
-    /* 启动自动检查：通知、精确闹钟和日历必须开启，缺一个就弹强制引导（不能跳过）；
+    /* 启动自动检查：通知、精确闹钟、锁屏通知和日历必须开启，缺一个就弹强制引导（不能跳过）；
        网页版通知未开只给一次可跳过的引导 */
     showPermissions() {
       const ps = this.permissionState();
@@ -3765,6 +3780,14 @@
           ps.exact ? '已允许' : '未开启', ps.exact, eAction, nat && !audit));
       }
 
+      /* 锁屏通知（系统没有查询接口，引导去系统通知管理页允许） */
+      if (nat) {
+        const lAction = ps.lockScreen ? '' :
+          '<button class="btn btn-sm' + (!audit ? ' btn-primary' : '') + '" data-act="perm-request" data-perm="lockscreen">' + (audit ? '去开启' : '开启') + '</button>';
+        rows.push(permRow(ICON.lock, '锁屏通知', '锁屏时也能看到上课提醒；到系统通知管理里勾选「锁屏通知」和「悬浮通知」',
+          ps.lockScreen ? '已开启' : '未开启', ps.lockScreen, lAction, nat && !audit));
+      }
+
       /* 日历（原生才有） */
       if (nat) {
         const cAction = ps.calendar ? '' :
@@ -3783,14 +3806,14 @@
 
       const head = audit
         ? '<div class="modal-head"><div><b>权限检查</b><span>每次更新后把全部权限检查一遍</span></div></div>'
-        : '<div class="modal-head"><div><b>开启必要权限</b><span>通知、精确闹钟和日历必须开启，否则无法正常提醒和同步课表</span></div>' +
+        : '<div class="modal-head"><div><b>开启必要权限</b><span>通知、精确闹钟、锁屏通知和日历必须开启，否则无法正常提醒和同步课表</span></div>' +
           (nat ? '' : '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button>') + '</div>';
 
-      const anyMissing = !ps.notifications || (nat && (!ps.exact || !ps.calendar || !ps.installUnknown));
+      const anyMissing = !ps.notifications || (nat && (!ps.exact || !ps.lockScreen || !ps.calendar || !ps.installUnknown));
       let foot;
       if (audit) {
-        const needExact = nat && !ps.exact;
-        foot = (needExact ? '' : '<button class="btn btn-ghost" data-act="close">知道了</button>') +
+        const needMust = nat && (!ps.exact || !ps.lockScreen);
+        foot = (needMust ? '' : '<button class="btn btn-ghost" data-act="close">知道了</button>') +
           (anyMissing ? '<button class="btn btn-primary" data-act="perm-request-all">一键开启</button>' : '');
       } else {
         foot = (nat ? '' : '<button class="btn btn-ghost" data-act="close">跳过</button>') +
@@ -3829,6 +3852,15 @@
         if (nat && nat.available && nat.openExactAlarmSettings) nat.openExactAlarmSettings();
         return;
       }
+      if (name === 'lockscreen') {
+        if (nat && nat.available && nat.openNotificationSettings) {
+          /* 系统没有锁屏通知开关的查询接口：跳去系统通知管理页，返回 App 后在 afterPermissionChange 里记为已完成 */
+          this._lockPending = true;
+          nat.openNotificationSettings();
+          if (nat.toast) nat.toast(i18nText('在系统通知管理里勾选「锁屏通知」和「悬浮通知」'));
+        }
+        return;
+      }
       if (name === 'calendar') {
         if (nat && nat.available) nat.requestCalendar();
         return;
@@ -3843,6 +3875,7 @@
       const modal = this.state.modal || {};
       if (modal.audit) {
         if (ps.native && !ps.exact) { this.requestPermission('exact'); return; }
+        if (ps.native && !ps.lockScreen) { this.requestPermission('lockscreen'); return; }
         if (ps.native && !ps.installUnknown) { this.requestPermission('install'); return; }
         if (this.state.modal && this.state.modal.type === 'permissions') this.closeModal();
         return;
@@ -3871,15 +3904,29 @@
         this.toast('请在系统设置里打开「闹钟和提醒」');
         return;
       }
+      /* 锁屏通知只能去系统通知管理里打开，回来后 onResume 自动复查并接着申请下一项 */
+      if (next === 'lockscreen') {
+        this._permAuto = true;
+        this.requestPermission('lockscreen');
+        return;
+      }
       this.toast('请在系统弹窗里允许一下');
       this._permAuto = true;
       this.requestPermission(next);
     },
 
     /* 权限变化 / 回到前台：自动复查；强制引导开着就刷新状态，
-       两个都开齐自动放行；点了「一键开启」就接着申请下一项 */
+       必须权限都开齐自动放行；点了「一键开启」就接着申请下一项 */
     afterPermissionChange(name, granted) {
       if (granted === false) this._permAuto = false;
+      /* 从系统通知管理页返回：锁屏通知引导视为已完成（系统没有查询锁屏开关的接口，按「已引导去设置」记录） */
+      if (this._lockPending) {
+        this._lockPending = false;
+        if (S.settings.lockScreenGuided !== true) {
+          S.updateSettings({ lockScreenGuided: true });
+          if (this.state.view === 'settings' && !this.state.modal) this.render(true);
+        }
+      }
       const ps = this.permissionState();
       const missing = this.missingMandatory(ps);
       const modal = this.state.modal;
@@ -6088,14 +6135,7 @@
         case 'native-notify': this.askNotify(true); break;
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         /* 锁屏通知引导：跳到系统应用通知管理页，并用系统 Toast 提示要勾选哪两项 */
-        case 'native-lockscreen-guide': {
-          const sn = window.SakuraNative;
-          if (sn && sn.openNotificationSettings) {
-            sn.openNotificationSettings();
-            if (sn.toast) sn.toast(i18nText('在系统通知管理里勾选「锁屏通知」和「悬浮通知」'));
-          }
-          break;
-        }
+        case 'native-lockscreen-guide': this.requestPermission('lockscreen'); break;
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
         case 'native-exact': if (window.SakuraNative && window.SakuraNative.openExactAlarmSettings) window.SakuraNative.openExactAlarmSettings(); break;
         /* 测试上课提醒：临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒，不写进课表 */
@@ -6131,7 +6171,7 @@
             this.state.modal = { type: 'permissions' };
             this.renderModal();
           } else {
-            this.toast(this.permissionState().native ? '通知、精确闹钟和日历都已开启' : '通知已开启');
+            this.toast(this.permissionState().native ? '通知、精确闹钟、锁屏通知和日历都已开启' : '通知已开启');
             if (this.state.view === 'settings') this.render(true);
           }
           break;

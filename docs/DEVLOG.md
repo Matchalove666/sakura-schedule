@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.43.3，2026-12-20）
+## 5. 当前状态（v1.43.4，2026-12-20）
 
-- 能跑：网页/PWA/Android/Electron 源码；253 项逻辑测试与 152 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 12+ 精确闹钟为必须权限：启动强制引导允许，开齐才放行；原生保留非精确兜底）；「锁屏通知」引导可一键跳系统通知管理并提示勾选「锁屏通知 / 悬浮通知」；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；253 项逻辑测试与 159 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 12+ 精确闹钟为必须权限：启动强制引导允许，开齐才放行；原生保留非精确兜底）；锁屏通知同样为必须权限：启动强制引导跳系统通知管理并提示勾选「锁屏通知 / 悬浮通知」，返回后记为已完成（`settings.lockScreenGuided`）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -456,3 +456,18 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 实现：设置 → 提醒与通知（原生）在「精确闹钟」行后新增「锁屏通知」行：说明「锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」」，按钮「去设置」走新 action `native-lockscreen-guide`：`SakuraNative.openNotificationSettings()` 跳系统应用通知管理页 + `SakuraNative.toast()` 提示勾选锁屏 / 悬浮通知。
 - i18n 新增锁屏引导文案英文；`RELEASE_NOTES` 追加 1.43.3；USER_GUIDE 故障排查新增「锁屏看不到提醒」。
 - 测试：逻辑 253 项不变（i18n 15 项内补充文案断言）；UI 冒烟 150 → 152（提醒页引导行、点击跳系统通知管理并提示勾选）。版本 v1.43.3（versionCode 130）。
+
+---
+
+## 36. v1.43.4（2026-12-20）：锁屏通知改为必须权限
+
+- 需求：锁屏通知也强制要求用户允许。
+- 难点：Android 没有查询「应用锁屏通知开关」的接口，无法像通知/精确闹钟/日历那样真实检测。
+- 实现：`settings.lockScreenGuided` 持久化标记 + 强制引导：
+  - `permissionState()` 增 `lockScreen`；`missingMandatory()` 加入 `lockscreen`（通知 → 精确闹钟 → 锁屏通知 → 日历），缺它时启动强制弹窗不可关闭；
+  - `permissionsModal()` 新增「锁屏通知」行（`ICON.lock`、必须、`perm-request data-perm="lockscreen"`）；副标题、审计弹窗（缺精确闹钟/锁屏通知隐藏「知道了」）、`anyMissing`、`requestAllPermissions()` 审计分支同步；
+  - `requestPermission('lockscreen')`：`_lockPending = true` + `openNotificationSettings()` + `SakuraNative.toast('在系统通知管理里勾选「锁屏通知」和「悬浮通知」')`；设置页 `native-lockscreen-guide` 复用；
+  - `afterPermissionChange()` 开头消费 `_lockPending`：写 `lockScreenGuided = true`（若在设置页则重绘），随后照常自动放行/续申请下一项；
+  - 提醒设置页「锁屏通知」行改状态式：未开启 + 主按钮「去开启」/ 已开启 + ghost「去设置」；`check-permissions` 提示改为「通知、精确闹钟、锁屏通知和日历都已开启」。
+  - i18n、USER_GUIDE 权限表与排查、`RELEASE_NOTES` 1.43.4 同步。
+- 测试：逻辑 253 项不变（i18n 15 项内补断言）；UI 冒烟 152 → 159（缺锁屏通知强制引导 / 四项必须 / 关不掉 / 一键开启跳系统通知管理并提示 / 返回后记为已完成并自动放行 / 通知→锁屏→日历顺序续申请 / 提醒页已开启状态与复查入口）。版本 v1.43.4（versionCode 131）。

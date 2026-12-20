@@ -1125,12 +1125,19 @@
     '请在系统设置里打开「闹钟和提醒」': 'Turn on “Alarms & reminders” in system settings',
     '先允许「闹钟和提醒」，才能准时提醒': 'Allow “Alarms & reminders” first so reminders can fire on time',
     '通知、精确闹钟和日历都已开启': 'Notifications, exact alarms and Calendar are all enabled',
-    '通知、精确闹钟、日历、安装未知应用；缺哪个都会提示': 'Notifications, exact alarms, Calendar and Install unknown apps; anything missing gets flagged',
+    '通知、精确闹钟、锁屏通知、日历、安装未知应用；缺哪个都会提示': 'Notifications, exact alarms, lock-screen notifications, Calendar and Install unknown apps; anything missing gets flagged',
     '精确闹钟改为必须开启：启动和提醒设置里都会强制引导去系统里允许「闹钟和提醒」，开齐后才能继续。': 'Exact alarms are now required: startup and reminder settings guide you to allow “Alarms & reminders” in system settings before you can continue.',
     /* 锁屏通知引导 */
     '锁屏通知': 'Lock-screen notifications',
     '锁屏看不到提醒？到系统通知管理里勾选「锁屏通知」和「悬浮通知」；想熄屏自动亮屏再开「亮屏提醒」': 'Not seeing reminders on the lock screen? In system notification settings, enable “Lock-screen notifications” and “Heads-up notifications”; enable “Wake screen for notifications” if you want the screen to light up.',
-    '在系统通知管理里勾选「锁屏通知」和「悬浮通知」': 'In system notification settings, turn on “Lock-screen notifications” and “Heads-up notifications”'
+    '在系统通知管理里勾选「锁屏通知」和「悬浮通知」': 'In system notification settings, turn on “Lock-screen notifications” and “Heads-up notifications”',
+    /* 锁屏通知改为必须权限 */
+    '通知、精确闹钟、锁屏通知和日历必须开启，否则无法正常提醒和同步课表': 'Notifications, exact alarms, lock-screen notifications and Calendar are required for reminders and timetable sync to work',
+    '锁屏时也能看到上课提醒；到系统通知管理里勾选「锁屏通知」和「悬浮通知」': 'Shows class reminders on the lock screen too; in system notification settings, enable “Lock-screen notifications” and “Heads-up notifications”',
+    '已允许，锁屏也能看到提醒；没显示就到系统通知管理里检查「锁屏通知」和「悬浮通知」': 'Allowed — reminders also show on the lock screen; if not, check “Lock-screen notifications” and “Heads-up notifications” in system notification settings',
+    '必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒；想熄屏自动亮屏再开「亮屏提醒」': 'You must enable “Lock-screen notifications” and “Heads-up notifications” in system notification settings, or reminders won’t show on the lock screen; enable “Wake screen for notifications” to light up the screen',
+    '通知、精确闹钟、锁屏通知和日历都已开启': 'Notifications, exact alarms, lock-screen notifications and Calendar are all enabled',
+    '锁屏通知也改为必须权限：启动强制引导里新增「锁屏通知」，按提示到系统通知管理勾选「锁屏通知」和「悬浮通知」后才能继续。': 'Lock-screen notifications are now required too: the mandatory startup guide adds “Lock-screen notifications” and takes you to system notification settings to enable “Lock-screen notifications” and “Heads-up notifications” before you can continue.'
   };
 
   const W = {

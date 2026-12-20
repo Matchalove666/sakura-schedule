@@ -463,7 +463,7 @@
     U.state.view = 'week'; U.render();
   }
 
-  // 26-28. 权限自检：通知 + 精确闹钟 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
+  // 26-28. 权限自检：通知 + 精确闹钟 + 锁屏通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限
   {
     const permCalls = [];
     let pst = { native: true, sdk: 34, notifications: false, notificationsEnabled: true, notificationsChannel: true, calendar: false, installUnknown: true };
@@ -476,15 +476,15 @@
       openInstallSettings() { permCalls.push('openInstall'); },
       syncAlarms() {}, openCalendarApp() {}, saveFile() {}, saveImage() {}, toast() {}, setLang() {}
     };
-    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: '' });
+    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: '', lockScreenGuided: false });
     U._permSkipped = false;
     if (U.state.modal) { U.state.modal = null; U.renderModal(); }
 
-    // 26. 缺通知 + 日历：强制引导，关不掉；一键开启按顺序申请，开齐自动放行
+    // 26. 缺通知 + 锁屏通知 + 日历：强制引导，关不掉；一键开启按顺序引导，开齐自动放行
     U.showPermissions();
-    ok('缺通知/日历弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
-    ok('三项都标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 3 &&
-      document.querySelectorAll('#modal-root .perm-tag').length === 3 && !document.querySelector('#modal-root [data-act="close"]'));
+    ok('缺通知/锁屏通知/日历弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
+    ok('四项都标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 4 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 4 && !document.querySelector('#modal-root [data-act="close"]'));
     U.closeModal();
     ok('必须权限没开齐时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
     U.requestAllPermissions();
@@ -492,10 +492,13 @@
     pst.notifications = true;
     window.sakuraNative.onPermission('notification', true);
     await sleep(900);   /* 自动续请求要等上一个系统授权框完全关闭（700ms） */
-    ok('通知开好后自动接着申请日历', permCalls.join(',') === 'notify,calendar');
+    ok('通知开好后自动接着引导锁屏通知', permCalls.join(',') === 'notify,openNotifySettings');
+    window.dispatchEvent(new Event('sakura:resume'));   /* 从系统通知管理返回 */
+    await sleep(900);
+    ok('锁屏通知引导完成后自动接着申请日历', permCalls.join(',') === 'notify,openNotifySettings,calendar');
     pst.calendar = true;
     window.sakuraNative.onPermission('calendar', true);
-    ok('两个都开齐后自动关闭引导', !U.state.modal);
+    ok('必须权限都开齐后自动关闭引导', !U.state.modal);
 
     // 27. 通知权限在但系统总开关被关：状态识别 + 去系统设置，回前台自动复查放行
     permCalls.length = 0;
@@ -515,7 +518,7 @@
     S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: '' });
     U.showPermissions();
     ok('更新后检查其他权限并弹出审计', !!(U.state.modal && U.state.modal.type === 'permissions' && U.state.modal.audit &&
-      document.querySelectorAll('#modal-root .perm-row').length === 4 && S.settings.lastPermAuditVersion === U.version));
+      document.querySelectorAll('#modal-root .perm-row').length === 5 && S.settings.lastPermAuditVersion === U.version));
     ok('审计里给出安装未知应用入口', !!document.querySelector('#modal-root [data-act="native-install-perm"]'));
     U.closeModal();
     ok('审计可关闭且同一版本不再重复弹', !U.state.modal && (U.showPermissions(), !U.state.modal));
@@ -819,8 +822,8 @@
 
     U.showPermissions();
     ok('缺精确闹钟弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
-    ok('精确闹钟标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 3 &&
-      document.querySelectorAll('#modal-root .perm-tag').length === 3 &&
+    ok('精确闹钟标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 4 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 4 &&
       !!document.querySelector('#modal-root [data-act="perm-request"][data-perm="exact"]') &&
       !document.querySelector('#modal-root [data-act="close"]'));
     U.closeModal();
@@ -855,15 +858,57 @@
       testCalls.length === 1 && testCalls[0] === 5000 &&
       document.getElementById('toast-root').textContent.indexOf('5 秒后会提醒「测试课程」') >= 0,
       JSON.stringify(testCalls));
-    ok('提醒页有「锁屏通知」引导行（说明 + 去设置入口）',
+    ok('提醒页有「锁屏通知」行（状态 + 去设置入口）',
       !!document.querySelector('[data-act="native-lockscreen-guide"]') &&
-      document.getElementById('view').textContent.indexOf('锁屏看不到提醒') >= 0 &&
+      document.getElementById('view').textContent.indexOf('锁屏通知') >= 0 &&
       document.getElementById('view').textContent.indexOf('悬浮通知') >= 0);
     click('[data-act="native-lockscreen-guide"]');
     ok('点击锁屏通知引导跳到系统通知管理并提示勾选锁屏 / 悬浮通知',
       notifySettingsOpened === 1 && nativeToasts.some(t => t.indexOf('锁屏通知') >= 0 && t.indexOf('悬浮通知') >= 0),
       JSON.stringify({ opened: notifySettingsOpened, toasts: nativeToasts }));
     delete window.SakuraNative;
+    U.state.view = 'week'; U.render();
+  }
+
+  // 38. 锁屏通知也是必须权限：缺了强制引导（跳系统通知管理页），返回 App 记为已完成；没完成关不掉
+  {
+    S.updateSettings({ lockScreenGuided: false });
+    U._lockPending = false;
+    let opened = 0;
+    const toasts = [];
+    window.SakuraNative = {
+      available: true,
+      status() { return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: true, calendar: true, installUnknown: true, sdk: 34 }; },
+      openNotificationSettings() { opened++; },
+      toast(m) { toasts.push(m); }
+    };
+    U.state.modal = null; U.renderModal();
+    U.state.view = 'week'; U.render();
+
+    U.showPermissions();
+    ok('缺锁屏通知弹出强制引导且关不掉',
+      !!(U.state.modal && U.state.modal.type === 'permissions') &&
+      document.querySelectorAll('#modal-root .perm-row').length === 4 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 4 &&
+      !!document.querySelector('#modal-root [data-act="perm-request"][data-perm="lockscreen"]'));
+    U.closeModal();
+    ok('锁屏通知没完成时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
+    U.requestAllPermissions();
+    ok('一键开启跳到系统通知管理并提示勾选锁屏 / 悬浮通知',
+      opened === 1 && toasts.some(t => t.indexOf('锁屏通知') >= 0 && t.indexOf('悬浮通知') >= 0) && S.settings.lockScreenGuided !== true,
+      JSON.stringify({ opened: opened, toasts: toasts }));
+    window.dispatchEvent(new Event('sakura:resume'));
+    ok('从系统通知管理返回后记为已完成并自动放行',
+      S.settings.lockScreenGuided === true && !U.state.modal);
+
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
+    ok('提醒页锁屏通知显示已开启与说明',
+      document.getElementById('view').textContent.indexOf('已开启') >= 0 &&
+      document.getElementById('view').textContent.indexOf('已允许，锁屏也能看到提醒') >= 0);
+    click('[data-act="native-lockscreen-guide"]');
+    ok('已开启后仍可点去设置复查', opened === 2);
+    delete window.SakuraNative;
+    U._lockPending = false;
     U.state.view = 'week'; U.render();
   }
 
