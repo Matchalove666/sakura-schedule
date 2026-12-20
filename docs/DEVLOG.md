@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.36.7，2026-12-20）
+## 5. 当前状态（v1.37.0，2026-12-20）
 
 - 能跑：网页/PWA/Android/Electron 源码；233 项逻辑测试与 108 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel 智能导入可用（按星期列重建文本）；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -348,3 +348,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 问题：上课提醒用 `setAndAllowWhileIdle`（非精确闹钟），系统为省电会合并/错峰触发，通常晚几分钟，不踩点。
 - 修复：`AlarmScheduler.schedule` 改为 `setExactAndAllowWhileIdle` 精确到点；声明 `SCHEDULE_EXACT_ALARM` 权限；Android 12+ 未授权精确闹钟权限（Android 14 默认拒绝）时自动降级为 `setAlarmClock`（零权限、同样精确、最不易被系统延迟），不退回非精确。
 - Android 侧改动；逻辑 233、UI 冒烟 108 不变。
+
+---
+
+## 25. v1.37.0（2026-12-20）：教务系统自动识别
+
+- 需求：选学校或填网址后自动判断教务系统，不用手动选协议。
+- 实现：`ui.js` 新增 `applyEduDetect`（填网址时实时 `detectProtocol` + 局部更新协议胶囊高亮与「已识别为…」提示，不整页重绘）；eduCard 初始渲染即按网址自动高亮协议；`EDU_PROTO_OPTIONS` 常量统一协议选项；`edu.js` 的 `detectProtocol` 补强智课表路径 `xskb/` 与新正方 SSO 登录 `ddlogin`（修复 `sso/ddlogin` 被误判为服务大厅）。
+- 测试：`edu.test.js` 补 2 条断言、`i18n.test.js` 补「已识别为」断言；逻辑 233 不变。

@@ -84,6 +84,8 @@ t('识别教务系统协议', () => {
   assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/jsxsd/'), 'qz');
   assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html'), 'zf_new');
   assert.equal(Edu.detectProtocol('https://jw.abc.edu.cn/xtgl/login_slogin.html'), 'zf_new');
+  assert.equal(Edu.detectProtocol('http://jw.abc.edu.cn/jsxsd/xskb/xskb_list.do'), 'qz');
+  assert.equal(Edu.detectProtocol('https://jw.hualixy.edu.cn/sso/ddlogin'), 'zf_new', '新正方 SSO 登录不误判为服务大厅');
   assert.equal(Edu.detectProtocol('https://example.com/'), '');
 });
 t('规范化强智地址', () => {

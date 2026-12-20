@@ -3772,6 +3772,15 @@ button, .tab, .nav-item, .set-item, .seg-tab, .chip, .week-chip, .week-cell,
 html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .edu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .edu-actions .edu-login-btn { flex: 1 1 100%; height: 40px; }
+.edu-detect-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+  opacity: .58;
+  min-height: 1.2em;
+  transition: color .2s, opacity .2s;
+}
+.edu-detect-note.is-ok { opacity: 1; color: var(--accent); font-weight: 550; }
 
 /* --------------------- 选择学校（教务导入） --------------------- */
 .school-pick-btn {

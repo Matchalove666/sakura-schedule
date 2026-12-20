@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.36.7';
+  const APP_VERSION = '1.37.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.37.0',
+      date: '2026-12-20',
+      items: [
+        '教务系统自动识别：选学校或填网址后自动判断教务系统类型。'
+      ]
+    },
     {
       version: '1.36.7',
       date: '2026-12-20',
@@ -682,6 +689,16 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
+  }
+
+  /* 教务系统协议选项：id + 展示名（与 edu.js 的 PROTOCOLS 对齐），胶囊按钮与自动识别共用 */
+  const EDU_PROTO_OPTIONS = [
+    ['qz', '强智教务'], ['zf_new', '新正方教务'], ['servicehall', '服务大厅/CAS'],
+    ['wisedu', '金智'], ['urp', 'URP'], ['kingo', '青果'], ['chaoxing', '超星']
+  ];
+  function eduProtoLabel(proto) {
+    const hit = EDU_PROTO_OPTIONS.find(p => p[0] === proto);
+    return hit ? hit[1] : (proto || '');
   }
 
   /* ------------------------------- 主对象 ------------------------------- */
@@ -1480,6 +1497,33 @@
       } catch (e) { this.toast('生成图片失败', true); }
     },
 
+    /* 填网址时实时识别教务系统：局部更新协议胶囊高亮与提示，不整页重绘（避免输入框失焦） */
+    applyEduDetect(rawUrl) {
+      const Edu = global.SakuraEdu;
+      if (!Edu) return;
+      const proto = Edu.detectProtocol(String(rawUrl || '').trim());
+      const btns = document.querySelectorAll('.edu-proto-btn');
+      for (let i = 0; i < btns.length; i++) {
+        const b = btns[i];
+        const on = b.dataset.protocol === proto;
+        b.classList.toggle('is-on', on);
+        if (on) b.setAttribute('aria-pressed', 'true');
+        else b.removeAttribute('aria-pressed');
+      }
+      const note = document.getElementById('edu-detect-note');
+      if (note) {
+        if (proto) {
+          note.textContent = i18nText('已识别为') + '：' + i18nText(eduProtoLabel(proto));
+          note.classList.add('is-ok');
+          note.classList.remove('is-warn');
+        } else {
+          note.textContent = '';
+          note.classList.remove('is-ok', 'is-warn');
+        }
+      }
+      if (proto) this.state.transfer.eduProtocol = proto;
+    },
+
     /* 教务系统导入：内嵌学校官方登录页 → 原生请求桥带 Cookie 读课表 → 预填到 imagePending 让用户确认 */
     async eduStartImport() {
       const t = this.state.transfer;
@@ -2192,8 +2236,11 @@
       const edu = t.edu || {};
       const eduProto = edu.protocol || t.eduProtocol || (S.settings.eduLast && S.settings.eduLast.protocol) || 'qz';
       const eduUrl = t.eduUrl || (S.settings.eduLast && S.settings.eduLast.url) || '';
+      /* 自动识别：填了网址就按网址判断协议，识别不出再回退到已选/上次的协议 */
+      const eduDetected = Edu ? Edu.detectProtocol(eduUrl) : '';
+      const eduActiveProto = eduDetected || eduProto;
       const eduBusy = edu.step === 'login' || edu.step === 'fetching';
-      const isGeneric = eduProto !== 'qz' && eduProto !== 'zf_new';
+      const isGeneric = eduActiveProto !== 'qz' && eduActiveProto !== 'zf_new';
       const eduReport = (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)))
         ? (() => {
             const parts = [];
@@ -2215,10 +2262,13 @@
         '<div class="edu-form">' +
           '<button type="button" class="btn btn-sm btn-soft school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
           '<div class="edu-proto">' +
-            [['qz', '强智教务'], ['zf_new', '新正方教务'], ['servicehall', '服务大厅/CAS'], ['wisedu', '金智'], ['urp', 'URP'], ['kingo', '青果'], ['chaoxing', '超星']]
-              .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
+            EDU_PROTO_OPTIONS
+              .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduActiveProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduActiveProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
           '</div>' +
           '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
+          (eduDetected
+            ? '<div class="edu-detect-note is-ok" id="edu-detect-note">' + i18nText('已识别为') + '：' + i18nText(eduProtoLabel(eduDetected)) + '</div>'
+            : '<div class="edu-detect-note" id="edu-detect-note"></div>') +
           '<div class="edu-actions">' +
             '<button class="btn btn-sm btn-primary edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
             (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
@@ -4597,6 +4647,7 @@
           }
         } else if (t.dataset.tr) {
           self.state.transfer[t.dataset.tr] = t.value;
+          if (t.dataset.tr === 'eduUrl') self.applyEduDetect(t.value);
         } else if (t.dataset.styleRange) {
           self.previewStyle(t.dataset.styleRange, t.value);
           const out = t.parentElement.querySelector('.range-val');

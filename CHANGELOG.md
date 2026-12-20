@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-20
+
+### Added
+- **教务系统自动识别**：填网址时实时识别教务系统类型并高亮对应协议、显示「已识别为…」提示（不再需要手动选协议）；选学校后同样自动判断。`detectProtocol` 补充强智课表路径 `xskb/` 与新正方 SSO 登录 `ddlogin`，修复 `sso/ddlogin` 被误判为服务大厅的问题。
+
 ## [1.36.7] - 2026-12-20
 
 ### Fixed
@@ -995,7 +1000,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.36.7...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.37.0...HEAD
+[1.37.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.37.0
 [1.36.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.7
 [1.36.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.6
 [1.36.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.36.5

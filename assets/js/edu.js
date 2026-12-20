@@ -87,8 +87,8 @@
   }
   function detectProtocol(input) {
     const s = String(input || '').toLowerCase();
-    if (/jsxsd|qiangzhi|强智/.test(s)) return 'qz';
-    if (/jwglxt|xtgl\/login|xskbcx|zhengfang|正方/.test(s)) return 'zf_new';
+    if (/jsxsd|qiangzhi|强智|xskb\//.test(s)) return 'qz';
+    if (/jwglxt|xtgl\/login|xskbcx|zhengfang|正方|ddlogin|sso\/ddlogin/.test(s)) return 'zf_new';
     if (/chaoxing|fanya|超星/.test(s)) return 'chaoxing';
     if (/kingo|青果/.test(s)) return 'kingo';
     if (/loginAction\.do|\/urp\/|urp\./.test(s)) return 'urp';
