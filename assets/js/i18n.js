@@ -1139,7 +1139,19 @@
     '通知、精确闹钟、锁屏通知和日历都已开启': 'Notifications, exact alarms, lock-screen notifications and Calendar are all enabled',
     '锁屏通知也改为必须权限：启动强制引导里新增「锁屏通知」，按提示到系统通知管理勾选「锁屏通知」和「悬浮通知」后才能继续。': 'Lock-screen notifications are now required too: the mandatory startup guide adds “Lock-screen notifications” and takes you to system notification settings to enable “Lock-screen notifications” and “Heads-up notifications” before you can continue.',
     /* 课程详情底部卡片 */
-    '点课程改为底部卡片弹层：内容贴合不占满全屏，周次 / 节次时间 / 地点 / 教师与全部操作按钮都保留。': 'Tapping a course now opens a bottom card sheet that hugs its content instead of filling the screen, keeping weeks, period times, room, teacher and all action buttons.'
+    '点课程改为底部卡片弹层：内容贴合不占满全屏，周次 / 节次时间 / 地点 / 教师与全部操作按钮都保留。': 'Tapping a course now opens a bottom card sheet that hugs its content instead of filling the screen, keeping weeks, period times, room, teacher and all action buttons.',
+    /* 闹钟排程诊断与后台运行引导 */
+    '闹钟排程': 'Scheduled alarms',
+    '下一条：': 'next: ',
+    '当前没有待提醒的课（检查「开启提醒」、开学日期与周数）': 'No upcoming reminders (check “Enable reminders”, term start date and total weeks)',
+    '重新同步': 'Resync',
+    '当前没有待提醒的课程': 'No upcoming classes to remind',
+    '后台运行': 'Background running',
+    '收不到提醒？在系统设置里允许本应用「自启动」和「后台高耗电」，并在最近任务里锁定它': 'Not getting reminders? Allow auto-start and high background power consumption for this app in system settings, and lock it in Recents.',
+    '忽略电池优化': 'Ignore battery optimization',
+    '应用设置': 'App settings',
+    '设置 → 提醒与通知新增「锁屏通知」引导：一键跳到系统通知管理，按提示勾选「锁屏通知」和「悬浮通知」。': 'Settings → Reminders & notifications now has a “Lock-screen notifications” guide: one tap opens the system notification manager, where you enable “Lock-screen notifications” and “Heads-up notifications”.',
+    '修复上课提醒收不到：去掉未获 vivo 准入的原子通知字段，通知改走与「测试通知」一致的标准通道；提醒设置新增「闹钟排程」诊断与「后台运行」引导。': 'Fixed class reminders not arriving: removed the vivo atomic-notification extras we are not approved for, so reminders now use the same standard notification path as “Send test notification”; reminder settings gained a “Scheduled alarms” diagnostic and a “Background running” guide.'
   };
 
   const W = {
@@ -1260,6 +1272,8 @@
     [/^(\d+) 节$/, (m) => m[1] + (+m[1] === 1 ? ' period' : ' periods')],
     [/^(\d+) 节临时取消$/, (m) => (+m[1] === 1 ? '1 class cancelled' : m[1] + ' classes cancelled')],
     [/^(\d+) 门课$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses')],
+    [/^已排 (\d+) 条$/, (m) => m[1] + (m[1] === '1' ? ' alarm' : ' alarms') + ' scheduled'],
+    [/^已重新同步 (\d+) 条闹钟$/, (m) => 'Resynced ' + m[1] + (m[1] === '1' ? ' alarm' : ' alarms')],
     [/^(\d+) 门$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses')],
     [/^(\d+) 个时间段$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots')],
     [/^(\d+) 段课$/, (m) => m[1] + (m[1] === '1' ? ' block' : ' blocks')],

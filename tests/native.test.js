@@ -28,10 +28,14 @@ global.SakuraStore = store;
 
 let synced = null;
 let exactOpened = 0;
+let batteryAsked = 0;
+let appSettingsOpened = 0;
 global.AndroidSakura = {
-  status() { return JSON.stringify({ native: true, notifications: true, exact: false, calendar: true }); },
+  status() { return JSON.stringify({ native: true, notifications: true, exact: false, calendar: true, alarms: 0, batteryFree: false }); },
   syncAlarms(json) { synced = JSON.parse(json || '[]'); },
-  openExactAlarmSettings() { exactOpened++; }
+  openExactAlarmSettings() { exactOpened++; },
+  requestIgnoreBattery() { batteryAsked++; },
+  openAppSettings() { appSettingsOpened++; }
 };
 
 require('../assets/js/native.js');
@@ -97,6 +101,26 @@ t('openExactAlarmSettings 透传到原生设置页', () => {
   const before = exactOpened;
   N.openExactAlarmSettings();
   assert.equal(exactOpened, before + 1);
+});
+
+console.log('\n后台运行引导（自启动 / 电池优化）');
+
+t('requestIgnoreBattery 透传到系统「忽略电池优化」确认框', () => {
+  const before = batteryAsked;
+  N.requestIgnoreBattery();
+  assert.equal(batteryAsked, before + 1);
+});
+
+t('openAppSettings 透传到应用信息页', () => {
+  const before = appSettingsOpened;
+  N.openAppSettings();
+  assert.equal(appSettingsOpened, before + 1);
+});
+
+t('status 透传原生已存闹钟条数与电池优化状态', () => {
+  const st = N.status();
+  assert.equal(st.alarms, 0);
+  assert.equal(st.batteryFree, false);
 });
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');

@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.43.5`（`versionCode=132`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.43.6`（`versionCode=133`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。
@@ -36,6 +36,7 @@
 |---|---|
 | `POST_NOTIFICATIONS` | 上课通知（Android 13+ 运行时授权） |
 | `SCHEDULE_EXACT_ALARM` | 精确闹钟（Android 12+「闹钟和提醒」特殊访问权限；应用层强制引导开启，原生侧未允许时降级为非精确兜底） |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 「后台运行 · 忽略电池优化」按钮弹系统确认框（国产 ROM 还需允许自启动 / 后台高耗电） |
 | `RECEIVE_BOOT_COMPLETED` | 开机/更新后重排闹钟 |
 | `WAKE_LOCK` / `VIBRATE` | 唤醒与震动 |
 | `READ_CALENDAR` / `WRITE_CALENDAR` | 写入「樱花课程表」日历（单向） |

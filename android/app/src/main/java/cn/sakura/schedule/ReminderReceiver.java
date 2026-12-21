@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Icon;
 import android.os.Build;
-import android.os.Bundle;
 
 /** 到点弹通知（高优先级渠道，会以横幅出现在锁屏/其他应用之上） */
 public class ReminderReceiver extends BroadcastReceiver {
@@ -40,7 +39,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         String alarmId = intent.getStringExtra("id");
         Intent open = new Intent(ctx, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        /* 点通知直达「今日」页，并告诉页面是哪天、哪节课（常驻提醒的「详情」按钮与原子岛 clickResp 共用） */
+        /* 点通知直达「今日」页，并告诉页面是哪天、哪节课（「详情」按钮共用同一个 PendingIntent） */
         open.putExtra("sakura_open", "today");
         open.putExtra("sakura_date", safe(intent.getStringExtra("date")));
         open.putExtra("sakura_session", safe(intent.getStringExtra("session")));
@@ -72,31 +71,16 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(pi);
 
-        /* 常驻提醒（原子岛式）：到下课时间自动消失 */
+        /* 常驻提醒：到下课时间自动消失 */
         if (persistent && end > System.currentTimeMillis() && Build.VERSION.SDK_INT >= 26) {
             b.setTimeoutAfter(end - System.currentTimeMillis());
         }
 
-        /* vivo 原子岛（原子通知）对接：通过通知 extras 携带 superx 字段。
-         * 需应用已在 vivo 商店上架并通过原子通知白名单准入（scene 由 vivo 分配），
-         * 否则 showNotify=true 会退化为普通通知。 */
-        try {
-            Bundle sx = new Bundle();
-            sx.putInt("notification.superx.operation", 0);          // 0=创建
-            sx.putBoolean("notification.superx.showNotify", true);  // 未开通/失败时退化为普通通知
-            sx.putInt("notification.superx.template", 1);           // 1=强调信息模板
-            sx.putParcelable("notification.superx.clickResp", pi);  // 点击响应
-            sx.putString("notification.superx.scene", "CLASS_REMINDER"); // 场景值（需 vivo 分配）
-            Bundle baseInfo = new Bundle();
-            baseInfo.putParcelable("notification.superx.baseInfos.icon",
-                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura));
-            baseInfo.putCharSequence("notification.superx.baseInfos.title", head);
-            baseInfo.putCharSequence("notification.superx.baseInfos.content", line);
-            sx.putBundle("notification.superx.baseInfos", baseInfo);
-            b.setExtras(sx);
-        } catch (Throwable ignored) {
-            /* 原子岛字段在非 vivo 机型上不生效，静默退化为普通通知 */
-        }
+        /* 注意：不再携带 vivo 原子通知（notification.superx.*）extras。
+         * 该能力需要应用上架 vivo 商店并通过原子通知白名单准入，本应用未接入；
+         * 之前硬塞 superx 字段（缺 infos / scene 未注册）在部分 OriginOS 版本上会被系统当成
+         * 原子通知处理而不回落成普通通知，导致「测试通知能弹、上课提醒却看不到」。
+         * 这里保持与「发送测试通知」完全一致的标准通知路径，最稳妥。 */
 
         /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
         if (Build.VERSION.SDK_INT >= 23) {

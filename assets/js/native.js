@@ -269,6 +269,9 @@
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
     /* 精确闹钟（Android 12+「闹钟和提醒」特殊访问权限）设置页 */
     openExactAlarmSettings() { if (bridge && bridge.openExactAlarmSettings) bridge.openExactAlarmSettings(); },
+    /* 后台运行引导：系统「忽略电池优化」确认框 / 应用信息页（自启动、耗电管理都在里面） */
+    requestIgnoreBattery() { if (bridge && bridge.requestIgnoreBattery) bridge.requestIgnoreBattery(); },
+    openAppSettings() { if (bridge && bridge.openAppSettings) bridge.openAppSettings(); },
     downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
     installApk(path) { if (bridge) bridge.installApk(path); },
     openInstallSettings() { if (bridge && bridge.openInstallSettings) bridge.openInstallSettings(); },

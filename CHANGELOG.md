@@ -6,6 +6,19 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.43.6] - 2026-12-21
+
+### Fixed
+- **上课提醒收不到（测试通知能收到）**：
+  - 去掉 `ReminderReceiver` 里 vivo 原子通知（`notification.superx.*`）extras。该能力需上架 vivo 商店并通过原子通知白名单准入（scene 由 vivo 分配），本应用未接入；之前硬塞 superx 字段（缺 `infos`、scene 未注册）在部分 OriginOS 版本上会被系统当成原子通知处理而不回落普通通知，导致「发送测试通知」能弹、走 `ReminderReceiver` 的上课提醒却看不到。现在提醒通知与测试通知走完全一致的标准通知路径。
+  - 本地 Android 14 模拟器实测确认：v1.43.6 APK 的 5 秒测试提醒闹钟按时触发并正常弹出通知（`dumpsys alarm` 显示 `exactAllowReason=permission`，`dumpsys notification` 有通知记录）。
+- **提醒与通知新增「闹钟排程」诊断**（原生）：显示「已排 N 条 · 下一条：MM-DD HH:MM · 课程名」（按下一条的提醒触发时间计算），没有待提醒课程时提示检查「开启提醒」、开学日期与周数；「重新同步」按钮立即重排并提示条数。`SakuraBridge.status()` 增加 `alarms`（原生已保存的闹钟条数）。
+- **提醒与通知新增「后台运行」引导**（原生）：说明「收不到提醒？在系统设置里允许本应用「自启动」和「后台高耗电」，并在最近任务里锁定它」；「忽略电池优化」弹系统 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 确认框（弹不出退回应用信息页），「应用设置」打开应用信息页（自启动 / 耗电管理 / 权限都在里面）。`SakuraBridge` 新增 `requestIgnoreBattery()`、`openAppSettings()` 与 `status().batteryFree`，清单新增 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`。
+- 补齐 v1.43.3 公告的英文翻译（英文界面更新日志不再夹杂中文）。
+
+### Tests
+- 逻辑测试 253 → 257（`tests/native.test.js` 6 → 9：后台运行桥 3 项；`tests/i18n.test.js` 15 → 16：闹钟排程诊断文案英文）；UI 冒烟 164 → 171（闹钟排程诊断有数据 / 空状态、重新同步提示、后台运行引导与两个原生入口）。
+
 ## [1.43.5] - 2026-12-20
 
 ### Changed
@@ -1115,7 +1128,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.5...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.6...HEAD
+[1.43.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.6
 [1.43.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.5
 [1.43.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.4
 [1.43.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.3

@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.43.5，2026-12-20）
+## 5. 当前状态（v1.43.6，2026-12-21）
 
-- 能跑：网页/PWA/Android/Electron 源码；253 项逻辑测试与 164 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 12+ 精确闹钟为必须权限：启动强制引导允许，开齐才放行；原生保留非精确兜底）；锁屏通知同样为必须权限：启动强制引导跳系统通知管理并提示勾选「锁屏通知 / 悬浮通知」，返回后记为已完成（`settings.lockScreenGuided`）；课程详情为内容贴合的底部卡片弹层（保留全部操作）；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；257 项逻辑测试与 171 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 12+ 精确闹钟为必须权限：启动强制引导允许，开齐才放行；原生保留非精确兜底）；锁屏通知同样为必须权限：启动强制引导跳系统通知管理并提示勾选「锁屏通知 / 悬浮通知」，返回后记为已完成（`settings.lockScreenGuided`）；课程详情为内容贴合的底部卡片弹层（保留全部操作）；上课提醒去掉 vivo 原子通知 extras（与测试通知走同一标准通道），提醒页新增「闹钟排程」诊断与「后台运行」引导；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -480,3 +480,16 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 实现：`detailModal()` 由右侧全高 `.drawer` 改为 `.detail-sheet` 底部卡片（`overlay is-sheet`，宽 `min(480px, 100%)`、高随内容、`max-height 88dvh` 超出滚动）；把手 + 关闭；卡片内：课程色条 + 课程名 → 图标信息行（`.ds-sess` 按时间段分组：星期·周次 / 第 x–y 节 + 起止时间（新增显示 `D.sessionSpan` 上下课时间）/ 地点 / 教师）→ 备注 → 冲突提示 → 临时调整；底部固定 `.ds-foot`：大「编辑」+ 复制 / 删除图标按钮（`aria-label`、`title`）+「整体提前一周 / 推后一周」。功能开关与 `del-course` 确认流程不变。
 - CSS：移除旧 drawer/detail 样式，新增 `.detail-sheet` / `.ds-*`（沿用主题变量，四套主题一致）；`overlayWrap` 支持 `'sheet'`；新增 `ICON.pin`；`prefers-reduced-motion` 与 `is-same` 规则加入 `.detail-sheet`。
 - 测试：逻辑 253 项不变（i18n 内补公告断言）；UI 冒烟 159 → 164（英文详情翻译断言改查 `.ds-meta`；新增底部卡片非全屏 / 信息与操作保留 / 图标按钮可读标签 / 可关闭 5 项）。版本 v1.43.5（versionCode 132）。
+
+---
+
+## 38. v1.43.6（2026-12-21）：上课提醒仍收不到修复 + 闹钟排程诊断 + 后台运行引导
+
+- 反馈：上课提醒还是没有，但「发送测试通知」能收到。
+- 排查：在本地 Android 14 模拟器（sdk 34，x86_64）安装 v1.43.5 APK 实测——授权后点「5 秒后提醒」，`dumpsys alarm` 可见 `cn.sakura.schedule/.ReminderReceiver` 精确闹钟（`exactAllowReason=permission`），到点 `dumpsys notification` 有通知记录（`vis=PUBLIC`、`importance=4`），说明 AOSP 链路正常，问题在真机环境。
+- 修复：
+  - `ReminderReceiver.java` 去掉 vivo 原子通知 `notification.superx.*` extras（未上架 vivo、未获白名单；缺 `infos` / scene 未注册时部分 OriginOS 会当原子通知处理且不回落普通通知，正是「测试通知能弹、上课提醒看不到」的差异点），提醒通知与 `testNotification()` 走同一标准路径；清理无用 `Bundle` 导入与过时注释。
+  - `SakuraBridge.status()` 增 `alarms`（原生已保存闹钟条数）与 `batteryFree`；新增 `@JavascriptInterface requestIgnoreBattery()`、`openAppSettings()`；清单加 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；`native.js` 加同名包装。
+  - `ui.js` 提醒页新增「闹钟排程」行（`已排 N 条 · 下一条：MM-DD HH:MM · 课程名`，空状态提示；「重新同步」按钮 → `native-resync-alarms`）与「后台运行」行（自启动 / 后台高耗电说明；「忽略电池优化」→ `native-battery-ignore`，「应用设置」→ `native-app-details`）。
+  - i18n 补新文案与 `已排 N 条` / `已重新同步 N 条闹钟` 句式，并补上 v1.43.3 公告的英文；`RELEASE_NOTES` 追加 1.43.6。
+- 测试：`tests/native.test.js` 6 → 9（后台运行桥 3 项）；`tests/i18n.test.js` 15 → 16；逻辑 253 → 257；UI 冒烟 164 → 171（诊断有数据 / 空状态、重新同步提示、后台运行引导与两个原生入口）。本地 `build.sh` 构建通过并在模拟器复测 5 秒提醒正常。版本 v1.43.6（versionCode 133）。

@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **253 项**，分 13 个套件：
+`npm test` 共 **257 项**，分 13 个套件：
 
 - `tests/domain.test.js`：66 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -275,12 +275,12 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/importer.test.js`：19 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析。
 - `tests/edu.test.js`：38 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：15 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒文案**。
+- `tests/i18n.test.js`：16 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
-- `tests/native.test.js`：6 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）与精确闹钟桥（`status().exact`、`openExactAlarmSettings`）。
-- `tests/ui-smoke.js`：164 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/native.test.js`：9 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）与后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）。
+- `tests/ui-smoke.js`：171 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.43.5）
+### 10.6 当前测试（v1.43.6）
 
-- `npm test`：253 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 15 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 6）。
-- `npm run test:ui`：164 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：257 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 16 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 9）。
+- `npm run test:ui`：171 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -649,3 +649,11 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   - `detailModal(id)` 重写：不再渲染 `.drawer` / `.detail-hero` 全高抽屉，改为 `<aside class="detail-sheet" style="--c:课程色">`：顶部把手 `.ds-handle` + 关闭 `.ds-close` → `.ds-scroll` 内一张 `.ds-card`（标题 `.ds-title` 左侧课程色条 `.ds-bar` + 课程名；`.ds-meta` 按时间段分组 `.ds-sess`，每行 `.ds-row` = 图标（日历 / 时钟 / 定位 / 人物）+ 值：`星期 · 周次总结`、`第 x–y 节` + `D.sessionSpan` 的上/下课时间、地点、教师（缺省显示「没有填写教师与地点」）；备注 `.detail-note`；冲突提示；临时调整 `.ovr-block` 含「只改这一次」与已调整列表）→ 底部 `.ds-foot`：大 `.ds-edit`（编辑）+ `.ds-icon-btn`（复制一门 / 删除这门课，带 `aria-label`、`title`）+ 次行 `.ds-foot-row.is-shift`（整体提前一周 / 推后一周）。`conflict` / `tempOverride` / `editCourse` 功能开关行为不变；`del-course` 仍走确认弹窗。
   - CSS：移除 `.overlay.is-drawer` / `.drawer` / `.detail-hero` / `.detail-kicker` / `.detail-body` / `.kv` / `.detail-actions` 及对应移动端/媒体规则；新增 `.overlay.is-sheet`、`.detail-sheet`（`width: min(480px, 100%)`；`max-height: min(88vh, 780px)` 再 `min(88dvh, 780px)`；底部安全区；`sheetUp` 入场动画）、`.ds-*` 全部用主题变量（`--surface` / `--surface-solid` / `--line` / `--accent-soft` / `--danger` / `--ink-3` 等），四套主题一致；`.detail-sheet` 加入 `prefers-reduced-motion` 与 `is-same` 的 `animation: none` 规则。
   - `ICON.pin` 新增定位图标；`i18n` 补充 1.43.5 公告英文。
+
+### 10.18 上课提醒仍收不到：去 vivo superx 字段 + 排程诊断 + 后台运行引导（v1.43.6）
+
+- 现象：测试通知能收到，上课提醒（含 5 秒测试提醒）在真机仍收不到；AOSP Android 14 模拟器实测正常（`dumpsys alarm` 有 `cn.sakura.schedule/.ReminderReceiver`，`exactAllowReason=permission`，通知记录 `vis=PUBLIC`）。
+- 修复一：`ReminderReceiver` 删除 vivo 原子通知 `notification.superx.*` extras。该能力需上架 vivo 商店并通过原子通知白名单准入（scene 由 vivo 分配），本应用未接入；之前硬塞 superx（缺 `infos`、scene 未注册）在部分 OriginOS 版本上会被系统当原子通知处理而不回落普通通知 → 「测试通知」能弹、走 Receiver 的提醒看不到。现通知与 `testNotification()` 走同一标准路径（同渠道、同 category/priority）。
+- 修复二（诊断）：`SakuraBridge.status()` 增加 `alarms`（`AlarmScheduler.saved` JSON 条数）与 `batteryFree`（`PowerManager.isIgnoringBatteryOptimizations`）；提醒页新增「闹钟排程」行：`alarmList()` 条数 + 下一条提醒触发时间（`at - lead*60000`，`MM-DD HH:MM · 课程名`），无数据时提示检查「开启提醒」/开学日期/周数；「重新同步」action `native-resync-alarms` 调 `syncAlarms()` 并 toast 条数。
+- 修复三（后台运行引导）：提醒页新增「后台运行」行——说明允许「自启动」「后台高耗电」并在最近任务锁定；「忽略电池优化」action `native-battery-ignore` → `SakuraBridge.requestIgnoreBattery()`（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` + package URI，清单声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，失败退回应用信息页）；「应用设置」action `native-app-details` → `openAppSettings()`（`ACTION_APPLICATION_DETAILS_SETTINGS`）。
+- 补齐 v1.43.3 公告英文（`i18n.js`）。

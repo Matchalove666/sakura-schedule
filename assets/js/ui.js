@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.5';
+  const APP_VERSION = '1.43.6';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.43.6',
+      date: '2026-12-21',
+      items: [
+        '修复上课提醒收不到：去掉未获 vivo 准入的原子通知字段，通知改走与「测试通知」一致的标准通道；提醒设置新增「闹钟排程」诊断与「后台运行」引导。'
+      ]
+    },
     {
       version: '1.43.5',
       date: '2026-12-20',
@@ -3006,8 +3013,8 @@
       const nat = (window.SakuraNative && window.SakuraNative.available) ? window.SakuraNative.status() : null;
       const ps = nat ? this.permissionState() : null;
 
-      const row = (label, hint, control) =>
-        '<div class="row"><div class="row-label"><b>' + label + '</b><span>' + hint + '</span></div>' +
+      const row = (label, hint, control, cls) =>
+        '<div class="row' + (cls ? ' ' + cls : '') + '"><div class="row-label"><b>' + label + '</b><span>' + hint + '</span></div>' +
         '<div class="row-control">' + control + '</div></div>';
       const sw = (key, on) =>
         '<label class="switch"><input type="checkbox" data-style-toggle="' + key + '"' + (on ? ' checked' : '') + '><i></i></label>';
@@ -3221,6 +3228,24 @@
             : '必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒；想熄屏自动亮屏再开「亮屏提醒」',
           '<span class="stat"><b>' + (ps.lockScreen ? '已开启' : '未开启') + '</b></span>' +
           '<button class="btn btn-sm' + (ps.lockScreen ? ' btn-ghost' : ' btn-primary') + '" data-act="native-lockscreen-guide">去设置</button>') : '') +
+        (nat ? (function () {
+          /* 闹钟排程诊断：把 JS 算出的待提醒条数与下一条时间摆出来，方便判断是「没排上」还是「被系统拦了」 */
+          const list = (window.SakuraNative && window.SakuraNative.alarmList) ? window.SakuraNative.alarmList() : [];
+          const next = list[0];
+          let desc;
+          if (next) {
+            const pad = n => String(n).padStart(2, '0');
+            const d = new Date(Math.max(0, next.at - (Number(next.lead) || 0) * 60000));
+            const when = pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            desc = i18nText('已排 ' + list.length + ' 条') + ' · ' + i18nText('下一条：') + when + ' · ' + esc(next.title || '');
+          } else {
+            desc = '当前没有待提醒的课（检查「开启提醒」、开学日期与周数）';
+          }
+          return row('闹钟排程', desc, '<button class="btn btn-sm" data-act="native-resync-alarms">重新同步</button>', 'keep-hint');
+        })() : '') +
+        (nat ? row('后台运行', '收不到提醒？在系统设置里允许本应用「自启动」和「后台高耗电」，并在最近任务里锁定它',
+          '<button class="btn btn-sm" data-act="native-battery-ignore">忽略电池优化</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="native-app-details">应用设置</button>', 'keep-hint') : '') +
         (nat && !ps.notifications ? '<div class="row is-stack keep-hint"><div class="row-label"><b>' + (ps.notifyPerm ? '通知被系统关掉了' : '通知未授权') + '</b>' +
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
@@ -3671,6 +3696,9 @@
           exact: st.exact !== false,
           /* 锁屏通知：系统没有查询锁屏开关的接口，强制引导去系统通知管理页允许后，返回 App 记一个持久化标记 */
           lockScreen: S.settings.lockScreenGuided === true,
+          /* 原生已保存的闹钟条数（诊断用）与是否已忽略电池优化 */
+          alarms: Number(st.alarms) || 0,
+          batteryFree: st.batteryFree === true,
           calendar: !!st.calendar,
           installUnknown: st.installUnknown !== false,
           sdk: Number(st.sdk) || 0
@@ -6157,6 +6185,19 @@
         case 'native-notify-settings': if (window.SakuraNative) window.SakuraNative.openNotificationSettings(); break;
         /* 锁屏通知引导：跳到系统应用通知管理页，并用系统 Toast 提示要勾选哪两项 */
         case 'native-lockscreen-guide': this.requestPermission('lockscreen'); break;
+        /* 闹钟排程诊断：重新把当前课表排成闹钟交给原生，并提示条数 */
+        case 'native-resync-alarms': {
+          const sn = window.SakuraNative;
+          if (sn && sn.syncAlarms) {
+            sn.syncAlarms();
+            const n = (sn.alarmList ? sn.alarmList() : []).length;
+            this.toast(n ? '已重新同步 ' + n + ' 条闹钟' : '当前没有待提醒的课程', !n);
+            if (this.state.view === 'settings') this.render(true);
+          }
+          break;
+        }
+        case 'native-battery-ignore': if (window.SakuraNative && window.SakuraNative.requestIgnoreBattery) window.SakuraNative.requestIgnoreBattery(); break;
+        case 'native-app-details': if (window.SakuraNative && window.SakuraNative.openAppSettings) window.SakuraNative.openAppSettings(); break;
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
         case 'native-exact': if (window.SakuraNative && window.SakuraNative.openExactAlarmSettings) window.SakuraNative.openExactAlarmSettings(); break;
         /* 测试上课提醒：临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒，不写进课表 */

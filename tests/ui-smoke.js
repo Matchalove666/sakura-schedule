@@ -951,6 +951,53 @@
     ok('详情底部卡片可关闭', !U.state.modal);
   }
 
+  // 40. 闹钟排程诊断与后台运行引导（提醒与通知页）
+  {
+    let resyncs = 0, battery = 0, appSet = 0;
+    const alarms = [
+      { id: 's1|2026-12-21', at: Date.parse('2026-12-21T13:55:00'), lead: 20, title: '高等数学', head: '还有 20 分钟上课' }
+    ];
+    const stub = {
+      available: true,
+      status() { return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: true, calendar: true, installUnknown: true, sdk: 34, alarms: 1, batteryFree: false }; },
+      alarmList() { return alarms; },
+      syncAlarms() { resyncs++; },
+      requestIgnoreBattery() { battery++; },
+      openAppSettings() { appSet++; }
+    };
+    window.SakuraNative = stub;
+    S.updateSettings({ lastSeenVersion: U.version, lastPermAuditVersion: U.version });
+    U.state.modal = null; U.renderModal();
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.render();
+    const txt = document.getElementById('view').textContent;
+    ok('提醒页显示闹钟排程诊断（条数 + 下一条提醒时间）',
+      txt.indexOf('闹钟排程') >= 0 && txt.indexOf('已排 1 条') >= 0 &&
+      txt.indexOf('12-21 13:35') >= 0 && txt.indexOf('高等数学') >= 0,
+      txt.replace(/\s+/g, ' ').slice(0, 220));
+    click('[data-act="native-resync-alarms"]');
+    ok('点重新同步会重排闹钟并提示条数',
+      resyncs === 1 && document.getElementById('toast-root').textContent.indexOf('已重新同步 1 条闹钟') >= 0);
+    alarms.length = 0;
+    U.render();
+    ok('没有待提醒课程时诊断给出空状态提示', document.getElementById('view').textContent.indexOf('当前没有待提醒的课') >= 0);
+    click('[data-act="native-resync-alarms"]');
+    ok('没有闹钟时重新同步提示无待提醒课程',
+      resyncs === 2 && document.getElementById('toast-root').textContent.indexOf('当前没有待提醒的课程') >= 0);
+    ok('提醒页有后台运行引导（自启动 / 后台高耗电 / 忽略电池优化）',
+      document.getElementById('view').textContent.indexOf('后台运行') >= 0 &&
+      document.getElementById('view').textContent.indexOf('自启动') >= 0 &&
+      !!document.querySelector('[data-act="native-battery-ignore"]') &&
+      !!document.querySelector('[data-act="native-app-details"]'));
+    ok('闹钟排程与后台运行两行带 keep-hint（手机端也显示说明）',
+      !!document.querySelector('.row.keep-hint [data-act="native-resync-alarms"]') &&
+      !!document.querySelector('.row.keep-hint [data-act="native-battery-ignore"]'));
+    click('[data-act="native-battery-ignore"]');
+    click('[data-act="native-app-details"]');
+    ok('忽略电池优化与应用设置入口调用原生', battery === 1 && appSet === 1);
+    delete window.SakuraNative;
+    U.state.view = 'week'; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

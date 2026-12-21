@@ -23,6 +23,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -92,6 +93,17 @@ public class SakuraBridge {
             o.put("notificationsChannel", notificationsChannel);
             /* 精确闹钟（Android 12+ 的「闹钟和提醒」特殊访问权限）：没开时提醒会自动降级为非精确，可能晚几分钟 */
             o.put("exact", AlarmScheduler.exactAllowed(activity));
+            /* 原生侧已保存的闹钟条数（用于设置页「闹钟排程」诊断：JS 生成 N 条 vs 原生收到几条） */
+            int alarmCount = 0;
+            try { alarmCount = new JSONArray(AlarmScheduler.saved(activity)).length(); } catch (Exception ignored) { }
+            o.put("alarms", alarmCount);
+            /* 是否已忽略电池优化（后台运行引导用；国产 ROM 还另有「自启动 / 后台高耗电」开关） */
+            boolean batteryFree = false;
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+                batteryFree = pm != null && pm.isIgnoringBatteryOptimizations(activity.getPackageName());
+            } catch (Exception ignored) { }
+            o.put("batteryFree", batteryFree);
             o.put("calendar", calendar);
             o.put("installUnknown", installUnknown);
             o.put("sdk", Build.VERSION.SDK_INT);
@@ -228,6 +240,26 @@ public class SakuraBridge {
         } catch (Exception e) {
             toast(Lang.tr(activity, "去系统设置 → 应用 → 樱花课程表 → 权限", "Open Settings → Apps → Sakura Schedule → Permissions"));
         }
+    }
+
+    /** 设置页「后台运行 · 应用设置」：打开本应用的应用信息页（自启动 / 耗电管理 / 权限都在里面） */
+    @JavascriptInterface
+    public void openAppSettings() {
+        activity.runOnUiThread(this::openAppDetails);
+    }
+
+    /** 设置页「后台运行 · 忽略电池优化」：弹系统「忽略电池优化」确认框；弹不出来就退回应用信息页 */
+    @JavascriptInterface
+    public void requestIgnoreBattery() {
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                i.setData(Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(i);
+            } catch (Exception e) {
+                openAppDetails();
+            }
+        });
     }
 
     @JavascriptInterface
