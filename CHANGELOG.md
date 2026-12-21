@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-21
+
+### Added
+- **首屏上手更快**：空课表新增一行「3 步上手」引导（① 导入课表 ② 确认时间 ③ 开启提醒）和醒目的「导入课表」主按钮，新用户打开就知道从哪开始。
+- **分享码升级为「完整克隆」**：`encodeShare`/`decodeShare` 现在连同节次时间、开学日期、总周数和课表外观一起打包；导入后直接可用、跳过命名 / 周数 / 智能调整 / 精确确认的整个配置流程，一人导入、全班粘贴即用。
+- **分享码二维码**：分享卡片新增「二维码」按钮，把分享码生成二维码供对方扫码复制（vendor `qrcode-generator`，离线可用；码过长时提示改用复制粘贴）。
+- **教务导入更好用**：选择学校新增「热门学校 · 可直接导入」快捷入口（已核实教务地址的学校置顶，一键直达）、搜索框自动聚焦；内嵌教务浏览器默认「电脑版」UA（老正方 / 强智系统常只认电脑浏览器），可一键切回手机版。
+- **图片识别友好引导**：未配置 AI 时点图片识别不再硬拦，改为弹「去配置 AI 助手 / 改用文件导入」引导，降低小白门槛。
+
+### Tests
+- 逻辑测试 268 → 271（`domain` 70 → 72：分享码完整克隆往返 2 项；`i18n` 18 → 19）；UI 冒烟 191 → 201（空课表 3 步上手 / 导入大按钮、分享码克隆直接可用、热门学校、图片识别引导、二维码弹层各 2 项）。
+
 ## [1.44.1] - 2026-12-21
 
 ### Fixed
@@ -1147,7 +1159,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.44.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.0...HEAD
+[1.45.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.0
 [1.44.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.1
 [1.44.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.0
 [1.43.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.6

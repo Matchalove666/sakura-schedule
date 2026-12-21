@@ -211,6 +211,29 @@ t('解码还原课程与周次', () => {
   const gaoshu = back.courses.find(c => c.name === '高等数学');
   assert.deepEqual(gaoshu.sessions[0].weeks, [1,3,5,7,9,11,13,15]);
 });
+t('分享码完整克隆：节次时间与外观随码往返', () => {
+  const src = {
+    name: '大二上学期', startDate: '2026-09-07', totalWeeks: 18,
+    sections: [{ no: 1, start: '08:00', end: '08:45' }, { no: 2, start: '08:50', end: '09:35' }],
+    style: { itemHeight: 100, showTeacher: true, colorHue: 320 },
+    courses: [{ name: '高等数学', teacher: '李', color: '#3F7DA3', note: '', sessions: [{ day: 1, start: 1, end: 2, weeks: [1,2,3], location: '教A101', teacher: '' }] }]
+  };
+  const c = D.encodeShare(src);
+  const back = D.decodeShare(c, 30);
+  assert.equal(back.name, '大二上学期');
+  assert.equal(back.startDate, '2026-09-07');
+  assert.equal(back.totalWeeks, 18);
+  assert.equal(back.sections.length, 2);
+  assert.equal(back.sections[0].start, '08:00');
+  assert.equal(back.sections[1].end, '09:35');
+  assert.equal(back.style.itemHeight, 100);
+  assert.equal(back.style.colorHue, 320);
+});
+t('无节次/外观的码也能解码（节次为空、外观为 null）', () => {
+  const back = D.decodeShare(code, 18);
+  assert.ok(!back.sections || back.sections.length === 0);
+  assert.equal(back.style, null);
+});
 t('坏码给明确错误', () => {
   assert.throws(() => D.decodeShare('SAKURA1-@@@', 18));
 });

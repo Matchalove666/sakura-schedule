@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.44.1，2026-12-21**。这是一个 WIP，不是完整版。
+> 快照：**v1.45.0，2026-12-21**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **268 项**（13 个套件：domain 70 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 18 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）；`npm run test:ui` 191 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **271 项**（13 个套件：domain 72 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 19 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）；`npm run test:ui` 201 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（268 项：domain 70 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 18 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）
+# 逻辑（271 项：domain 72 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 19 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 191
+npm run test:ui               # 201
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -140,7 +140,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.44.0、268 项逻辑测试与 191 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.44.0、271 项逻辑测试与 201 项 UI 冒烟。
 7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -168,6 +168,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 上课提醒仍收不到修复 + 排程诊断 + 后台运行引导（v1.43.6）：去掉 `ReminderReceiver` 里未获 vivo 准入的 `notification.superx.*` extras（避免被 OriginOS 当原子通知吞掉、不回落普通通知），提醒通知与「测试通知」走同一标准路径；`status()` 增 `alarms`（原生已存闹钟条数）/`batteryFree`，新增 `requestIgnoreBattery()` / `openAppSettings()` 与清单 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；提醒页新增「闹钟排程」行（已排 N 条 · 下一条 MM-DD HH:MM · 课程名 + 重新同步）与「后台运行」行（自启动 / 后台高耗电说明 + 忽略电池优化 / 应用设置）；补齐 1.43.3 公告英文；本地 Android 14 模拟器实测 5 秒测试提醒正常触发弹通知；逻辑 253 → 257（native 6 → 9、i18n 15 → 16）、UI 冒烟 164 → 171。
 - 全屏提醒 + 大课间 + 课表删除 + 教务 PDF 识别修复 + 开学日期说明（v1.44.0）：提醒与通知新增「全屏提醒测试」（5 秒后弹出全屏「测试课程」并可关闭；真实上课提醒到点按「全屏提醒」开关拉起全屏页）——Android 加 `USE_FULL_SCREEN_INTENT` + `ReminderActivity`（锁屏/熄屏点亮屏幕、程序化全屏页 + 关闭提醒）、`AlarmScheduler` 透传 `full`、`ReminderReceiver` 的 `setFullScreenIntent` + `ACTION_CLOSE`、`SakuraBridge.status().fullScreen` 与 `openFullScreenSettings()`，网页版 `main.js` 挂载 `.fsr` 覆盖层；智能调整 `smartSections()` 增 `bigBreak`（上午两节为大课、大课间插入）与 UI 开关/时长；我的课表每行 `.sheet-del` 删除（确认弹窗）；`assets/js/vendor/cmaps/` 补齐 pdfjs 全套 CMap（单文件版内联）+ 旋转坐标归一化 + 按星期列解析器，修复 iText 教务网格 PDF（未内嵌字体 + `/Rotate 90` + 一格多课 + 跨页）识别并带出节次时间，`detectTermDates` 跳过打印时间；开学日期处新增「开始上课那天」说明；逻辑 257 → 268（domain 70、importer 21、i18n 18、native 12）、UI 冒烟 171 → 191。
 - 教务系统登录加固（v1.44.1）：`MainActivity.showEduLoginTab` 的教务内嵌 WebView 增加「加载失败」错误页（「重新加载」+「用浏览器打开」）、`onReceivedSslError` 弹窗「继续访问」、顶部「电脑版 / 手机版」UA 切换、`setSupportMultipleWindows(true)` + `onCreateWindow` 复用当前 WebView 支持 `window.open` 新窗口；新增 `openExternalUrl()` 交给系统浏览器兜底。逻辑 / UI 测试数不变，版本 v1.44.1（versionCode 135）。
+- 首屏上手 + 分享码完整克隆 + 二维码 + 热门学校 + 图片识别引导（v1.45.0）：空课表加「3 步上手」引导与「导入课表」主按钮（`.btn-lg`）；`encodeShare`/`decodeShare` 增 `st`（节次时间）/`stl`（外观），`import-share` 导入后应用并跳过配置流程直接可用；vendor `qrcode-generator` 加分享码「二维码」（过长降级复制）；`schools.hot()` + 学校弹窗「热门学校 · 可直接导入」、搜索自动聚焦、教务浏览器默认电脑版 UA；未配置 AI 时图片识别改为 `image-ai-guide` 友好引导；逻辑 268 → 271（domain 72、i18n 19）、UI 冒烟 191 → 201。版本 v1.45.0（versionCode 136）。
 
 ## 7. 不要提交 / 不要做
 
@@ -188,8 +189,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **268 通过**（domain 70 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 18 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
-- `npm run test:ui` → 191 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **271 通过**（domain 72 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 19 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
+- `npm run test:ui` → 201 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

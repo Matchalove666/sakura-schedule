@@ -1127,6 +1127,73 @@
     U.state.view = 'week'; U.render();
   }
 
+  // 46. 首屏空课表：3 步上手引导 + 导入大按钮
+  {
+    const emptySem = S.createSchedule('空课表测试', { totalWeeks: 18 });
+    U.state.view = 'week'; U.state.week = 1; U.render();
+    const empty = document.querySelector('#view .empty');
+    ok('空课表显示「3 步上手」引导（导入→确认时间→开启提醒）', !!empty &&
+      empty.textContent.indexOf('导入课表') >= 0 && empty.textContent.indexOf('确认时间') >= 0 && empty.textContent.indexOf('开启提醒') >= 0);
+    ok('空课表有醒目的「导入课表」主按钮', !!empty && !!empty.querySelector('[data-act="nav"][data-view="transfer"].btn-primary'));
+    S.deleteSchedule(emptySem.id);
+    U.state.view = 'week'; U.render();
+  }
+
+  // 47. 分享码完整克隆：节次 / 开学日期 / 周数 / 外观随码导入，直接可用、跳过配置流程
+  {
+    const srcSem = S.activeSchedule();
+    S.updateSchedule(srcSem.id, { sections: [{ no: 1, start: '08:00', end: '08:45' }, { no: 2, start: '08:50', end: '09:35' }], sectionsPreset: 0, startDate: '2026-09-07', totalWeeks: 18 });
+    S.updateStyle({ itemHeight: 110, colorHue: 300 });
+    const cloneCode = D.encodeShare({ ...srcSem, courses: S.coursesOf(srcSem.id) });
+    const before = S.schedules.length;
+    U.state.transfer.code = cloneCode;
+    U.action('import-share', {});
+    ok('分享码导入新建课表并直接可用（不弹配置流程）', S.schedules.length === before + 1 && !U.state.modal);
+    const ns = S.activeSchedule();
+    ok('克隆带过开学日期 / 周数 / 节次时间 / 外观', ns.startDate === '2026-09-07' && ns.totalWeeks === 18 &&
+      ns.sections.length === 2 && ns.sections[0].start === '08:00' && ns.style.itemHeight === 110 && ns.style.colorHue === 300);
+    S.deleteSchedule(ns.id);
+    U.state.view = 'week'; U.render();
+  }
+
+  // 48. 学校选择：热门学校快捷入口
+  {
+    U.state.view = 'transfer'; U.render();
+    U.action('open-schools', {});
+    ok('学校弹窗有「热门学校」快捷入口', (document.querySelector('#modal-root') || {}).textContent.indexOf('热门学校') >= 0);
+    ok('热门学校有可直接导入的条目', document.querySelectorAll('#modal-root .school-hot-item').length > 0);
+    U.state.modal = null; U.renderModal();
+    U.state.view = 'week'; U.render();
+  }
+
+  // 49. 未配置 AI 时图片识别走友好引导（去配置 / 改用文件导入）
+  {
+    const AI = window.SakuraAI;
+    const origConfigured = AI && AI.configured;
+    if (AI) AI.configured = () => false;
+    U.state.view = 'transfer'; U.render();
+    U.state.modal = { type: 'image-ai-guide' }; U.renderModal();
+    ok('图片识别引导弹层有「去配置」与「改用文件导入」', (document.querySelector('#modal-root') || {}).textContent.indexOf('去配置') >= 0 &&
+      (document.querySelector('#modal-root') || {}).textContent.indexOf('文件导入') >= 0);
+    U.action('image-ai-config', {});
+    ok('点「去配置」进入 AI 设置', U.state.view === 'settings' && U.state.settingsPage === 'ai');
+    U.state.settingsPage = null; U.state.view = 'week'; U.render();
+    if (AI) AI.configured = origConfigured;
+  }
+
+  // 50. 分享码二维码弹层
+  {
+    U.state.view = 'transfer';
+    const mini = { name: '测试', startDate: '2026-09-07', totalWeeks: 18, sections: [{ no: 1, start: '08:00', end: '08:45' }], style: null, courses: [{ name: '数学', teacher: '', color: '#333', note: '', sessions: [{ day: 1, start: 1, end: 1, weeks: [1], location: '', teacher: '' }] }] };
+    U.state.transfer.code = D.encodeShare(mini);
+    U.render();
+    U.action('gen-qr', {});
+    ok('二维码弹层打开', U.state.modal && U.state.modal.type === 'share-qr');
+    ok('二维码 SVG 已生成', !!document.querySelector('#modal-root .qr-box svg'));
+    U.state.modal = null; U.renderModal();
+    U.state.view = 'week'; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

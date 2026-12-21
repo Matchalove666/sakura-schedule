@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.44.1`（`versionCode=135`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.45.0`（`versionCode=136`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。
@@ -84,7 +84,7 @@ ANDROID_SDK=/path/to/sdk JAVA_HOME=/path/to/jdk bash build.sh
 android/app/src/main/
 ├─ AndroidManifest.xml
 ├─ java/cn/sakura/schedule/
-│  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器 + 教务登录页（错误页/证书放行/电脑版 UA/window.open）
+│  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器 + 教务登录页（错误页/证书放行/默认电脑版 UA/window.open）
 │  ├─ SakuraBridge.java      JS 桥：状态/权限/闹钟/日历/文件/AI/更新
 │  ├─ AlarmScheduler.java    闹钟排程（精确 / 无权限降级非精确）、取消、开机恢复
 │  ├─ ReminderReceiver.java  发高优先级通知（含 fullScreenIntent 全屏提醒与关闭 action）

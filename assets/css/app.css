@@ -1434,6 +1434,22 @@ body.is-block-drag .block { cursor: grabbing; }
 .empty span { font-size: 11.5px; max-width: 300px; line-height: 1.6; }
 .empty-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
 .empty-actions .btn svg { width: 15px; height: 15px; }
+.btn-lg { height: 44px; padding: 0 22px; font-size: 14px; border-radius: 12px; }
+.empty-steps { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.estep { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.estep em {
+  font-style: normal;
+  width: 20px; height: 20px;
+  line-height: 20px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.estep span { font-size: 10.5px; color: var(--ink-3); }
+.estep-line { display: block; width: 18px; height: 1px; background: var(--line); transform: translateY(-9px); }
+
 
 /* -------------------------------- 弹层 -------------------------------- */
 
@@ -3895,6 +3911,22 @@ a.school-item { text-decoration: none; }
 .school-tag.is-web { color: var(--primary, #e15a95); background: rgba(225,90,149,.12); }
 .school-arrow { display: flex; color: var(--muted, #999); }
 .school-arrow svg { width: 16px; height: 16px; }
+.school-hot { margin: 4px 0 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #faf6f3); border: 1px solid var(--line, #eee); }
+.school-hot-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2, #6b6b6b); margin-bottom: 8px; }
+.school-hot-title svg { width: 14px; height: 14px; color: var(--accent, #e15a95); }
+.school-hot-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.school-hot-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line, #eee);
+  background: var(--surface-solid, #fff); cursor: pointer; color: inherit;
+  font-size: 12.5px; transition: border-color .15s ease, background .15s ease;
+}
+.school-hot-item span { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.school-hot-item .school-tag { padding: 1px 6px; font-size: 10px; }
+@media (hover: hover) {
+.school-hot-item:hover { border-color: var(--accent, #e15a95); }
+}
+
 /* --------------------- 导入后的新课表配置流程 --------------------- */
 .flow-modal .modal-body.flow-body { display: flex; flex-direction: column; gap: 12px; }
 .flow-modal .flow-hint { margin: 0; font-size: 11px; line-height: 1.65; color: var(--ink-3); }
@@ -4013,3 +4045,15 @@ a.school-item { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .fsr { animation: none; }
 }
+
+/* --------------------- 图片识别 AI 引导 / 分享码二维码 --------------------- */
+.guide-row {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+}
+.guide-row b { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.guide-row span { font-size: 11.5px; line-height: 1.6; color: var(--ink-2); display: block; }
+.guide-row .btn { align-self: flex-start; }
+.qr-box { display: flex; justify-content: center; padding: 12px; }
+.qr-box svg { width: 220px; height: 220px; }
+.qr-box svg rect { shape-rendering: crispEdges; }

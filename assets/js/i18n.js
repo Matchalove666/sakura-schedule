@@ -1188,7 +1188,32 @@
     '我的课表每行末尾新增删除按钮，确认后才会删除对应课表。': 'Each row in My timetables now has a delete button at the end; the timetable is removed only after you confirm.',
     '修复部分教务 PDF 课表识别（缺少中文字体映射、横向旋转页面）；同类课表可正确导入并带出节次时间。': 'Fixed importing some school-system PDF timetables (missing Chinese font maps and rotated landscape pages); such timetables now import with their period times.',
     '「选择开学日期」处新增说明：开学日期填开始上课那天，不是报到日。': 'The start-date picker now explains that the start date is the first day of class, not the registration day.',
-    '教务系统登录加固：内嵌浏览器打不开学校网站时显示「重新加载 / 用浏览器打开」，证书异常可「继续访问」，新增「电脑版」切换与 window.open 新窗口支持，老教务系统不再一直白屏。': 'School-system login hardening: when the built-in browser can\'t open a school site you now get “Reload / Open in browser”, certificate warnings offer “Continue”, and there\'s a “Desktop” toggle plus window.open support so older systems no longer hang on a blank page.'
+    '教务系统登录加固：内嵌浏览器打不开学校网站时显示「重新加载 / 用浏览器打开」，证书异常可「继续访问」，新增「电脑版」切换与 window.open 新窗口支持，老教务系统不再一直白屏。': 'School-system login hardening: when the built-in browser can\'t open a school site you now get “Reload / Open in browser”, certificate warnings offer “Continue”, and there\'s a “Desktop” toggle plus window.open support so older systems no longer hang on a blank page.',
+    /* 首屏上手引导 / 分享码完整克隆 / 热门学校 / 图片识别引导 / 二维码 */
+    '3 步就能用起来：导入课表 → 确认时间 → 开启提醒。': 'Get started in 3 steps: import a timetable → confirm times → turn on reminders.',
+    '导入课表': 'Import timetable',
+    '确认时间': 'Confirm times',
+    '开启提醒': 'Turn on reminders',
+    '手动创建课程': 'Add a course manually',
+    '二维码': 'QR code',
+    '复制分享码': 'Copy share code',
+    '把整张课表（含节次时间、开学日期、外观）压成一段文字或二维码，发给同学即可，不经过服务器。': 'Compress the whole timetable (period times, start date and appearance) into a text snippet or QR code to send to a classmate — nothing goes through a server.',
+    '热门学校 · 可直接导入': 'Popular schools · import directly',
+    '识别图片需要 AI 视觉模型': 'Image recognition needs an AI vision model',
+    '图片识别要把图交给能「看」图的大模型，需要先配一个 API Key（只存这台设备，不经过服务器）。': 'Image recognition sends the picture to a vision-capable model, so you first need an API key (kept only on this device, nothing goes through a server).',
+    '① 去配置 AI 助手': '① Configure the AI assistant',
+    '在「个人 → AI 助手」填一个视觉模型的 Key（如 gpt-4o-mini / qwen-vl-plus / glm-4v），一次配置长期用。': 'Enter a vision-model key under Profile → AI assistant (e.g. gpt-4o-mini / qwen-vl-plus / glm-4v) — set it once and reuse it.',
+    '去配置': 'Configure',
+    '② 改用文件导入（不需要 AI）': '② Use file import instead (no AI needed)',
+    'PDF / Word / Excel / 文本的「智能识别」无需配置，直接把课表文件拖进来就能导入。': 'Smart import for PDF / Word / Excel / text needs no setup — just drop the timetable file in.',
+    '分享码二维码': 'Share code QR',
+    '扫码复制分享码，对方粘贴导入即可，不用打字。': 'Scan to copy the share code; the other person pastes it to import — no typing.',
+    '这段分享码比较长，二维码放不下，请用下面的「复制」通过文字发送。': 'This share code is too long for a QR code; use “Copy” below to send it as text.',
+    '让对方用手机相机 / 微信扫一扫，复制内容后到「分享码 → 导入这段码」粘贴即可。': 'Have them scan it with the phone camera / WeChat, copy the result, then paste it under Share code → Import this code.',
+    '先点「生成我的」生成一段分享码，再来生成二维码。': 'Tap “Generate mine” first to create a share code, then generate the QR.',
+    '未配置 AI？点上面按钮，会带你一步步配置': 'No AI configured yet? Tap the button above for step-by-step setup.',
+    '上手更快：空课表一键「导入课表」，新增 3 步上手引导；分享码升级为「完整克隆」，节次时间、开学日期、周数和外观一并带走，扫码或粘贴即可导入，不用再配置。': 'Faster onboarding: an empty timetable now has a one-tap “Import timetable” button and a 3-step guide; share codes became a “full clone” that carries period times, start date, weeks and appearance, so scanning or pasting imports everything without further setup.',
+    '导入更好用：选择学校新增「热门学校 · 可直接导入」快捷入口、搜索自动聚焦，教务登录默认电脑版；图片识别未配置 AI 时改为友好引导，不再硬拦。': 'Better imports: the school picker gained a “Popular schools · import directly” shortcut with auto-focused search and desktop mode by default; image recognition now guides you to set up AI instead of blocking when unconfigured.'
   };
 
   const W = {

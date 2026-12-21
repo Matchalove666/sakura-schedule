@@ -234,7 +234,8 @@ public class MainActivity extends Activity {
             /* 网页容器：WebView + 错误页（加载失败 / 证书异常时显示，不再一直白屏） */
             FrameLayout webWrap = new FrameLayout(this);
             final String[] curUrl = { url };
-            final boolean[] desktopMode = { false };
+            /* 教务系统老页面（正方/强智）常只认电脑浏览器：默认电脑版 UA，必要时可切回手机版 */
+            final boolean[] desktopMode = { true };
             final String DESKTOP_UA =
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
@@ -253,6 +254,7 @@ public class MainActivity extends Activity {
             es.setJavaScriptCanOpenWindowsAutomatically(true);
             es.setSupportMultipleWindows(true);
             es.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            if (desktopMode[0]) es.setUserAgentString(DESKTOP_UA);
             CookieManager cm = CookieManager.getInstance();
             cm.setAcceptCookie(true);
             cm.setAcceptThirdPartyCookies(ew, true);
@@ -309,7 +311,9 @@ public class MainActivity extends Activity {
             errOpen.setOnClickListener(v -> openExternalUrl(curUrl[0]));
 
             TextView desktop = new TextView(this);
-            desktop.setText(Lang.tr(this, "电脑版", "Desktop"));
+            desktop.setText(desktopMode[0]
+                    ? Lang.tr(this, "手机版", "Mobile")
+                    : Lang.tr(this, "电脑版", "Desktop"));
             desktop.setTextColor(Color.parseColor("#FF7B5563"));
             desktop.setTextSize(13);
             desktop.setPadding(dp(12), dp(8), dp(12), dp(8));

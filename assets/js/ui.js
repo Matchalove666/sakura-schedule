@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.44.1';
+  const APP_VERSION = '1.45.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.0',
+      date: '2026-12-21',
+      items: [
+        '上手更快：空课表一键「导入课表」，新增 3 步上手引导；分享码升级为「完整克隆」，节次时间、开学日期、周数和外观一并带走，扫码或粘贴即可导入，不用再配置。',
+        '导入更好用：选择学校新增「热门学校 · 可直接导入」快捷入口、搜索自动聚焦，教务登录默认电脑版；图片识别未配置 AI 时改为友好引导，不再硬拦。'
+      ]
+    },
     {
       version: '1.44.1',
       date: '2026-12-21',
@@ -648,6 +656,7 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.4"/><path d="M20 5v6h-6"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.5L12 16.4l-5 2.5.9-5.5-4-3.9 5.6-.8L12 3.6z"/></svg>',
+    qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM20 14h.01M14 20h.01M17 17h3v3h-3z"/></svg>',
     github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18.91-.25 1.89-.38 2.87-.38.98 0 1.96.13 2.87.38 2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.25 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56C20.71 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>',
     up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>',
     reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14L3.5 9l5-5"/><path d="M3.5 9h10.5a6 6 0 0 1 0 12H9"/></svg>',
@@ -1957,10 +1966,17 @@
         ? '<div class="empty">' +
             '<svg viewBox="0 0 120 60" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">' +
             '<path d="M8 34c14 0 14-9 28-9s14 9 28 9 14-9 28-9 14 9 28 9"/><path d="M8 46c14 0 14-9 28-9s14 9 28 9 14-9 28-9 14 9 28 9" opacity=".5"/></svg>' +
-            '<b>这一张还是空的</b><span>创建第一门课，或从文件 / 分享码里导入一张现成的课表。</span>' +
+            '<b>这一张还是空的</b><span>3 步就能用起来：导入课表 → 确认时间 → 开启提醒。</span>' +
+            '<div class="empty-steps">' +
+              '<div class="estep"><em>1</em><span>导入课表</span></div>' +
+              '<i class="estep-line"></i>' +
+              '<div class="estep"><em>2</em><span>确认时间</span></div>' +
+              '<i class="estep-line"></i>' +
+              '<div class="estep"><em>3</em><span>开启提醒</span></div>' +
+            '</div>' +
             '<div class="empty-actions">' +
-            (feat('addCourse') ? '<button class="btn btn-primary" data-act="open-add">' + ICON.plus + ' 创建第一个课程</button>' : '') +
-            (feat('transfer') ? '<button class="btn btn-ghost" data-act="nav" data-view="transfer">' + ICON.upload + ' 导入课程表</button>' : '') +
+            (feat('transfer') ? '<button class="btn btn-primary btn-lg" data-act="nav" data-view="transfer">' + ICON.upload + ' 导入课表</button>' : '') +
+            (feat('addCourse') ? '<button class="btn btn-ghost" data-act="open-add">' + ICON.plus + ' 手动创建课程</button>' : '') +
             '</div>' +
           '</div>'
         : '';
@@ -2416,7 +2432,7 @@
             '<p>上传课程表截图或照片，自动认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
             '<div class="drop" data-act="pick-file" data-target="image"><b>选择课程表图片</b>支持 JPG / PNG，识别完先预览再写入</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="image">' + ICON.upload + ' 选图片识别</button>' +
-            (global.SakuraAI && global.SakuraAI.configured() ? '' : '<span class="tool-hint">需先配置 AI 助手</span>') + '</div>' +
+            (global.SakuraAI && global.SakuraAI.configured() ? '' : '<span class="tool-hint">未配置 AI？点上面按钮，会带你一步步配置</span>') + '</div>' +
           '</section>' +
 
           '<section class="tool" data-feature-card="csv">' +
@@ -2430,9 +2446,10 @@
 
           '<section class="tool" data-feature-card="share">' +
             '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>分享码</h3>' +
-            '<p>把整张课表压成一段文字，发给同学粘贴即可。不经过服务器。</p></div></div>' +
+            '<p>把整张课表（含节次时间、开学日期、外观）压成一段文字或二维码，发给同学即可，不经过服务器。</p></div></div>' +
             '<textarea class="textarea" data-tr="code" placeholder="在这里粘贴同学的分享码，或者点「生成」。">' + esc(t.code) + '</textarea>' +
             '<div class="tool-foot"><button class="btn btn-sm" data-act="gen-share">' + ICON.refresh + ' 生成我的</button>' +
+            '<button class="btn btn-sm" data-act="gen-qr">' + ICON.qr + ' 二维码</button>' +
             '<button class="btn btn-sm" data-act="copy-share">复制</button>' +
             '<button class="btn btn-sm btn-primary" data-act="import-share">导入这段码</button></div>' +
           '</section>' +
@@ -3571,6 +3588,8 @@
         case 'permissions': html = this.permissionsModal(); break;
         case 'update': html = this.updateModal(); break;
         case 'school': html = this.schoolModal(); break;
+        case 'image-ai-guide': html = this.imageAIGuideModal(); break;
+        case 'share-qr': html = this.shareQrModal(); break;
         case 'import-flow': html = this.importFlowModal(); break;
       }
       root.innerHTML = html;
@@ -3599,8 +3618,12 @@
         const input = $('#search-input');
         if (input && !sameModal) setTimeout(() => input.focus(), 40);
       }
+      if (modal.type === 'school') {
+        const input = $('#school-q');
+        if (input && !sameModal) setTimeout(() => input.focus(), 40);
+      }
       /* 其它弹层：聚焦第一个可交互元素，保证键盘可操作 */
-      if (!['ai', 'course', 'search'].includes(modal.type) && !sameModal) {
+      if (!['ai', 'course', 'search', 'school'].includes(modal.type) && !sameModal) {
         const first = root.querySelector('input, textarea, select, button, a[href], [tabindex]');
         if (first) setTimeout(() => first.focus(), 40);
       }
@@ -4668,6 +4691,19 @@
         const on = st.province === val;
         return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-act="school-province" data-province="' + esc(val) + '">' + esc(p) + '</button>';
       }).join('');
+      /* 热门学校：已核实教务地址（可直接一键导入）的学校，搜索为空时置顶展示 */
+      let hotHtml = '';
+      if (!st.q && !st.province && Ss.hot) {
+        const hot = Ss.hot();
+        if (hot.length) {
+          hotHtml = '<div class="school-hot">' +
+            '<div class="school-hot-title">' + ICON.star + ' 热门学校 · 可直接导入</div>' +
+            '<div class="school-hot-list">' +
+            hot.slice(0, 10).map(s => '<button type="button" class="school-hot-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
+              '<span data-no-i18n>' + esc(s.name) + '</span><em class="school-tag is-ok">' + esc(Ss.protocolName(s.edu.protocol)) + '</em></button>').join('') +
+            '</div></div>';
+        }
+      }
       return this.overlayWrap(
         '<div class="modal is-narrow school-modal">' +
           '<div class="modal-head"><div><h2>选择学校</h2><p>选中的学校会自动填入教务系统地址；只收录官网的学校可查看官网。</p></div>' +
@@ -4676,6 +4712,7 @@
             '<div class="search-box">' + ICON.search +
             '<input id="school-q" placeholder="搜学校名、省份或拼音首字母…" value="' + esc(st.q) + '" autocomplete="off"></div>' +
             '<div class="school-prov">' + provChips + '</div>' +
+            hotHtml +
             '<div class="result-list school-list" id="school-list">' + this._schoolList() + '</div>' +
           '</div>' +
         '</div>'
@@ -4718,6 +4755,56 @@
           '<div class="school-item-side">' + tag + arrow + '</div></button>';
       }).join('');
       return rows || '<div class="search-empty">没找到匹配的学校，试试简称或拼音首字母。</div>';
+    },
+
+    /* 图片识别需要视觉模型：未配置 AI 时不再硬拦，改成友好引导（去配置 / 改用文件导入） */
+    imageAIGuideModal() {
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><b>识别图片需要 AI 视觉模型</b><span>图片识别要把图交给能「看」图的大模型，需要先配一个 API Key（只存这台设备，不经过服务器）。</span></div>' +
+          '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' +
+            '<div class="guide-row">' +
+              '<div><b>① 去配置 AI 助手</b><span>在「个人 → AI 助手」填一个视觉模型的 Key（如 gpt-4o-mini / qwen-vl-plus / glm-4v），一次配置长期用。</span></div>' +
+              '<button class="btn btn-sm btn-primary" data-act="image-ai-config">去配置</button>' +
+            '</div>' +
+            '<div class="guide-row">' +
+              '<div><b>② 改用文件导入（不需要 AI）</b><span>PDF / Word / Excel / 文本的「智能识别」无需配置，直接把课表文件拖进来就能导入。</span></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    },
+
+    /* 分享码二维码：把当前分享码生成二维码，供对方扫码复制 */
+    shareQrModal() {
+      let svg = '';
+      let tooLong = false;
+      const text = this.state.transfer.code || '';
+      if (text) {
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(text);
+          qr.make();
+          svg = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+        } catch (e) {
+          tooLong = true;
+        }
+      }
+      const body = tooLong
+        ? '<p class="flow-hint">这段分享码比较长，二维码放不下，请用下面的「复制」通过文字发送。</p>'
+        : (svg ? '<div class="qr-box">' + svg + '</div><p class="flow-hint">让对方用手机相机 / 微信扫一扫，复制内容后到「分享码 → 导入这段码」粘贴即可。</p>'
+               : '<p class="flow-hint">先点「生成我的」生成一段分享码，再来生成二维码。</p>');
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><b>分享码二维码</b><span>扫码复制分享码，对方粘贴导入即可，不用打字。</span></div>' +
+          '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' + body +
+            '<div class="modal-foot" style="padding:0;margin-top:14px"><button class="btn btn-sm" data-act="copy-share">复制分享码</button>' +
+            '<button class="btn btn-sm btn-primary" data-act="close">完成</button></div>' +
+          '</div>' +
+        '</div>'
+      );
     },
 
     searchModal() {
@@ -5412,7 +5499,8 @@
             t.value = '';
             const AI = window.SakuraAI;
             if (!AI || !AI.configured()) {
-              self.toast('先在「个人 → AI 助手」里配置接口和 Key', true);
+              self.state.modal = { type: 'image-ai-guide' };
+              self.renderModal();
               return;
             }
             self.state.transfer.message = '正在识别图片…';
@@ -6642,6 +6730,25 @@
           copyText(code).then(ok => this.toast(ok ? '分享码已生成并复制' : '分享码已生成，手动复制一下'));
           break;
         }
+        case 'gen-qr': {
+          let code = this.state.transfer.code || (document.querySelector('[data-tr="code"]') || {}).value || '';
+          if (!code) {
+            const sem = S.activeSchedule();
+            code = D.encodeShare({ ...sem, courses: S.coursesOf(sem.id) });
+            this.state.transfer.code = code;
+          }
+          this.state.modal = { type: 'share-qr' };
+          this.renderModal();
+          break;
+        }
+        case 'image-ai-config': {
+          this.closeModal();
+          this.state.view = 'settings';
+          this.state.settingsPage = 'ai';
+          this.render();
+          window.scrollTo(0, 0);
+          break;
+        }
         case 'copy-share': {
           const ta = document.querySelector('[data-tr="code"]');
           const text = (ta && ta.value) || this.state.transfer.code || '';
@@ -6666,7 +6773,9 @@
           const text = this.state.transfer.code || (document.querySelector('[data-tr="code"]') || {}).value || '';
           try {
             const data = D.decodeShare(text, 30);
-            const sem = S.createSchedule(data.name + ' · 导入', { startDate: data.startDate, totalWeeks: data.totalWeeks });
+            const sem = S.createSchedule(data.name, { startDate: data.startDate, totalWeeks: data.totalWeeks });
+            if (data.sections && data.sections.length) S.updateSchedule(sem.id, { sections: data.sections, sectionsPreset: 0 });
+            if (data.style) S.updateSchedule(sem.id, { style: data.style });
             S.addCourses(sem.id, data.courses.map(c => ({
               name: c.name, teacher: c.teacher, location: c.location || '', color: c.color, note: c.note,
               sessions: c.sessions.map(x => ({ day: x.day, start: x.start, end: x.end, weeks: x.weeks, location: x.location, teacher: x.teacher }))
@@ -6675,8 +6784,8 @@
             this.state.transfer.code = '';
             this.state.view = 'week';
             this.render();
-            this.toast('导入了一张课表，共 ' + data.courses.length + ' 门');
-            this.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: false });
+            /* 完整克隆：节次时间 / 开学日期 / 周数 / 外观都带过来了，直接可用，跳过配置流程 */
+            this.toast('已导入「' + data.name + '」，共 ' + data.courses.length + ' 门课');
           } catch (err) {
             this.toast('这段码读不出来：' + err.message, true);
           }

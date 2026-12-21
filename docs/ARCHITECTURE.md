@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **268 项**，分 13 个套件：
+`npm test` 共 **271 项**，分 13 个套件：
 
 - `tests/domain.test.js`：66 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -280,7 +280,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：9 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）与后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）。
-- `tests/ui-smoke.js`：191 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间（开关 + 时长 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：201 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间（开关 + 时长 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.44.1）
+### 10.6 当前测试（v1.45.0）
 
-- `npm test`：268 通过（domain 70 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 18 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
-- `npm run test:ui`：191 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：271 通过（domain 72 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 19 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
+- `npm run test:ui`：201 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -680,3 +680,12 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   - `WebSettings.setSupportMultipleWindows(true)` + `onCreateWindow` 复用当前 `ew` 的 `WebViewTransport`，`window.open` 不再被静默丢弃。
   - 「电脑版」切换 `setUserAgentString(桌面 UA)` 后重载；`openExternalUrl()` 用 `ACTION_VIEW` 交给系统浏览器。
 - 版本 v1.44.1（versionCode 135）；仅 Android Java 改动，逻辑 / UI 测试数不变。
+
+### 10.21 首屏上手 + 分享码完整克隆 + 二维码 + 热门学校 + 图片识别引导（v1.45.0）
+
+- **首屏上手**：`week` 视图空课表 `emptyHint` 改为「3 步上手」引导（`<div class="empty-steps">`：① 导入课表 ② 确认时间 ③ 开启提醒）+ 主按钮「导入课表」（`data-act="nav" data-view="transfer"` 的 `.btn-lg .btn-primary`）与次按钮「手动创建课程」；新增 `.btn-lg` / `.empty-steps` / `.estep` / `.estep-line` 样式。
+- **分享码完整克隆**：`domain.encodeShare` payload 增 `st`（节次 `[start,end]` 数组）与 `stl`（课表 `style` 外观）；`decodeShare` 校验并返回 `sections` / `style`（旧码无这两个字段时 `sections=null`、`style=null`，向后兼容）。`ui.js` `import-share` 导入后 `S.updateSchedule({ sections, sectionsPreset: 0 })` 与 `{ style }`，直接进周视图、**跳过 `startImportFlow`** 配置流程，toast「已导入「名称」，共 N 门课」。
+- **分享码二维码**：vendor `qrcode-generator@1.4.4`（`assets/js/vendor/qrcode.js`，MIT，UMD，全局 `window.qrcode`，`build.js` 自动内联）；分享卡片新增「二维码」按钮（`data-act="gen-qr"`，未生成先 `encodeShare`）；`shareQrModal()` 用 `qrcode(0,'M').addData(text).make()` + `createSvgTag({ cellSize:4, margin:4, scalable:true })` 渲染，码过长（`addData` 抛异常）降级为提示复制粘贴。
+- **教务导入**：`schools.js` 新增 `hot()`（`edu && edu.url` 的学校）；`schoolModal` 在搜索为空且未选省份时置顶渲染「热门学校 · 可直接导入」快捷 chips（`pick-school`）；`renderModal` 对 `school` 类型自动聚焦 `#school-q`；`MainActivity` 教务内嵌 WebView 的 `desktopMode` 默认 `true` 并初始 `setUserAgentString(DESKTOP_UA)`，工具条初始文案「手机版」。
+- **图片识别引导**：未配置 AI 时点「选图片识别」改为打开 `image-ai-guide` 弹窗（`imageAIGuideModal()`：① 去配置 AI 助手 → `image-ai-config` 跳设置 → AI；② 改用文件导入提示），不再硬拦 toast。
+- 版本 v1.45.0（versionCode 136）；逻辑 268 → 271（domain 72、i18n 19）、UI 冒烟 191 → 201。

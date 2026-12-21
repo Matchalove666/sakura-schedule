@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.44.1`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.45.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -106,10 +106,19 @@ code, resources, fonts or icons were copied. See
   confirm page directly.
 - **School-system import**: log in to your school's system inside the app's
   built-in browser to read the timetable directly (Qiangzhi, new Zhengfang,
-  service-hall / CAS and more). If the built-in browser can't open the site, you
-  get "Reload / Open in browser", a "Continue" option for certificate warnings,
-  a "Desktop" user-agent toggle and window.open support — older systems no
-  longer hang on a blank page.
+  service-hall / CAS and more). The school picker now has a "Popular schools ·
+  import directly" shortcut with auto-focused search, and the built-in browser
+  defaults to a desktop user-agent (older Qiangzhi/Zhengfang sites often require
+  it; switch back to mobile any time). If it still can't open the site, you get
+  "Reload / Open in browser", a "Continue" option for certificate warnings and
+  window.open support — older systems no longer hang on a blank page.
+- **Full-clone share code + QR**: a share code compresses the whole timetable
+  (period times, start date, weeks and appearance) into a text snippet or QR
+  code; scanning or pasting imports it ready-to-use with no further setup — one
+  person imports, the whole class reuses it.
+- **Onboarding guide**: an empty timetable shows a "3 steps" guide (import a
+  timetable → confirm times → turn on reminders) and a prominent "Import
+  timetable" button, so new users see where to start immediately.
 - **Class reminders**: reminders follow the timetable; a course that runs several periods
   in a row (a double/triple period) reminds you once at its first period, and the
   end-of-class reminder fires when the whole block ends. On Android 12+ you must
@@ -290,9 +299,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 268 items
-                                                # domain 70 + AI 25 + holidays 10 + store 16
-                                                # + importer 21 + edu 38 + schools 9 + i18n 18
+npm test                                        # logic tests: 271 items
+                                                # domain 72 + AI 25 + holidays 10 + store 16
+                                                # + importer 21 + edu 38 + schools 9 + i18n 19
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build                                   # single-file HTML
 ```
@@ -300,7 +309,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 191 items
+npm run test:ui                                 # 201 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -311,7 +320,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 191-check UI smoke test (windows-latest + headless Edge), then builds the
+the 201-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 

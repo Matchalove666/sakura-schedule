@@ -934,6 +934,9 @@
       n: schedule.name,
       s: schedule.startDate,
       w: schedule.totalWeeks,
+      /* v1.45：分享码升级为「完整克隆」——节次时间 + 课表外观也一并带过去，接收方无需再配置 */
+      st: (schedule.sections || []).map(x => [x.start, x.end]),
+      stl: schedule.style || null,
       c: (schedule.courses || []).map(c => [
         c.name, c.teacher || '', c.color || '', c.note || '',
         (c.sessions || []).map(s => [weeksToRanges(s.weeks || []).map(r => r[0] === r[1] ? String(r[0]) : r[0] + '-' + r[1]).join(','), s.day, s.start, s.end, s.location || '', s.teacher || ''])
@@ -959,6 +962,12 @@
     }
     if (!data || !Array.isArray(data.c)) throw new Error('分享码内容不完整');
     const total = Math.max(1, Number(data.w) || 18);
+    const isHM = v => typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v);
+    const sections = Array.isArray(data.st)
+      ? data.st.map((x, i) => ({ no: i + 1, start: isHM(x && x[0]) ? x[0] : '', end: isHM(x && x[1]) ? x[1] : '' }))
+          .filter(x => x.start && x.end)
+      : null;
+    const style = (data.stl && typeof data.stl === 'object' && !Array.isArray(data.stl)) ? data.stl : null;
     const courses = data.c.map((c, i) => ({
       id: 'share-' + i + '-' + Math.random().toString(36).slice(2, 7),
       name: c[0] || '未命名课程',
@@ -975,7 +984,7 @@
         teacher: s[5] || ''
       }))
     }));
-    return { name: data.n || '导入的课表', startDate: data.s || ymd(mondayOf(new Date())), totalWeeks: total, courses };
+    return { name: data.n || '导入的课表', startDate: data.s || ymd(mondayOf(new Date())), totalWeeks: total, sections, style, courses };
   }
 
   /* ---------------- ICS ---------------- */

@@ -1475,6 +1475,11 @@
     return SCHOOLS.find(s => s.id === id) || null;
   }
 
+  /** 热门学校：已核实教务地址（可直接一键导入）的学校，供「选择学校」快捷入口用 */
+  function hot() {
+    return SCHOOLS.filter(s => s.edu && s.edu.url);
+  }
+
   /** 搜索：名称 / 拼音首字母 / 省份 / 城市 / 协议名 模糊匹配 */
   function search(q, province) {
     const kw = norm(q);
@@ -1498,7 +1503,7 @@
     return PROTOCOL_NAME[id] || id || '';
   }
 
-  const API = { SCHOOLS, PROTOCOL_NAME, all, count, provinces, byId, search, protocolName };
+  const API = { SCHOOLS, PROTOCOL_NAME, all, count, provinces, byId, hot, search, protocolName };
   global.SakuraSchools = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
