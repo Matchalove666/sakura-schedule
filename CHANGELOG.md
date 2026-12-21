@@ -11,7 +11,6 @@ All notable changes to this project are recorded here. The format follows
 ### Changed
 - **智能调整大课间改为自动推断**：不再需要手动开关大课间/填大课间时长。根据你填的每个时段起止时间、每节课时长和课间时长，自动判断该时段有没有大课间、该留多长时间（第 2 节后插入，长度为「课间时长 + 板块多出的时间」），并在预览里提示「自动识别大课间」。
 - **导入节次以文字为准**：课程格里的节次优先取课表里写的信息（如「05-06(07)节」按第 5–7 节、共 3 节计），不再被课程块在排版上占了几行误导。
-- **CI 桌面构建跳过 macOS**：`build-desktop` 矩阵从 Windows/macOS/Linux 改为 Windows/Linux 双平台，避免 macOS 公共 runner 排队超时阻塞 Release 发布；macOS 桌面版仍可通过本地 `npm run build:desktop:mac` 构建。
 
 ### Tests
 - 逻辑测试 271 → 274（`importer` 21 → 23 增 `detectPeriodFromCell` 2 项、`i18n` 19 → 20 补自动推断文案）；UI 冒烟 201 → 200（智能调整大课间用例由「开关 + 时长」改为「自动推断」）。

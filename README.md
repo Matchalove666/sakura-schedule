@@ -21,7 +21,7 @@
 
 > [下载最新版 APK](https://github.com/Matchalove666/sakura-schedule/releases/latest/download/sakura-schedule.apk)
 
-- 历史版本与桌面版（Windows / Linux）见 [Releases](https://github.com/Matchalove666/sakura-schedule/releases)。
+- 历史版本与桌面版（Windows / macOS / Linux）见 [Releases](https://github.com/Matchalove666/sakura-schedule/releases)。
 - 安装步骤：① 用手机浏览器打开上面的链接下载；② 打开下载的 APK，按系统提示允许「来自此来源的应用」；③ 桌面出现「樱花课程表」图标即完成。
 
 ---
@@ -128,7 +128,7 @@ npm run build:desktop:mac    # macOS dmg / zip
 npm run build:desktop:linux  # Linux AppImage / deb
 ```
 
-CI 在 Windows / Linux 双平台自动构建桌面壳并发布至 Release（macOS 因公共 runner 排队不稳，暂由本地 `npm run build:desktop:mac` 构建）。
+CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Release。
 
 `main.js` / `preload.js` 提供「另存为」桥与 AI 请求转发桥（主进程 `ai-request`）；桌面端 AI 请求不再受浏览器 CORS 限制。
 
@@ -192,7 +192,7 @@ npm run test:ui                                 # 200 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 200 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 双平台桌面壳（Windows/Linux），自动发布至 GitHub Release；真机测试不在 CI。
+CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 200 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
 
 ---
 
