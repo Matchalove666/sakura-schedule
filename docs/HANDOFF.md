@@ -150,7 +150,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 品牌统一（v1.19.0）：UI/标题、系统日历名、下载目录、通知提示、构建产物、图标 title、代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-` 均已统一。
 - AI Key（v1.19.0）：导出 JSON 自动剥离 `settings.ai.apiKey`；Android Keystore / 桌面 safeStorage / 网页会话级存储。
 - 持久化（v1.19.0）：IndexedDB 为主 + localStorage 兜底 + 配额预警。
-- PWA/Electron 一键构建、三平台 CI 桌面壳构建并发布 Release。
+- PWA/Electron 一键构建、Windows/Linux 双平台 CI 桌面壳构建并发布 Release（macOS 由本地 `npm run build:desktop:mac` 构建）。
 - 13 节默认课表、应用内更新、日期滚轮、PDF 导入按星期列重建文本。
 - AI 硬化（v1.34.0）：请求层超时（网页 60s / Android 桥 155s）、瞬时失败重试 1 次、错误分类提示；Electron 主进程 `ai-request` 透传桥；`tests/ai.test.js` 14 → 24 项。
 - UI 冒烟进 CI（v1.34.3）：`npm run test:ui` 改为跨平台入口 `tools/ui-test.mjs`（自动起服务、找 Edge/Chrome、失败非零退出）；CI 新增 `ui-smoke` job，在 `windows-latest` + 无头 Edge 上跑 94 项。
@@ -192,7 +192,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 - `npm test` → **274 通过**（domain 72 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 38 + schools 9 + i18n 20 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
 - `npm run test:ui` → 200 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
-- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
+- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron Windows/Linux 双平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 
 ## 10. 需要产品决策的问题

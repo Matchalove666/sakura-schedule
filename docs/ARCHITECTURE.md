@@ -502,7 +502,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 
 - `npm test`：274 通过（domain 72 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 38 + schools 9 + i18n 20 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
 - `npm run test:ui`：200 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
-- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
+- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron Windows/Linux 双平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
 

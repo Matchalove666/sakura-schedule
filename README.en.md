@@ -29,7 +29,7 @@
 
 > [Download latest APK](https://github.com/Matchalove666/sakura-schedule/releases/latest/download/sakura-schedule.apk)
 
-- Older versions and desktop builds (Windows / macOS / Linux) are on the
+- Older versions and desktop builds (Windows / Linux) are on the
   [Releases](https://github.com/Matchalove666/sakura-schedule/releases) page.
 - To install: ① open the link above in a mobile browser and download; ② open the
   APK and allow installs from this source when asked; ③ the "Sakura Schedule"
@@ -321,7 +321,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
 the 200-check UI smoke test (windows-latest + headless Edge), then builds the
-Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
+Android APK and Electron desktop shells for Windows/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 
 ---

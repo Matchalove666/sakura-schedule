@@ -43,7 +43,7 @@ npm run test:ui   # 200
 
 CI runs syntax checks, logic tests, the single-file build, the UI smoke test
 (windows-latest + headless Edge) and the Android APK + Electron desktop builds for
-Windows/macOS/Linux. Real-device testing is still manual.
+Windows/Linux. Real-device testing is still manual.
 
 ## Code notes
 
