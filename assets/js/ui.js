@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.0';
+  const APP_VERSION = '1.45.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.1',
+      date: '2026-12-21',
+      items: [
+        '智能调整不再需要手动开关大课间：根据你填的每个时段起止时间、每节课时长和课间时长，自动判断有没有大课间、该留多长时间。',
+        '导入识别更准：课程格里的节次以课表里写的信息为准（如「05-06(07)节」按 5–7 节计），不再被排版占几行误导。'
+      ]
+    },
     {
       version: '1.45.0',
       date: '2026-12-21',
@@ -2520,7 +2528,7 @@
         g.sort((a, b) => a.sm - b.sm);
         blocks[i] = { start: D.minToHM(g[0].sm), end: D.minToHM(g[g.length - 1].em) };
       });
-      return { duration: duration || 45, breakMin, bigBreak: { enabled: false, minutes: 20 }, blocks };
+      return { duration: duration || 45, breakMin, blocks };
     },
 
     /* 导入完成后进入配置流程：新课表已是 active；自带节次时间的跳过智能调整，直接进入精确调整页 */
@@ -2665,9 +2673,14 @@
         return '<div class="flow-preview is-bad" id="flow-smart-preview">' +
           '<div class="flow-preview-head"><b>' + i18nText('排不出来') + '</b><span>' + esc(i18nText(res.error || '')) + '</span></div></div>';
       }
+      const bbNote = (res.bigBreaks && res.bigBreaks.length)
+        ? '<div class="flow-bbnote">' + i18nText('自动识别大课间') + '：' +
+          res.bigBreaks.map(x => i18nText('第 ' + x.after + ' 节后 · ' + x.minutes + ' 分钟')).join('；') + '</div>'
+        : '';
       return '<div class="flow-preview" id="flow-smart-preview">' +
         '<div class="flow-preview-head"><b>' + i18nText('共 ' + res.total + ' 节') + '</b>' +
         '<span>' + i18nText('确认后进入精确调整页，逐节确认') + '</span></div>' +
+        bbNote +
         '<div class="flow-chips">' + chips + '</div></div>';
     },
 
@@ -2739,12 +2752,6 @@
               '<label class="flow-field"><span>' + i18nText('每节课时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="1" max="180" step="5" value="' + Number(f.smart.duration) + '" data-flow="duration"><i>' + i18nText('分钟') + '</i></div></label>' +
               '<label class="flow-field"><span>' + i18nText('课间时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="180" step="5" value="' + Number(f.smart.breakMin) + '" data-flow="break"><i>' + i18nText('分钟') + '</i></div></label>' +
             '</div>' +
-            '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('大课间') + '</b>' +
-              '<span>' + i18nText('上午每两节课视为一节大课，相邻两节大课之间自动插入大课间') + '</span></div>' +
-              '<label class="switch"><input type="checkbox" data-flow="bigbreak"' + (f.smart.bigBreak && f.smart.bigBreak.enabled ? ' checked' : '') + '><i></i></label></div>' +
-            (f.smart.bigBreak && f.smart.bigBreak.enabled
-              ? '<label class="flow-field"><span>' + i18nText('大课间时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="180" step="5" value="' + Number(f.smart.bigBreak.minutes) + '" data-flow="bigbreak-min"><i>' + i18nText('分钟') + '</i></div></label>'
-              : '') +
             '<div class="flow-blocks">' + blocksHtml + '</div>' +
             this.flowSmartPreviewHtml(f) +
             '</div>' +
@@ -5298,11 +5305,6 @@
           else if (k === 'weeks') f.totalWeeks = Number(t.value) || f.totalWeeks;
           else if (k === 'duration') f.smart.duration = Number(t.value);
           else if (k === 'break') f.smart.breakMin = Number(t.value);
-          else if (k === 'bigbreak') return; /* 开关在 change 里处理（需要重绘出时长输入框） */
-          else if (k === 'bigbreak-min') {
-            if (!f.smart.bigBreak) f.smart.bigBreak = { enabled: true, minutes: 20 };
-            f.smart.bigBreak.minutes = Number(t.value);
-          }
           else if (k === 'block-start' || k === 'block-end') {
             const bi = Number(t.dataset.bi) || 0;
             if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
@@ -5378,18 +5380,8 @@
           if (k === 'name') { f.name = t.value; self.commitFlowBasic(); }
           else if (k === 'weeks') { f.totalWeeks = Number(t.value) || f.totalWeeks; self.commitFlowBasic(); }
           else {
-            if (k === 'bigbreak') {
-              if (!f.smart.bigBreak) f.smart.bigBreak = { enabled: false, minutes: 20 };
-              f.smart.bigBreak.enabled = !!t.checked;
-              self.renderModal();
-              return;
-            }
             if (k === 'duration') f.smart.duration = Number(t.value);
             else if (k === 'break') f.smart.breakMin = Number(t.value);
-            else if (k === 'bigbreak-min') {
-              if (!f.smart.bigBreak) f.smart.bigBreak = { enabled: true, minutes: 20 };
-              f.smart.bigBreak.minutes = Number(t.value);
-            }
             else if (k === 'block-start' || k === 'block-end') {
               const bi = Number(t.dataset.bi) || 0;
               if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;

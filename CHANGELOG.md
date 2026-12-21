@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.1] - 2026-12-21
+
+### Changed
+- **智能调整大课间改为自动推断**：不再需要手动开关大课间/填大课间时长。根据你填的每个时段起止时间、每节课时长和课间时长，自动判断该时段有没有大课间、该留多长时间（第 2 节后插入，长度为「课间时长 + 板块多出的时间」），并在预览里提示「自动识别大课间」。
+- **导入节次以文字为准**：课程格里的节次优先取课表里写的信息（如「05-06(07)节」按第 5–7 节、共 3 节计），不再被课程块在排版上占了几行误导。
+
+### Tests
+- 逻辑测试 271 → 274（`importer` 21 → 23 增 `detectPeriodFromCell` 2 项、`i18n` 19 → 20 补自动推断文案）；UI 冒烟 201 → 200（智能调整大课间用例由「开关 + 时长」改为「自动推断」）。
+
 ## [1.45.0] - 2026-12-21
 
 ### Added
@@ -1159,7 +1168,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.1...HEAD
+[1.45.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.1
 [1.45.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.0
 [1.44.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.1
 [1.44.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.0

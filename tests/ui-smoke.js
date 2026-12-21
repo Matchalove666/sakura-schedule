@@ -998,7 +998,7 @@
     U.state.view = 'week'; U.render();
   }
 
-  // 41. 智能调整大课间：上午每两节视为大课，两节大课之间插入大课间
+  // 41. 智能调整大课间自动推断：按板块起止 + 每节/课间时长自动识别，无需手动开关
   {
     const sem = S.activeSchedule();
     S.updateSchedule(sem.id, { totalWeeks: 18, startDate: '2026-09-07' });
@@ -1011,30 +1011,23 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     };
-    setFlow('duration', '45'); setFlow('break', '5');
+    setFlow('duration', '45'); setFlow('break', '10');
     const setBlock = (i, s, e) => {
       const a = document.querySelector('#modal-root [data-flow="block-start"][data-bi="' + i + '"]');
       const b = document.querySelector('#modal-root [data-flow="block-end"][data-bi="' + i + '"]');
       a.value = s; a.dispatchEvent(new Event('input', { bubbles: true }));
       b.value = e; b.dispatchEvent(new Event('input', { bubbles: true }));
     };
-    setBlock(0, '08:00', '12:00'); setBlock(1, '14:00', '17:00'); setBlock(2, '19:00', '21:00');
-    const bb = document.querySelector('#modal-root [data-flow="bigbreak"]');
-    ok('智能调整有大课间开关', !!bb);
-    bb.checked = true;
-    bb.dispatchEvent(new Event('change', { bubbles: true }));
-    ok('开启大课间后出现大课间时长输入', !!document.querySelector('#modal-root [data-flow="bigbreak-min"]'));
-    const bbm = document.querySelector('#modal-root [data-flow="bigbreak-min"]');
-    bbm.value = '20';
-    bbm.dispatchEvent(new Event('input', { bubbles: true }));
+    setBlock(0, '08:00', '11:40'); setBlock(1, '14:00', '16:45'); setBlock(2, '19:00', '21:00');
+    ok('智能调整不再有大课间手动开关', !document.querySelector('#modal-root [data-flow="bigbreak"]'));
     const previewText = (document.querySelector('#flow-smart-preview') || {}).textContent || '';
-    ok('大课间生效：上午首节后 5 分钟课间、两节大课间 20 分钟',
-      previewText.indexOf('08:50') >= 0 && previewText.indexOf('09:55') >= 0, previewText.slice(0, 200));
+    ok('自动识别大课间并在预览中提示', previewText.indexOf('自动识别大课间') >= 0 && previewText.indexOf('20 分钟') >= 0,
+      previewText.slice(0, 200));
     U.action('flow-smart-confirm', {});
-    ok('大课间确认后进入精确调整页且上午时段正确',
+    ok('大课间自动推断生效：上午第2节后插入 20 分钟大课间',
       U.state.importFlow.step === 'precise' &&
-      U.state.secDraft.sections[0].start === '08:00' && U.state.secDraft.sections[1].start === '08:50' &&
-      U.state.secDraft.sections[2].start === '09:55' && U.state.secDraft.sections[3].start === '10:45',
+      U.state.secDraft.sections[0].start === '08:00' && U.state.secDraft.sections[1].start === '08:55' &&
+      U.state.secDraft.sections[2].start === '10:00' && U.state.secDraft.sections[3].start === '10:55',
       U.state.secDraft.sections.slice(0, 4).map(s => s.start).join(','));
     U.state.importFlow = null; U.state.secDraft = null; U.state.modal = null; U.renderModal();
     U.state.view = 'week'; U.render();

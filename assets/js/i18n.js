@@ -1167,6 +1167,7 @@
     '打开樱花课程表': 'Open Sakura Schedule',
     /* 大课间 */
     '大课间': 'Long break',
+    '自动识别大课间': 'Auto-detected long break',
     '大课间时长': 'Long break length',
     '上午每两节课视为一节大课，相邻两节大课之间自动插入大课间': 'Every two morning periods count as one block; a long break is inserted between adjacent blocks',
     '大课间时长需在 0–180 分钟之间': 'Long break must be between 0 and 180 minutes',
@@ -1213,7 +1214,9 @@
     '先点「生成我的」生成一段分享码，再来生成二维码。': 'Tap “Generate mine” first to create a share code, then generate the QR.',
     '未配置 AI？点上面按钮，会带你一步步配置': 'No AI configured yet? Tap the button above for step-by-step setup.',
     '上手更快：空课表一键「导入课表」，新增 3 步上手引导；分享码升级为「完整克隆」，节次时间、开学日期、周数和外观一并带走，扫码或粘贴即可导入，不用再配置。': 'Faster onboarding: an empty timetable now has a one-tap “Import timetable” button and a 3-step guide; share codes became a “full clone” that carries period times, start date, weeks and appearance, so scanning or pasting imports everything without further setup.',
-    '导入更好用：选择学校新增「热门学校 · 可直接导入」快捷入口、搜索自动聚焦，教务登录默认电脑版；图片识别未配置 AI 时改为友好引导，不再硬拦。': 'Better imports: the school picker gained a “Popular schools · import directly” shortcut with auto-focused search and desktop mode by default; image recognition now guides you to set up AI instead of blocking when unconfigured.'
+    '导入更好用：选择学校新增「热门学校 · 可直接导入」快捷入口、搜索自动聚焦，教务登录默认电脑版；图片识别未配置 AI 时改为友好引导，不再硬拦。': 'Better imports: the school picker gained a “Popular schools · import directly” shortcut with auto-focused search and desktop mode by default; image recognition now guides you to set up AI instead of blocking when unconfigured.',
+    '智能调整不再需要手动开关大课间：根据你填的每个时段起止时间、每节课时长和课间时长，自动判断有没有大课间、该留多长时间。': 'Smart setup no longer needs a long-break switch: it infers whether and how long a long break should be from the start/end time of each block plus the class and break lengths you enter.',
+    '导入识别更准：课程格里的节次以课表里写的信息为准（如「05-06(07)节」按 5–7 节计），不再被排版占几行误导。': 'More accurate import: a course cell\'s periods now follow what the timetable actually says (e.g. “05-06(07)节” counts as periods 5–7) instead of how many rows the block spans.'
   };
 
   const W = {
@@ -1353,6 +1356,7 @@
     [/^第 (\d+)–(\d+) 节$/, (m) => 'P' + m[1] + '–' + m[2]],
     [/^第 (\d+) 节$/, (m) => 'P' + m[1]],
     [/^第 (.+) 节$/, (m) => 'P' + m[1]],
+    [/^第 (\d+) 节后 · (\d+) 分钟$/, (m) => 'after period ' + m[1] + ' · ' + m[2] + ' min'],
     [/^(\d+)–(\d+) 周$/, (m) => 'Weeks ' + m[1] + '–' + m[2]],
     [/^(\d+)–(\d+) 节$/, (m) => 'P' + m[1] + '–' + m[2]],
     [/^(\d+) 个时间段 · (.+)$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots') + ' · ' + translate(m[2])],

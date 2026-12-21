@@ -4057,3 +4057,15 @@ a.school-item { text-decoration: none; }
 .qr-box { display: flex; justify-content: center; padding: 12px; }
 .qr-box svg { width: 220px; height: 220px; }
 .qr-box svg rect { shape-rendering: crispEdges; }
+
+/* 智能调整自动识别出的大课间提示 */
+.flow-bbnote {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 600;
+}

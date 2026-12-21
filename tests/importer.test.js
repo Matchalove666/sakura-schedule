@@ -337,5 +337,16 @@ t('常见扩展名映射到对应解析类型', () => {
   assert.equal(T.detectType({ name: '课表.unknown' }), '');
 });
 
+console.log('\n节次以文字为准');
+t('detectPeriodFromCell：05-06(07)节 → 5~7 节（3 节课，不是排版上的 4 节）', () => {
+  assert.deepEqual(T.detectPeriodFromCell('宏观经济学\n05-06(07)节'), { start: 5, end: 7 });
+});
+t('detectPeriodFromCell：N-M节 / 第N-M节 / 单节', () => {
+  assert.deepEqual(T.detectPeriodFromCell('高数 1-16周 星期1 5-7节 教A101'), { start: 5, end: 7 });
+  assert.deepEqual(T.detectPeriodFromCell('英语 第3-4节'), { start: 3, end: 4 });
+  assert.deepEqual(T.detectPeriodFromCell('体育 第8节'), { start: 8, end: 8 });
+  assert.equal(T.detectPeriodFromCell('高数 1-16周 教A101'), null);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

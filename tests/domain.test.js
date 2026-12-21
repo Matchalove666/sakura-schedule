@@ -407,7 +407,7 @@ t('45 分钟一节 + 10 分钟课间：早上板块排满', () => {
   const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '11:40' }] });
   assert.equal(r.ok, true);
   assert.equal(r.total, 4);
-  assert.deepEqual(r.sections.map(s => s.start + '-' + s.end), ['08:00-08:45', '08:55-09:40', '09:50-10:35', '10:45-11:30']);
+  assert.deepEqual(r.sections.map(s => s.start + '-' + s.end), ['08:00-08:45', '08:55-09:40', '10:00-10:45', '10:55-11:40']);
   assert.equal(r.counts[0], 4);
   assert.equal(r.sections[3].no, 4);
 });
@@ -462,50 +462,39 @@ t('时长非法时报错', () => {
   assert.equal(D.smartSections({ duration: 45, breakMin: 200, blocks: [{ start: '08:00', end: '10:00' }] }).ok, false);
 });
 
-t('大课间关闭时与原来一致；开启后上午每两节视为大课，两节大课之间插入大课间', () => {
-  const base = { duration: 45, breakMin: 5, blocks: [{ start: '08:00', end: '12:15' }] };
-  const off = D.smartSections(base);
-  assert.equal(off.ok, true);
-  assert.equal(off.total, 5);
-  assert.deepEqual(off.sections.map(s => s.start), ['08:00', '08:50', '09:40', '10:30', '11:20']);
-  const on = D.smartSections({ ...base, bigBreak: { enabled: true, minutes: 20 } });
-  assert.equal(on.ok, true);
-  assert.equal(on.total, 4, '插入 20 分钟大课间后 12:15 前排不下第 5 节');
-  assert.deepEqual(on.sections.map(s => s.start + '-' + s.end), [
-    '08:00-08:45', '08:50-09:35', '09:55-10:40', '10:45-11:30'
+t('大课间自动推断：08:00–11:40 + 45分钟/10分钟课间 → 第2节后 20 分钟大课间', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '11:40' }] });
+  assert.equal(r.ok, true);
+  assert.equal(r.total, 4);
+  assert.deepEqual(r.sections.map(s => s.start + '-' + s.end), [
+    '08:00-08:45', '08:55-09:40', '10:00-10:45', '10:55-11:40'
   ]);
-  assert.equal(on.counts[0], 4);
+  assert.deepEqual(r.bigBreaks, [{ after: 2, minutes: 20 }]);
 });
 
-t('大课间只作用于上午，下午 / 晚上仍按普通课间排', () => {
+t('正好排满时无大课间（板块结束时间 = 最后一节结束）', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '11:30' }] });
+  assert.equal(r.ok, true);
+  assert.equal(r.total, 4);
+  assert.deepEqual(r.sections.map(s => s.start), ['08:00', '08:55', '09:50', '10:45']);
+  assert.deepEqual(r.bigBreaks, []);
+});
+
+t('每个板块独立推断大课间（下午块也能推断）', () => {
   const r = D.smartSections({
-    duration: 45, breakMin: 10, bigBreak: { enabled: true, minutes: 25 },
-    blocks: [{ start: '08:00', end: '12:00' }, { start: '14:00', end: '16:45' }]
+    duration: 45, breakMin: 10,
+    blocks: [{ start: '08:00', end: '11:40' }, { start: '14:00', end: '16:45' }]
   });
   assert.equal(r.ok, true);
   assert.equal(r.total, 7);
-  assert.deepEqual(r.sections.slice(0, 4).map(s => s.start + '-' + s.end), [
-    '08:00-08:45', '08:55-09:40', '10:05-10:50', '11:00-11:45'
-  ]);
-  assert.equal(r.sections[4].start, '14:00');
-  assert.equal(r.sections[5].start, '14:55');
-  assert.equal(r.sections[6].start, '15:50');
+  assert.deepEqual(r.bigBreaks, [{ after: 2, minutes: 20 }, { after: 6, minutes: 20 }]);
 });
 
-t('上午只排得下奇数节时，最后一节单独成大课不再多插大课间', () => {
-  const r = D.smartSections({
-    duration: 45, breakMin: 5, bigBreak: { enabled: true, minutes: 20 },
-    blocks: [{ start: '08:00', end: '10:45' }]
-  });
+t('节数不足 3 节时不推断大课间', () => {
+  const r = D.smartSections({ duration: 45, breakMin: 10, blocks: [{ start: '08:00', end: '10:15' }] });
   assert.equal(r.ok, true);
-  assert.equal(r.total, 3);
-  assert.deepEqual(r.sections.map(s => s.start + '-' + s.end), ['08:00-08:45', '08:50-09:35', '09:55-10:40']);
-});
-
-t('大课间时长超过 180 分钟时报错', () => {
-  const r = D.smartSections({ duration: 45, breakMin: 10, bigBreak: { enabled: true, minutes: 200 }, blocks: [{ start: '08:00', end: '12:00' }] });
-  assert.equal(r.ok, false);
-  assert.ok(/大课间/.test(r.error));
+  assert.equal(r.total, 2);
+  assert.deepEqual(r.bigBreaks, []);
 });
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');

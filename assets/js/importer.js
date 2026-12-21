@@ -453,6 +453,23 @@
     return [...map.values()];
   }
 
+  /* 从单元格文字里识别它自己写的「节次」（如 5-7节 / 第5-6节 / 05-06(07)节），
+     以课表里写的信息为准，覆盖按行位置推断的节次。 */
+  function detectPeriodFromCell(text) {
+    const s = String(text || '');
+    let m;
+    /* 紧凑型 NN-MM(KK)节：括号里的节也计入，取最大 → 05-06(07)节 = 5~7 节 */
+    m = s.match(/(\d{1,2})\s*[-–—~至]\s*(\d{1,2})\s*[（(]\s*(\d{1,2})\s*[)）]\s*节/);
+    if (m) return { start: Number(m[1]), end: Math.max(Number(m[2]), Number(m[3])) };
+    /* 第N-M节 / N-M节 */
+    m = s.match(/第?\s*(\d{1,2})\s*[-–—~至]\s*(\d{1,2})\s*节/);
+    if (m) return { start: Number(m[1]), end: Number(m[2]) };
+    /* 第N节（单节） */
+    m = s.match(/第\s*(\d{1,2})\s*节/);
+    if (m) return { start: Number(m[1]), end: Number(m[1]) };
+    return null;
+  }
+
   function parseCell(text, day, start, end, maxWeeks) {
     /* 单元格典型内容（换行分隔），两种常见格式：
        A. 课程号-课程名[班号] / 教师 / 周次,星期X,N-M节 / 教室
@@ -460,6 +477,10 @@
        按行解析，逐行判断角色。 */
     const lines = String(text || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
     if (!lines.length) return null;
+
+    /* 以课表里写的节次为准（如「05-06(07)节」→ 5~7 节），覆盖按行位置推断的起止 */
+    const own = detectPeriodFromCell(text);
+    if (own) { start = own.start; end = own.end; }
 
     /* 周次行：含「N周」或「N-M周」的行（可能逗号分隔多段） */
     let weeksStr = null, weeksLineIdx = -1;
@@ -992,7 +1013,7 @@
 
   global.SakuraImport = {
     importFile, detectType, parseTimetableText, parseGrid, parseWeekGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
-    pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns, detectPdfSectionTimes,
+    pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns, detectPdfSectionTimes, detectPeriodFromCell,
     detectSectionTimes, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;

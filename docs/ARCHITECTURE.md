@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **271 项**，分 13 个套件：
+`npm test` 共 **274 项**，分 13 个套件：
 
 - `tests/domain.test.js`：66 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -280,7 +280,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：9 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）与后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）。
-- `tests/ui-smoke.js`：201 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间（开关 + 时长 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：200 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.45.0）
+### 10.6 当前测试（v1.45.1）
 
-- `npm test`：271 通过（domain 72 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 19 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
-- `npm run test:ui`：201 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：274 通过（domain 72 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 38 + schools 9 + i18n 20 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
+- `npm run test:ui`：200 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -689,3 +689,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **教务导入**：`schools.js` 新增 `hot()`（`edu && edu.url` 的学校）；`schoolModal` 在搜索为空且未选省份时置顶渲染「热门学校 · 可直接导入」快捷 chips（`pick-school`）；`renderModal` 对 `school` 类型自动聚焦 `#school-q`；`MainActivity` 教务内嵌 WebView 的 `desktopMode` 默认 `true` 并初始 `setUserAgentString(DESKTOP_UA)`，工具条初始文案「手机版」。
 - **图片识别引导**：未配置 AI 时点「选图片识别」改为打开 `image-ai-guide` 弹窗（`imageAIGuideModal()`：① 去配置 AI 助手 → `image-ai-config` 跳设置 → AI；② 改用文件导入提示），不再硬拦 toast。
 - 版本 v1.45.0（versionCode 136）；逻辑 268 → 271（domain 72、i18n 19）、UI 冒烟 191 → 201。
+
+### 10.22 大课间自动推断 + 导入节次以文字为准（v1.45.1）
+
+- **大课间自动推断**：`domain.smartSections` 去掉 `bigBreak` 手动开关——对每个板块算出「最多能排下的节数 N」（全按普通课间），再算 `extra = 板块跨度 −（N×每节时长 +（N−1）×课间时长）`；`extra > 0 且 N ≥ 3` 时，在第 2 节后插入大课间（长度 = 课间时长 + extra），返回 `bigBreaks: [{ after, minutes }]`；`extra = 0`（正好排满）则不插入。`ui.deriveSmartParams` 不再返回 `bigBreak`；智能调整步骤移除「大课间」开关与「大课间时长」输入（`data-flow="bigbreak"/"bigbreak-min"` 及其 input/change 分支一并删除），`flowSmartPreviewHtml` 在预览里显示「自动识别大课间：第 N 节后 · X 分钟」。
+- **导入节次以文字为准**：`importer.detectPeriodFromCell(text)` 识别单元格自带的节次（`05-06(07)节`→5~7、`第N-M节`/`N-M节`、`第N节`），`parseCell` 用它覆盖按行位置推断的 `start`/`end`——课程块在排版上占几行不再决定节数，以课表里写的信息为准。
+- 版本 v1.45.1（versionCode 137）；逻辑 271 → 274（importer 23、i18n 20）、UI 冒烟 201 → 200。
