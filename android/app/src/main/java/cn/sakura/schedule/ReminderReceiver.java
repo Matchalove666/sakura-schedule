@@ -10,11 +10,23 @@ import android.content.pm.PackageManager;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 
-/** 到点弹通知（高优先级渠道，会以横幅出现在锁屏/其他应用之上） */
+/** 到点弹通知（高优先级渠道，会以横幅出现在锁屏/其他应用之上；全屏提醒会拉起 ReminderActivity） */
 public class ReminderReceiver extends BroadcastReceiver {
+
+    /** 通知上的「关闭提醒」按钮：取消这条通知，并把正在显示的全屏提醒页一并关掉 */
+    public static final String ACTION_CLOSE = "cn.sakura.schedule.CLOSE_REMINDER";
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (ACTION_CLOSE.equals(intent.getAction())) {
+            try {
+                int closeId = intent.getIntExtra("notifId", 0);
+                if (nm != null && closeId != 0) nm.cancel(closeId);
+            } catch (Throwable ignored) { }
+            ReminderActivity.dismissIfShowing();
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
                 ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return;
@@ -32,11 +44,14 @@ public class ReminderReceiver extends BroadcastReceiver {
         }
         boolean vibrate = intent.getBooleanExtra("vibrate", true);
         boolean persistent = intent.getBooleanExtra("persistent", false);
+        boolean full = intent.getBooleanExtra("full", false);
         long end = intent.getLongExtra("end", 0);
         String line = (course == null ? Lang.tr(ctx, "上课", "Class") : course) +
                 (body == null || body.length() == 0 ? "" : " · " + body);
 
         String alarmId = intent.getStringExtra("id");
+        int notifId = (int) (System.currentTimeMillis() & 0x7fffffff);
+
         Intent open = new Intent(ctx, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         /* 点通知直达「今日」页，并告诉页面是哪天、哪节课（「详情」按钮共用同一个 PendingIntent） */
@@ -48,6 +63,25 @@ public class ReminderReceiver extends BroadcastReceiver {
         /* 每条通知用各自的 requestCode：否则 FLAG_UPDATE_CURRENT 会把旧通知的 extras 覆盖成最新一条 */
         int reqCode = alarmId == null || alarmId.length() == 0 ? 0 : alarmId.hashCode();
         PendingIntent pi = PendingIntent.getActivity(ctx, reqCode, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        /* 全屏提醒页：锁屏 / 熄屏时由 fullScreenIntent 点亮屏幕并直接显示；解锁时作为横幅，点开也进入这一页 */
+        Intent fsOpen = new Intent(ctx, ReminderActivity.class);
+        fsOpen.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        fsOpen.putExtra("notifId", notifId);
+        fsOpen.putExtra("head", safe(head));
+        fsOpen.putExtra("course", safe(course));
+        fsOpen.putExtra("body", safe(body));
+        fsOpen.putExtra("lead", lead);
+        fsOpen.putExtra("id", safe(alarmId));
+        PendingIntent fullPi = PendingIntent.getActivity(ctx, reqCode ^ 0x3C3C, fsOpen,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        /* 「关闭提醒」按钮：通知上直接关掉；全屏页开着也会一起结束 */
+        Intent close = new Intent(ctx, ReminderReceiver.class);
+        close.setAction(ACTION_CLOSE);
+        close.putExtra("notifId", notifId);
+        PendingIntent closePi = PendingIntent.getBroadcast(ctx, reqCode ^ 0x5A5A, close,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification.Builder b;
@@ -69,7 +103,8 @@ public class ReminderReceiver extends BroadcastReceiver {
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setPriority(Notification.PRIORITY_MAX)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setContentIntent(pi);
+                .setContentIntent(full ? fullPi : pi);
+        if (full) b.setFullScreenIntent(fullPi, true);
 
         /* 常驻提醒：到下课时间自动消失 */
         if (persistent && end > System.currentTimeMillis() && Build.VERSION.SDK_INT >= 26) {
@@ -82,11 +117,19 @@ public class ReminderReceiver extends BroadcastReceiver {
          * 原子通知处理而不回落成普通通知，导致「测试通知能弹、上课提醒却看不到」。
          * 这里保持与「发送测试通知」完全一致的标准通知路径，最稳妥。 */
 
-        /* 「详情」按钮：点击直接打开本应用（与点击通知本体一致） */
+        /* 操作按钮：「关闭提醒」是关闭入口；非全屏提醒再给一个「详情」直达今日页 */
         if (Build.VERSION.SDK_INT >= 23) {
             b.addAction(new Notification.Action.Builder(
-                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "详情", "Details"), pi).build());
+                    Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "关闭提醒", "Dismiss"), closePi).build());
+            if (!full) {
+                b.addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "详情", "Details"), pi).build());
+            } else {
+                b.addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "打开课表", "Open timetable"), pi).build());
+            }
         } else {
+            b.addAction(R.drawable.ic_stat_sakura, "关闭", closePi);
             b.addAction(R.drawable.ic_stat_sakura, "详情", pi);
         }
 
@@ -97,8 +140,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             b.setVibrate(new long[]{0});
         }
 
-        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+        if (nm != null) nm.notify(notifId, b.build());
     }
 
     private static String safe(String s) {

@@ -151,6 +151,194 @@
     return colTexts.filter(t => t).join('\n');
   }
 
+  /* --------------------- 教务 PDF 网格课表（按星期列） --------------------- */
+  /* 不少教务系统（如广州大学）导出的 PDF：页面横向旋转，表头「星期日…星期六」，
+     左侧是节次与时间，课程格里写「课程名*」「(1-2节)1-6周/校区:…/场地:…/教师:…/…」，
+     一格可含多门课，表格还会跨页把同一门课拆到两页。下面按表头 x 坐标把文本项分到
+     星期列，整列按阅读顺序拼成连续文本，再按「(N-M节)周次」切块解析。 */
+  const PDF_DAY_RE = /^(?:星期|周)([一二三四五六日天])$/;
+  const PDF_DAY_NO = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
+
+  function pdfDayColumns(items) {
+    const clean = (items || []).filter(it => it && String(it.str || '').trim());
+    if (clean.length < 8) return null;
+    const heads = [];
+    clean.forEach(it => {
+      const m = String(it.str).trim().match(PDF_DAY_RE);
+      if (m) heads.push({ x: Number(it.x) || 0, y: Number(it.y) || 0, page: it.page || 1, day: m[1] });
+    });
+    if (heads.length < 4) return null;
+    const byPage = new Map();
+    heads.forEach(h => {
+      if (!byPage.has(h.page)) byPage.set(h.page, []);
+      byPage.get(h.page).push(h);
+    });
+    /* 取表头最多的那一页做基准（同一份 PDF 各页版式一致，x 坐标相同） */
+    let best = [];
+    [...byPage.keys()].sort((a, b) => a - b).forEach(pg => {
+      const uniq = [];
+      byPage.get(pg).forEach(h => { if (!uniq.some(u => Math.abs(u.x - h.x) < 18)) uniq.push(h); });
+      if (uniq.length > best.length) best = uniq;
+    });
+    if (best.length < 4) return null;
+    best.sort((a, b) => a.x - b.x);
+    let minGap = Infinity;
+    for (let i = 0; i < best.length - 1; i++) minGap = Math.min(minGap, best[i + 1].x - best[i].x);
+    const half = Math.max(24, (Number.isFinite(minGap) ? minGap : 80) / 2);
+    const cols = best.map((h, i) => ({
+      day: h.day,
+      x: h.x,
+      lo: i === 0 ? h.x - half : (best[i - 1].x + h.x) / 2,
+      hi: i === best.length - 1 ? h.x + half : (h.x + best[i + 1].x) / 2
+    }));
+    const headYByPage = new Map();
+    byPage.forEach((list, pg) => headYByPage.set(pg, Math.max(...list.map(h => h.y))));
+    return { cols, headYByPage };
+  }
+
+  function pdfDayColumnText(items, layout, col) {
+    const clean = [];
+    (items || []).forEach(it => {
+      const str = String(it.str || '').trim();
+      if (!str || PDF_DAY_RE.test(str)) return;
+      const x = Number(it.x) || 0, y = Number(it.y) || 0, page = it.page || 1;
+      if (x < col.lo || x >= col.hi) return;
+      const hy = layout.headYByPage.get(page);
+      if (hy != null && y > hy + 6) return; /* 表头以上的标题 / 学号等 */
+      clean.push({ str, x, y, page });
+    });
+    clean.sort((a, b) => (a.page - b.page) || (b.y - a.y) || (a.x - b.x));
+    let text = '', line = '', prev = null;
+    for (const it of clean) {
+      if (prev && prev.page === it.page && Math.abs(prev.y - it.y) <= 4) line += it.str;
+      else { text += line; line = it.str; }
+      prev = it;
+    }
+    text += line;
+    return text.replace(/\s+/g, '');
+  }
+
+  /* 单个星期列文本 → 课程条目。块头形如「(1-2节)1-6周」或「(9-11节)第11周」，
+     元数据以 /校区:…/场地:…/教师:…/学分:… 形式跟在后面；同一格可有多块。 */
+  const EDU_BLOCK_HEAD_RE = /\(第?\s*(\d+)\s*(?:[-–—~至]\s*(\d+))?\s*节\)\s*((?:第\s*)?\d+(?:\s*[-–—~至]\s*\d+)?(?:\s*[,，、]\s*(?:第\s*)?\d+(?:\s*[-–—~至]\s*\d+)?)*\s*周)/g;
+  const EDU_TAIL_END_RE = /\/\s*学分\s*[:：]\s*\d+(?:\.\d+)?/g;
+
+  function parseEduPdfColumn(text, day, maxWeeks) {
+    const s = String(text || '');
+    const matches = [];
+    EDU_BLOCK_HEAD_RE.lastIndex = 0;
+    let m;
+    while ((m = EDU_BLOCK_HEAD_RE.exec(s))) {
+      matches.push({
+        index: m.index, end: m.index + m[0].length,
+        start: Number(m[1]), endP: m[2] ? Number(m[2]) : Number(m[1]),
+        weeksRaw: m[3]
+      });
+    }
+    if (!matches.length) return [];
+    const nameStartOf = i => {
+      if (i === 0) return 0;
+      const segStart = matches[i - 1].end;
+      const seg = s.slice(segStart, matches[i].index);
+      EDU_TAIL_END_RE.lastIndex = 0;
+      let last = null, mm;
+      while ((mm = EDU_TAIL_END_RE.exec(seg))) last = mm;
+      if (last) return segStart + last.index + last[0].length;
+      /* 少数导出没有「学分」字段：退到最后一个 / 之后 */
+      const slash = seg.lastIndexOf('/');
+      return slash >= 0 ? segStart + slash + 1 : segStart;
+    };
+    const starts = matches.map((_, i) => nameStartOf(i));
+    const out = [];
+    matches.forEach((mt, i) => {
+      const rawName = s.slice(starts[i], mt.index).replace(/\s+/g, '');
+      const name = rawName.replace(/[*&@#]+$/, '').trim();
+      if (!name) return;
+      const weeks = D.parseWeeks(mt.weeksRaw, maxWeeks);
+      if (!weeks.length) return;
+      const tailEnd = i + 1 < matches.length ? starts[i + 1] : s.length;
+      const tail = s.slice(mt.end, tailEnd);
+      const field = key => {
+        const r = new RegExp('/(?:' + key + ')\\s*[:：]\\s*([^/]*)').exec(tail);
+        const v = r ? r[1].trim() : '';
+        return v === '无' ? '' : v;
+      };
+      out.push({
+        name, day, start: mt.start, end: mt.endP, weeks,
+        location: field('场地|上课地点|教室'),
+        teacher: field('教师|老师')
+      });
+    });
+    return out;
+  }
+
+  function parsePdfCourseColumns(items, totalWeeks) {
+    const layout = pdfDayColumns(items);
+    if (!layout) return [];
+    const maxWeeks = Math.max(30, Number(totalWeeks) || 18);
+    const byName = new Map();
+    layout.cols.forEach(col => {
+      const day = PDF_DAY_NO[col.day] || 7;
+      const text = pdfDayColumnText(items, layout, col);
+      parseEduPdfColumn(text, day, maxWeeks).forEach(e => {
+        if (!byName.has(e.name)) byName.set(e.name, { name: e.name, teacher: '', location: '', sessions: [] });
+        const c = byName.get(e.name);
+        if (e.teacher && !c.teacher) c.teacher = e.teacher;
+        if (e.location && !c.location) c.location = e.location;
+        const dup = c.sessions.some(x => x.day === e.day && x.start === e.start && x.end === e.end && x.weeks.join() === e.weeks.join());
+        if (!dup) c.sessions.push({
+          day: e.day, start: e.start, end: e.end, weeks: e.weeks,
+          location: e.location, teacher: e.teacher
+        });
+      });
+    });
+    return [...byName.values()].map(c => ({
+      name: c.name, teacher: c.teacher, location: c.location,
+      sessions: c.sessions.sort((a, b) => a.day - b.day || a.start - b.start)
+    }));
+  }
+
+  /* 从 PDF 左侧节次列识别每节上下课时间（如 1 08:30 09:15 …；跨页断开的节次也能接上） */
+  function detectPdfSectionTimes(items) {
+    const layout = pdfDayColumns(items);
+    if (!layout) return null;
+    const firstX = Math.min(...layout.cols.map(c => c.x));
+    const left = (items || []).filter(it => {
+      const str = String(it.str || '').trim();
+      if (!str || PDF_DAY_RE.test(str)) return false;
+      return (Number(it.x) || 0) < firstX - 30;
+    }).map(it => ({ str: String(it.str).trim(), x: Number(it.x) || 0, y: Number(it.y) || 0, page: it.page || 1 }));
+    left.sort((a, b) => (a.page - b.page) || (b.y - a.y) || (a.x - b.x));
+    const out = [];
+    let pendingNo = 0, times = [];
+    const flush = () => {
+      if (pendingNo && times.length === 2 && times[1] > times[0]) {
+        out.push({ no: pendingNo, start: times[0], end: times[1] });
+      }
+      pendingNo = 0; times = [];
+    };
+    for (const it of left) {
+      const tm = /^(\d{1,2})[:：](\d{2})$/.exec(it.str);
+      if (tm) {
+        const hh = Number(tm[1]), mm = Number(tm[2]);
+        if (hh < 24 && mm < 60 && pendingNo) {
+          times.push(String(hh).padStart(2, '0') + ':' + tm[2]);
+          if (times.length === 2) flush();
+        }
+        continue;
+      }
+      if (/^\d{1,2}$/.test(it.str)) {
+        const n = Number(it.str);
+        if (n >= 1 && n <= 20) { pendingNo = n; times = []; }
+      }
+    }
+    flush();
+    const uniq = [];
+    out.sort((a, b) => a.no - b.no).forEach(x => { if (!uniq.some(u => u.no === x.no)) uniq.push(x); });
+    if (uniq.length < 5) return null;
+    return uniq.map((x, i) => ({ no: i + 1, start: x.start, end: x.end }));
+  }
+
   /* 兜底：按 y 聚类成视觉行、行内按 x 排序，重建二维网格（供 parseGrid 使用） */
   function pdfToGrid(items) {
     const clean = (items || [])
@@ -432,6 +620,39 @@
     return new TextDecoder('utf-8').decode(arrayBuffer);
   }
 
+  /* pdf.js 处理中文 PDF 时，如果字体是未内嵌的 STSong-Light + UniGB-UCS2-H 这类
+     预定义 CMap（iText / 教务系统常见），需要额外加载 CMap 映射表才能把字形还原成文字；
+     否则 getTextContent 返回空数组，看起来像「没识别出课程」。
+     CMap 文件放在 assets/js/vendor/cmaps/；单文件版由 build.js 内联到 PDFJS_CMAP_DATA。 */
+  function cMapBaseUrl() {
+    try {
+      if (global.location && /^https?:/.test(global.location.href || '')) {
+        return new URL('assets/js/vendor/cmaps/', global.location.href).href;
+      }
+    } catch (e) { /* 回退相对路径 */ }
+    return 'assets/js/vendor/cmaps/';
+  }
+
+  /* pdf.js 会用 new 构造它，并调用实例的 fetch({ name }) */
+  function SakuraCMapReaderFactory(opts) {
+    this.baseUrl = (opts && opts.baseUrl) || cMapBaseUrl();
+    this.isCompressed = !opts || opts.isCompressed !== false;
+  }
+  SakuraCMapReaderFactory.prototype.fetch = async function (req) {
+    const name = req && req.name;
+    const inline = global.PDFJS_CMAP_DATA && name && global.PDFJS_CMAP_DATA[name];
+    if (inline) {
+      const bin = global.atob(inline);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return { cMapData: bytes, compressionType: 1 }; /* 1 = BINARY (.bcmap) */
+    }
+    const base = this.baseUrl || cMapBaseUrl();
+    const res = await global.fetch(base + name + '.bcmap');
+    if (!res.ok) throw new Error('CMap ' + name + ' 加载失败（HTTP ' + res.status + '）');
+    return { cMapData: new Uint8Array(await res.arrayBuffer()), compressionType: 1 };
+  };
+
   async function extractPdf(arrayBuffer) {
     const pdfjs = global.pdfjsLib;
     if (!pdfjs) throw new Error('PDF 解析组件没加载');
@@ -441,16 +662,35 @@
         pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
       } catch (e) { /* 走主线程 */ }
     }
-    const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+    const pdf = await pdfjs.getDocument({
+      data: arrayBuffer,
+      cMapUrl: cMapBaseUrl(),
+      cMapPacked: true,
+      CMapReaderFactory: SakuraCMapReaderFactory
+    }).promise;
     const items = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
       content.items.forEach(it => {
         const str = String(it.str || '');
+        if (!str.trim()) return;
         const tr = it.transform || [];
-        if (str.trim()) items.push({ str, x: Number(tr[4]) || 0, y: Number(tr[5]) || 0, page: i });
+        let x = Number(tr[4]) || 0;
+        let y = Number(tr[5]) || 0;
+        /* 用 viewport 变换把 /Rotate 90 这类旋转页面统一成「x 向右、y 向上」，
+           否则按列重建时行列会颠倒；未旋转页面与原来的坐标完全一致 */
+        try {
+          const tx = pdfjs.Util.transform(viewport.transform, tr);
+          x = Number(tx[4]) || 0;
+          y = viewport.height - (Number(tx[5]) || 0);
+        } catch (e) { /* 保持原始坐标 */ }
+        items.push({ str, x, y, page: i });
       });
+    }
+    if (!items.length) {
+      throw new Error('PDF 里没有可提取的文字（可能是扫描图片，或字体缺少编码映射）');
     }
     /* 用坐标重建阅读顺序：按 y 聚类成视觉行（PDF 坐标 y 向上），行内按 x 排序，行间换行 */
     const text = pdfItemsToText(items);
@@ -556,7 +796,11 @@
     let m;
     while ((m = re.exec(t))) {
       const y = +m[1], mo = +m[2], d = +m[3];
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dates.push({ y, mo, d, idx: m.index });
+      if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) continue;
+      /* 打印 / 导出 / 生成时间不是学期日期（教务 PDF 页脚常见「打印时间:2026-12-21」） */
+      const before = t.slice(Math.max(0, m.index - 14), m.index);
+      if (/(打印|导出|生成|制表|下载)\s*时间?\s*[:：]?\s*$/.test(before)) continue;
+      dates.push({ y, mo, d, idx: m.index });
     }
     if (!dates.length) return { start: null, end: null };
     const fmt = x => x ? x.y + '-' + String(x.mo).padStart(2, '0') + '-' + String(x.d).padStart(2, '0') : null;
@@ -708,19 +952,22 @@
     if (type === 'pdf') {
       const r = await extractPdf(buf);
       text = r.text;
-      /* 网格课表是主流：优先用坐标按列重建文本解析，再回退线性自描述/网格 */
-      let colCourses = [];
-      const colText = pdfToColumnText(r.items);
-      if (colText) colCourses = parseTimetableText(colText, totalWeeks);
-      courses = colCourses;
+      /* 教务 PDF 网格（课程格里写「(N-M节)周次/场地/教师」）优先；再回退按列自描述文本 / 线性文本 / 网格 */
+      courses = parsePdfCourseColumns(r.items, totalWeeks);
       if (!courses.length) {
-        courses = parseTimetableText(text, totalWeeks);
+        let colCourses = [];
+        const colText = pdfToColumnText(r.items);
+        if (colText) colCourses = parseTimetableText(colText, totalWeeks);
+        courses = colCourses;
         if (!courses.length) {
-          const grid = pdfToGrid(r.items);
-          if (grid && grid.length) courses = parseGrid(grid, totalWeeks);
+          courses = parseTimetableText(text, totalWeeks);
+          if (!courses.length) {
+            const grid = pdfToGrid(r.items);
+            if (grid && grid.length) courses = parseGrid(grid, totalWeeks);
+          }
         }
       }
-      sections = detectSectionTimes(text);
+      sections = detectPdfSectionTimes(r.items) || detectSectionTimes(text);
     } else if (type === 'doc') {
       throw new Error('老版 .doc 暂不支持，请在 Word / WPS 里另存为 .docx 后重试');
     } else if (type === 'docx') {
@@ -745,7 +992,8 @@
 
   global.SakuraImport = {
     importFile, detectType, parseTimetableText, parseGrid, parseWeekGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
-    detectSectionTimes, parseTimetableJson, normalizeSections, normTime, visionPrompt
+    pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns, detectPdfSectionTimes,
+    detectSectionTimes, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

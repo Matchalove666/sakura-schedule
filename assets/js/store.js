@@ -40,6 +40,7 @@
     endLeadMinutes: 0,
     notifyPersistent: false,
     notifyVibrate: true,
+    fullScreenReminder: true,  // 真实上课提醒到点拉起全屏提醒页（Android）
     haptics: false,
     hapticsLevel: 2,
     themeBoost: 50,
@@ -353,6 +354,7 @@
     baseSettings.endLeadMinutes = num(baseSettings.endLeadMinutes, 0, 0, 60);
     baseSettings.notifyPersistent = bool(baseSettings.notifyPersistent, false);
     baseSettings.notifyVibrate = bool(baseSettings.notifyVibrate, true);
+    baseSettings.fullScreenReminder = bool(baseSettings.fullScreenReminder, true);
     baseSettings.haptics = bool(baseSettings.haptics, false);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);

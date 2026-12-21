@@ -127,13 +127,18 @@
   }
 
   /** 智能调整：按「每节课时长 + 课间时长」，把早上 / 下午 / 晚上三个板块排成节次表。
-   *  opts = { duration: 每节分钟数, breakMin: 课间分钟数, blocks: [{ start:'HH:MM', end:'HH:MM' }, ...] }
+   *  opts = { duration: 每节分钟数, breakMin: 课间分钟数, bigBreak: { enabled, minutes },
+   *           blocks: [{ start:'HH:MM', end:'HH:MM' }, ...] }
    *  每个板块从 start 开始往后排，最后一节须在 end 前结束；排不下 0 节。
+   *  bigBreak 开启后只作用于上午：每两节课视为一节大课，相邻两节大课之间插入大课间（替代普通课间）。
    *  返回 { ok, sections:[{no,start,end}], counts:[各板块节数], total, error }（纯函数，可在 Node 里单测）。 */
   function smartSections(opts) {
     const o = opts || {};
     const duration = Math.round(Number(o.duration));
     const brk = Math.max(0, Math.round(Number(o.breakMin) || 0));
+    const bbOpt = o.bigBreak || {};
+    const bbOn = !!bbOpt.enabled;
+    const bigBreak = Math.max(0, Math.round(Number(bbOpt.minutes) || 0));
     const blocks = Array.isArray(o.blocks) ? o.blocks : [];
     const counts = blocks.map(() => 0);
     if (!Number.isFinite(duration) || duration < 1 || duration > 180) {
@@ -141,6 +146,9 @@
     }
     if (brk > 180) {
       return { ok: false, sections: [], counts, total: 0, error: '课间时长需在 0–180 分钟之间' };
+    }
+    if (bbOn && bigBreak > 180) {
+      return { ok: false, sections: [], counts, total: 0, error: '大课间时长需在 0–180 分钟之间' };
     }
     const sections = [];
     for (let b = 0; b < blocks.length; b++) {
@@ -150,6 +158,18 @@
       if (s == null || e == null || e <= s) continue;
       const span = e - s;
       if (span < duration) continue;
+      if (bbOn && b === 0) {
+        /* 上午：两节连排成一节大课（中间用普通课间），两节大课之间插入大课间 */
+        let t = s, n = 0;
+        while (t + duration <= e) {
+          sections.push({ no: sections.length + 1, start: minToHM(t), end: minToHM(t + duration) });
+          n++;
+          const gap = (n % 2 === 0) ? bigBreak : brk;
+          t = t + duration + gap;
+        }
+        counts[b] = n;
+        continue;
+      }
       const n = Math.floor((span + brk) / (duration + brk));
       for (let i = 0; i < n; i++) {
         const st = s + i * (duration + brk);

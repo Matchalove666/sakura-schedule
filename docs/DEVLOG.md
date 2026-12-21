@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.43.6，2026-12-21）
+## 5. 当前状态（v1.44.0，2026-12-21）
 
-- 能跑：网页/PWA/Android/Electron 源码；257 项逻辑测试与 171 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」（5 秒后弹出「测试课程」通知，不写进课表）并查看「精确闹钟」状态 / 去开启（Android 12+ 精确闹钟为必须权限：启动强制引导允许，开齐才放行；原生保留非精确兜底）；锁屏通知同样为必须权限：启动强制引导跳系统通知管理并提示勾选「锁屏通知 / 悬浮通知」，返回后记为已完成（`settings.lockScreenGuided`）；课程详情为内容贴合的底部卡片弹层（保留全部操作）；上课提醒去掉 vivo 原子通知 extras（与测试通知走同一标准通道），提醒页新增「闹钟排程」诊断与「后台运行」引导；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；268 项逻辑测试与 191 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -493,3 +493,17 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - `ui.js` 提醒页新增「闹钟排程」行（`已排 N 条 · 下一条：MM-DD HH:MM · 课程名`，空状态提示；「重新同步」按钮 → `native-resync-alarms`）与「后台运行」行（自启动 / 后台高耗电说明；「忽略电池优化」→ `native-battery-ignore`，「应用设置」→ `native-app-details`）。
   - i18n 补新文案与 `已排 N 条` / `已重新同步 N 条闹钟` 句式，并补上 v1.43.3 公告的英文；`RELEASE_NOTES` 追加 1.43.6。
 - 测试：`tests/native.test.js` 6 → 9（后台运行桥 3 项）；`tests/i18n.test.js` 15 → 16；逻辑 253 → 257；UI 冒烟 164 → 171（诊断有数据 / 空状态、重新同步提示、后台运行引导与两个原生入口）。本地 `build.sh` 构建通过并在模拟器复测 5 秒提醒正常。版本 v1.43.6（versionCode 133）。
+
+---
+
+## 39. v1.44.0（2026-12-21）：全屏提醒 + 大课间 + 课表删除 + 教务 PDF 识别修复 + 开学日期说明
+
+- 需求：① 通知模块新增「全屏提醒测试」按钮，5 秒后触发全屏提醒并可关闭；② 智能调整新增大课间（上午每两节为一节大课、两节大课之间插入大课间，可配置）；③ 课表列表每行加删除（确认才删）；④ 修复 `杨陈昊(2026-2027-2)课表.pdf` 识别失败并确保同类课表可导入；⑤ 选择开学日期处说明「开学日期=开始上课那天」。
+- 排查（④）：该 PDF 是 iText 生成的教务网格课表——字体为未内嵌 STSong-Light + `UniGB-UCS2-H`（pdf.js 需要额外 CMap 才能还原字形，否则 `getTextContent` 返回空），且页面 `/Rotate 90` 横向（坐标需归一化），一格可含多门课、表格跨页把课程拆到两页。旧导入器既没带 CMap、也没处理旋转，故识别为空。
+- 实现：
+  - 全屏提醒：见 ARCHITECTURE 10.19。Android 加 `USE_FULL_SCREEN_INTENT`、`ReminderActivity`（全屏页 + 关闭提醒）、`AlarmScheduler` 透传 `full`、`ReminderReceiver` 的 `setFullScreenIntent` + `ACTION_CLOSE` 关闭 action、`SakuraBridge.status().fullScreen` 与 `openFullScreenSettings()`；JS 侧 `testFullScreenReminder()` / `openFullScreenSettings()` / 提醒页两行；网页版 `main.js` 挂载 `.fsr` 覆盖层。
+  - 大课间：`smartSections()` 增 `bigBreak`，仅作用于上午；智能调整 UI 加开关 + 时长。
+  - 课表删除：`.sheet-item` 拆为 `.sheet-main` + `.sheet-del`，新增确认弹窗与 action。
+  - PDF 识别：`assets/js/vendor/cmaps/`（169 个文件，pdfjs 3.11.174 全套 CMap）+ 自定义 `SakuraCMapReaderFactory`（单文件版 `build.js` 内联 `PDFJS_CMAP_DATA`）；`extractPdf` 用 viewport 归一化旋转坐标；新增按星期列解析器与节次时间识别；`detectTermDates` 跳过打印时间。实测样例 PDF 解析出 14 门课、11 节节次时间、学期日期为空（进入配置流程让用户补开学日期）。
+  - 开学日期说明：`term-date-notice` + 各入口 hint。
+- 测试：逻辑 257 → 268（domain 70：`smartSections` 大课间 4 项；importer 21：教务 PDF 网格 2 项；i18n 18；native 12：全屏提醒 3 项）；UI 冒烟 171 → 191（大课间 / 课表删除 / 全屏提醒网页+原生 / 开学日期说明）。版本 v1.44.0（versionCode 134）。

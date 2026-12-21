@@ -252,6 +252,77 @@ t('非横向网格返回空数组（回退）', () => {
   assert.deepEqual(T.parseWeekGrid([['无', '星期', '一'], ['无', 'x']]), []);
 });
 
+console.log('\n教务 PDF 网格（按星期列，含跨页与一格多课）');
+t('按星期列解析：多门课、一格多课、节次时间与打印日期', () => {
+  const H = (str, x, y, page) => ({ str, x, y, page: page || 1 });
+  const items = [
+    H('2026-2027学年第2学期', 21, 560), H('某同学课表', 361, 560), H('学号：00000000000', 699, 560),
+    H('星期日', 133, 521), H('星期一', 236.8, 521), H('星期二', 340.7, 521), H('星期三', 444.5, 521),
+    H('星期四', 548.4, 521), H('星期五', 652.2, 521), H('星期六', 756.1, 521),
+    /* 左侧节次 + 时间（第 5 节的时间被拆到第 2 页顶部） */
+    H('1', 78, 506), H('08:30', 68, 494), H('09:15', 68, 482),
+    H('2', 78, 402), H('09:20', 68, 390), H('10:05', 68, 378),
+    H('3', 78, 298), H('10:25', 68, 286), H('11:10', 68, 274),
+    H('4', 78, 194), H('11:15', 68, 182), H('12:00', 68, 170),
+    H('5', 78, 90),
+    /* 星期日：两门课，其中一门单节 */
+    H('财政学*', 104, 500), H('(1-2节)1-6周/校区:大学城', 104, 488), H('/场地:智慧树/教师:伍文中/教学班:(2026-2027-2)-186420003-01', 104, 476), H('/学分:3.0', 104, 464),
+    H('货币金融学*', 104, 452), H('(3-3节)2-13周/校区:大学城', 104, 440), H('/场地:智慧树/教师:邹文理', 104, 428), H('/学分:3.0', 104, 416),
+    /* 星期一：同一格两门课（含 & 实验标记） */
+    H('马克思主义基本原理*', 208, 500), H('(1-2节)1-16周/校区:大学城', 208, 488), H('/场地:文清107（阶）/教师:孙熙雯/学分:3.0', 208, 476),
+    H('机器学习&', 208, 464), H('(1-2节)6-16周/校区:大学城', 208, 452), H('/场地:文俊东601/教师:何佳佳/学分:2', 208, 440),
+    /* 星期三：课程名在第 1 页底部，详情续到第 2 页顶部（跨页拆分） */
+    H('国际贸易理论*', 400, 90),
+    H('13:50', 68, 540, 2), H('14:35', 68, 528, 2), H('6', 78, 480, 2), H('14:40', 68, 468, 2), H('15:25', 68, 456, 2),
+    H('(5-6节)2-10周/校区:大学城', 400, 540, 2), H('/场地:文新401/教师:傅元海/学分:3.0', 400, 528, 2),
+    H('国际贸易理论&', 400, 516, 2), H('(5-6节)11-13周/校区:大学城', 400, 504, 2), H('/场地:文俊西603A/教师:傅元海/学分:3.0', 400, 492, 2),
+    H('货币金融学*', 400, 480, 2), H('(5-6节)14-16周/校区:大学城', 400, 468, 2), H('/场地:文新624/教师:邹文理/学分:3.0', 400, 456, 2)
+  ];
+  const out = T.parsePdfCourseColumns(items, 18);
+  assert.equal(out.length, 5, '应解析出 5 门课，实际 ' + out.map(c => c.name).join('/'));
+  const cz = out.find(c => c.name === '财政学');
+  assert.ok(cz, '识别财政学（去掉 * 标记）');
+  assert.equal(cz.teacher, '伍文中');
+  assert.equal(cz.location, '智慧树');
+  assert.equal(cz.sessions[0].day, 7, '星期日 = day 7');
+  assert.equal(cz.sessions[0].start, 1);
+  assert.equal(cz.sessions[0].end, 2);
+  assert.deepEqual(cz.sessions[0].weeks, [1, 2, 3, 4, 5, 6]);
+  const mks = out.find(c => c.name === '马克思主义基本原理');
+  assert.ok(mks, '识别同一格里的第一门课');
+  const ml = out.find(c => c.name === '机器学习');
+  assert.ok(ml, '识别同一格里的第二门课（去掉 & 标记）');
+  assert.equal(ml.sessions[0].weeks.length, 11);
+  const gj = out.find(c => c.name === '国际贸易理论');
+  assert.ok(gj, '识别跨页拆分的国际贸易理论');
+  assert.equal(gj.sessions.length, 2, '2-10 周与 11-13 周合并为一门课的两个时段');
+  assert.equal(gj.sessions[0].location, '文新401');
+  assert.equal(gj.sessions[1].location, '文俊西603A', '不同地点的时段各自保留地点');
+  const hb = out.find(c => c.name === '货币金融学');
+  assert.equal(hb.sessions.length, 2, '星期日与星期三的货币金融学合并');
+  assert.equal(hb.sessions[0].day, 3);
+  assert.equal(hb.sessions[0].start, 5);
+  assert.equal(hb.sessions[0].end, 6);
+  assert.equal(hb.sessions[1].day, 7);
+  assert.equal(hb.sessions[1].start, 3);
+  assert.equal(hb.sessions[1].end, 3);
+
+  const secs = T.detectPdfSectionTimes(items);
+  assert.ok(secs && secs.length === 6, '应识别出 6 节时间');
+  assert.deepEqual(secs[0], { no: 1, start: '08:30', end: '09:15' });
+  assert.deepEqual(secs[4], { no: 5, start: '13:50', end: '14:35' }, '第 5 节时间在第 2 页也能接上');
+  assert.deepEqual(secs[5], { no: 6, start: '14:40', end: '15:25' });
+});
+
+t('打印时间不会被当成开学日期', () => {
+  const term = T.detectTermDates('某课表\n打印时间:2026-12-21');
+  assert.equal(term.start, null);
+  assert.equal(term.end, null);
+  const term2 = T.detectTermDates('开学日期 2026-09-07，结束日期 2027-01-18');
+  assert.equal(term2.start, '2026-09-07');
+  assert.equal(term2.end, '2027-01-18');
+});
+
 console.log('\n文件类型识别');
 t('常见扩展名映射到对应解析类型', () => {
   assert.equal(T.detectType({ name: '课表.pdf' }), 'pdf');

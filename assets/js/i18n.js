@@ -1151,7 +1151,43 @@
     '忽略电池优化': 'Ignore battery optimization',
     '应用设置': 'App settings',
     '设置 → 提醒与通知新增「锁屏通知」引导：一键跳到系统通知管理，按提示勾选「锁屏通知」和「悬浮通知」。': 'Settings → Reminders & notifications now has a “Lock-screen notifications” guide: one tap opens the system notification manager, where you enable “Lock-screen notifications” and “Heads-up notifications”.',
-    '修复上课提醒收不到：去掉未获 vivo 准入的原子通知字段，通知改走与「测试通知」一致的标准通道；提醒设置新增「闹钟排程」诊断与「后台运行」引导。': 'Fixed class reminders not arriving: removed the vivo atomic-notification extras we are not approved for, so reminders now use the same standard notification path as “Send test notification”; reminder settings gained a “Scheduled alarms” diagnostic and a “Background running” guide.'
+    '修复上课提醒收不到：去掉未获 vivo 准入的原子通知字段，通知改走与「测试通知」一致的标准通道；提醒设置新增「闹钟排程」诊断与「后台运行」引导。': 'Fixed class reminders not arriving: removed the vivo atomic-notification extras we are not approved for, so reminders now use the same standard notification path as “Send test notification”; reminder settings gained a “Scheduled alarms” diagnostic and a “Background running” guide.',
+    /* 全屏提醒 */
+    '全屏提醒': 'Full-screen reminder',
+    '锁屏或熄屏时点亮屏幕并弹出全屏提醒页，点「关闭提醒」结束': 'Lights up the screen and opens a full-screen reminder when locked or off; tap “Dismiss” to close it',
+    '全屏提醒测试': 'Test full-screen reminder',
+    '5 秒后弹出全屏「测试课程」提醒，不写进课表': 'Shows a full-screen “Test course” reminder after 5 seconds; not saved to the timetable',
+    '5 秒后全屏提醒': 'Full-screen in 5s',
+    '5 秒后会弹出全屏提醒「测试课程」': 'A full-screen “Test course” reminder will appear in 5 seconds',
+    '全屏提醒没排上，稍后再试': 'Could not schedule the full-screen reminder — try again',
+    '已排上；「全屏通知」未开启，到时可能只弹普通通知': 'Scheduled; “Full-screen notifications” is off, so it may only show as a normal notification',
+    '樱花课程表 · 全屏提醒': 'Sakura Schedule · Reminder',
+    '关闭提醒': 'Dismiss',
+    '打开课表': 'Open timetable',
+    '打开樱花课程表': 'Open Sakura Schedule',
+    /* 大课间 */
+    '大课间': 'Long break',
+    '大课间时长': 'Long break length',
+    '上午每两节课视为一节大课，相邻两节大课之间自动插入大课间': 'Every two morning periods count as one block; a long break is inserted between adjacent blocks',
+    '大课间时长需在 0–180 分钟之间': 'Long break must be between 0 and 180 minutes',
+    /* 删除课表 */
+    '删除课表？': 'Delete timetable?',
+    '这张课表下的课程和临时调整会一起删除，无法恢复。': 'All courses and one-off changes in this timetable will be deleted permanently.',
+    /* 开学日期提醒 */
+    '开学日期 = 开始上课那天': 'Start date = first day of class',
+    '请填第 1 周正式上课的第一天（通常是周一），不是报到日或注册日；课表周次从这一天开始计算。': 'Enter the first day of class in week 1 (usually a Monday), not the registration day; week numbers are counted from this date.',
+    '结束日期不填也能正常使用。': 'The end date is optional.',
+    '开学日期决定第几周，填开始上课那天（通常是第 1 周周一）。': 'The start date decides the week number — enter the first day of class (usually Monday of week 1).',
+    '开始上课那天（第 1 周的周一，不是报到日）': 'First day of class (Monday of week 1, not registration day)',
+    '填开始上课那天（第 1 周周一），不是报到日': 'First day of class (Monday of week 1), not registration day',
+    '开学日期填开始上课那天（第 1 周周一），不是报到日。周数可以直接在这里改；更多学期设置用右侧入口。': 'Set the start date to the first day of class (Monday of week 1), not registration day. You can change total weeks here; use the button on the right for more term settings.',
+    /* PDF 解析 */
+    'PDF 里没有可提取的文字（可能是扫描图片，或字体缺少编码映射）': 'This PDF has no extractable text (it may be a scan, or its fonts lack a character map)',
+    '全屏提醒上线：提醒与通知新增「全屏提醒测试」，5 秒后弹出全屏「测试课程」并可直接关闭；真实上课提醒到点也会拉起全屏提醒页。': 'Full-screen reminders arrive: Reminders & notifications now has “Test full-screen reminder”, which shows a dismissible full-screen “Test course” after 5 seconds; real class reminders also open the full-screen page.',
+    '导入后的智能调整新增大课间开关：上午每两节课视为一节大课，相邻两节大课之间自动插入可配置的大课间。': 'Smart time setup after import gained a long-break switch: every two morning periods count as one block, with a configurable long break inserted between adjacent blocks.',
+    '我的课表每行末尾新增删除按钮，确认后才会删除对应课表。': 'Each row in My timetables now has a delete button at the end; the timetable is removed only after you confirm.',
+    '修复部分教务 PDF 课表识别（缺少中文字体映射、横向旋转页面）；同类课表可正确导入并带出节次时间。': 'Fixed importing some school-system PDF timetables (missing Chinese font maps and rotated landscape pages); such timetables now import with their period times.',
+    '「选择开学日期」处新增说明：开学日期填开始上课那天，不是报到日。': 'The start-date picker now explains that the start date is the first day of class, not the registration day.'
   };
 
   const W = {
@@ -1304,6 +1340,7 @@
     [/^(\d+)\/(\d+) (星期.) · 原定 (.+)$/, (m) => MON[+m[1] - 1] + ' ' + (+m[2]) + ' ' + (W[m[3]] || m[3]) + ' · was ' + m[4]],
     [/^(\d+) 门课 · 第 (\d+) 周$/, (m) => m[1] + (m[1] === '1' ? ' course' : ' courses') + ' · Week ' + m[2]],
     [/^(\d+) 个时间段 · 全学期$/, (m) => m[1] + (m[1] === '1' ? ' slot' : ' slots') + ' · all weeks'],
+    [/^已删除课表「(.+)」$/, (m) => 'Deleted timetable “' + m[1] + '”'],
     [/^(\d+) 岁$/, (m) => m[1] + ' yrs'],
     [/^最后一节 (.*) 下课$/, (m) => 'Last ends ' + m[1]],
     [/^(.+) 下课 · (.+)$/, (m) => 'Ends ' + m[1] + ' · ' + m[2]],

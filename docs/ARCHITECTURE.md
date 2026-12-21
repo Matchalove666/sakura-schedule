@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **257 项**，分 13 个套件：
+`npm test` 共 **268 项**，分 13 个套件：
 
 - `tests/domain.test.js`：66 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -280,7 +280,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：9 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）与后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）。
-- `tests/ui-smoke.js`：171 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：191 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间（开关 + 时长 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.43.6）
+### 10.6 当前测试（v1.44.0）
 
-- `npm test`：257 通过（domain 66 + AI 25 + 节假日 10 + store 16 + importer 19 + edu 38 + schools 9 + i18n 16 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 9）。
-- `npm run test:ui`：171 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：268 通过（domain 70 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 18 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
+- `npm run test:ui`：191 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -657,3 +657,15 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - 修复二（诊断）：`SakuraBridge.status()` 增加 `alarms`（`AlarmScheduler.saved` JSON 条数）与 `batteryFree`（`PowerManager.isIgnoringBatteryOptimizations`）；提醒页新增「闹钟排程」行：`alarmList()` 条数 + 下一条提醒触发时间（`at - lead*60000`，`MM-DD HH:MM · 课程名`），无数据时提示检查「开启提醒」/开学日期/周数；「重新同步」action `native-resync-alarms` 调 `syncAlarms()` 并 toast 条数。
 - 修复三（后台运行引导）：提醒页新增「后台运行」行——说明允许「自启动」「后台高耗电」并在最近任务锁定；「忽略电池优化」action `native-battery-ignore` → `SakuraBridge.requestIgnoreBattery()`（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` + package URI，清单声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，失败退回应用信息页）；「应用设置」action `native-app-details` → `openAppSettings()`（`ACTION_APPLICATION_DETAILS_SETTINGS`）。
 - 补齐 v1.43.3 公告英文（`i18n.js`）。
+
+### 10.19 全屏提醒 / 大课间 / 课表删除 / 教务 PDF 识别 / 开学日期说明（v1.44.0）
+
+- **全屏提醒**：
+  - Android：清单新增 `USE_FULL_SCREEN_INTENT` 与 `ReminderActivity`（`ReminderTheme` 深色无标题栏；`setShowWhenLocked(true)` + `setTurnScreenOn(true)` + `FLAG_KEEP_SCREEN_ON`，程序化布局：抬头 / 大时钟 / 课程名 / 说明 + 「关闭提醒」「打开樱花课程表」按钮；`onBackPressed` 也走关闭）。`AlarmScheduler.schedule()` 增加 `full` 参数透传到 `ReminderReceiver`；`full=true` 时 `setFullScreenIntent(fullPi, true)` 且 `setContentIntent` 也指向全屏页（解锁时点横幅进入全屏页），通知增加「关闭提醒」action（广播 `ACTION_CLOSE` → `nm.cancel` + `ReminderActivity.dismissIfShowing()`）与「打开课表」action。`SakuraBridge.status()` 增 `fullScreen`（Android 14+ `NotificationManager.canUseFullScreenIntent()`），新增 `openFullScreenSettings()`（`ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`）。
+  - JS：`native.js` `alarmList()` 给真实上课提醒（提前/准点那条，不含下课/早报/5 分钟重复条）加 `full`（受 `settings.fullScreenReminder` 开关，默认开）；新增 `testFullScreenReminder()`（`id: testfs|…`、`full: true`）与 `openFullScreenSettings()`；`ui.js` `permissionState()` 增 `fullScreen`，提醒页新增「全屏提醒」行（开关 + 状态 + 去开启）与「全屏提醒测试」行（`test-fullscreen-reminder` action：原生走桥、网页派发 `sakura:fullscreen-test`）。`main.js` 监听该事件，5 秒后 `showFullScreenReminder()` 挂载页面内 `.fsr` 覆盖层（`.fsr-close` 关闭、Esc 关闭）。
+- **大课间**：`domain.js` `smartSections()` 增 `bigBreak: { enabled, minutes }`——仅作用于第 0 个板块（上午），两节连排成一节大课（中间用普通课间），两节大课之间插入大课间；`ui.js` `deriveSmartParams()` 默认 `{ enabled:false, minutes:20 }`，智能调整步骤新增「大课间」开关 + 「大课间时长」输入（`data-flow="bigbreak"` / `bigbreak-min`，开关走 change 重绘、时长走 input 实时预览）。
+- **课表删除**：`scheduleModal()` 每行改为 `.sheet-item`（容器）+ `.sheet-main`（切换）+ `.sheet-del`（垃圾桶，`ask-del-schedule`）；新增 `scheduleDeleteModal()`（`confirm-del-schedule`）与 `cancel-del-schedule` / `confirm-del-schedule` action（确认才删、取消回到列表；删除激活课表自动切到另一张并提示）。
+- **教务 PDF 识别**：`assets/js/vendor/cmaps/` 加入 pdf.js 全部 CMap（`cMapUrl` + `cMapPacked` + 自定义 `SakuraCMapReaderFactory`，单文件版由 `build.js` 内联 `PDFJS_CMAP_DATA`）；`extractPdf()` 用 viewport 变换归一化 `/Rotate 90` 坐标；新增 `pdfDayColumns` / `pdfDayColumnText` / `parseEduPdfColumn` / `parsePdfCourseColumns` / `detectPdfSectionTimes`，按「星期列」拼接文本、按 `(N-M节)周次` 切块并解析场地/教师，支持一格多课与跨页拆分；`importFile` PDF 分支优先走新解析器，节次时间用 `detectPdfSectionTimes`；`detectTermDates()` 跳过打印/导出/生成时间。无文字时抛出「PDF 里没有可提取的文字…」。
+- **开学日期说明**：`termDateModal()` 增 `term-date-notice`（开学日期=开始上课那天）、`termPanel` / `scheduleNewModal`（`.field-hint`）/ 导入流程 basic 步 hint 都补充「开始上课那天，不是报到日」。
+
+- 版本 v1.44.0（versionCode 134）；逻辑 257 → 268（domain 70、importer 21、i18n 18、native 12）、UI 冒烟 171 → 191。

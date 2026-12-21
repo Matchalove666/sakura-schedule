@@ -107,10 +107,21 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.43.6';
+  const APP_VERSION = '1.44.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.44.0',
+      date: '2026-12-21',
+      items: [
+        '全屏提醒上线：提醒与通知新增「全屏提醒测试」，5 秒后弹出全屏「测试课程」并可直接关闭；真实上课提醒到点也会拉起全屏提醒页。',
+        '导入后的智能调整新增大课间开关：上午每两节课视为一节大课，相邻两节大课之间自动插入可配置的大课间。',
+        '我的课表每行末尾新增删除按钮，确认后才会删除对应课表。',
+        '修复部分教务 PDF 课表识别（缺少中文字体映射、横向旋转页面）；同类课表可正确导入并带出节次时间。',
+        '「选择开学日期」处新增说明：开学日期填开始上课那天，不是报到日。'
+      ]
+    },
     {
       version: '1.43.6',
       date: '2026-12-21',
@@ -2485,7 +2496,7 @@
         g.sort((a, b) => a.sm - b.sm);
         blocks[i] = { start: D.minToHM(g[0].sm), end: D.minToHM(g[g.length - 1].em) };
       });
-      return { duration: duration || 45, breakMin, blocks };
+      return { duration: duration || 45, breakMin, bigBreak: { enabled: false, minutes: 20 }, blocks };
     },
 
     /* 导入完成后进入配置流程：新课表已是 active；自带节次时间的跳过智能调整，直接进入精确调整页 */
@@ -2679,7 +2690,7 @@
           '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
           '<span>' + esc(sem.startDate) + (f.termMissing ? ' · ' + i18nText('未识别到开学日期，已默认本周一') : '') + '</span></div>' +
           '<button class="btn btn-sm" data-act="flow-open-term">' + i18nText('修改周数和起始开学日') + '</button></div>' +
-          '<p class="flow-hint">' + i18nText('周数可以直接在这里改；开学日期和更多学期设置用右侧入口。') + '</p>' +
+          '<p class="flow-hint">' + i18nText('开学日期填开始上课那天（第 1 周周一），不是报到日。周数可以直接在这里改；更多学期设置用右侧入口。') + '</p>' +
           '</div>' +
           '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">' + i18nText('稍后设置') + '</button>' +
           '<button class="btn btn-primary" data-act="flow-next">' + i18nText('下一步') + '</button></div>';
@@ -2704,6 +2715,12 @@
               '<label class="flow-field"><span>' + i18nText('每节课时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="1" max="180" step="5" value="' + Number(f.smart.duration) + '" data-flow="duration"><i>' + i18nText('分钟') + '</i></div></label>' +
               '<label class="flow-field"><span>' + i18nText('课间时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="180" step="5" value="' + Number(f.smart.breakMin) + '" data-flow="break"><i>' + i18nText('分钟') + '</i></div></label>' +
             '</div>' +
+            '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('大课间') + '</b>' +
+              '<span>' + i18nText('上午每两节课视为一节大课，相邻两节大课之间自动插入大课间') + '</span></div>' +
+              '<label class="switch"><input type="checkbox" data-flow="bigbreak"' + (f.smart.bigBreak && f.smart.bigBreak.enabled ? ' checked' : '') + '><i></i></label></div>' +
+            (f.smart.bigBreak && f.smart.bigBreak.enabled
+              ? '<label class="flow-field"><span>' + i18nText('大课间时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="180" step="5" value="' + Number(f.smart.bigBreak.minutes) + '" data-flow="bigbreak-min"><i>' + i18nText('分钟') + '</i></div></label>'
+              : '') +
             '<div class="flow-blocks">' + blocksHtml + '</div>' +
             this.flowSmartPreviewHtml(f) +
             '</div>' +
@@ -3090,10 +3107,10 @@
         '</section>';
 
       const termPanel =
-        '<section class="panel"><div class="panel-head"><div><h2>学期</h2><p>开学日期决定第几周，通常填第 1 周的周一。</p></div>' +
+        '<section class="panel"><div class="panel-head"><div><h2>学期</h2><p>开学日期决定第几周，填开始上课那天（通常是第 1 周周一）。</p></div>' +
         '<span class="stat"><b>' + sem.totalWeeks + '</b> 周</span></div>' +
         row('课表名称', '可以按学期或方案命名', '<input class="input grow" value="' + esc(sem.name) + '" data-sem="name" maxlength="30">') +
-        row('开学日期', '第 1 周的周一', '<input class="input" type="date" value="' + esc(sem.startDate) + '" data-sem="startDate">' +
+        row('开学日期', '开始上课那天（第 1 周的周一，不是报到日）', '<input class="input" type="date" value="' + esc(sem.startDate) + '" data-sem="startDate">' +
           '<span style="font-size:11px;color:var(--ink-3)">今天是第 ' + Math.max(1, Math.min(sem.totalWeeks, D.weekOf(sem, new Date()))) + ' 周</span>') +
         row('学期总周数', '周次选择器会出现 1 到这一周', '<select class="select" data-sem="totalWeeks">' +
           Array.from({ length: 26 }, (_, i) => i + 5).map(n => '<option value="' + n + '"' + (n === sem.totalWeeks ? ' selected' : '') + '>' + n + ' 周</option>').join('') +
@@ -3228,6 +3245,10 @@
             : '必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒；想熄屏自动亮屏再开「亮屏提醒」',
           '<span class="stat"><b>' + (ps.lockScreen ? '已开启' : '未开启') + '</b></span>' +
           '<button class="btn btn-sm' + (ps.lockScreen ? ' btn-ghost' : ' btn-primary') + '" data-act="native-lockscreen-guide">去设置</button>') : '') +
+        (nat ? row('全屏提醒', '锁屏或熄屏时点亮屏幕并弹出全屏提醒页，点「关闭提醒」结束',
+          '<span class="stat"><b>' + (ps.fullScreen ? '已允许' : '未开启') + '</b></span>' +
+          (ps.fullScreen ? '' : '<button class="btn btn-sm btn-primary" data-act="native-fullscreen-perm">去开启</button>') +
+          '<label class="switch"><input type="checkbox" data-setting="fullScreenReminder"' + (st.fullScreenReminder !== false ? ' checked' : '') + '><i></i></label>', 'keep-hint') : '') +
         (nat ? (function () {
           /* 闹钟排程诊断：把 JS 算出的待提醒条数与下一条时间摆出来，方便判断是「没排上」还是「被系统拦了」 */
           const list = (window.SakuraNative && window.SakuraNative.alarmList) ? window.SakuraNative.alarmList() : [];
@@ -3250,6 +3271,7 @@
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
         row('测试上课提醒', '5 秒后提醒「测试课程」，不写进课表', '<button class="btn btn-sm" data-act="test-class-reminder">5 秒后提醒</button>') +
+        row('全屏提醒测试', '5 秒后弹出全屏「测试课程」提醒，不写进课表', '<button class="btn btn-sm" data-act="test-fullscreen-reminder">5 秒后全屏提醒</button>') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
           [0, 5, 10, 15].map(n => '<option value="' + n + '"' + (Number(st.endLeadMinutes) === n ? ' selected' : '') + '>' + n + ' 分钟</option>').join('') +
@@ -3529,6 +3551,7 @@
         case 'search': html = this.searchModal(); break;
         case 'schedules': html = this.scheduleModal(); break;
         case 'schedule-new': html = this.scheduleNewModal(); break;
+        case 'confirm-del-schedule': html = this.scheduleDeleteModal(); break;
         case 'confirm': html = this.confirmModal(); break;
         case 'ai': html = this.aiModal(); break;
         case 'term-date': html = this.termDateModal(); break;
@@ -3696,6 +3719,8 @@
           exact: st.exact !== false,
           /* 锁屏通知：系统没有查询锁屏开关的接口，强制引导去系统通知管理页允许后，返回 App 记一个持久化标记 */
           lockScreen: S.settings.lockScreenGuided === true,
+          /* 全屏通知（Android 14+ 特殊访问权限）：未允许时全屏提醒只会退化成普通横幅 */
+          fullScreen: st.fullScreen !== false,
           /* 原生已保存的闹钟条数（诊断用）与是否已忽略电池优化 */
           alarms: Number(st.alarms) || 0,
           batteryFree: st.batteryFree === true,
@@ -3715,6 +3740,7 @@
         notifyChannel: true,
         exact: true,
         lockScreen: true,
+        fullScreen: true,
         calendar: true,
         installUnknown: true,
         sdk: 0
@@ -4077,7 +4103,8 @@
         '<label class="term-end-switch"><input type="checkbox" data-term-end-toggle><i></i></label></div>' +
         '<div class="term-end-row is-hidden">' + row('e', endMonth, 1, year) + '</div>' +
         '</div>' +
-        '<p class="term-date-hint">选第 1 周的周一日期（通常就是开学那周）。结束日期不填也能正常使用。</p>' +
+        '<div class="term-date-notice"><b>开学日期 = 开始上课那天</b><span>请填第 1 周正式上课的第一天（通常是周一），不是报到日或注册日；课表周次从这一天开始计算。</span></div>' +
+        '<p class="term-date-hint">结束日期不填也能正常使用。</p>' +
         '</div>' +
         '<div class="modal-foot">' +
         '<button class="btn btn-ghost" data-act="close">取消</button>' +
@@ -4723,11 +4750,14 @@
       const active = S.activeSchedule();
       const rows = S.schedules.map(s => {
         const n = S.coursesOf(s.id).length;
-        return '<button class="sheet-item' + (s.id === active.id ? ' is-active' : '') + '" data-act="activate-schedule" data-id="' + s.id + '">' +
-          '<i class="dot" style="--c:var(--accent)"></i>' +
-          '<div><b data-no-i18n>' + esc(s.name) + '</b><br><span>' + n + ' 门课 · 第 ' + Math.max(1, currentWeek(s)) + ' 周</span></div>' +
-          (s.id === active.id ? '<span style="margin-left:auto;color:var(--accent);width:16px">' + ICON.check + '</span>' : '') +
-          '</button>';
+        return '<div class="sheet-item' + (s.id === active.id ? ' is-active' : '') + '">' +
+          '<button type="button" class="sheet-main" data-act="activate-schedule" data-id="' + s.id + '">' +
+            '<i class="dot" style="--c:var(--accent)"></i>' +
+            '<div><b data-no-i18n>' + esc(s.name) + '</b><br><span>' + n + ' 门课 · 第 ' + Math.max(1, currentWeek(s)) + ' 周</span></div>' +
+            (s.id === active.id ? '<span class="sheet-check">' + ICON.check + '</span>' : '') +
+          '</button>' +
+          '<button type="button" class="sheet-del" data-act="ask-del-schedule" data-id="' + s.id + '" aria-label="删除课表" title="删除课表">' + ICON.trash + '</button>' +
+        '</div>';
       }).join('');
       return this.overlayWrap(
         '<div class="modal is-narrow">' +
@@ -4735,6 +4765,25 @@
           '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
           '<div class="modal-body"><div class="sheet-list">' + rows + '</div>' +
           '<button class="btn btn-block" data-act="open-schedule-new" style="margin-top:12px">' + ICON.plus + ' 新建一张课表</button></div>' +
+        '</div>'
+      );
+    },
+
+    /* 删除课表确认：确认才删，取消回到课表列表 */
+    scheduleDeleteModal() {
+      const m = this.state.modal || {};
+      const s = S.schedule(m.id);
+      if (!s) return '';
+      const n = S.coursesOf(s.id).length;
+      return this.overlayWrap(
+        '<div class="modal is-narrow confirm-del-schedule">' +
+          '<div class="modal-head"><div><h2>删除课表？</h2><p>这张课表下的课程和临时调整会一起删除，无法恢复。</p></div></div>' +
+          '<div class="modal-body">' +
+            '<div class="del-sched-card"><i class="dot" style="--c:var(--accent)"></i>' +
+              '<div><b data-no-i18n>' + esc(s.name) + '</b><span>' + n + ' 门课 · 第 ' + Math.max(1, currentWeek(s)) + ' 周</span></div></div>' +
+          '</div>' +
+          '<div class="modal-foot"><button class="btn btn-ghost" data-act="cancel-del-schedule">取消</button>' +
+          '<button class="btn btn-danger" data-act="confirm-del-schedule" data-id="' + s.id + '">' + ICON.trash + ' 删除课表</button></div>' +
         '</div>'
       );
     },
@@ -4749,7 +4798,8 @@
           '<div class="modal-body"><div class="form">' +
             '<div class="field"><label>名称</label><input class="input" data-nf="name" value="新课表" maxlength="30"></div>' +
             '<div class="form-row">' +
-              '<div class="field"><label>开学日期</label><input class="input" type="date" data-nf="startDate" value="' + D.ymd(monday) + '"></div>' +
+              '<div class="field"><label>开学日期</label><input class="input" type="date" data-nf="startDate" value="' + D.ymd(monday) + '">' +
+              '<span class="field-hint">填开始上课那天（第 1 周周一），不是报到日</span></div>' +
               '<div class="field"><label>总周数</label><select class="select" data-nf="totalWeeks">' +
               Array.from({ length: 26 }, (_, i) => i + 5).map(n => '<option value="' + n + '"' + (n === 18 ? ' selected' : '') + '>' + n + ' 周</option>').join('') +
               '</select></div>' +
@@ -5154,6 +5204,11 @@
           else if (k === 'weeks') f.totalWeeks = Number(t.value) || f.totalWeeks;
           else if (k === 'duration') f.smart.duration = Number(t.value);
           else if (k === 'break') f.smart.breakMin = Number(t.value);
+          else if (k === 'bigbreak') return; /* 开关在 change 里处理（需要重绘出时长输入框） */
+          else if (k === 'bigbreak-min') {
+            if (!f.smart.bigBreak) f.smart.bigBreak = { enabled: true, minutes: 20 };
+            f.smart.bigBreak.minutes = Number(t.value);
+          }
           else if (k === 'block-start' || k === 'block-end') {
             const bi = Number(t.dataset.bi) || 0;
             if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
@@ -5229,8 +5284,18 @@
           if (k === 'name') { f.name = t.value; self.commitFlowBasic(); }
           else if (k === 'weeks') { f.totalWeeks = Number(t.value) || f.totalWeeks; self.commitFlowBasic(); }
           else {
+            if (k === 'bigbreak') {
+              if (!f.smart.bigBreak) f.smart.bigBreak = { enabled: false, minutes: 20 };
+              f.smart.bigBreak.enabled = !!t.checked;
+              self.renderModal();
+              return;
+            }
             if (k === 'duration') f.smart.duration = Number(t.value);
             else if (k === 'break') f.smart.breakMin = Number(t.value);
+            else if (k === 'bigbreak-min') {
+              if (!f.smart.bigBreak) f.smart.bigBreak = { enabled: true, minutes: 20 };
+              f.smart.bigBreak.minutes = Number(t.value);
+            }
             else if (k === 'block-start' || k === 'block-end') {
               const bi = Number(t.dataset.bi) || 0;
               if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
@@ -5779,6 +5844,34 @@
           this.render();
           this.toast('已切到「' + S.activeSchedule().name + '」');
           break;
+        /* 课表列表末尾的垃圾桶：先弹确认，确认才删，取消不删 */
+        case 'ask-del-schedule': {
+          const s = S.schedule(el.dataset.id);
+          if (!s) break;
+          if (S.schedules.length <= 1) { this.toast('至少留一张课表', true); break; }
+          this.state.modal = { type: 'confirm-del-schedule', id: s.id };
+          this.renderModal();
+          break;
+        }
+        case 'cancel-del-schedule':
+          this.openSchedules();
+          break;
+        case 'confirm-del-schedule': {
+          const id = el.dataset.id || (this.state.modal && this.state.modal.id);
+          const s = S.schedule(id);
+          if (!s) { this.openSchedules(); break; }
+          const name = s.name;
+          const wasActive = S.activeSchedule().id === id;
+          if (!S.deleteSchedule(id)) { this.toast('至少留一张课表', true); break; }
+          if (wasActive) {
+            this.state.week = currentWeek(S.activeSchedule());
+            if (this.state.view === 'today') this.state.view = 'week';
+          }
+          this.render();
+          this.openSchedules();
+          this.toast('已删除课表「' + name + '」');
+          break;
+        }
         case 'switch-schedule':
           S.setActive(el.dataset.id);
           this.state.week = currentWeek(S.activeSchedule());
@@ -6224,6 +6317,32 @@
           }
           break;
         }
+        /* 全屏提醒测试：5 秒后弹出全屏「测试课程」提醒（Android 走全屏 Intent，网页端页面内全屏覆盖） */
+        case 'test-fullscreen-reminder': {
+          const nat = global.SakuraNative;
+          if (nat && nat.available && nat.testFullScreenReminder) {
+            const ps = this.permissionState();
+            if (!ps.notifications) { this.toast('通知还没开启，先点「申请通知权限」', true); break; }
+            if (!ps.exact) {
+              this._permAuto = false;
+              this.state.modal = { type: 'permissions' };
+              this.renderModal();
+              this.toast('先允许「闹钟和提醒」，才能准时提醒', true);
+              break;
+            }
+            const ok = nat.testFullScreenReminder(5000);
+            if (!ok) { this.toast('全屏提醒没排上，稍后再试', true); break; }
+            if (ps.fullScreen === false) this.toast('已排上；「全屏通知」未开启，到时可能只弹普通通知', true);
+            else this.toast('5 秒后会弹出全屏提醒「测试课程」');
+          } else {
+            global.dispatchEvent(new CustomEvent('sakura:fullscreen-test', { detail: { delayMs: 5000 } }));
+            this.toast('5 秒后会弹出全屏提醒「测试课程」');
+          }
+          break;
+        }
+        case 'native-fullscreen-perm':
+          if (window.SakuraNative && window.SakuraNative.openFullScreenSettings) window.SakuraNative.openFullScreenSettings();
+          break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'native-install-perm': if (window.SakuraNative && window.SakuraNative.openInstallSettings) window.SakuraNative.openInstallSettings(); break;
         case 'check-permissions': {

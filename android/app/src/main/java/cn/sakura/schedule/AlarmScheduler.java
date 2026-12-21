@@ -60,7 +60,8 @@ public final class AlarmScheduler {
                             o.optLong("end", 0L),
                             o.optString("date", ""),
                             o.optString("session", ""),
-                            o.optString("course", ""));
+                            o.optString("course", ""),
+                            o.optBoolean("full", false));
                 } catch (Exception ignored) {
                     /* 单条失败（数据异常 / 权限变化）不影响其余闹钟 */
                 }
@@ -82,7 +83,7 @@ public final class AlarmScheduler {
     private static void schedule(Context ctx, AlarmManager am, String id, long trigger,
                                  String head, String course, String body, int lead,
                                  boolean vibrate, boolean persistent, long end,
-                                 String date, String session, String courseId) {
+                                 String date, String session, String courseId, boolean full) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
         i.putExtra("id", id);
         i.putExtra("head", head);
@@ -92,6 +93,8 @@ public final class AlarmScheduler {
         i.putExtra("vibrate", vibrate);
         i.putExtra("persistent", persistent);
         i.putExtra("end", end);
+        /* 全屏提醒：到点由通知的 fullScreenIntent 拉起 ReminderActivity（锁屏/熄屏时直接全屏） */
+        i.putExtra("full", full);
         /* 点通知直达「今日」页时用来定位那门课 */
         i.putExtra("date", date);
         i.putExtra("session", session);

@@ -998,6 +998,135 @@
     U.state.view = 'week'; U.render();
   }
 
+  // 41. 智能调整大课间：上午每两节视为大课，两节大课之间插入大课间
+  {
+    const sem = S.activeSchedule();
+    S.updateSchedule(sem.id, { totalWeeks: 18, startDate: '2026-09-07' });
+    U.state.view = 'week'; U.render();
+    U.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: true });
+    U.action('flow-next', {});
+    const setFlow = (k, v) => {
+      const el = document.querySelector('#modal-root [data-flow="' + k + '"]');
+      el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    setFlow('duration', '45'); setFlow('break', '5');
+    const setBlock = (i, s, e) => {
+      const a = document.querySelector('#modal-root [data-flow="block-start"][data-bi="' + i + '"]');
+      const b = document.querySelector('#modal-root [data-flow="block-end"][data-bi="' + i + '"]');
+      a.value = s; a.dispatchEvent(new Event('input', { bubbles: true }));
+      b.value = e; b.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    setBlock(0, '08:00', '12:00'); setBlock(1, '14:00', '17:00'); setBlock(2, '19:00', '21:00');
+    const bb = document.querySelector('#modal-root [data-flow="bigbreak"]');
+    ok('智能调整有大课间开关', !!bb);
+    bb.checked = true;
+    bb.dispatchEvent(new Event('change', { bubbles: true }));
+    ok('开启大课间后出现大课间时长输入', !!document.querySelector('#modal-root [data-flow="bigbreak-min"]'));
+    const bbm = document.querySelector('#modal-root [data-flow="bigbreak-min"]');
+    bbm.value = '20';
+    bbm.dispatchEvent(new Event('input', { bubbles: true }));
+    const previewText = (document.querySelector('#flow-smart-preview') || {}).textContent || '';
+    ok('大课间生效：上午首节后 5 分钟课间、两节大课间 20 分钟',
+      previewText.indexOf('08:50') >= 0 && previewText.indexOf('09:55') >= 0, previewText.slice(0, 200));
+    U.action('flow-smart-confirm', {});
+    ok('大课间确认后进入精确调整页且上午时段正确',
+      U.state.importFlow.step === 'precise' &&
+      U.state.secDraft.sections[0].start === '08:00' && U.state.secDraft.sections[1].start === '08:50' &&
+      U.state.secDraft.sections[2].start === '09:55' && U.state.secDraft.sections[3].start === '10:45',
+      U.state.secDraft.sections.slice(0, 4).map(s => s.start).join(','));
+    U.state.importFlow = null; U.state.secDraft = null; U.state.modal = null; U.renderModal();
+    U.state.view = 'week'; U.render();
+  }
+
+  // 42. 课表列表删除：每行末尾垃圾桶，确认删除、取消不删
+  {
+    const n0 = S.schedules.length;
+    const a = S.createSchedule('删除测试A', { totalWeeks: 18 });
+    const b = S.createSchedule('删除测试B', { totalWeeks: 18 });
+    S.setActive(a.id);
+    U.state.view = 'week'; U.state.week = 1; U.render();
+    U.openSchedules();
+    ok('课表列表每行末尾都有删除按钮', document.querySelectorAll('#modal-root .sheet-del').length === S.schedules.length);
+    click('[data-act="ask-del-schedule"][data-id="' + b.id + '"]');
+    ok('点击删除弹出确认弹窗', U.state.modal && U.state.modal.type === 'confirm-del-schedule' &&
+      !!document.querySelector('[data-act="confirm-del-schedule"]'));
+    click('[data-act="cancel-del-schedule"]');
+    ok('取消不删除并回到课表列表', !!S.schedule(b.id) && U.state.modal && U.state.modal.type === 'schedules');
+    click('[data-act="ask-del-schedule"][data-id="' + b.id + '"]');
+    click('[data-act="confirm-del-schedule"]');
+    ok('确认后删除对应课表', !S.schedule(b.id) && S.schedules.length === n0 + 1,
+      String(S.schedules.length));
+    ok('删除后回到课表列表并提示', U.state.modal && U.state.modal.type === 'schedules' &&
+      document.getElementById('toast-root').textContent.indexOf('已删除课表') >= 0);
+    click('[data-act="ask-del-schedule"][data-id="' + a.id + '"]');
+    click('[data-act="confirm-del-schedule"]');
+    ok('删除当前激活课表后自动切到另一张', S.schedules.length === n0 && S.activeSchedule().id !== a.id);
+    U.closeModal(); U.state.view = 'week'; U.render();
+  }
+
+  // 43. 全屏提醒测试（网页端覆盖层 + 关闭入口）
+  {
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
+    const btn = document.querySelector('[data-act="test-fullscreen-reminder"]');
+    ok('提醒与通知页有「全屏提醒测试」按钮', !!btn && document.getElementById('view').textContent.indexOf('全屏提醒测试') >= 0);
+    let evDetail = null;
+    const on = ev => { evDetail = ev.detail; };
+    window.addEventListener('sakura:fullscreen-test', on);
+    btn.click();
+    window.removeEventListener('sakura:fullscreen-test', on);
+    ok('点击派发 5 秒后全屏提醒事件', !!(evDetail && evDetail.delayMs === 5000), JSON.stringify(evDetail));
+    window.dispatchEvent(new CustomEvent('sakura:fullscreen-test', { detail: { delayMs: 1000 } }));
+    await sleep(1250);
+    const ov = document.getElementById('fullscreen-reminder');
+    ok('弹出全屏提醒覆盖层（含测试课程与关闭按钮）', !!ov && ov.textContent.indexOf('测试课程') >= 0 && !!ov.querySelector('.fsr-close'),
+      ov ? ov.textContent.replace(/\s+/g, ' ').slice(0, 120) : '');
+    ov.querySelector('.fsr-close').click();
+    ok('点「关闭提醒」关闭覆盖层', !document.getElementById('fullscreen-reminder'));
+    U.state.view = 'week'; U.render();
+  }
+
+  // 44. 全屏提醒（Android）：测试按钮走原生 + 全屏通知权限状态与去开启入口
+  {
+    const fullCalls = []; let fullOpened = 0;
+    window.SakuraNative = {
+      available: true,
+      status() { return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: true, calendar: true, installUnknown: true, sdk: 34, fullScreen: false }; },
+      testFullScreenReminder(ms) { fullCalls.push(ms); return true; },
+      openFullScreenSettings() { fullOpened++; },
+      toast(m) { },
+      testNotification() {}
+    };
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
+    ok('全屏通知未开启时显示未开启与「去开启」入口',
+      !!document.querySelector('[data-act="native-fullscreen-perm"]') && document.getElementById('view').textContent.indexOf('未开启') >= 0);
+    click('[data-act="native-fullscreen-perm"]');
+    ok('点「去开启」调用原生全屏通知设置', fullOpened === 1);
+    click('[data-act="test-fullscreen-reminder"]');
+    ok('原生全屏提醒测试排上 5 秒后提醒并提示全屏通知未开启',
+      fullCalls.length === 1 && fullCalls[0] === 5000 &&
+      document.getElementById('toast-root').textContent.indexOf('全屏通知') >= 0,
+      JSON.stringify({ fullCalls }));
+    delete window.SakuraNative;
+    U.state.view = 'week'; U.render();
+  }
+
+  // 45. 开学日期提醒：明确说明开学日期 = 开始上课那天
+  {
+    U.state.view = 'settings'; U.state.settingsPage = 'term'; U.state.modal = null; U.render();
+    ok('学期设置说明开学日期是开始上课那天', document.getElementById('view').textContent.indexOf('开始上课那天') >= 0 &&
+      document.getElementById('view').textContent.indexOf('报到日') >= 0);
+    U.state.modal = { type: 'term-date' }; U.renderModal();
+    ok('学期日期弹窗有「开学日期=开始上课那天」提醒', (document.querySelector('#modal-root') || {}).textContent.indexOf('开始上课那天') >= 0);
+    U.state.modal = null; U.renderModal();
+    U.state.modal = { type: 'schedule-new' }; U.renderModal();
+    ok('新建课表开学日期处提示开始上课那天', (document.querySelector('#modal-root') || {}).textContent.indexOf('开始上课那天') >= 0 &&
+      (document.querySelector('#modal-root') || {}).textContent.indexOf('报到日') >= 0);
+    U.state.modal = null; U.renderModal();
+    U.state.view = 'week'; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

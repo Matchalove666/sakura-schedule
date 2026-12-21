@@ -24,6 +24,22 @@ html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, href) =>
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) =>
   '<script>\n' + read(src).trim() + '\n</script>');
 
+/* PDF 中文字体映射表（CMap）：多文件版按路径加载 assets/js/vendor/cmaps/，
+   单文件版没有外部文件可读，直接内联成 PDFJS_CMAP_DATA（base64），离线也能解析中文 PDF */
+const cmapDir = path.join(root, 'assets/js/vendor/cmaps');
+const cmapData = {};
+if (fs.existsSync(cmapDir)) {
+  for (const f of fs.readdirSync(cmapDir)) {
+    if (f.endsWith('.bcmap')) {
+      cmapData[f.slice(0, -6)] = fs.readFileSync(path.join(cmapDir, f)).toString('base64');
+    }
+  }
+}
+if (Object.keys(cmapData).length) {
+  html = html.replace('</head>',
+    '<script>window.PDFJS_CMAP_DATA=' + JSON.stringify(cmapData) + ';</script>\n</head>');
+}
+
 html = html.replace('<head>',
   '<head>\n  <!-- 樱花课程表 · 单文件版（由 build.js 生成，源码见项目根目录） -->');
 

@@ -6,6 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-21
+
+### Added
+- **全屏提醒**：提醒与通知新增「全屏提醒测试」，点击 5 秒后弹出全屏「测试课程」并可一键「关闭提醒」（Android 走 `fullScreenIntent` + 新增 `ReminderActivity` 全屏页，锁屏/熄屏时点亮屏幕直接显示；网页版页面内全屏覆盖层）。真实上课提醒到点也按「全屏提醒」开关拉起全屏页；Android 14+ 提供「全屏通知」权限状态与「去开启」入口。
+- **智能调整 · 大课间**：导入后的智能调整新增「大课间」开关与时长，开启后上午每两节课视为一节大课，相邻两节大课之间自动插入可配置的大课间（下午/晚上不变）。
+- **课表列表删除**：我的课表每行末尾新增垃圾桶按钮，点击弹出确认删除弹窗，确认才删、取消不删；删除当前课表自动切到另一张。
+- **开学日期说明**：选择开学日期处新增提醒，明确开学日期 = 开始上课那天（第 1 周周一），不是报到日/注册日。
+
+### Fixed
+- **教务 PDF 课表识别**：补齐 pdf.js 中文 CMap 字库（`assets/js/vendor/cmaps/`，单文件版内联）并对 `/Rotate 90` 横向页面做坐标归一化，新增「按星期列」解析器，支持一格多课、跨页拆分与左侧节次时间识别；广州大学等同类教务 PDF 可正确导入并带出节次时间（自带时间跳过智能调整）。打印时间不再被误判为开学日期。
+
+### Tests
+- 逻辑测试 257 → 268（domain 70、importer 21、i18n 18、native 12）；UI 冒烟 171 → 191。
+
 ## [1.43.6] - 2026-12-21
 
 ### Fixed
@@ -1128,7 +1142,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.43.6...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.44.0...HEAD
+[1.44.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.0
 [1.43.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.6
 [1.43.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.5
 [1.43.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.4

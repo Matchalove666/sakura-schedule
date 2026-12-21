@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.43.6`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.44.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -97,7 +97,9 @@ code, resources, fonts or icons were copied. See
   timetable; ② change the term's week count, with an entry to "Edit weeks &
   term start date" in Settings; ③ set class times — "Smart setup" by default
   (set the class length and break length, then the start/end of the morning,
-  afternoon and evening blocks, with a live preview of periods) or "Fine-tune"
+  afternoon and evening blocks, with a live preview of periods; with "Long
+  break" on, every two morning periods form one block and a configurable long
+  break is inserted between adjacent blocks) or "Fine-tune"
   to edit period by period; after confirming you go to the "Confirm times" page
   to confirm each period's time one by one. If the imported timetable already
   carries its own period times, smart setup is skipped and you land on the
@@ -112,12 +114,20 @@ code, resources, fonts or icons were copied. See
   the system notification manager to enable "Lock-screen notifications" and
   "Heads-up notifications" (plus "Wake screen for notifications" if you want
   the screen to light up) before you can continue; the "Lock-screen
-  notifications" row on the same page lets you check it again any time.
+  notifications" row on the same page lets you check it again any time. Real
+  class reminders can also light up the screen and open a full-screen reminder
+  page when the "Full-screen reminder" switch is on (Android 14+ needs "Full-screen
+  notifications" allowed).
 - **Test class reminder**: in Settings → Reminders & notifications, the
   "Test class reminder" button creates a temporary "Test course" that starts in
   5 seconds and fires a real class-start notification — it is never saved to the
   timetable, so you can verify the notification path safely (if exact alarms are
   not allowed yet, it first guides you to allow them).
+- **Test full-screen reminder**: the "Test full-screen reminder" button shows a
+  dismissible full-screen "Test course" after 5 seconds (lights up the screen when
+  locked or off); it is never saved to the timetable.
+- **Delete a timetable**: in the timetable manager, each row has a delete button
+  at the end; the timetable is removed only after you confirm.
 - **Feature toggles**: 30+ features can be individually disabled — the entry
   disappears but the data stays.
 - **Language**: Settings → Language, Simplified Chinese / Traditional Chinese /
@@ -274,17 +284,17 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 257 items
-                                                # domain 66 + AI 25 + holidays 10 + store 16
-                                                # + importer 19 + edu 38 + schools 9 + i18n 16
-                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 9
+npm test                                        # logic tests: 268 items
+                                                # domain 70 + AI 25 + holidays 10 + store 16
+                                                # + importer 21 + edu 38 + schools 9 + i18n 18
+                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build                                   # single-file HTML
 ```
 
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 171 items
+npm run test:ui                                 # 191 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -295,7 +305,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 171-check UI smoke test (windows-latest + headless Edge), then builds the
+the 191-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 

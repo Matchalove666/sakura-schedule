@@ -8,4 +8,13 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorAccent">@color/teal</item>
     </style>
+
+    <!-- 全屏提醒页：深色底、无标题栏，锁屏上直接展示 -->
+    <style name="ReminderTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#2A1622</item>
+        <item name="android:statusBarColor">#2A1622</item>
+        <item name="android:navigationBarColor">#3B1D2E</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#E15A95</item>
+    </style>
 </resources>

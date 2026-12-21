@@ -34,8 +34,8 @@
   }
 
   function status() {
-    if (!bridge) return { native: false, notifications: false, exact: false, calendar: false };
-    return parse(bridge.status(), { native: true, notifications: false, exact: false, calendar: false });
+    if (!bridge) return { native: false, notifications: false, exact: false, fullScreen: true, calendar: false };
+    return parse(bridge.status(), { native: true, notifications: false, exact: false, fullScreen: true, calendar: false });
   }
 
   function dayStart(d) {
@@ -65,6 +65,8 @@
     const endLead = Math.max(0, Number(S.settings.endLeadMinutes) || 0);
     const vibrate = !!S.settings.notifyVibrate;
     const persistent = !!S.settings.notifyPersistent;
+    /* 全屏提醒：真实上课提醒（提前 N 分钟 / 准点那条）到点拉起全屏页；下课提醒、早报、5 分钟重复条不打扰 */
+    const fullScreen = S.settings.fullScreenReminder !== false;
     /* 连堂课（同一天同一门课被录成多条节次）合并成一段：只在第一节提醒，整段结束才提醒下课 */
     D.mergeAdjacentSessions(
       D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
@@ -82,7 +84,7 @@
           title: o.course.name,
           body: o.start + ' · ' + where,
           location: o.location || '',
-          lead, vibrate, persistent
+          lead, vibrate, persistent, full: fullScreen
         });
         /* 灵动岛/原子岛式顶部提醒：提前 5 分钟，常驻横幅，下课自动消失（只排未来 14 天） */
         if (at <= Date.now() + 14 * 86400000) {
@@ -261,12 +263,40 @@
         location: '',
         lead: 0,
         vibrate: !!S.settings.notifyVibrate,
-        persistent: false
+        persistent: false,
+        full: false
+      };
+      try { bridge.syncAlarms(JSON.stringify(alarmList())); } catch (e) { testAlarm = null; return false; }
+      return true;
+    },
+    /* 设置页「全屏提醒测试」：临时生成一门 5 秒后开始、会拉起全屏提醒页的「测试课程」，不写进课表 */
+    testFullScreenReminder(delayMs) {
+      if (!bridge || !bridge.syncAlarms) return false;
+      const ms = Math.max(1000, Math.min(60000, Number(delayMs) || 5000));
+      const at = Date.now() + ms;
+      const d = new Date(at);
+      const hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      testAlarm = {
+        id: 'testfs|' + at,
+        at, end: 0,
+        date: D.ymd(d),
+        session: 'test-session',
+        course: 'test-course',
+        head: tr('上课了'),
+        title: tr('测试课程'),
+        body: hhmm + ' · ' + tr('全屏提醒测试'),
+        location: '',
+        lead: 0,
+        vibrate: !!S.settings.notifyVibrate,
+        persistent: false,
+        full: true
       };
       try { bridge.syncAlarms(JSON.stringify(alarmList())); } catch (e) { testAlarm = null; return false; }
       return true;
     },
     openNotificationSettings() { if (bridge) bridge.openNotificationSettings(); },
+    /* 全屏通知（Android 14+「全屏通知」特殊访问权限）设置页 */
+    openFullScreenSettings() { if (bridge && bridge.openFullScreenSettings) bridge.openFullScreenSettings(); },
     /* 精确闹钟（Android 12+「闹钟和提醒」特殊访问权限）设置页 */
     openExactAlarmSettings() { if (bridge && bridge.openExactAlarmSettings) bridge.openExactAlarmSettings(); },
     /* 后台运行引导：系统「忽略电池优化」确认框 / 应用信息页（自启动、耗电管理都在里面） */

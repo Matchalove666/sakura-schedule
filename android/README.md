@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.43.6`（`versionCode=133`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.44.0`（`versionCode=134`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。
@@ -37,6 +37,7 @@
 | `POST_NOTIFICATIONS` | 上课通知（Android 13+ 运行时授权） |
 | `SCHEDULE_EXACT_ALARM` | 精确闹钟（Android 12+「闹钟和提醒」特殊访问权限；应用层强制引导开启，原生侧未允许时降级为非精确兜底） |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 「后台运行 · 忽略电池优化」按钮弹系统确认框（国产 ROM 还需允许自启动 / 后台高耗电） |
+| `USE_FULL_SCREEN_INTENT` | 全屏提醒（Android 14+「全屏通知」特殊访问权限；未允许时退化为普通横幅，设置 → 提醒与通知 可查看状态并去开启） |
 | `RECEIVE_BOOT_COMPLETED` | 开机/更新后重排闹钟 |
 | `WAKE_LOCK` / `VIBRATE` | 唤醒与震动 |
 | `READ_CALENDAR` / `WRITE_CALENDAR` | 写入「樱花课程表」日历（单向） |
@@ -86,7 +87,8 @@ android/app/src/main/
 │  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器
 │  ├─ SakuraBridge.java      JS 桥：状态/权限/闹钟/日历/文件/AI/更新
 │  ├─ AlarmScheduler.java    闹钟排程（精确 / 无权限降级非精确）、取消、开机恢复
-│  ├─ ReminderReceiver.java  发高优先级通知
+│  ├─ ReminderReceiver.java  发高优先级通知（含 fullScreenIntent 全屏提醒与关闭 action）
+│  ├─ ReminderActivity.java  全屏提醒页（锁屏/熄屏点亮屏幕，关闭提醒入口）
 │  ├─ BootReceiver.java      开机/更新后重排
 │  ├─ CalendarSync.java      建本地日历、写事件、加 10 分钟提醒
 │  ├─ SecretStore.java       AI Key 用系统密钥库（Keystore AES/GCM）加密存储

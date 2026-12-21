@@ -1882,38 +1882,76 @@ body.is-block-drag .block { cursor: grabbing; }
 .week-cell.is-active { background: var(--accent); border-color: var(--accent); color: #F7FBFA; font-weight: 600; }
 .week-cell.is-current { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 
-/* 课表选择 */
-.sheet-list { display: flex; flex-direction: column; gap: 3px; }
+/* 课表选择：整行可点切换，行末垃圾桶负责删除（先弹确认） */
+.sheet-list { display: flex; flex-direction: column; gap: 4px; }
 .sheet-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 12px;
+  gap: 2px;
+  padding: 0 4px 0 0;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  text-align: left;
   width: 100%;
 }
 @media (hover: hover) {
 .sheet-item:hover { background: var(--accent-soft); }
 }
 .sheet-item.is-active { background: var(--surface-2); border-color: var(--line); }
+.sheet-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 4px 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sheet-main > div { min-width: 0; }
 .sheet-item .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex: none; }
 .sheet-item b { font-size: 12.5px; font-weight: 550; }
 .sheet-item span { font-size: 10px; color: var(--ink-3); }
-.sheet-item .ops { margin-left: auto; display: flex; gap: 2px; }
-.sheet-item .ops button {
+.sheet-item .sheet-check { margin-left: auto; color: var(--accent); width: 16px; flex: none; display: inline-flex; align-items: center; }
+.sheet-item .sheet-del {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink-3);
-  font-size: 10px;
-  padding: 3px 6px;
-  border-radius: 5px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .18s var(--ease), color .18s var(--ease), transform .18s var(--ease);
 }
+.sheet-item .sheet-del svg { width: 15px; height: 15px; }
 @media (hover: hover) {
-.sheet-item .ops button:hover { background: var(--surface-solid); color: var(--accent); }
+.sheet-item .sheet-del:hover { background: var(--danger-soft); color: var(--danger); }
 }
+.sheet-item .sheet-del:active { transform: scale(.92); }
+
+.del-sched-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.del-sched-card .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+.del-sched-card b { display: block; font-size: 13px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.del-sched-card span { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-3); }
 
 /* -------------------------------- 提示 -------------------------------- */
 
@@ -3911,4 +3949,67 @@ a.school-item { text-decoration: none; }
 @media (max-width: 420px) {
   .flow-sec-row { flex-wrap: wrap; }
   .flow-sec-time { min-width: 90px; }
+}
+
+/* --------------------- 开学日期提醒 / 大课间 / 删除课表确认 --------------------- */
+.field-hint { display: block; margin-top: 5px; font-size: 10.5px; line-height: 1.5; color: var(--ink-3); }
+.term-date-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 4px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.term-date-notice b { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.term-date-notice span { font-size: 11px; line-height: 1.65; color: var(--ink-2); }
+.flow-row .switch { flex: 0 0 auto; }
+.flow-row + .flow-field .flow-unit { max-width: 180px; }
+.confirm-del-schedule .modal-body { padding-top: 4px; }
+
+/* --------------------- 全屏提醒（网页 / PWA 测试覆盖层） --------------------- */
+.fsr {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(225, 90, 149, .32), transparent 62%),
+    linear-gradient(160deg, #2A1622 0%, #4A2137 56%, #7A3354 100%);
+  color: #FFFFFF;
+  text-align: center;
+  animation: fsrIn .28s var(--ease-out) both;
+}
+.fsr-inner { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 420px; }
+.fsr-kicker { font-size: 11px; font-weight: 600; letter-spacing: .2em; color: #FFB3D1; }
+.fsr-clock { margin-top: 6px; font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.fsr-head { margin-top: 10px; font-size: 20px; font-weight: 650; color: #FFC4DB; }
+.fsr-course { font-size: 30px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.fsr-body { font-size: 14px; line-height: 1.5; color: #F4D7E3; overflow-wrap: anywhere; }
+.fsr-close {
+  margin-top: 24px;
+  width: 100%;
+  max-width: 300px;
+  height: 52px;
+  border: 0;
+  border-radius: 26px;
+  background: #E15A95;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s var(--ease), filter .18s var(--ease);
+}
+.fsr-close:active { transform: scale(.97); }
+@keyframes fsrIn { from { opacity: 0; transform: scale(1.02); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .fsr { animation: none; }
 }
