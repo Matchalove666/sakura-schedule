@@ -1216,7 +1216,9 @@
     '上手更快：空课表一键「导入课表」，新增 3 步上手引导；分享码升级为「完整克隆」，节次时间、开学日期、周数和外观一并带走，扫码或粘贴即可导入，不用再配置。': 'Faster onboarding: an empty timetable now has a one-tap “Import timetable” button and a 3-step guide; share codes became a “full clone” that carries period times, start date, weeks and appearance, so scanning or pasting imports everything without further setup.',
     '导入更好用：选择学校新增「热门学校 · 可直接导入」快捷入口、搜索自动聚焦，教务登录默认电脑版；图片识别未配置 AI 时改为友好引导，不再硬拦。': 'Better imports: the school picker gained a “Popular schools · import directly” shortcut with auto-focused search and desktop mode by default; image recognition now guides you to set up AI instead of blocking when unconfigured.',
     '智能调整不再需要手动开关大课间：根据你填的每个时段起止时间、每节课时长和课间时长，自动判断有没有大课间、该留多长时间。': 'Smart setup no longer needs a long-break switch: it infers whether and how long a long break should be from the start/end time of each block plus the class and break lengths you enter.',
-    '导入识别更准：课程格里的节次以课表里写的信息为准（如「05-06(07)节」按 5–7 节计），不再被排版占几行误导。': 'More accurate import: a course cell\'s periods now follow what the timetable actually says (e.g. “05-06(07)节” counts as periods 5–7) instead of how many rows the block spans.'
+    '导入识别更准：课程格里的节次以课表里写的信息为准（如「05-06(07)节」按 5–7 节计），不再被排版占几行误导。': 'More accurate import: a course cell\'s periods now follow what the timetable actually says (e.g. “05-06(07)节” counts as periods 5–7) instead of how many rows the block spans.',
+    '教务导入不再整体下移：识别课表左侧的「第一二节 / 第七八节 / 第九十节」等中文节次标签，按真实节次对齐，不再靠表格行号猜。': 'Edu imports no longer shift down: Chinese period labels on the left of the timetable, such as “第一二节 / 第七八节 / 第九十节”, are mapped to their real periods instead of being guessed from table row numbers.',
+    '课程格里写的节次优先：同一门课占多行时，按课表文字标注的节次计（如「第五至七节」按 3 节），不再被排版占几行误导。': 'Periods written inside a course cell take priority: when one course spans multiple rows, the periods stated in the timetable are used (e.g. “第五至七节” counts as 3 periods) instead of the number of rows it occupies.'
   };
 
   const W = {

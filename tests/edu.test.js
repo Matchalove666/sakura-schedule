@@ -125,6 +125,18 @@ t('节次文本解析（含 0102 与时间剔除）', () => {
   assert.deepEqual(Edu.parseSectionSpec('第3节 08:30-10:00'), [{ start: 3, end: 3 }]);
   assert.deepEqual(Edu.parseSectionSpec('第1-2节<br>08:30-10:00'.replace(/<[^>]+>/g, ' ')), [{ start: 1, end: 2 }]);
 });
+t('中文节次标签与课程文字节次解析', () => {
+  assert.deepEqual(Edu.parseSectionSpec('第一二节'), [{ start: 1, end: 2 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第三四节'), [{ start: 3, end: 4 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第五节'), [{ start: 5, end: 5 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第七八节'), [{ start: 7, end: 8 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第九十节'), [{ start: 9, end: 10 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第十一二节'), [{ start: 11, end: 12 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第五至七节'), [{ start: 5, end: 7 }]);
+  const t = Edu.parseQzTimeText('1-16周 第五至七节');
+  assert.deepEqual([t.start, t.end], [5, 7]);
+  assert.equal(t.weeks.length, 16);
+});
 
 console.log('\n强智解析');
 t('强智标准页面：多课分隔、单双周、周日、隐藏层去重', () => {
@@ -170,6 +182,41 @@ t('强智登录页识别', () => {
   assert.equal(r.error, 'LOGIN');
   assert.equal(Edu.looksLikeLogin('<html><input type="password" name="password"></html>', 'http://x/'), true);
   assert.equal(Edu.looksLikeLogin(QZ_HTML, 'http://x/jsxsd/xskb/xskb_list.do'), false);
+});
+t('强智中文行标签：表头不偏移、课程文字节次优先', () => {
+  const qzCourse = (name, teacher, room, time) => '<div class="kbcontent">' +
+    '<font title="课程">' + name + '</font><br>' +
+    '<font title="教师">' + teacher + '</font><br>' +
+    '<font title="教室">' + room + '</font><br>' +
+    '<font title="周次(节次)">' + time + '</font></div>';
+  const days = ['一', '二', '三', '四', '五', '六', '日'];
+  const rows = [
+    ['第一二节', '08:00-09:40', '学术论文写作', '张老师', '博学楼101', '1-16周'],
+    ['第三四节', '10:00-11:40', '实变函数', '李老师', '博学楼201', '1-16周'],
+    ['第五节', '14:10-14:55', '国际交流英语', '王老师', '博学楼301', '1-16周'],
+    ['第七八节', '16:10-17:50', '宏观经济学', '赵老师', '博学楼208', '1-16周 第五至七节'],
+    ['第九十节', '18:40-20:20', '宏观经济学', '赵老师', '博学楼200', '1-16周'],
+    ['第十一二节', '20:30-22:10', '健康与养生', '陈老师', '博学楼401', '1-16周']
+  ];
+  let html = '<table id="kbtable"><tr><td><div class="kbcontent">节次</div></td>' +
+    days.map(d => '<td>星期' + d + '</td>').join('') + '</tr>';
+  rows.forEach((r, i) => {
+    html += '<tr><td>' + r[0] + '<br>' + r[1] + '</td>';
+    for (let d = 0; d < 7; d++) html += '<td>' + (d === i ? qzCourse(r[2], r[3], r[4], r[5]) : '') + '</td>';
+    html += '</tr>';
+  });
+  html += '</table>';
+  const r = Edu.parseQiangzhiTimetable(html);
+  assert.equal(r.courses.length, 5);
+  const paper = r.courses.find(c => c.name === '学术论文写作');
+  assert.deepEqual([paper.sessions[0].start, paper.sessions[0].end], [1, 2]);
+  const eng = r.courses.find(c => c.name === '国际交流英语');
+  assert.deepEqual([eng.sessions[0].start, eng.sessions[0].end], [5, 5]);
+  const macro = r.courses.find(c => c.name === '宏观经济学');
+  assert.deepEqual([macro.sessions[0].start, macro.sessions[0].end], [5, 7]);
+  assert.deepEqual([macro.sessions[1].start, macro.sessions[1].end], [9, 10]);
+  const health = r.courses.find(c => c.name === '健康与养生');
+  assert.deepEqual([health.sessions[0].start, health.sessions[0].end], [11, 12]);
 });
 
 console.log('\n新正方解析');

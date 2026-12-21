@@ -174,8 +174,49 @@
     return [...set].sort((x, y) => x - y);
   }
 
+  const CN_DIGIT = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+
+  /** 中文节次标签 → {start,end}。兼容「第一二节」「第七八节」「第九十节」「第十一二节」「第五至七节」。 */
+  function parseCnSectionSpec(raw) {
+    const m = String(raw == null ? '' : raw).match(/([一二三四五六七八九十]+)(?:\s*[-–—~～至]\s*([一二三四五六七八九十]+))?/);
+    if (!m) return null;
+    const one = n => {
+      if (n === '十') return 10;
+      const ten = n.indexOf('十');
+      if (ten >= 0) {
+        const tens = ten === 0 ? 1 : CN_DIGIT[n[ten - 1]];
+        const ones = ten + 1 < n.length ? CN_DIGIT[n[ten + 1]] : 0;
+        return tens ? tens * 10 + ones : null;
+      }
+      return CN_DIGIT[n] || null;
+    };
+    if (m[2]) {
+      const a = one(m[1]), b = one(m[2]);
+      if (!a || !b) return null;
+      return { start: Math.min(a, b), end: Math.max(a, b) };
+    }
+    const n = m[1];
+    /* 节次行标签里的「九十」是 9–10 的简写，不是 90 */
+    if (n === '九十') return { start: 9, end: 10 };
+    const ten = n.indexOf('十');
+    if (ten >= 0) {
+      const tens = ten === 0 ? 1 : CN_DIGIT[n[ten - 1]];
+      if (!tens) return null;
+      const a = tens * 10 + (ten + 1 < n.length ? CN_DIGIT[n[ten + 1]] : 0);
+      if (ten + 2 < n.length && CN_DIGIT[n[ten + 2]]) {
+        const b = tens * 10 + CN_DIGIT[n[ten + 2]];
+        return { start: Math.min(a, b), end: Math.max(a, b) };
+      }
+      return { start: a, end: a };
+    }
+    const nums = n.split('').map(c => CN_DIGIT[c]).filter(Boolean);
+    if (!nums.length) return null;
+    return { start: nums[0], end: nums[nums.length - 1] };
+  }
+
   /**
-   * 节次文本 → [{start,end}, ...]。兼容 "1-2节" "1-2" "3节" "0102" "3-4,6-7"。
+   * 节次文本 → [{start,end}, ...]。兼容 "1-2节" "1-2" "3节" "0102" "3-4,6-7"，
+   * 以及教务表格里常见的中文行标签「第一二节 / 第七八节 / 第九十节 / 第十一二节」。
    * 会先剔除 "08:30-10:00" 这类时间范围，避免把 30-10 当节次。
    */
   function parseSectionSpec(raw) {
@@ -190,6 +231,8 @@
     s.split(/[,，、;；/]/).forEach(part => {
       part = part.trim();
       if (!part) return;
+      const cn = parseCnSectionSpec(part);
+      if (cn) { out.push(cn); return; }
       let a = 0, b = 0;
       const m = part.match(/(\d+)\s*-\s*(\d+)/);
       if (m) {
@@ -229,8 +272,8 @@
     let m = s.match(/[\[(]([^\]\)]*节[^\]\)]*)[\])]/);
     if (m) { secRaw = m[1]; s = s.replace(m[0], ' '); }
     if (!secRaw) {
-      m = s.match(/(?:^|\s)(\d+\s*(?:-\s*\d+)?\s*节)(?=\s|$)/);
-      if (m) { secRaw = m[1]; s = s.replace(m[1], ' '); }
+      m = s.match(/第?\s*(?:\d+\s*(?:[-–—~～]\s*\d+)?|[一二三四五六七八九十]+(?:\s*[-–—~～至]\s*[一二三四五六七八九十]+)?)\s*节/);
+      if (m) { secRaw = m[0]; s = s.replace(m[0], ' '); }
     }
     const sec = secRaw ? (parseSectionSpec(secRaw)[0] || null) : null;
     return {
@@ -319,7 +362,7 @@
     let teacher = teacherTitle;
     let room = roomTitle;
     let timeText = timeTitle;
-    const looksTime = ln => /\d/.test(ln) && /(周|节)/.test(ln) && !/[楼室馆场]/.test(ln);
+    const looksTime = ln => (/\d/.test(ln) || /[一二三四五六七八九十]/.test(ln)) && /(周|节)/.test(ln) && !/[楼室馆场]/.test(ln);
     restLines.forEach(ln => {
       if (teacherTitle && ln === teacherTitle) return;
       if (roomTitle && ln === roomTitle) return;
@@ -403,7 +446,7 @@
       const texts = cells.map(c => htmlText(c.html));
       const joined = texts.join(' ');
       const bodyHtml = cells.map(c => c.html).join('');
-      if (!dataRowIdx && !/kbcontent/i.test(bodyHtml) && /星期一|周一/.test(joined) && /节次|星期|周次/.test(texts[0] || '')) {
+      if (!dataRowIdx && /星期一|周一/.test(joined) && /节次|星期|周次/.test(texts[0] || '')) {
         const found = [];
         texts.forEach((t, i) => {
           const dm = t.match(/(?:星期|周)([一二三四五六日天])/);
@@ -415,8 +458,10 @@
       if (!/kbcontent/i.test(bodyHtml) && !texts.slice(1).some(t => t && t !== ' ')) return;
       const labelText = texts[0] || '';
       const labelNoTime = labelText.replace(/\d{1,2}\s*:\s*\d{2}\s*-\s*\d{1,2}\s*:\s*\d{2}/g, ' ');
-      dataRowIdx++;
       let rowSec = parseSectionSpec(labelNoTime)[0] || null;
+      /* 表头/说明行不能计入 fallback 行号，否则后续课程会整体下移 */
+      if (!rowSec && /^(节次|星期|周次|时间|课程|课表|备注|说明)/.test(labelText.trim())) return;
+      dataRowIdx++;
       if (!rowSec) {
         const node = dataRowIdx * 2 - 1;
         rowSec = { start: node, end: node + 1 };
@@ -1195,7 +1240,7 @@
     const isNum = ln => /^\d{5,}$/.test(ln); /* 课程编号：纯数字 5 位以上（区分 A101 这类教室号） */
     const isWeeks = ln => (/周/.test(ln) && /\d/.test(ln)) || /单双|全学期/.test(ln);
     const isRoom = ln => /楼|室|馆|场|校区|实验|机房|教\s*\d/i.test(ln) || /^[A-Za-z]{1,3}\s*[-–—]?\d{3,}$/.test(ln);
-    const isPeriod = ln => /第?\s*\d+\s*[-–—~]\s*\d+\s*节/.test(ln) || /^\d+\s*节\s*$/.test(ln);
+    const isPeriod = ln => /第?\s*(?:\d+\s*(?:[-–—~]\s*\d+)?|[一二三四五六七八九十]+(?:\s*[-–—~至]\s*[一二三四五六七八九十]+)?)\s*节/.test(ln);
     const isTeacher = ln => /(老师|教师|任课|主讲)[:：]/.test(ln) || /[、,，]/.test(ln);
 
     const out = [];

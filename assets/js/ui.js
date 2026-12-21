@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.1';
+  const APP_VERSION = '1.45.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.2',
+      date: '2026-12-21',
+      items: [
+        '教务导入不再整体下移：识别课表左侧的「第一二节 / 第七八节 / 第九十节」等中文节次标签，按真实节次对齐，不再靠表格行号猜。',
+        '课程格里写的节次优先：同一门课占多行时，按课表文字标注的节次计（如「第五至七节」按 3 节），不再被排版占几行误导。'
+      ]
+    },
     {
       version: '1.45.1',
       date: '2026-12-21',

@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.2] - 2026-12-21
+
+### Fixed
+- **教务导入整体下移**：强智课表左侧的中文节次标签（「第一二节 / 第三四节 / 第五节 / 第七八节 / 第九十节 / 第十一二节」）现在按真实节次解析，不再依赖表格行号兜底；表头/说明行也不会再计入行号，课程不再整体错位。
+- **教务课程节次以文字为准**：课程格里写的节次（阿拉伯数字或中文，如「第5-7节」「第五至七节」「第七八节」）优先于排版行；同一门课占多行时按文字标注的节次计，修复「宏观经济学文字写 3 节、排版占 4 行」被按 4 节导入的问题。
+
+### Tests
+- 逻辑测试 274 → 276（`edu` 38 → 40：中文节次标签解析、强智中文行标签下表头不偏移与课程文字节次优先 2 项）；UI 冒烟 200 不变。
+
 ## [1.45.1] - 2026-12-21
 
 ### Changed
@@ -1168,7 +1177,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.2...HEAD
+[1.45.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.2
 [1.45.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.1
 [1.45.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.0
 [1.44.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.1
