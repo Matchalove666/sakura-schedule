@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.44.0';
+  const APP_VERSION = '1.44.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.44.1',
+      date: '2026-12-21',
+      items: [
+        '教务系统登录加固：内嵌浏览器打不开学校网站时显示「重新加载 / 用浏览器打开」，证书异常可「继续访问」，新增「电脑版」切换与 window.open 新窗口支持，老教务系统不再一直白屏。'
+      ]
+    },
     {
       version: '1.44.0',
       date: '2026-12-21',

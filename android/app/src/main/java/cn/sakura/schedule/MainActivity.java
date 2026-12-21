@@ -1,6 +1,7 @@
 package cn.sakura.schedule;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -11,8 +12,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -221,6 +224,20 @@ public class MainActivity extends Activity {
             box.addView(bar, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+            /* 第二行工具条：桌面版切换 + 用系统浏览器打开（针对老教务系统 / 证书异常的兜底） */
+            LinearLayout tools = new LinearLayout(this);
+            tools.setOrientation(LinearLayout.HORIZONTAL);
+            tools.setGravity(Gravity.CENTER_VERTICAL);
+            tools.setBackgroundColor(Color.parseColor("#FFFBF4F7"));
+            tools.setPadding(pad, dp(2), pad, dp(4));
+
+            /* 网页容器：WebView + 错误页（加载失败 / 证书异常时显示，不再一直白屏） */
+            FrameLayout webWrap = new FrameLayout(this);
+            final String[] curUrl = { url };
+            final boolean[] desktopMode = { false };
+            final String DESKTOP_UA =
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
             WebView ew = new WebView(this);
             WebSettings es = ew.getSettings();
             es.setJavaScriptEnabled(true);
@@ -234,28 +251,115 @@ public class MainActivity extends Activity {
             es.setLoadWithOverviewMode(true);
             es.setUseWideViewPort(true);
             es.setJavaScriptCanOpenWindowsAutomatically(true);
+            es.setSupportMultipleWindows(true);
             es.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
             CookieManager cm = CookieManager.getInstance();
             cm.setAcceptCookie(true);
             cm.setAcceptThirdPartyCookies(ew, true);
+
+            /* 错误页 */
+            LinearLayout err = new LinearLayout(this);
+            err.setOrientation(LinearLayout.VERTICAL);
+            err.setGravity(Gravity.CENTER);
+            err.setPadding(dp(28), dp(20), dp(28), dp(20));
+            err.setBackgroundColor(Color.WHITE);
+            TextView errText = new TextView(this);
+            errText.setTextColor(Color.parseColor("#FF3A2530"));
+            errText.setTextSize(15);
+            errText.setGravity(Gravity.CENTER);
+            errText.setLineSpacing(dp(4), 1f);
+            err.addView(errText, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView retry = new TextView(this);
+            retry.setText(Lang.tr(this, "重新加载", "Reload"));
+            retry.setTextColor(Color.WHITE);
+            retry.setTextSize(15);
+            retry.setGravity(Gravity.CENTER);
+            retry.setPadding(dp(18), dp(11), dp(18), dp(11));
+            try { retry.setBackgroundColor(Color.parseColor("#FFE15A95")); } catch (Throwable ignored) { }
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = dp(22);
+            err.addView(retry, rLp);
+            TextView errOpen = new TextView(this);
+            errOpen.setText(Lang.tr(this, "用浏览器打开", "Open in browser"));
+            errOpen.setTextColor(Color.parseColor("#FF7B5563"));
+            errOpen.setTextSize(13);
+            errOpen.setGravity(Gravity.CENTER);
+            errOpen.setPadding(dp(14), dp(8), dp(14), dp(8));
+            LinearLayout.LayoutParams eoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            eoLp.topMargin = dp(6);
+            err.addView(errOpen, eoLp);
+            err.setVisibility(View.GONE);
+
+            final Runnable showErr = () -> {
+                err.setVisibility(View.VISIBLE);
+                ew.setVisibility(View.GONE);
+            };
+            final Runnable showWeb = () -> {
+                err.setVisibility(View.GONE);
+                ew.setVisibility(View.VISIBLE);
+            };
+            final Runnable retryLoad = () -> {
+                showWeb.run();
+                String u = curUrl[0];
+                if (u == null || u.length() == 0) u = url;
+                ew.loadUrl(u);
+            };
+            retry.setOnClickListener(v -> retryLoad.run());
+            errOpen.setOnClickListener(v -> openExternalUrl(curUrl[0]));
+
+            TextView desktop = new TextView(this);
+            desktop.setText(Lang.tr(this, "电脑版", "Desktop"));
+            desktop.setTextColor(Color.parseColor("#FF7B5563"));
+            desktop.setTextSize(13);
+            desktop.setPadding(dp(12), dp(8), dp(12), dp(8));
+            desktop.setOnClickListener(v -> {
+                desktopMode[0] = !desktopMode[0];
+                es.setUserAgentString(desktopMode[0] ? DESKTOP_UA : null);
+                desktop.setText(desktopMode[0]
+                        ? Lang.tr(this, "手机版", "Mobile")
+                        : Lang.tr(this, "电脑版", "Desktop"));
+                retryLoad.run();
+            });
+            TextView openExt = new TextView(this);
+            openExt.setText(Lang.tr(this, "用浏览器打开", "Open in browser"));
+            openExt.setTextColor(Color.parseColor("#FF7B5563"));
+            openExt.setTextSize(13);
+            openExt.setPadding(dp(12), dp(8), dp(12), dp(8));
+            openExt.setOnClickListener(v -> openExternalUrl(curUrl[0]));
+            tools.addView(desktop);
+            tools.addView(openExt);
+            box.addView(tools, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             ew.setWebViewClient(new WebViewClient() {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     Uri uri = request.getUrl();
                     if (uri == null) return false;
                     String scheme = uri.getScheme();
-                    return !("http".equals(scheme) || "https".equals(scheme));
+                    if ("http".equals(scheme) || "https".equals(scheme)) {
+                        curUrl[0] = uri.toString();
+                        return false;
+                    }
+                    return true;
                 }
 
                 @Override
                 @SuppressWarnings("deprecation")
                 public boolean shouldOverrideUrlLoading(WebView view, String link) {
-                    return link == null || !(link.startsWith("http://") || link.startsWith("https://"));
+                    if (link != null && (link.startsWith("http://") || link.startsWith("https://"))) {
+                        curUrl[0] = link;
+                        return false;
+                    }
+                    return true;
                 }
 
                 @Override
                 public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                     super.onPageStarted(view, url, favicon);
+                    curUrl[0] = url;
+                    showWeb.run();
                     /* 尽量早注入钩子：课表数据可能在页面加载早期就请求，晚注入会漏掉 */
                     if (eduCapture) {
                         try { view.evaluateJavascript(CAPTURE_JS, null); } catch (Throwable ignored) { }
@@ -265,13 +369,73 @@ public class MainActivity extends Activity {
                 @Override
                 public void onPageFinished(WebView view, String url) {
                     super.onPageFinished(view, url);
+                    curUrl[0] = url;
+                    showWeb.run();
                     if (eduCapture) {
                         view.evaluateJavascript(CAPTURE_JS, null);
                     }
                 }
+
+                @Override
+                @SuppressWarnings("deprecation")
+                public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                    errText.setText(Lang.tr(MainActivity.this, "网站加载失败，可能是网络或网站自身问题。", "The site failed to load — check the network or the site itself.") + "\n" + description);
+                    showErr.run();
+                }
+
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                    if (request.isForMainFrame()) {
+                        errText.setText(Lang.tr(MainActivity.this, "网站加载失败，可能是网络或网站自身问题。", "The site failed to load — check the network or the site itself.") + "\n" + (error != null ? error.getDescription() : ""));
+                        showErr.run();
+                    }
+                }
+
+                @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                    if (request.isForMainFrame() && response != null && response.getStatusCode() >= 400) {
+                        errText.setText(Lang.tr(MainActivity.this, "网站返回错误（HTTP ", "The site returned an error (HTTP ") + response.getStatusCode() + "）。");
+                        showErr.run();
+                    }
+                }
+
+                @Override
+                public void onReceivedSslError(WebView view, final SslErrorHandler handler, android.net.http.SslError error) {
+                    handler.cancel();
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle(Lang.tr(MainActivity.this, "网站证书可能有问题", "Certificate warning"))
+                            .setMessage(Lang.tr(MainActivity.this, "这个网站的证书可能未受信任（学校网站常见）。继续访问存在信息泄露风险，是否继续？", "This site's certificate may be untrusted (common for school sites). Continuing may expose your data. Continue?"))
+                            .setCancelable(false)
+                            .setNegativeButton(Lang.tr(MainActivity.this, "取消", "Cancel"), (d, w) -> {
+                                errText.setText(Lang.tr(MainActivity.this, "网站证书校验失败，已停止加载。", "The certificate check failed; loading was stopped."));
+                                showErr.run();
+                            })
+                            .setPositiveButton(Lang.tr(MainActivity.this, "继续访问", "Continue"), (d, w) -> {
+                                handler.proceed();
+                                showWeb.run();
+                            })
+                            .show();
+                }
             });
-            ew.setWebChromeClient(new WebChromeClient());
-            box.addView(ew, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            ew.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
+                    /* 教务系统老页面常用 window.open 开新窗口：直接在当前 WebView 里打开，避免被拦导致卡住 */
+                    if (resultMsg != null && resultMsg.obj instanceof WebView.WebViewTransport) {
+                        WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                        transport.setWebView(ew);
+                        resultMsg.sendToTarget();
+                    }
+                    return true;
+                }
+            });
+
+            webWrap.addView(ew, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            webWrap.addView(err, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            box.addView(webWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             overlay.addView(box, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.addView(overlay, new FrameLayout.LayoutParams(
@@ -281,6 +445,7 @@ public class MainActivity extends Activity {
             ew.loadUrl(url);
         });
     }
+
 
     void closeEduLogin(final boolean ok) {
         runOnUiThread(() -> {
@@ -331,6 +496,21 @@ public class MainActivity extends Activity {
 
     boolean isEduLoginOpen() {
         return eduOverlay != null;
+    }
+
+    /** 教务登录页兜底：把当前网址交给系统浏览器打开（内嵌浏览器打不开时可用） */
+    private void openExternalUrl(String url) {
+        if (url == null || url.length() == 0) return;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception ignored) {
+            try {
+                android.widget.Toast.makeText(this,
+                        Lang.tr(this, "没有可用的浏览器", "No browser available"), android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored2) { }
+        }
     }
 
     private void setupBars() {

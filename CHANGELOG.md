@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-21
+
+### Fixed
+- **教务系统登录打不开 / 一直白屏**：内嵌浏览器加载学校网站时新增「加载失败」提示页（含「重新加载」和「用浏览器打开」兜底）、证书异常弹窗「继续访问」、顶部「电脑版」UA 切换与 `window.open` 新窗口支持，老教务系统不再卡在空白加载页。
+
 ## [1.44.0] - 2026-12-21
 
 ### Added
@@ -1142,7 +1147,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.44.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.44.1...HEAD
+[1.44.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.1
 [1.44.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.44.0
 [1.43.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.6
 [1.43.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.43.5

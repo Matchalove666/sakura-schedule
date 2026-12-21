@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.44.0`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.44.1`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -104,6 +104,12 @@ code, resources, fonts or icons were copied. See
   to confirm each period's time one by one. If the imported timetable already
   carries its own period times, smart setup is skipped and you land on the
   confirm page directly.
+- **School-system import**: log in to your school's system inside the app's
+  built-in browser to read the timetable directly (Qiangzhi, new Zhengfang,
+  service-hall / CAS and more). If the built-in browser can't open the site, you
+  get "Reload / Open in browser", a "Continue" option for certificate warnings,
+  a "Desktop" user-agent toggle and window.open support — older systems no
+  longer hang on a blank page.
 - **Class reminders**: reminders follow the timetable; a course that runs several periods
   in a row (a double/triple period) reminds you once at its first period, and the
   end-of-class reminder fires when the whole block ends. On Android 12+ you must

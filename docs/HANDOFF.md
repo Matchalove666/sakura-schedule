@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.44.0，2026-12-21**。这是一个 WIP，不是完整版。
+> 快照：**v1.44.1，2026-12-21**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -167,6 +167,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 课程详情底部卡片弹层（v1.43.5）：`detailModal()` 从右侧全高 `.drawer` 改为 `.detail-sheet` 底部卡片（`overlay is-sheet`，宽 `min(480px, 100%)`、高随内容、`max-height 88dvh`），把手 + 关闭 + 卡片（课程色条标题 / `.ds-sess` 图标信息行：星期·周次、第 x–y 节 + 上下课时间、地点、教师 / 备注 / 冲突提示 / 临时调整）+ 固定底栏（大编辑 + 复制 / 删除图标按钮 + 提前 / 推后一周），全部功能保留；移除旧 drawer/detail 样式，新增 `.detail-sheet` / `.ds-*`，新增 `ICON.pin`；逻辑 253 项不变、UI 冒烟 159 → 164。
 - 上课提醒仍收不到修复 + 排程诊断 + 后台运行引导（v1.43.6）：去掉 `ReminderReceiver` 里未获 vivo 准入的 `notification.superx.*` extras（避免被 OriginOS 当原子通知吞掉、不回落普通通知），提醒通知与「测试通知」走同一标准路径；`status()` 增 `alarms`（原生已存闹钟条数）/`batteryFree`，新增 `requestIgnoreBattery()` / `openAppSettings()` 与清单 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；提醒页新增「闹钟排程」行（已排 N 条 · 下一条 MM-DD HH:MM · 课程名 + 重新同步）与「后台运行」行（自启动 / 后台高耗电说明 + 忽略电池优化 / 应用设置）；补齐 1.43.3 公告英文；本地 Android 14 模拟器实测 5 秒测试提醒正常触发弹通知；逻辑 253 → 257（native 6 → 9、i18n 15 → 16）、UI 冒烟 164 → 171。
 - 全屏提醒 + 大课间 + 课表删除 + 教务 PDF 识别修复 + 开学日期说明（v1.44.0）：提醒与通知新增「全屏提醒测试」（5 秒后弹出全屏「测试课程」并可关闭；真实上课提醒到点按「全屏提醒」开关拉起全屏页）——Android 加 `USE_FULL_SCREEN_INTENT` + `ReminderActivity`（锁屏/熄屏点亮屏幕、程序化全屏页 + 关闭提醒）、`AlarmScheduler` 透传 `full`、`ReminderReceiver` 的 `setFullScreenIntent` + `ACTION_CLOSE`、`SakuraBridge.status().fullScreen` 与 `openFullScreenSettings()`，网页版 `main.js` 挂载 `.fsr` 覆盖层；智能调整 `smartSections()` 增 `bigBreak`（上午两节为大课、大课间插入）与 UI 开关/时长；我的课表每行 `.sheet-del` 删除（确认弹窗）；`assets/js/vendor/cmaps/` 补齐 pdfjs 全套 CMap（单文件版内联）+ 旋转坐标归一化 + 按星期列解析器，修复 iText 教务网格 PDF（未内嵌字体 + `/Rotate 90` + 一格多课 + 跨页）识别并带出节次时间，`detectTermDates` 跳过打印时间；开学日期处新增「开始上课那天」说明；逻辑 257 → 268（domain 70、importer 21、i18n 18、native 12）、UI 冒烟 171 → 191。
+- 教务系统登录加固（v1.44.1）：`MainActivity.showEduLoginTab` 的教务内嵌 WebView 增加「加载失败」错误页（「重新加载」+「用浏览器打开」）、`onReceivedSslError` 弹窗「继续访问」、顶部「电脑版 / 手机版」UA 切换、`setSupportMultipleWindows(true)` + `onCreateWindow` 复用当前 WebView 支持 `window.open` 新窗口；新增 `openExternalUrl()` 交给系统浏览器兜底。逻辑 / UI 测试数不变，版本 v1.44.1（versionCode 135）。
 
 ## 7. 不要提交 / 不要做
 

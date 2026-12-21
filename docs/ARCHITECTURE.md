@@ -498,7 +498,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.44.0）
+### 10.6 当前测试（v1.44.1）
 
 - `npm test`：268 通过（domain 70 + AI 25 + 节假日 10 + store 16 + importer 21 + edu 38 + schools 9 + i18n 18 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
 - `npm run test:ui`：191 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
@@ -669,3 +669,14 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **开学日期说明**：`termDateModal()` 增 `term-date-notice`（开学日期=开始上课那天）、`termPanel` / `scheduleNewModal`（`.field-hint`）/ 导入流程 basic 步 hint 都补充「开始上课那天，不是报到日」。
 
 - 版本 v1.44.0（versionCode 134）；逻辑 257 → 268（domain 70、importer 21、i18n 18、native 12）、UI 冒烟 171 → 191。
+
+### 10.20 教务系统登录加固（v1.44.1）
+
+- 现象：部分学校教务网站在 App 内嵌浏览器里「一进去一直卡在加载界面、打不开」。
+- 原因：旧 `MainActivity.showEduLoginTab` 的 `eduWeb` 没有错误处理——证书自签名/过期、加载失败、`window.open` 新窗口被拦时，WebView 只会一直空白/转圈，无提示无兜底。
+- 修复（`MainActivity.java`）：
+  - 网页容器改为 `FrameLayout`（WebView + 错误页），新增第二行工具条（「电脑版」UA 切换 + 「用浏览器打开」）。
+  - `WebViewClient` 增 `onReceivedError`（主框架）/ `onReceivedHttpError`（主框架 ≥400）→ 显示错误页（「重新加载」/「用浏览器打开」）；`onReceivedSslError` → `AlertDialog`「继续访问」(`handler.proceed()`) / 取消（显示错误页）。
+  - `WebSettings.setSupportMultipleWindows(true)` + `onCreateWindow` 复用当前 `ew` 的 `WebViewTransport`，`window.open` 不再被静默丢弃。
+  - 「电脑版」切换 `setUserAgentString(桌面 UA)` 后重载；`openExternalUrl()` 用 `ACTION_VIEW` 交给系统浏览器。
+- 版本 v1.44.1（versionCode 135）；仅 Android Java 改动，逻辑 / UI 测试数不变。

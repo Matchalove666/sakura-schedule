@@ -1187,7 +1187,8 @@
     '导入后的智能调整新增大课间开关：上午每两节课视为一节大课，相邻两节大课之间自动插入可配置的大课间。': 'Smart time setup after import gained a long-break switch: every two morning periods count as one block, with a configurable long break inserted between adjacent blocks.',
     '我的课表每行末尾新增删除按钮，确认后才会删除对应课表。': 'Each row in My timetables now has a delete button at the end; the timetable is removed only after you confirm.',
     '修复部分教务 PDF 课表识别（缺少中文字体映射、横向旋转页面）；同类课表可正确导入并带出节次时间。': 'Fixed importing some school-system PDF timetables (missing Chinese font maps and rotated landscape pages); such timetables now import with their period times.',
-    '「选择开学日期」处新增说明：开学日期填开始上课那天，不是报到日。': 'The start-date picker now explains that the start date is the first day of class, not the registration day.'
+    '「选择开学日期」处新增说明：开学日期填开始上课那天，不是报到日。': 'The start-date picker now explains that the start date is the first day of class, not the registration day.',
+    '教务系统登录加固：内嵌浏览器打不开学校网站时显示「重新加载 / 用浏览器打开」，证书异常可「继续访问」，新增「电脑版」切换与 window.open 新窗口支持，老教务系统不再一直白屏。': 'School-system login hardening: when the built-in browser can\'t open a school site you now get “Reload / Open in browser”, certificate warnings offer “Continue”, and there\'s a “Desktop” toggle plus window.open support so older systems no longer hang on a blank page.'
   };
 
   const W = {

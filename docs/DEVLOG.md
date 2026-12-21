@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.44.0，2026-12-21）
+## 5. 当前状态（v1.44.1，2026-12-21）
 
 - 能跑：网页/PWA/Android/Electron 源码；268 项逻辑测试与 191 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间 / 精细调整 / 精确确认）；四套主题各有配套的进入加载页；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -507,3 +507,12 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - PDF 识别：`assets/js/vendor/cmaps/`（169 个文件，pdfjs 3.11.174 全套 CMap）+ 自定义 `SakuraCMapReaderFactory`（单文件版 `build.js` 内联 `PDFJS_CMAP_DATA`）；`extractPdf` 用 viewport 归一化旋转坐标；新增按星期列解析器与节次时间识别；`detectTermDates` 跳过打印时间。实测样例 PDF 解析出 14 门课、11 节节次时间、学期日期为空（进入配置流程让用户补开学日期）。
   - 开学日期说明：`term-date-notice` + 各入口 hint。
 - 测试：逻辑 257 → 268（domain 70：`smartSections` 大课间 4 项；importer 21：教务 PDF 网格 2 项；i18n 18；native 12：全屏提醒 3 项）；UI 冒烟 171 → 191（大课间 / 课表删除 / 全屏提醒网页+原生 / 开学日期说明）。版本 v1.44.0（versionCode 134）。
+
+---
+
+## 40. v1.44.1（2026-12-21）：教务系统登录加固（打不开 / 白屏兜底）
+
+- 反馈：朋友登不上教务处网站，一进去一直卡在加载界面、网站打不开。
+- 排查：教务登录是在 App 内嵌 WebView（`MainActivity.showEduLoginTab`）里打开学校官网。旧实现没有 `onReceivedError` / `onReceivedSslError` / `onCreateWindow`，遇到证书异常、加载失败或 `window.open` 新窗口时会一直白屏/转圈，用户没有任何提示或兜底。
+- 修复：内嵌教务浏览器新增——① 加载失败错误页（「重新加载」+「用浏览器打开」，`onReceivedError` / `onReceivedHttpError` 主框架错误时显示）；② `onReceivedSslError` 弹窗让用户「继续访问」或取消（学校自签名证书常见）；③ 顶部「电脑版 / 手机版」UA 切换（老教务系统常需桌面 UA）；④ `setSupportMultipleWindows(true)` + `onCreateWindow` 复用当前 WebView，支持 `window.open` 新窗口不再被拦；⑤ 新增 `openExternalUrl()` 交给系统浏览器兜底。
+- 版本 v1.44.1（versionCode 135）；逻辑 / UI 测试数不变（仅 Android Java 侧改动）。
