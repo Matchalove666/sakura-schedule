@@ -641,4 +641,5 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 需求：结合 npm 的 2FA 收紧公告（2026 年 8 月限制令牌管理操作、2027 年初取消 2FA 绕过令牌直接发布），用户选择现在迁移到 npm Trusted Publishing（OIDC），彻底免掉长期令牌。
 - 改动：`.github/workflows/ci.yml` 的 `publish-npm` 加 `permissions: id-token: write`、Node 升 24（npm CLI ≥ 11.5.1）、移除 `registry-url` 与 `NODE_AUTH_TOKEN`，改 `npm publish --access public`（保留 `npm view` 幂等检查与 npmmirror 同步）；`android/build.sh` 下载 `mlkit-deps.txt` 改为 6 镜像 + 每镜像 3 次退避重试（3/6/9 秒），404 直接换源并打印失败 URL / HTTP 码；`android/README.md` 同步说明。
 - npm 端配置：包 → Settings → Trusted Publishing → GitHub Actions，填 `Matchalove666` / `sakura-schedule` / `ci.yml`、Environment 留空、Allowed actions 勾选 `Allow npm publish`（否则默认仅 stage publish）；配置后 2 天内需一次真实发布验证，验证通过后删除 GitHub `NPM_TOKEN` secret。
+- CI 实测发现 `macos-latest` runner 连续两轮排队 15 分钟被 GitHub 取消，`publish-npm`（原 `needs: [publish-desktop]`）被连带跳过；遂将 `publish-npm` 的 `needs` 改为 `[build-android]`，只发 22KB 版本元数据，不再被 macOS 拥堵卡住。
 - 版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）；文档同步 README / README.en / CONTRIBUTING / BUILDING / ARCHITECTURE（§7、§10.6、§10.30）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

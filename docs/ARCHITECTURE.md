@@ -783,7 +783,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 ### 10.30 npm 可信发布（OIDC）与安卓依赖镜像加固（v1.45.9）
 
 - **背景**：npm 自 2026 年 8 月起限制 2FA 绕过令牌的管理权限，并计划于 2027 年初取消其直接发布能力；长期 `NPM_TOKEN` 不再是稳妥方案。同时 GitHub Actions 构建安卓 APK 时 Google Maven 偶发 404、Maven Central 共享出口 IP 偶发 429 限流。
-- **OIDC 可信发布**（`.github/workflows/ci.yml` 的 `publish-npm`）：加 `permissions: id-token: write`、Node 升到 24（npm CLI ≥ 11.5.1）、移除 `registry-url` 与 `NODE_AUTH_TOKEN`，直接 `npm publish --access public`（仍以 `npm view` 做幂等检查，发布后触发 npmmirror 同步）。npm 包设置中需登记 GitHub Actions 受信任发布者：`Matchalove666` / `sakura-schedule` / `ci.yml`，环境变量留空，Allowed actions 勾选 `Allow npm publish`（否则默认只允许 stage publish，会变成分阶段待审）。新配置须在 2 天内完成一次真实发布验证，否则过期；验证通过后删除 GitHub 的 `NPM_TOKEN` secret，并可在包 Publishing access 设为「禁止 token 发布」。
+- **OIDC 可信发布**（`.github/workflows/ci.yml` 的 `publish-npm`）：加 `permissions: id-token: write`、Node 升到 24（npm CLI ≥ 11.5.1）、移除 `registry-url` 与 `NODE_AUTH_TOKEN`，直接 `npm publish --access public`（仍以 `npm view` 做幂等检查，发布后触发 npmmirror 同步）；`needs` 由 `[publish-desktop]` 调整为 `[build-android]`，避免 macOS runner 排队拥堵连带卡住国内版本检测源（npm 包仅 22KB 版本元数据）。npm 包设置中需登记 GitHub Actions 受信任发布者：`Matchalove666` / `sakura-schedule` / `ci.yml`，环境变量留空，Allowed actions 勾选 `Allow npm publish`（否则默认只允许 stage publish，会变成分阶段待审）。新配置须在 2 天内完成一次真实发布验证，否则过期；验证通过后删除 GitHub 的 `NPM_TOKEN` secret，并可在包 Publishing access 设为「禁止 token 发布」。
 - **安卓依赖下载加固**（`android/build.sh`）：`mlkit-deps.txt` 的 AAR/JAR 依次尝试 6 个镜像（dl.google.com、maven.google.com、repo1.maven.org、repo.maven.apache.org、maven.aliyun.com/repository/google、central），每镜像最多 3 次退避重试（3/6/9 秒），404 直接换源、失败打印 URL 与 HTTP 码。
 - **发布链路观察**：npm 新包首次发布后会短暂出现 `0.0.0-stage` 占位版本（`stub: true`），属异步处理延迟而非待审；待 `dist-tags.latest` 变为正式版本后再触发 npmmirror 同步即可。
 - 版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）。
