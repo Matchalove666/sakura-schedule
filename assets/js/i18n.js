@@ -1249,7 +1249,10 @@
     '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。': 'Failed update checks now explain why: network unavailable, check timed out or rate limited, instead of a vague “Update check unavailable”.',
     '版本检测再提速：新增 npm 淘宝镜像（npmmirror）、jsDelivr 数据接口等国内源，所有源同时请求、谁先返回有效结果用谁，最坏 6 秒出结果。': 'Faster update checks: added domestic sources such as the npm Taobao mirror (npmmirror) and the jsDelivr data API; all sources are queried in parallel and the first valid result wins, taking at most 6 seconds.',
     '所有源都失败时显示上次成功检测的版本与时间（发现新版本仍可直接更新），不再只剩一句「网络不可用」。': 'When every source fails, the last successful check (version and time) is shown instead of just “Network unavailable”, and a newer version can still be updated directly.',
-    '版本检测元数据发布改用 npm 可信发布（OIDC），不再依赖长期令牌，npmmirror 同步更稳定。': 'Update-check metadata now uses npm Trusted Publishing (OIDC) instead of long-lived tokens, making npmmirror sync more reliable.'
+    '版本检测元数据发布改用 npm 可信发布（OIDC），不再依赖长期令牌，npmmirror 同步更稳定。': 'Update-check metadata now uses npm Trusted Publishing (OIDC) instead of long-lived tokens, making npmmirror sync more reliable.',
+    '桌面版新增本机离线图片识别：不用配置 AI 也能识别课表截图（Windows / macOS / Linux 调用系统自带 OCR，不联网、不需要 Key）。': 'Desktop now supports on-device offline image recognition: recognise timetable screenshots without configuring AI (uses the built-in system OCR on Windows / macOS / Linux — no network, no key).',
+    '图片识别更准：支持单字/英文星期表头、彩色跨节卡片与竖排节次时间，识别后可先改课名教室再写入新课表。': 'More accurate image recognition: single-character/English weekday headers, coloured multi-period cards and vertical period times are supported; you can edit course names and rooms before writing to a new timetable.',
+    '修复深色主题刷新后被重置回樱花、单日调课/停课在今日状态与日历导出中不生效、网页端下课提醒忽略开关等问题。': 'Fixed the Dark theme resetting to Sakura after reload, single-day reschedules/cancellations not applying to today\'s status or calendar export, and the web end-of-class reminder ignoring its switch.'
   };
 
   const W = {

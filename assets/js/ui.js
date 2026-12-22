@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.9';
+  const APP_VERSION = '1.46.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.46.0',
+      date: '2026-12-22',
+      items: [
+        '桌面版新增本机离线图片识别：不用配置 AI 也能识别课表截图（Windows / macOS / Linux 调用系统自带 OCR，不联网、不需要 Key）。',
+        '图片识别更准：支持单字/英文星期表头、彩色跨节卡片与竖排节次时间，识别后可先改课名教室再写入新课表。',
+        '修复深色主题刷新后被重置回樱花、单日调课/停课在今日状态与日历导出中不生效、网页端下课提醒忽略开关等问题。'
+      ]
+    },
     {
       version: '1.45.9',
       date: '2026-12-22',
@@ -5626,9 +5635,10 @@
           const session = course.sessions.find(s => s.id === st.sessionId);
           if (!session) return;
           const span = Math.max(0, (Number(session.end) || Number(session.start)) - Number(session.start));
+          const maxSec = Math.max(1, (S.activeSchedule().sections || []).length);
           session.day = Math.min(7, Math.max(1, Number(day) || 1));
-          session.start = Math.max(1, Math.min(20, Number(sec) || 1));
-          session.end = Math.min(20, session.start + span);
+          session.start = Math.max(1, Math.min(maxSec, Number(sec) || 1));
+          session.end = Math.min(maxSec, session.start + span);
           S.upsertCourse({ id: course.id, scheduleId: course.scheduleId, name: course.name, teacher: course.teacher, location: course.location, color: course.color, note: course.note, sessions: course.sessions });
           self.render(true);
           self.toast('已改到 ' + D.WEEKDAYS[session.day - 1] + ' · 第 ' + session.start + '–' + session.end + ' 节');
@@ -7214,7 +7224,7 @@
         }
         case 'export-ics': {
           const sem = S.activeSchedule();
-          download(sem.name + '.ics', D.toICS(sem, S.coursesOf(sem.id)), 'text/calendar;charset=utf-8');
+          download(sem.name + '.ics', D.toICS(sem, S.coursesOf(sem.id), null, S.overridesOf(sem.id)), 'text/calendar;charset=utf-8');
           this.toast('ICS 导出了，丢进系统日历试试');
           break;
         }
@@ -7606,7 +7616,7 @@
       const sem = S.activeSchedule();
       const courses = S.coursesOf(sem.id);
       const now = new Date();
-      const st = D.nowState(courses, sem.sections, sem, now);
+      const st = D.nowState(courses, sem.sections, sem, now, S.overridesOf(sem.id));
       /* 倒计时按分钟精确变化：放进当前节剩余、下一节开始前剩余分钟，今日页/时钟页不会滞后 5 分钟 */
       const mins = D.nowMinutes(now);
       const curLeft = st.current ? (st.current.endMin - mins) : '';

@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
-## [Unreleased]
+## [1.46.0] - 2026-12-22
 
 ### Added
 
@@ -16,6 +16,15 @@ All notable changes to this project are recorded here. The format follows
 
 - 安卓 `SakuraBridge.ocrImage` 移至后台线程解码与宽高独立缩放（防止手机长截图横向被压窄模糊），并补充 ML Kit 词级坐标 `els` 回传与临时 `Bitmap` 释放。
 - 修复将图片拖入「识别课表图片」虚线框时误走 JSON 备份导入导致报错的问题；加固 Electron 外链跳转协议校验（仅放行 `http/https`）。
+- 修复「深色（night）」主题每次启动被误判为废弃主题重置回樱花的问题；`normalize()` 只接受 `dusk / sakura / light / night`。
+- 修复网页端课前/下课提醒：改用 `D.dayOccurrences` + `mergeAdjacentSessions` 以套用单日调课与停课，下课提醒遵守 `endReminder` / `endLeadMinutes` 开关与提前量，通知文案走多语言，超过 400 条只清非今日记录避免当天重复提醒。
+- 修复今日状态（`D.nowState` / `UI.tick`）与 ICS 日历导出忽略单日调课、停课的问题；周视图拖拽课程块的上限改为当前作息节次数而非写死的 20 节。
+- 修复 AI 调课动作按 UTC 解析日期导致负时区星期算错、节次越界取值缺少保护的问题（改用 `D.parseYMD` / `D.sessionSpan`）。
+- 修复 PWA 预缓存漏掉 `feedback.js` 与 `vendor/qrcode.js`、离线时静态资源被错误兜底为 `index.html` 的问题；本地静态服务器补上异常 URL 与目录穿越防护并补全 MIME；安卓 WebView 拦截资源路径穿越、二进制资源不再强塞 UTF-8，补全图片/字体 MIME 并默认按二进制返回。
+
+### Tests
+
+- 逻辑测试 309 → 315（domain 77 → 80：停课/调课后的今日状态与 ICS 调课停课导出；store 16 → 18：night 主题保持与非法主题回落；i18n 26 → 27：1.46.0 公告英文）；UI 冒烟 224 项不变。
 
 ## [1.45.9] - 2026-12-22
 
@@ -1262,7 +1271,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.9...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.46.0...HEAD
+[1.46.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.0
 [1.45.9]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.9
 [1.45.8]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.8
 [1.45.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.7

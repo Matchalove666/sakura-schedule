@@ -13,14 +13,27 @@ const types = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ico': 'image/x-icon'
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.bcmap': 'application/octet-stream'
 };
 
 http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
+  const raw = String(req.url || '/').split('?')[0];
+  let p;
+  try { p = decodeURIComponent(raw); } catch (e) { res.writeHead(400); res.end('bad request'); return; }
+  if (p.indexOf('\0') >= 0) { res.writeHead(400); res.end('bad request'); return; }
   if (p === '/') p = '/index.html';
-  const file = path.join(root, p);
-  if (!file.startsWith(root)) { res.writeHead(403); res.end('forbidden'); return; }
+  const file = path.resolve(root, '.' + p);
+  const rel = path.relative(root, file);
+  /* 目录穿越校验：解析后的路径必须仍在站点根目录内 */
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) { res.writeHead(403); res.end('forbidden'); return; }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });

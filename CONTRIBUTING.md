@@ -24,9 +24,9 @@ npm start
 ## Test
 
 ```bash
-npm test          # logic tests: 309
-                  # domain 77 + AI 25 + holidays 10 + store 16
-                  # + importer 36 + edu 44 + schools 9 + i18n 26
+npm test          # logic tests: 315
+                  # domain 80 + AI 25 + holidays 10 + store 18
+                  # + importer 36 + edu 44 + schools 9 + i18n 27
                   # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17
 npm run build     # single-file HTML
 ```

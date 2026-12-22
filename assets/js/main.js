@@ -10,6 +10,15 @@
 
   const notified = new Set();
 
+  function tr(s) {
+    const I = window.SakuraI18n;
+    if (!I) return s;
+    const lang = I.currentLang ? I.currentLang() : 'zh';
+    if (lang === 'en') return I.translate(s);
+    if (lang === 'zh-TW' && I.toTraditional) return I.toTraditional(s);
+    return s;
+  }
+
   function sendNotification(title, body, tag) {
     if ('Notification' in window && Notification.permission === 'granted') {
       try {
@@ -123,31 +132,37 @@
     const sem = S.activeSchedule();
     const courses = S.coursesOf(sem.id);
     const now = new Date();
-    const week = D.weekOf(sem, now);
-    /* 连堂课合并成一段：只提醒一次，避免同一门课连弹好几条 */
-    const list = D.mergeAdjacentSessions(D.sessionsOnDate(courses, sem.sections, week, now));
+    /* 连堂课合并成一段：只提醒一次，避免同一门课连弹好几条；dayOccurrences 会套用单日调课/停课 */
+    const occ = D.dayOccurrences(sem, courses, now, S.overridesOf(sem.id));
+    const list = D.mergeAdjacentSessions(occ.list);
     const mins = D.nowMinutes(now);
     const lead = Math.max(0, Number(S.settings.leadMinutes) || 0);
+    const endOn = !!S.settings.endReminder;
+    const endLead = Math.max(0, Number(S.settings.endLeadMinutes) || 0);
+    const today = D.ymd(now);
 
     list.forEach(item => {
-      if (item.startMin == null) return;
-      const key = D.ymd(now) + '|' + item.course.id + '|' + item.session.id;
+      if (item.startMin == null || item.endMin == null) return;
+      const key = today + '|' + item.course.id + '|' + item.session.id;
       const inWindow = mins >= item.startMin - lead && mins <= item.startMin;
       if (inWindow && !notified.has('s|' + key)) {
         notified.add('s|' + key);
         const left = Math.max(0, item.startMin - mins);
-        sendNotification(left > 0 ? '还有 ' + left + ' 分钟上课' : '上课了',
-          item.course.name + ' · ' + item.start + ' · ' + (item.location || '地点未填'), 'sakura-start-' + key);
+        sendNotification(tr(left > 0 ? '还有 ' + left + ' 分钟上课' : '上课了'),
+          item.course.name + ' · ' + item.start + ' · ' + tr(item.location || '地点未填'), 'sakura-start-' + key);
       }
       const endKey = 'e|' + key;
-      if (mins >= item.endMin && mins <= item.endMin + 1 && !notified.has(endKey)) {
+      const endAt = item.endMin + endLead;
+      if (endOn && mins >= endAt && mins <= endAt + 1 && !notified.has(endKey)) {
         notified.add(endKey);
-        sendNotification('下课了', item.course.name + ' · ' + item.end, 'sakura-end-' + key);
+        sendNotification(tr('下课了'), item.course.name + ' · ' + item.end, 'sakura-end-' + key);
       }
     });
 
-    // 每天清理一次旧的提醒记录，避免长时间挂页后 set 变小
-    if (notified.size > 400) notified.clear();
+    // 超过 400 条只清理非今日的旧记录，保留今天的，避免重复提醒
+    if (notified.size > 400) {
+      notified.forEach(k => { if (k.indexOf(today) < 0) notified.delete(k); });
+    }
   }
 
   function registerSW() {

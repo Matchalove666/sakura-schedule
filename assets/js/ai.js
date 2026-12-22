@@ -359,7 +359,7 @@
       const c = findCourse(a.match, courses);
       const date = String(a.date || '').trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('临时调课需要 YYYY-MM-DD 日期');
-      const dow = D.weekdayOf(new Date(date));
+      const dow = D.weekdayOf(D.parseYMD(date));
       const sess = c.sessions.filter(s => Number(s.day) === dow);
       if (!sess.length) throw new Error(c.name + ' 在 ' + date + ' 那天没有课');
       const s = sess[0];
@@ -372,8 +372,9 @@
         if (n >= 1 && n <= sem.sections.length) return sem.sections[n - 1].start;
         return '';
       };
-      const start = cancel ? '' : (toTime(a.start) || sem.sections[s.start - 1].start);
-      const end = cancel ? '' : (toTime(a.end) || sem.sections[s.end - 1].end);
+      const span = D.sessionSpan(sem.sections, s);
+      const start = cancel ? '' : (toTime(a.start) || span.start);
+      const end = cancel ? '' : (toTime(a.end) || span.end);
       const detail = c.name + ' · ' + date + ' ' + WD[dow - 1] + (cancel ? '：取消' : '：改到 ' + start + '–' + end);
       return [{
         kind: 'edit', title: '临时调课', detail,

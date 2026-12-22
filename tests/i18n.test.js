@@ -288,5 +288,14 @@ t('版本检测缓存提示与 1.45.8 公告有英文', () => {
   for (const [zh, en] of cases) assert.equal(I18n.translate(zh), en, zh);
 });
 
+t('1.46.0 公告文案有英文', () => {
+  for (const k of [
+    '桌面版新增本机离线图片识别：不用配置 AI 也能识别课表截图（Windows / macOS / Linux 调用系统自带 OCR，不联网、不需要 Key）。',
+    '图片识别更准：支持单字/英文星期表头、彩色跨节卡片与竖排节次时间，识别后可先改课名教室再写入新课表。',
+    '修复深色主题刷新后被重置回樱花、单日调课/停课在今日状态与日历导出中不生效、网页端下课提醒忽略开关等问题。']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

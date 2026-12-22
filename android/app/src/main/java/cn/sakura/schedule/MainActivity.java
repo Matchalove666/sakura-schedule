@@ -116,9 +116,18 @@ public class MainActivity extends Activity {
                 if (uri == null || !"sakura.local".equals(uri.getHost())) return null;
                 String path = uri.getPath();
                 if (path == null || path.length() == 0 || "/".equals(path)) path = "/index.html";
+                /* 拦截目录穿越：只允许访问 assets/www 内的资源 */
+                if (path.indexOf("..") >= 0 || path.indexOf('\\') >= 0 || path.indexOf('\0') >= 0) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null,
+                            new ByteArrayInputStream("Forbidden".getBytes()));
+                }
                 try {
                     InputStream in = getAssets().open("www" + path);
-                    return new WebResourceResponse(mime(path), "UTF-8", 200, "OK", null, in);
+                    String m = mime(path);
+                    /* 只有文本类资源才声明 UTF-8；图片/字体/PDF 等二进制资源不设编码，避免被当文本解码 */
+                    boolean textual = m.startsWith("text/") || "image/svg+xml".equals(m)
+                            || "application/json".equals(m) || "application/manifest+json".equals(m);
+                    return new WebResourceResponse(m, textual ? "UTF-8" : null, 200, "OK", null, in);
                 } catch (IOException e) {
                     return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
                             new ByteArrayInputStream("Not found".getBytes()));
@@ -527,13 +536,24 @@ public class MainActivity extends Activity {
     }
 
     private String mime(String path) {
-        if (path.endsWith(".css")) return "text/css";
-        if (path.endsWith(".js")) return "text/javascript";
-        if (path.endsWith(".svg")) return "image/svg+xml";
-        if (path.endsWith(".png")) return "image/png";
-        if (path.endsWith(".json") || path.endsWith(".webmanifest")) return "application/json";
-        if (path.endsWith(".woff2")) return "font/woff2";
-        return "text/html";
+        String p = path.toLowerCase(java.util.Locale.ROOT);
+        if (p.endsWith(".html") || p.endsWith(".htm")) return "text/html";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "text/javascript";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".gif")) return "image/gif";
+        if (p.endsWith(".bmp")) return "image/bmp";
+        if (p.endsWith(".ico")) return "image/x-icon";
+        if (p.endsWith(".json") || p.endsWith(".webmanifest")) return "application/json";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".woff")) return "font/woff";
+        if (p.endsWith(".ttf")) return "font/ttf";
+        if (p.endsWith(".otf")) return "font/otf";
+        if (p.endsWith(".pdf")) return "application/pdf";
+        return "application/octet-stream";
     }
 
     @Override

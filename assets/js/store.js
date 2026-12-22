@@ -348,6 +348,7 @@
     /* 迁移：隐藏的功能强制关闭（旧数据里可能是开启状态） */
     HIDDEN_FEATURES.forEach(k => { baseSettings.features[k] = false; });
     baseSettings.lang = ['auto', 'zh', 'zh-TW', 'en'].includes(baseSettings.lang) ? baseSettings.lang : 'auto';
+    baseSettings.theme = ['dusk', 'sakura', 'light', 'night'].includes(baseSettings.theme) ? baseSettings.theme : 'sakura';
     baseSettings.timeFormat = baseSettings.timeFormat === '12' ? '12' : '24';
     baseSettings.reminder = bool(baseSettings.reminder, false);
     baseSettings.leadMinutes = num(baseSettings.leadMinutes, 20, 0, 60);
@@ -479,8 +480,8 @@
     }
     /* 一次性迁移：把还停在旧默认值（饱和度 100 / 浓度 55）的课表换成新的默认观感。
        自己动过配色的（色相、跟随、别的饱和度）不动。 */
-    /* 主题只保留暮砂 / 樱花，旧主题一律迁到暮砂 */
-    if (db.settings.theme === 'mist' || db.settings.theme === 'tide' || db.settings.theme === 'night' || !db.settings.theme) {
+    /* 旧主题（mist / tide）与空值一律迁到樱花；'night' 是现行深色主题，不能重置 */
+    if (db.settings.theme === 'mist' || db.settings.theme === 'tide' || !db.settings.theme) {
       db.settings.theme = 'sakura';
       save();
     }

@@ -595,10 +595,13 @@
     return { kind: 'before', week, inSemester, next: list[0], list };
   }
 
-  function nowState(courses, sections, sem, now) {
+  function nowState(courses, sections, sem, now, overrides) {
     now = now || new Date();
     const week = weekOf(sem, now);
-    const list = sessionsOnDate(courses, sections, week, now);
+    /* 传了 overrides 就按「发生」计算（含单日调课/停课，调课后的时间与取消都生效） */
+    const list = (overrides && overrides.length)
+      ? dayOccurrences(sem, courses, now, overrides).list
+      : sessionsOnDate(courses, sections, week, now);
     return stateFromList(list, now, week, Number(sem.totalWeeks) || 18);
   }
 
@@ -1004,7 +1007,7 @@
   function icsTime(dateStr, hm) {
     return dateStr.replace(/-/g, '') + 'T' + String(hm || '00:00').replace(':', '') + '00';
   }
-  function toICS(sem, courses, now) {
+  function toICS(sem, courses, now, overrides) {
     const stamp = (now || new Date()).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const lines = [
       'BEGIN:VCALENDAR', 'VERSION:2.0',
@@ -1013,18 +1016,31 @@
     ];
     (courses || []).forEach(course => {
       (course.sessions || []).forEach((s, si) => {
+        const startSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.start) || { start: '08:00' };
+        const endSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.end) || { end: '08:45' };
         (s.weeks || []).forEach(w => {
           const d = addDays(mondayOf(parseYMD(sem.startDate) || new Date()), (w - 1) * 7 + (Number(s.day) - 1));
-          const startSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.start) || { start: '08:00' };
-          const endSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.end) || { end: '08:45' };
+          const dateStr = ymd(d);
+          /* 单日调课 / 停课：停课不导出，调课用调整后的时间与地点 */
+          const ov = findOverride(overrides, s.id, dateStr);
+          if (ov && ov.kind === 'cancel') return;
+          let startHm = startSec.start;
+          let endHm = endSec.end;
+          let loc = s.location || course.location || '';
+          if (ov && ov.kind === 'move' &&
+              hmToMin(ov.start) != null && hmToMin(ov.end) != null && hmToMin(ov.end) > hmToMin(ov.start)) {
+            startHm = ov.start;
+            endHm = ov.end;
+            if (ov.location) loc = ov.location;
+          }
           lines.push(
             'BEGIN:VEVENT',
             'UID:sakura-' + w + '-' + String(course.id).replace(/[^a-zA-Z0-9]/g, '') + '-' + si + '@local',
             'DTSTAMP:' + stamp,
-            'DTSTART:' + icsTime(ymd(d), startSec.start),
-            'DTEND:' + icsTime(ymd(d), endSec.end),
+            'DTSTART:' + icsTime(dateStr, startHm),
+            'DTEND:' + icsTime(dateStr, endHm),
             'SUMMARY:' + icsEscape(course.name),
-            'LOCATION:' + icsEscape(s.location || course.location || ''),
+            'LOCATION:' + icsEscape(loc),
             'DESCRIPTION:' + icsEscape([s.teacher || course.teacher, course.note].filter(Boolean).join(' · ')),
             'END:VEVENT'
           );

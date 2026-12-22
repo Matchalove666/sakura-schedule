@@ -1,10 +1,10 @@
 # 樱花课程表（sakura-schedule）深度审计、离线图片识别半成品与跨平台接力手册
 
-> **当前断点状态（批次 A「离线智能图片识别全链路升级」已 100% 落地验证）**
-> - **本地仓库路径**：`C:\Users\Administrator\.gemini\antigravity\scratch\sakura-schedule`。
-> - **已完成并验证通过（`npm test` 309/309 + `npm run test:ui` 224/224 + `npm run build` / `build:pwa` 100% 绿灯）**：
->   - 第四节全部 7 项离线智能图片识别升级（`assets/js/node-ocr.js`、`main.js`、`preload.js`、`assets/js/importer.js`、`android/.../SakuraBridge.java`、`assets/js/ui.js`、`assets/css/app.css`、`assets/js/i18n.js`），外加第五节中的 Bug 4（拖拽图片识别）与 Bug 9 中的 Electron 外链协议白名单。
-> - **剩余待执行项（批次 B）**：第五节中的其余通用软件 Bug（Bug 1 `store.js`、Bug 2 `main.js`、Bug 3 `ui.js/domain.js`、Bug 5 `domain.js` `toICS`、Bug 6 `ui.js` `dragBlock`、Bug 7 `ai.js`、Bug 8 `sw.js`、Bug 9 中的 `serve.js` 与 `MainActivity.java`）。
+> **当前状态：批次 A / B / C 均已落地并随 v1.46.0 发布（`npm test` 315/315 + `npm run test:ui` 224/224 + `npm run build` / `build:pwa` 全绿），本文档转为归档参考。**
+> - **原交接记录（历史）**：本地仓库路径曾为 `C:\Users\Administrator\.gemini\antigravity\scratch\sakura-schedule`（已合入 `main`）。
+> - **批次 A（离线智能图片识别升级）**：已完成并合入（`assets/js/node-ocr.js`、`main.js`、`preload.js`、`assets/js/importer.js`、`android/.../SakuraBridge.java`、`assets/js/ui.js`、`assets/css/app.css`、`assets/js/i18n.js`），外加 Bug 4 与 Bug 9 中的 Electron 外链白名单。
+> - **批次 B（其余审计 Bug）**：已全部修复（`store.js`、`main.js`、`domain.js`、`ui.js`、`ai.js`、`sw.js`、`serve.js`、`MainActivity.java`），详见 `CHANGELOG.md` 的 v1.46.0 条目与 `docs/DEVLOG.md` §51。
+> - **批次 C（测试与文档）**：已补 domain / store / i18n 共 6 项测试（逻辑 309 → 315），并同步全部文档。
 
 ---
 

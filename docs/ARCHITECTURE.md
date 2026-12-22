@@ -266,16 +266,16 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **309 项**，分 13 个套件：
+`npm test` 共 **315 项**，分 13 个套件：
 
-- `tests/domain.test.js`：77 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**。
+- `tests/domain.test.js`：80 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**、**调课/停课后的今日状态与 ICS 导出**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
-- `tests/store.test.js`：16 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
+- `tests/store.test.js`：18 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）、**主题设置（night 保持、非法主题回落）**。
 - `tests/importer.test.js`：36 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析、**跨端离线 OCR 版面与视觉卡片解析（`parseOcrTimetable` / `detectOcrCells`：星期表头 / 单字·繁体·英文表头 / 缺列等距拟合 / 彩色课程卡片连通域防腰斩 / 跨列同行粘连 `els` 拆分 / 左侧竖排作息时间 / 中文连节 / 同行混排地点·教师 / 桌面端词距拼接）**。
 - `tests/edu.test.js`：44 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**、**服务大厅 FullCalendar 课表页解析（lay-tips 明细 / 轮换场地 / 逐节作息反推）**。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：26 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**。
+- `tests/i18n.test.js`：27 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**、**1.46.0 公告英文**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
@@ -498,9 +498,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.45.9）
+### 10.6 当前测试（v1.46.0）
 
-- `npm test`：309 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
+- `npm test`：315 通过（domain 80 + AI 25 + 节假日 10 + store 18 + importer 36 + edu 44 + schools 9 + i18n 27 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
 - `npm run test:ui`：224 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；真机不在 CI。
 
@@ -787,3 +787,11 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **安卓依赖下载加固**（`android/build.sh`）：`mlkit-deps.txt` 的 AAR/JAR 依次尝试 6 个镜像（dl.google.com、maven.google.com、repo1.maven.org、repo.maven.apache.org、maven.aliyun.com/repository/google、central），每镜像最多 3 次退避重试（3/6/9 秒），404 直接换源、失败打印 URL 与 HTTP 码。
 - **发布链路观察**：npm 新包首次发布后会短暂出现 `0.0.0-stage` 占位版本（`stub: true`），属异步处理延迟而非待审；待 `dist-tags.latest` 变为正式版本后再触发 npmmirror 同步即可。
 - 版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）。
+
+### 10.31 桌面端离线识图全链路 + 审计缺陷修复（v1.46.0）
+
+- **桌面端离线 OCR**：`assets/js/node-ocr.js` 提供跨平台零依赖驱动（Windows WinRT `Windows.Media.Ocr`、macOS Apple Vision、Linux Tesseract CLI），Electron `main.js` 注册 `ocr-available` / `ocr-image` IPC，`preload.js` 暴露 `window.electronOcr`；`ui.js` 的 `hasOfflineOcr()` / `runOfflineOcr()` 统一安卓与桌面两端。
+- **离线识图版面增强（`importer.js`）**：`detectOcrCells` 彩色课程卡片连通域、`fitOcrDayColumns` 等距网格补列、单字/繁体/英文星期表头、`splitOcrLineByCols` 跨列拆分、`detectOcrSectionTimes` 竖排作息时间、中文连节（`第一二节` → 1–2）与同行 `地点 · 教师` 拆分；`prepareOcrImage` 自适应放大 + 深色截图反相 + 高光锚定墨迹增强。
+- **交互**：AI 识图失败自动回退离线 OCR、独立「离线识别」按钮、拖拽与 `Ctrl+V` 粘贴识别、写入前内联修改/剔除课程；安卓 `SakuraBridge.ocrImage` 后台线程解码、宽高独立缩放并回传词级坐标 `els`。
+- **缺陷修复**：`store.normalize` 保留 `night` 主题；`main.js` 的 `checkReminder` 改用 `D.dayOccurrences` + 合并连堂、尊重 `endReminder` / `endLeadMinutes`、走 i18n、只清非今日记录；`D.nowState` / `UI.tick` 与 `D.toICS` 支持 `overrides`；`dragBlock` 节次上限改用当前作息长度；`ai.js` override 改用 `D.parseYMD` / `D.sessionSpan`；`sw.js` 补缓存 `feedback.js`、`vendor/qrcode.js` 且仅导航请求兜底 `index.html`；`serve.js` 与安卓 `MainActivity` 增加目录穿越拦截、MIME 补全与二进制资源不设 UTF-8；Electron 外链仅放行 `http/https`。
+- 版本 v1.46.0（versionCode 146）；逻辑 309 → 315（domain 77 → 80、store 16 → 18、i18n 26 → 27），UI 冒烟 224 不变；文档同步 README / README.en / CONTRIBUTING / BUILDING / ARCHITECTURE（§7、§10.6、§10.31）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

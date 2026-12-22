@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.45.9，2026-12-22**。这是一个 WIP，不是完整版。
+> 快照：**v1.46.0，2026-12-22**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **309 项**（13 个套件：domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）；`npm run test:ui` 224 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **315 项**（13 个套件：domain 80 + AI 25 + 节假日 10 + store 18 + importer 36 + edu 44 + schools 9 + i18n 27 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）；`npm run test:ui` 224 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：纯网页版的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7；桌面端已接入系统 OCR：Windows WinRT / macOS Vision / Linux Tesseract，见批次 A）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -51,7 +51,7 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets + 
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（309 项：domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）
+# 逻辑（315 项：domain 80 + AI 25 + 节假日 10 + store 18 + importer 36 + edu 44 + schools 9 + i18n 27 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
@@ -141,7 +141,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.9、309 项逻辑测试与 224 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.46.0、315 项逻辑测试与 224 项 UI 冒烟。
 7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR；桌面端（Electron）通过 `assets/js/node-ocr.js` + `window.electronOcr` 调用系统 OCR（Windows `Windows.Media.Ocr` / macOS Apple Vision / Linux Tesseract），同样不联网、不需要 Key；已配置 AI 仍优先走 `SakuraAI.recognizeImage()`，纯文本模型识别失败会自动回退离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -179,6 +179,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 安卓离线图片识别（v1.45.7）：安卓壳接入 ML Kit 中文离线 OCR（`android/mlkit-deps.txt` + `build.sh` 下载/合并 AAR，Manifest 手写 ML Kit provider/service；`SakuraBridge.ocrAvailable()` / `ocrImage(id, dataUrl)` → `sakuraNative.onOcrResult`）；`native.js` 增加 `ocrAvailable` / `ocrImage`（40 秒超时）；`importer.js` 新增 `parseOcrTimetable(ocr, totalWeeks)` 按表头坐标定星期列、左侧节次定行带（容错「1-25」这类把节认成 5 的标签）、同列按 y 聚块并按多个周次行拆同格多课、`parseOcrCell` 解析课名/教师/地点/周次（丢了「周」、单双周、无周次默认全学期并提示）；`ui.js` 未配置 AI 且 `nat.ocrAvailable()` 时直接本机识别（不弹必须 AI 引导），已配置 AI 仍优先 AI，其他平台仍弹 `image-ai-guide`（第 ③ 条说明安卓已支持、其他平台研发中）；`compressImage` 增加 FileReader 回退修复部分 WebView 读不了 `blob:` 图片。在 Android 14 模拟器实测识别 9 门课并成功写入课表。逻辑 289 → 304（importer 23 → 32、native 12 → 17、i18n 24 → 25），UI 冒烟 209 → 217。版本 v1.45.7（versionCode 143）。
 - 版本检测多源并行 + npmmirror 国内源 + 结果缓存（v1.45.8）：`package.json` 去掉 `private` 并加 `files`（只发元数据），CI 新增 `publish-npm`（`needs: [publish-desktop]`，仅 main；有 `secrets.NPM_TOKEN` 时 `npm publish` 并触发 npmmirror 同步，已发布版本跳过，未配置则跳过）；`ui.js` 的 `fetchReleases()` 改为 7 个源并行竞速（GitHub Releases 完整数据返回即采用；npmmirror `/latest`；data.jsdelivr.com 版本列表取最高；jsDelivr 四个文件镜像；各自限时、整体 6 秒，只有版本号的源返回后等 1 秒看 GitHub 是否更完整）；`checkVersion()` 成功写入 `localStorage['sakura.version.cache.v1']`，全部源失败时回退显示「已是最新版本 / 发现新版本 vX（N 分钟/小时/天前检测）」（发现新版本仍可打开更新弹窗）；i18n 补缓存提示句式与公告英文。逻辑 304 → 305（i18n 25 → 26），UI 冒烟 217 → 221。版本 v1.45.8（versionCode 144）。
 - npm 可信发布（OIDC）与安卓依赖镜像加固（v1.45.9）：`publish-npm` 加 `id-token: write`、Node 24、去掉 `registry-url` / `NODE_AUTH_TOKEN`，改用 OIDC 直接 `npm publish`（无需长期 `NPM_TOKEN`，规避 npm 2027 年取消 2FA 绕过令牌直接发布）；npm 包需登记 GitHub Actions 受信任发布者并勾选 `Allow npm publish`（否则默认仅 stage publish），2 天内完成一次真实发布验证后删除 `NPM_TOKEN`。`android/build.sh` 的 ML Kit 依赖下载改为 6 镜像 + 3/6/9 秒退避重试，解决 Google Maven 404 / Maven Central 429 导致的 CI 安卓构建失败。版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）。
+- 桌面端离线图片识别 + 审计缺陷修复（v1.46.0）：新增 `assets/js/node-ocr.js`（Windows WinRT / macOS Vision / Linux Tesseract 本机 OCR）与 Electron IPC 桥 `window.electronOcr`，`importer.js` 增强离线 OCR 版面解析（`detectOcrCells` 彩色卡片连通域、`fitOcrDayColumns` 等距补列、单字/繁体/英文星期表头、`splitOcrLineByCols`、`detectOcrSectionTimes`、中文连节与同行混排拆分）；`ui.js` 增加 Canvas 预处理 `prepareOcrImage`、AI 失败自动回退离线 OCR、独立「离线识别」按钮、拖拽/粘贴图片与识别结果内联编辑；`SakuraBridge.ocrImage` 移到后台线程并宽高独立缩放、回传 `els`。同时修复：night 深色主题被重置、`checkReminder` 四重缺陷（overrides / 下课开关与提前量 / i18n / 只清非今日记录）、`nowState` 与 ICS 导出忽略单日调课停课、拖拽图片落入 JSON 解析分支、`dragBlock` 节次上限写死 20、AI override 日期按 UTC 解析与越界节次、Service Worker 漏缓存与离线兜底、`serve.js` 目录穿越/MIME、`MainActivity` 路径穿越/二进制编码/MIME、Electron 外链协议白名单。逻辑 309 → 315（domain 80、store 18、i18n 27），UI 冒烟 224 不变。版本 v1.46.0（versionCode 146）。
 
 ## 7. 不要提交 / 不要做
 
@@ -200,7 +201,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **309 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
+- `npm test` → **315 通过**（domain 80 + AI 25 + 节假日 10 + store 18 + importer 36 + edu 44 + schools 9 + i18n 27 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
 - `npm run test:ui` → 224 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。

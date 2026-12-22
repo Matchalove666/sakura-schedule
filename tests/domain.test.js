@@ -94,6 +94,20 @@ t('上课中进度', () => {
   assert.ok(st.progress > 0 && st.progress < 1);
   assert.equal(st.next, null);
 });
+t('停课后 nowState 按发生计算（不再显示已取消的课）', () => {
+  const ov = [{ sessionId: 's2', date: '2026-11-17', kind: 'cancel' }];
+  const st = D.nowState(cs, sections, sems, new Date(2026, 10, 17, 10, 20), ov);
+  assert.equal(st.kind, 'done');
+  assert.equal(st.list.length, 1);
+});
+t('调课后 nowState 按调整后的时间计算', () => {
+  const ov = [{ sessionId: 's2', date: '2026-11-17', kind: 'move', start: '19:00', end: '20:40', location: 'B-203' }];
+  const st = D.nowState(cs, sections, sems, new Date(2026, 10, 17, 10, 20), ov);
+  assert.equal(st.kind, 'before');
+  assert.equal(st.next.course.name, '英语');
+  assert.equal(st.next.start, '19:00');
+  assert.equal(st.next.location, 'B-203');
+});
 
 console.log('\n临时单次调整');
 const oSem = { startDate: '2026-09-07', totalWeeks: 18, sections };
@@ -251,6 +265,18 @@ t('ICS 含事件且转义', () => {
   assert.ok(ics.includes('BEGIN:VCALENDAR'));
   assert.ok(ics.includes('SUMMARY:A\\, B\\; C'));
   assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
+});
+t('ICS 导出应用单日调课与停课 overrides', () => {
+  const sem2 = { ...sems, name: '秋' };
+  const crs = [{ id: 'z', name: 'A', sessions: [{ id: 's', weeks: [1, 2], day: 1, start: 1, end: 2, location: 'A1' }] }];
+  const ics = D.toICS(sem2, crs, null, [
+    { sessionId: 's', date: '2026-09-07', kind: 'cancel' },
+    { sessionId: 's', date: '2026-09-14', kind: 'move', start: '19:00', end: '20:40', location: 'B2' }
+  ]);
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1);
+  assert.ok(ics.includes('DTSTART:20260914T190000'));
+  assert.ok(ics.includes('DTEND:20260914T204000'));
+  assert.ok(ics.includes('LOCATION:B2'));
 });
 t('XLS 是 Excel 表格并转义中文与特殊字符', () => {
   const xls = D.coursesToXLS([{ id:'z', name:'高数<1>&"', note:'带教材', sessions:[{ day:1, start:1, end:2, weeks:[1,2], location:'A<B', teacher:'王"老师' }] }]);

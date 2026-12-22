@@ -252,6 +252,30 @@ const Store = require('../assets/js/store.js');
     assert.equal(Store.settings.bgDim, 0);
   });
 
-  console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
+  console.log('\n主题设置');
+await t('深色主题 night 在重新初始化后保持不变', () => {
+  mem['sakura.db.v1'] = JSON.stringify({
+    version: 2,
+    activeScheduleId: 's1',
+    schedules: [{
+      id: 's1', name: '测试', startDate: '2026-09-07', totalWeeks: 18,
+      sections: toSecs(LEGACY_12), createdAt: 1, updatedAt: 1
+    }],
+    courses: [], overrides: [],
+    settings: { theme: 'night', haptics: false, toneDefault: 3 }
+  });
+  mem['sakura.db.rev'] = '1';
+  Store.init();
+  assert.equal(Store.settings.theme, 'night');
+});
+await t('非法主题在 normalize 时回落到 sakura', () => {
+  const raw = JSON.parse(mem['sakura.db.v1']);
+  raw.settings.theme = 'neon';
+  mem['sakura.db.v1'] = JSON.stringify(raw);
+  Store.init();
+  assert.equal(Store.settings.theme, 'sakura');
+});
+
+console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();
