@@ -232,5 +232,9 @@ jobs:
             npm publish --access public
             echo "已通过 OIDC 发布 sakura-schedule@$VERSION 到 npm"
           fi
-          # 主动触发 npmmirror 同步（失败不影响发布）
+          # npm 官方源发布后有约 1 分钟异步处理延迟；等新版本可见再触发 npmmirror 同步，避免同步到旧版
+          for i in $(seq 1 12); do
+            if npm view "sakura-schedule@$VERSION" version >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
           curl -sS -m 15 -X PUT "https://registry.npmmirror.com/-/package/sakura-schedule/syncs" || true
