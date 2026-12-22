@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const nodeOcr = require('./assets/js/node-ocr');
 
 let win = null;
 
@@ -26,10 +27,15 @@ function createWindow() {
 
   win.loadFile(path.join(__dirname, 'index.html'));
 
-  // 外部链接一律丢给系统浏览器，别在应用内乱跳
+  // 外部链接只允许 http/https 丢给系统浏览器，拦截其它协议与意外页面跳转
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (/^https?:\/\//i.test(String(url || ''))) shell.openExternal(url);
     return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (/^file:\/\//i.test(String(url || ''))) return;
+    event.preventDefault();
+    if (/^https?:\/\//i.test(String(url || ''))) shell.openExternal(url);
   });
 }
 
@@ -112,6 +118,15 @@ ipcMain.handle('sakura-keychain-delete', () => {
   } catch (e) {
     return false;
   }
+});
+
+/* 本机离线图片 OCR（Windows WinRT / macOS Vision / Linux Tesseract，零联网） */
+ipcMain.handle('ocr-available', async () => {
+  try { return !!(await nodeOcr.ocrAvailable()); } catch (e) { return false; }
+});
+
+ipcMain.handle('ocr-image', async (event, payload) => {
+  return await nodeOcr.ocrImage(payload && payload.dataUrl);
 });
 
 app.whenReady().then(() => {

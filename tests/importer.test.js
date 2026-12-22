@@ -563,5 +563,142 @@ t('文字太少或没有星期表头：给出明确提示而不是抛错', () =>
   assert.equal(T.parseOcrTimetable(null, 18).courses.length, 0);
 });
 
+t('单字表头（一…日）+ 细笔画缺列外推 + 左侧竖排作息时间', () => {
+  /* 模拟「一 二 三」漏认、仅认出「四 五 日」，但周一周二有日期号与课程块，且左侧竖排写每节起止时间 */
+  const out = T.parseOcrTimetable({
+    width: 780, height: 620,
+    lines: [
+      ocrLine('四', 410, 70, 18, 18),
+      ocrLine('五', 510, 70, 18, 18),
+      ocrLine('日', 710, 70, 18, 18),
+      ocrLine('25 26 27 28 29 30 31', 105, 96, 625, 14),
+      ocrLine('1', 28, 140, 14, 16),
+      ocrLine('08:00', 18, 160, 38, 13),
+      ocrLine('08:45', 18, 176, 38, 13),
+      ocrLine('2', 28, 230, 14, 16),
+      ocrLine('08:55', 18, 250, 38, 13),
+      ocrLine('09:40', 18, 266, 38, 13),
+      ocrLine('数据结构', 92, 145, 72, 18),
+      ocrLine('1-16周', 92, 170, 52, 15),
+      ocrLine('教A-302 · 张明', 92, 192, 86, 15),
+      ocrLine('编译原理', 592, 145, 72, 18),
+      ocrLine('1-1O周', 592, 170, 52, 15)
+    ]
+  }, 18);
+  assert.equal(out.courses.length, 2, '应外推恢复周一并插值恢复周六：' + JSON.stringify(out.courses));
+  const ds = out.courses.find(c => c.name === '数据结构');
+  const cp = out.courses.find(c => c.name === '编译原理');
+  assert.ok(ds && cp);
+  assert.equal(ds.sessions[0].day, 1);
+  assert.equal(ds.location, '教A-302');
+  assert.equal(ds.teacher, '张明');
+  assert.equal(cp.sessions[0].day, 6);
+  assert.deepEqual(cp.sessions[0].weeks, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.ok(out.sections && out.sections.length === 2);
+  assert.equal(out.sections[0].start, '08:00');
+  assert.equal(out.sections[1].end, '09:40');
+});
+
+t('视觉彩色卡片检测 detectOcrCells + 无边框跨节顶底留白不腰斩', () => {
+  const W = 420, H = 360;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  /* 铺浅樱花粉背景 #FDF6F9 */
+  for (let i = 0; i < W * H; i++) {
+    rgba[i * 4] = 253; rgba[i * 4 + 1] = 246; rgba[i * 4 + 2] = 249; rgba[i * 4 + 3] = 255;
+  }
+  const paintRect = (x0, y0, rw, rh, r, g, b) => {
+    for (let y = y0; y < y0 + rh && y < H; y++) {
+      for (let x = x0; x < x0 + rw && x < W; x++) {
+        const k = (y * W + x) * 4;
+        rgba[k] = r; rgba[k + 1] = g; rgba[k + 2] = b;
+      }
+    }
+  };
+  /* 周一第 1-2 节跨两行的蓝色马卡龙卡片（y=110..260），周二第 1 节粉色单节卡片（y=110..180） */
+  paintRect(85, 110, 95, 150, 212, 234, 255);
+  paintRect(205, 110, 95, 70, 255, 218, 232);
+  const cells = T.detectOcrCells(rgba, W, H);
+  assert.equal(cells.length, 2, '应检出两张彩色课程卡片：' + JSON.stringify(cells));
+
+  /* 蓝色跨节卡片内：课名在顶部 y=118，教室·老师在底部 y=236，中间留白 100px */
+  const out = T.parseOcrTimetable({
+    width: W, height: H, cells,
+    lines: [
+      ocrLine('Mon', 120, 60, 32, 16),
+      ocrLine('Tue', 240, 60, 32, 16),
+      ocrLine('Wed', 350, 60, 34, 16),
+      ocrLine('1', 28, 138, 14, 16),
+      ocrLine('2', 28, 218, 14, 16),
+      ocrLine('操作系统', 96, 118, 68, 18),
+      ocrLine('@理学楼204 · 陈静', 96, 236, 82, 15),
+      ocrLine('大学英语', 214, 122, 68, 18)
+    ]
+  }, 16);
+  assert.equal(out.courses.length, 2, '顶底留白卡片不得腰斩成两门：' + JSON.stringify(out.courses));
+  const osCourse = out.courses.find(c => c.name === '操作系统');
+  const enCourse = out.courses.find(c => c.name === '大学英语');
+  assert.ok(osCourse && enCourse);
+  assert.equal(osCourse.sessions[0].day, 1);
+  assert.equal(osCourse.sessions[0].start, 1);
+  assert.equal(osCourse.sessions[0].end, 2, '跨两行卡片应精准还原为 1-2 节');
+  assert.equal(osCourse.location, '理学楼204');
+  assert.equal(osCourse.teacher, '陈静');
+  assert.equal(enCourse.sessions[0].start, 1);
+  assert.equal(enCourse.sessions[0].end, 1);
+});
+
+t('繁体表头、中文连续节次（第一二节/第九十节）与跨列同行粘连 els 切分', () => {
+  assert.deepEqual(T.ocrPeriodOf('第一二节', true), { start: 1, end: 2 });
+  assert.deepEqual(T.ocrPeriodOf('第九十节', true), { start: 9, end: 10 });
+  assert.deepEqual(T.ocrPeriodOf('第十一十二節', true), { start: 11, end: 12 });
+
+  const out = T.parseOcrTimetable({
+    width: 520, height: 340,
+    lines: [
+      ocrLine('週一', 150, 60, 42, 18),
+      ocrLine('週二', 280, 60, 42, 18),
+      ocrLine('禮拜三', 410, 60, 52, 18),
+      ocrLine('第一二節', 32, 140, 64, 18),
+      /* 周一与周二同一高度的课名被 OCR 粘连成一行，带 els 词块坐标 */
+      {
+        t: '离散数学 概率统计', x: 135, y: 140, w: 210, h: 18,
+        els: [
+          { t: '离散', x: 135, y: 140, w: 34, h: 18 },
+          { t: '数学', x: 171, y: 140, w: 34, h: 18 },
+          { t: '概率', x: 268, y: 140, w: 34, h: 18 },
+          { t: '统计', x: 304, y: 140, w: 34, h: 18 }
+        ]
+      },
+      ocrLine('1-16同', 140, 168, 50, 16),
+      ocrLine('[1-12]', 272, 168, 50, 16)
+    ]
+  }, 18);
+  assert.equal(out.courses.length, 2);
+  const a = out.courses.find(c => c.name === '离散数学');
+  const b = out.courses.find(c => c.name === '概率统计');
+  assert.ok(a && b);
+  assert.equal(a.sessions[0].day, 1);
+  assert.equal(a.sessions[0].start, 1);
+  assert.equal(a.sessions[0].end, 2);
+  assert.equal(a.sessions[0].weeks.length, 16);
+  assert.equal(b.sessions[0].day, 2);
+  assert.equal(b.sessions[0].weeks.length, 12);
+});
+
+t('桌面离线 OCR 驱动词距拼接 joinOcrElements 与 dataUrl 解码', () => {
+  const nodeOcr = require('../assets/js/node-ocr');
+  const joined = nodeOcr.joinOcrElements([
+    { t: '高', x: 100, y: 20, w: 16, h: 18 },
+    { t: '等', x: 118, y: 20, w: 16, h: 18 },
+    { t: '数', x: 136, y: 20, w: 16, h: 18 },
+    { t: '学', x: 154, y: 20, w: 16, h: 18 },
+    { t: '大', x: 260, y: 20, w: 16, h: 18 },
+    { t: '学', x: 278, y: 20, w: 16, h: 18 }
+  ]);
+  assert.equal(joined, '高等数学 大学');
+  const dec = nodeOcr.decodeDataUrl('data:image/png;base64,' + Buffer.alloc(32, 7).toString('base64'));
+  assert.ok(dec && dec.ext === '.png' && dec.buf.length === 32);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

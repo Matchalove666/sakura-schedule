@@ -6,6 +6,17 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **桌面端（Electron）本机离线图片识别**：新增 `assets/js/node-ocr.js`（零依赖接入 Windows 系统内置 WinRT `Windows.Media.Ocr`、macOS Apple Vision、Linux Tesseract CLI）及 Electron IPC 桥 `window.electronOcr`，未配置 AI 时桌面端也可离线识别课表截图。
+- **离线识图视觉卡片分割与版面解析增强（安卓 + 桌面双端共享）**：新增彩色课程卡片连通域检测 `detectOcrCells`（解决无边框跨节卡片顶底留白被腰斩及跨节节次误判）、单字/繁体/英文星期表头与缺列等距网格拟合 `fitOcrDayColumns`、跨列同行粘连 `els` 拆分、左侧栏竖排作息时间提取 `detectOcrSectionTimes`、中文连节（`第一二节` / `第九十节`）与同行 `地点 · 教师` 混排解析。
+- **识图前端预处理、离线回退与交互式预览**：新增 Canvas 自适应放大、深色截图自动反相与高光锚定墨迹增强 `prepareOcrImage`；已配置纯文本 AI（如 `deepseek-chat`）识图失败时自动回退本机离线 OCR，并提供独立「离线识别」按钮；支持拖拽图片与 `Ctrl+V` 粘贴截图识别；写入新课表前可直接内联修改课名/教室或移除误识课程。
+
+### Fixed
+
+- 安卓 `SakuraBridge.ocrImage` 移至后台线程解码与宽高独立缩放（防止手机长截图横向被压窄模糊），并补充 ML Kit 词级坐标 `els` 回传与临时 `Bitmap` 释放。
+- 修复将图片拖入「识别课表图片」虚线框时误走 JSON 备份导入导致报错的问题；加固 Electron 外链跳转协议校验（仅放行 `http/https`）。
+
 ## [1.45.9] - 2026-12-22
 
 ### Changed

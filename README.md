@@ -63,7 +63,7 @@
 - **数据导入导出**：CSV、ICS、JSON 完整备份、`SAKURA1-` 分享码，以及 PDF/Word/Excel/图片智能识别。
 - **账号与同步（可选）**：注册后把课表加密备份到自己的服务器，换手机登录即可取回；服务端只存密文，另发一串恢复码用于忘记密码时找回。不登录则与之前完全一致。
 - **智能识别**：上传 PDF / Word / Excel 课表或课程表截图，自动提取课程、教师、教室、星期、节次、周次与上课时间，并识别学期起止日期。
-- **离线图片识别（安卓）**：安卓版内置 ML Kit 中文离线 OCR，**未配置 AI 也能直接识别课表截图**（本机运行、不联网、不需要 Key）；已配置 AI 时仍优先用 AI。其他平台未配置 AI 时仍按原引导配置，离线识别正在研发中。
+- **离线图片识别（安卓 / 桌面端）**：安卓版内置 ML Kit 中文离线 OCR，桌面端（Windows / macOS / Linux）调用系统自带 OCR（`Windows.Media.Ocr` / Apple Vision / Tesseract）——**未配置 AI 也能直接识别课表截图**（本机运行、不联网、不需要 Key）；已配置 AI 时仍优先用 AI，纯文本模型识别失败会自动回退本机离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍按原引导配置，离线识别正在研发中。
 - **作息自动对齐**：识别结果里带节次时间时，会把那套作息写入课表，课程与上课时间一一对应。
 - **问题反馈**：设置页一键「反馈问题」，自动复制诊断信息（版本、平台、屏幕、存储、近期报错）并跳转问卷填写，无需登录。
 - **运行形态**：
@@ -174,9 +174,9 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：305 项
+npm test                                        # 逻辑测试：309 项
                                                 # domain 77 + AI 25 + 节假日 10 + store 16
-                                                # + importer 32 + edu 44 + schools 9 + i18n 26
+                                                # + importer 36 + edu 44 + schools 9 + i18n 26
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17
 npm run build                                   # 单文件 HTML
 ```
@@ -184,7 +184,7 @@ npm run build                                   # 单文件 HTML
 真实浏览器交互测试（跨平台，本机有 Edge 或 Chrome 即可；会自动起本地服务与无头浏览器）：
 
 ```bash
-npm run test:ui                                 # 221 项
+npm run test:ui                                 # 224 项
 ```
 
 `tools/cdp.mjs` 支持注入 `tests/mock-bridge.js`，在桌面浏览器中模拟 Android 原生桥：
@@ -193,7 +193,7 @@ npm run test:ui                                 # 221 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 221 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release，同时把版本号发布到 npm（供 npmmirror 国内镜像版本检测，使用 npm 可信发布 OIDC，无需长期令牌）；真机测试不在 CI。
+CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 224 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release，同时把版本号发布到 npm（供 npmmirror 国内镜像版本检测，使用 npm 可信发布 OIDC，无需长期令牌）；真机测试不在 CI。
 
 ---
 

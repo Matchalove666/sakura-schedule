@@ -160,11 +160,14 @@ code, resources, fonts or icons were copied. See
 - **Smart timetable recognition**: upload a PDF / Word / Excel timetable and it
   auto-detects courses, teachers, rooms, days, periods and weeks, plus the term
   start/end dates.
-- **Offline image recognition (Android)**: the Android app bundles ML Kit
-  Chinese OCR, so **timetable screenshots work without configuring AI** (runs
-  on-device, no network, no API key); if AI is configured it is still used
-  first. Other platforms keep the AI setup guide when unconfigured — offline
-  recognition there is in development.
+- **Offline image recognition (Android / desktop)**: the Android app bundles ML Kit
+  Chinese OCR, and the desktop app (Windows / macOS / Linux) uses the system OCR
+  (`Windows.Media.Ocr` / Apple Vision / Tesseract), so **timetable screenshots work
+  without configuring AI** (runs on-device, no network, no API key). If AI is
+  configured it is still tried first; a text-only model failure falls back to the
+  built-in offline OCR, and an "Offline OCR" button is available too. The plain web
+  build keeps the AI setup guide when unconfigured — offline recognition there is
+  in development.
 - **Feedback**: one-tap "Report an issue" in settings copies diagnostics
   (version / platform / screen / storage / recent errors) and opens a form —
   no login needed.
@@ -305,9 +308,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 305 items
+npm test                                        # logic tests: 309 items
                                                 # domain 77 + AI 25 + holidays 10 + store 16
-                                                # + importer 32 + edu 44 + schools 9 + i18n 26
+                                                # + importer 36 + edu 44 + schools 9 + i18n 26
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17
 npm run build                                   # single-file HTML
 ```
@@ -315,7 +318,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 221 items
+npm run test:ui                                 # 224 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -326,7 +329,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 221-check UI smoke test (windows-latest + headless Edge), then builds the
+the 224-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux, publishes
 them to GitHub Releases and publishes the version metadata to npm (read by
 the npmmirror mirror for in-app update checks; uses npm Trusted Publishing

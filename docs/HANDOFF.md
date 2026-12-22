@@ -9,8 +9,8 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **305 项**（13 个套件：domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）；`npm run test:ui` 221 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
-- 当前最大缺口：非安卓平台的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
+- 测试：`npm test` **309 项**（13 个套件：domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）；`npm run test:ui` 224 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 当前最大缺口：纯网页版的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7；桌面端已接入系统 OCR：Windows WinRT / macOS Vision / Linux Tesseract，见批次 A）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
 
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets + 
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（305 项：domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）
+# 逻辑（309 项：domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 221
+npm run test:ui               # 224
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -100,7 +100,7 @@ npm run build:desktop:mac    # macOS dmg / zip
 npm run build:desktop:linux  # Linux AppImage / deb
 ```
 
-当前 `main.js` 只提供保存文件桥；AI 在桌面端没有主进程桥，受 CORS 影响。
+当前 `main.js` 提供保存文件桥、AI 请求透传桥（`ai-request`）、系统钥匙串（safeStorage）与本机离线 OCR 桥（`ocr-available` / `ocr-image`）。
 
 ### PWA
 
@@ -141,8 +141,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.9、305 项逻辑测试与 221 项 UI 冒烟。
-7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR（`parseOcrTimetable` 解析文字行与坐标；不联网、不需要 Key），已配置 AI 仍优先走 `SakuraAI.recognizeImage()`；网页 / 桌面等其他平台未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.9、309 项逻辑测试与 224 项 UI 冒烟。
+7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR；桌面端（Electron）通过 `assets/js/node-ocr.js` + `window.electronOcr` 调用系统 OCR（Windows `Windows.Media.Ocr` / macOS Apple Vision / Linux Tesseract），同样不联网、不需要 Key；已配置 AI 仍优先走 `SakuraAI.recognizeImage()`，纯文本模型识别失败会自动回退离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
 
@@ -200,8 +200,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **305 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
-- `npm run test:ui` → 221 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **309 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 36 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
+- `npm run test:ui` → 224 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

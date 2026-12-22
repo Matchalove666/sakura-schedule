@@ -614,39 +614,61 @@ public class SakuraBridge {
         return true;
     }
 
-    /** 识别图片里的文字行与坐标：结果回灌 window.sakuraNative.onOcrResult(json)，不经过网络 */
+    /** 识别图片里的文字行与词级坐标：后台线程解码缩放，结果回灌 window.sakuraNative.onOcrResult(json)，不经过网络 */
     @JavascriptInterface
     public void ocrImage(final String id, final String dataUrl) {
-        activity.runOnUiThread(() -> {
+        new Thread(() -> {
+            Bitmap decoded = null;
+            Bitmap work = null;
             try {
-                Bitmap bmp = decodeOcrDataUrl(dataUrl);
-                if (bmp == null) { notifyOcrError(id, "图片读不出来"); return; }
-                int maxSide = 2400;
-                int bw = bmp.getWidth(), bh = bmp.getHeight();
-                if (Math.max(bw, bh) > maxSide) {
-                    float sc = maxSide / (float) Math.max(bw, bh);
-                    Bitmap scaled = Bitmap.createScaledBitmap(bmp,
-                            Math.max(1, Math.round(bw * sc)), Math.max(1, Math.round(bh * sc)), true);
-                    if (scaled != null) bmp = scaled;
+                decoded = decodeOcrDataUrl(dataUrl);
+                if (decoded == null) { notifyOcrError(id, "图片读不出来"); return; }
+                int bw = decoded.getWidth(), bh = decoded.getHeight();
+                /* 独立限制宽与高，避免手机长截图（如 1080x3600）被按最长边压窄导致小字模糊；低清截图适度放大 */
+                float sc = 1f;
+                if (bw < 1400 && bh < 2800) {
+                    sc = Math.min(1800f / Math.max(1, bw), 3600f / Math.max(1, bh));
                 }
-                final Bitmap bitmap = bmp;
+                if (bw * sc > 2200f) sc = 2200f / Math.max(1, bw);
+                if (bh * sc > 4800f) sc = Math.min(sc, 4800f / Math.max(1, bh));
+                if (Math.abs(sc - 1f) > 0.04f) {
+                    Bitmap scaled = Bitmap.createScaledBitmap(decoded,
+                            Math.max(1, Math.round(bw * sc)), Math.max(1, Math.round(bh * sc)), true);
+                    if (scaled != null && scaled != decoded) {
+                        decoded.recycle();
+                        decoded = null;
+                        work = scaled;
+                    } else {
+                        work = decoded;
+                    }
+                } else {
+                    work = decoded;
+                }
+                final Bitmap bitmap = work;
+                final int outW = bitmap.getWidth(), outH = bitmap.getHeight();
                 InputImage image = InputImage.fromBitmap(bitmap, 0);
                 final TextRecognizer recognizer = TextRecognition.getClient(
                         new ChineseTextRecognizerOptions.Builder().build());
                 recognizer.process(image)
                         .addOnSuccessListener(text -> {
-                            try { notifyOcrResult(id, text, bitmap.getWidth(), bitmap.getHeight()); }
-                            finally { try { recognizer.close(); } catch (Throwable ignored) { } }
+                            try { notifyOcrResult(id, text, outW, outH); }
+                            finally {
+                                try { recognizer.close(); } catch (Throwable ignored) { }
+                                try { bitmap.recycle(); } catch (Throwable ignored) { }
+                            }
                         })
                         .addOnFailureListener(e -> {
                             try { recognizer.close(); } catch (Throwable ignored) { }
+                            try { bitmap.recycle(); } catch (Throwable ignored) { }
                             notifyOcrError(id, e == null || e.getMessage() == null
                                     ? "识别失败" : String.valueOf(e.getMessage()));
                         });
             } catch (Throwable e) {
+                if (work != null) { try { work.recycle(); } catch (Throwable ignored) { } }
+                else if (decoded != null) { try { decoded.recycle(); } catch (Throwable ignored) { } }
                 notifyOcrError(id, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             }
-        });
+        }, "sakura-ocr").start();
     }
 
     private static Bitmap decodeOcrDataUrl(String dataUrl) {
@@ -681,8 +703,22 @@ public class SakuraBridge {
                         o.put("t", t.trim());
                         o.put("x", r.left);
                         o.put("y", r.top);
-                        o.put("w", r.width());
-                        o.put("h", r.height());
+                        o.put("w", Math.max(1, r.width()));
+                        o.put("h", Math.max(1, r.height()));
+                        JSONArray els = new JSONArray();
+                        for (Text.Element el : line.getElements()) {
+                            String et = el.getText();
+                            Rect er = el.getBoundingBox();
+                            if (et == null || et.trim().isEmpty() || er == null) continue;
+                            JSONObject eo = new JSONObject();
+                            eo.put("t", et.trim());
+                            eo.put("x", er.left);
+                            eo.put("y", er.top);
+                            eo.put("w", Math.max(1, er.width()));
+                            eo.put("h", Math.max(1, er.height()));
+                            els.put(eo);
+                        }
+                        if (els.length() > 0) o.put("els", els);
                         arr.put(o);
                     }
                 }

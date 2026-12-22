@@ -962,10 +962,14 @@
     return { courses, sections, term, warnings };
   }
 
-  /* ------------------------- 图片 OCR（安卓原生 ML Kit 文字行 + 坐标） ------------------------- */
-  /* 输入：{ width, height, lines: [{ t, x, y, w, h }] }（ML Kit 返回的每行文字与像素坐标）。
-     思路：用表头「星期X」的 x 坐标定星期列，左侧节次标签定节次行，把文字行按坐标归到格子
-     （同列内相邻文字按 y 间距聚成课程块），再解析出课程名 / 教师 / 周次 / 教室。 */
+  /* ------------------------- 图片 OCR（本机离线 ML Kit / WinRT / Vision / Tesseract） ------------------------- */
+  /* 输入：{ width, height, lines: [{ t, x, y, w, h, els? }], cells?: [{ x, y, w, h }] }。
+     核心流水线：
+       1. detectOcrCells：从原始像素提取彩色/有框课程卡片矩形，解决无边框卡片顶底留白被腰斩及跨节节次误判；
+       2. 多制式表头 + fitOcrDayColumns：支持「星期一/周一/週一/禮拜一/Mon..Sun/单字 一..日」及漏字等距列插值/外推；
+       3. splitOcrLineByCols：按 els 词级坐标或空格切分跨列粘连行；
+       4. detectOcrSectionTimes：支持左侧栏竖排堆叠的节次起止时间（1 / 08:00 / 08:45）；
+       5. parseOcrCell：支持中文连节（第一二节/第九十节）、同行混排（地点 · 教师）与常见 OCR 形近错字修正。 */
   const OCR_CN = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
 
   function ocrCnNum(s) {
@@ -983,6 +987,46 @@
     return n;
   }
 
+  /* 中文连续节次序列：兼容「第一二节→[1,2]」「第九十节→[9,10]」「第十节→[10]」「第十一十二节/第十一二节→[11,12]」 */
+  function ocrCnSeq(str) {
+    const s = String(str || '').trim();
+    if (!s) return [];
+    const out = [];
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      const next = s[i + 1] || '';
+      if (ch === '十') {
+        const b = OCR_CN[next];
+        if (b && b <= 9) { out.push(10 + b); i += 2; continue; }
+        out.push(10); i += 1; continue;
+      }
+      if (ch === '二' && next === '十') {
+        out.push(20); i += 2; continue;
+      }
+      const d = OCR_CN[ch];
+      if (d && d <= 9) {
+        /* 一天不超过 20 节，「三..九 + 十」只能是「第 N、10 节」（如第九十节 = 9-10 节） */
+        const prev = out.length ? out[out.length - 1] : 0;
+        if (prev >= 11 && prev < 19 && 10 + d === prev + 1 && next !== '十') {
+          out.push(10 + d);
+        } else {
+          out.push(d);
+        }
+        i += 1;
+        continue;
+      }
+      i += 1;
+    }
+    return out.filter(n => n >= 1 && n <= 20);
+  }
+
+  function ocrNormDigits(s) {
+    return String(s || '')
+      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFF10 + 48))
+      .replace(/節/g, '节');
+  }
+
   /* 清理 OCR 行两端的竖线、货币符号等噪声，并把「1-16 周」里的空格去掉 */
   function ocrClean(s) {
     return String(s || '').replace(/\s+/g, ' ').trim()
@@ -992,14 +1036,19 @@
       .trim();
   }
 
-  /* 节次标签：宽松模式兼容「第1-2节」被认成「1-25」「3-45」「$7-85」「9-105」这类把「节」认成 5/6/8/9 的情况 */
+  /* 节次标签：宽松模式兼容「第1-2节」被认成「1-25」「3-45」「$7-85」「9-105」以及中文连节「第一二节」「第九十节」 */
   function ocrPeriodOf(text, loose) {
-    let s = String(text || '').replace(/\s+/g, '');
+    let s = ocrNormDigits(text).replace(/\s+/g, '');
     if (!s) return null;
+    s = s.replace(/^[\[【(（]([\d\-–—~至,，]+)[\]】)）]节?$/, '$1节');
     if (loose) s = s.replace(/^[^\d一二三四五六七八九十第]+/, '');
-    let m = s.match(/^第?(\d{1,3})[-–—~至](\d{1,3})节?$/);
+    /* 修正常见 OCR 数字形近误识：如 1-1O节 → 1-10节、I-2节 → 1-2节 */
+    s = s.replace(/(^|[第\-–—~至\d])[Oo](?=[\d节\-–—~至]|$)/g, '$10')
+      .replace(/(^|[第\-–—~至])[lI](?=[\d节\-–—~至]|$)/g, '$11');
+    let m = s.match(/^第?(\d{1,2})(?:[-–—~至,，](\d{1,3}))+节?$/);
     if (m) {
-      let a = +m[1], b = +m[2];
+      const nums = (s.match(/\d{1,3}/g) || []).map(Number);
+      let a = nums[0], b = nums[nums.length - 1];
       if (loose && b > 20 && /[5689]$/.test(String(b))) {
         const nb = Math.floor(b / 10);
         if (nb >= a && nb <= 20) b = nb;
@@ -1015,34 +1064,535 @@
       }
       if (a >= 1 && a <= 20) return { start: a, end: a };
     }
-    m = s.match(/^第?([一二三四五六七八九十]{1,3})(?:[-–—~至]([一二三四五六七八九十]{1,3}))?节$/);
+    m = s.match(/^第?([一二三四五六七八九十]{1,6})(?:[-–—~至、,，]([一二三四五六七八九十]{1,4}))?节$/);
     if (m) {
-      const a = ocrCnNum(m[1]), b = m[2] ? ocrCnNum(m[2]) : a;
-      if (a >= 1 && b >= a && b <= 20) return { start: a, end: b };
+      if (m[2]) {
+        const aSeq = ocrCnSeq(m[1]), bSeq = ocrCnSeq(m[2]);
+        const a = aSeq.length ? aSeq[0] : ocrCnNum(m[1]);
+        const b = bSeq.length ? bSeq[bSeq.length - 1] : ocrCnNum(m[2]);
+        if (a >= 1 && b >= a && b <= 20) return { start: a, end: b };
+      } else {
+        const seq = ocrCnSeq(m[1]);
+        if (seq.length >= 2 && seq[seq.length - 1] >= seq[0]) {
+          return { start: seq[0], end: seq[seq.length - 1] };
+        }
+        const a = seq.length === 1 ? seq[0] : ocrCnNum(m[1]);
+        if (a >= 1 && a <= 20) return { start: a, end: a };
+      }
     }
     return null;
   }
 
+  const OCR_DAY_CHAR = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7 };
+  const OCR_EN_DAY = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7 };
+
   function ocrDayTokens(line) {
-    const t = String(line.t || '');
+    const t = ocrNormDigits(line && line.t || '');
     const out = [];
-    const re = /(?:[星呈是]期|周)\s*([一二三四五六日天1-7])/g;
+    const els = line && Array.isArray(line.els) ? line.els : null;
+    /* 若有词级坐标 els，先按词块精确提取位置 */
+    if (els && els.length) {
+      for (let i = 0; i < els.length; i++) {
+        const et = ocrNormDigits(els[i].t || '').trim();
+        const em = et.match(/^(?:[星呈是]期|[周週]|礼拜|禮拜)\s*([一二三四五六日天1-7])$/);
+        if (em && OCR_DAY_CHAR[em[1]]) {
+          out.push({ day: OCR_DAY_CHAR[em[1]], cx: (Number(els[i].x) || 0) + (Number(els[i].w) || 0) / 2 });
+          continue;
+        }
+        if (/^(?:[星呈是]期|[周週]|礼拜|禮拜)$/.test(et) && i + 1 < els.length) {
+          const nt = ocrNormDigits(els[i + 1].t || '').trim();
+          if (OCR_DAY_CHAR[nt]) {
+            const x0 = Number(els[i].x) || 0;
+            const x1 = (Number(els[i + 1].x) || 0) + (Number(els[i + 1].w) || 0);
+            out.push({ day: OCR_DAY_CHAR[nt], cx: (x0 + x1) / 2 });
+            i++;
+            continue;
+          }
+        }
+        const enm = et.match(/^(Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)$/i);
+        if (enm) {
+          const d = OCR_EN_DAY[enm[1].slice(0, 3).toLowerCase()];
+          if (d) out.push({ day: d, cx: (Number(els[i].x) || 0) + (Number(els[i].w) || 0) / 2 });
+        }
+      }
+      if (out.length) return out;
+    }
+    const re = /(?:[星呈是]期|[周週]|礼拜|禮拜)\s*([一二三四五六日天1-7])/g;
     let m;
     while ((m = re.exec(t))) {
-      const ch = m[1];
-      const day = ch === '日' || ch === '天' ? 7 : /^[1-7]$/.test(ch) ? Number(ch) : ({ '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 }[ch] || 0);
+      const day = OCR_DAY_CHAR[m[1]] || 0;
       if (!day) continue;
       const len = Math.max(1, t.length);
       out.push({ day, cx: line.x + line.w * ((m.index + m[0].length / 2) / len) });
     }
+    if (!out.length) {
+      const enRe = /\b(Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday)?|Thu(?:r(?:s(?:day)?)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\b/gi;
+      while ((m = enRe.exec(t))) {
+        const day = OCR_EN_DAY[m[1].slice(0, 3).toLowerCase()] || 0;
+        if (!day) continue;
+        const len = Math.max(1, t.length);
+        out.push({ day, cx: line.x + line.w * ((m.index + m[0].length / 2) / len) });
+      }
+    }
     return out;
   }
 
+  /* 扫描单字星期表头（如樱花课程表 / WakeUp / 小爱的「一 二 三 四 五 六 日」） */
+  function detectSingleCharDayHeader(lines, medH, height) {
+    const singleMap = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
+    const cands = [];
+    const maxY = Math.max(medH * 8, height * 0.45);
+    lines.forEach(l => {
+      if (l.cy > maxY || l.h > medH * 2.4) return;
+      const clean = l.t.trim();
+      if (singleMap[clean]) {
+        cands.push({ day: singleMap[clean], cx: l.cx, cy: l.cy, bottom: l.y + l.h });
+        return;
+      }
+      if (/[节節周週课課:：]/.test(clean)) return;
+      if (Array.isArray(l.els) && l.els.length >= 2) {
+        const sub = [];
+        l.els.forEach(el => {
+          const et = String(el.t || '').trim();
+          if (singleMap[et]) {
+            const ex = Number(el.x) || 0, ew = Number(el.w) || 0, ey = Number(el.y) || l.y, eh = Number(el.h) || l.h;
+            sub.push({ day: singleMap[et], cx: ex + ew / 2, cy: ey + eh / 2, bottom: ey + eh });
+          }
+        });
+        if (sub.length >= 2) { cands.push(...sub); return; }
+      }
+      const parts = clean.split(/\s+/);
+      if (parts.length >= 2 && parts.every(p => singleMap[p] || /^\d{1,2}[月/.]?\d{0,2}日?$/.test(p))) {
+        let pos = 0;
+        const len = Math.max(1, clean.length);
+        parts.forEach(p => {
+          const idx = clean.indexOf(p, pos);
+          pos = idx + p.length;
+          if (singleMap[p]) {
+            cands.push({ day: singleMap[p], cx: l.x + l.w * ((idx + p.length / 2) / len), cy: l.cy, bottom: l.y + l.h });
+          }
+        });
+      }
+    });
+    if (cands.length < 2) return null;
+    let bestCols = [], bestBottom = 0;
+    cands.forEach(anchor => {
+      const band = cands.filter(c => Math.abs(c.cy - anchor.cy) <= medH * 1.35)
+        .sort((a, b) => a.cx - b.cx);
+      if (band.length < 2) return;
+      /* 取严格满足 day 递增且 cx 递增的最长子序列，排除偶发杂字 */
+      const dp = band.map(x => [x]);
+      for (let i = 0; i < band.length; i++) {
+        for (let j = 0; j < i; j++) {
+          if (band[j].day < band[i].day && band[i].cx - band[j].cx > medH * 0.6 && dp[j].length + 1 > dp[i].length) {
+            dp[i] = dp[j].concat([band[i]]);
+          }
+        }
+      }
+      dp.forEach(seq => {
+        if (seq.length > bestCols.length) {
+          bestCols = seq;
+          bestBottom = Math.max(...seq.map(x => x.bottom));
+        }
+      });
+    });
+    if (bestCols.length < 2) return null;
+    return { dayCols: bestCols.map(x => ({ day: x.day, cx: x.cx })), headerBottom: bestBottom };
+  }
+
+  /* 等距列网格拟合：内部缺列（如认出 四、五、日 漏了 六）自动插值；
+     边缘缺列（如浅色细笔画漏了 一、二、三）在该列存在日期数字或课程卡片/文字时自动外推补齐 */
+  function fitOcrDayColumns(dayCols, lines, cells, width, headerBottom, medH) {
+    const sorted = dayCols.slice().sort((a, b) => a.day - b.day);
+    if (sorted.length < 2) return sorted;
+    const unitSteps = [];
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        const dd = sorted[j].day - sorted[i].day;
+        const dx = sorted[j].cx - sorted[i].cx;
+        if (dd > 0 && dx > 0) unitSteps.push(dx / dd);
+      }
+    }
+    if (!unitSteps.length) return sorted;
+    unitSteps.sort((a, b) => a - b);
+    const step = unitSteps[Math.floor(unitSteps.length / 2)];
+    if (!(step > medH * 0.8)) return sorted;
+
+    /* 找左侧节次栏右边界，防止向左外推侵占节次号列 */
+    let leftRailRight = 0;
+    lines.forEach(l => {
+      if (l.cy > headerBottom && l.x < width * 0.18 && ocrPeriodOf(l.t, true)) {
+        leftRailRight = Math.max(leftRailRight, l.x + l.w);
+      }
+    });
+
+    const anchor0 = sorted[Math.floor(sorted.length / 2)];
+    const predictCx = d => anchor0.cx + (d - anchor0.day) * step;
+    const byDay = new Map();
+    sorted.forEach(d => byDay.set(d.day, d.cx));
+    const minDay = sorted[0].day, maxDay = sorted[sorted.length - 1].day;
+
+    for (let d = minDay + 1; d < maxDay; d++) {
+      if (!byDay.has(d)) byDay.set(d, predictCx(d));
+    }
+
+    const hasColumnEvidence = cx => {
+      const l = cx - step * 0.44, r = cx + step * 0.44;
+      if (cx - step * 0.36 < leftRailRight || cx + step * 0.32 > width) return false;
+      if (Array.isArray(cells) && cells.some(c => {
+        const ccx = c.x + c.w / 2, ccy = c.y + c.h / 2;
+        return ccy > headerBottom && ccx >= l && ccx <= r;
+      })) return true;
+      return lines.some(ln => {
+        if (Math.abs(ln.cy - headerBottom) <= medH * 2.6) {
+          const parts = ln.t.trim().split(/\s+/);
+          if (parts.length >= 2 && parts.every(p => /^(?:\d{1,2}[/.月]\d{1,2}日?|[12]?\d|3[01])$/.test(p))) {
+            let pos = 0;
+            const totalLen = Math.max(1, ln.t.length);
+            for (const p of parts) {
+              const idx = ln.t.indexOf(p, pos);
+              pos = idx + p.length;
+              const pcx = ln.x + ln.w * ((idx + p.length / 2) / totalLen);
+              if (pcx >= l && pcx <= r) return true;
+            }
+          }
+        }
+        if (ln.cx < l || ln.cx > r) return false;
+        if (Math.abs(ln.cy - headerBottom) <= medH * 2.6 && /^(?:\d{1,2}[/.月]\d{1,2}日?|[12]?\d|3[01])$/.test(ln.t.trim())) return true;
+        if (ln.cy > headerBottom + medH * 0.8 && !ocrNoise(ln.t) && !ocrPeriodOf(ln.t, true)) return true;
+        return false;
+      });
+    };
+
+    /* 即使中间某天没排课（空列），只要更左侧/更右侧列在边界内有课程或日期证据，整段连续星期列一并补齐 */
+    let leftMost = minDay;
+    for (let d = minDay - 1; d >= 1; d--) {
+      const cx = predictCx(d);
+      if (cx - step * 0.36 < leftRailRight) break;
+      if (hasColumnEvidence(cx)) leftMost = d;
+    }
+    for (let d = leftMost; d < minDay; d++) byDay.set(d, predictCx(d));
+
+    let rightMost = maxDay;
+    for (let d = maxDay + 1; d <= 7; d++) {
+      const cx = predictCx(d);
+      if (cx + step * 0.32 > width) break;
+      if (hasColumnEvidence(cx)) rightMost = d;
+    }
+    for (let d = maxDay + 1; d <= rightMost; d++) byDay.set(d, predictCx(d));
+    return [...byDay.entries()].sort((a, b) => a[0] - b[0]).map(([day, cx]) => ({ day, cx }));
+  }
+
+  /* 视觉彩色/有框课程卡片检测（纯像素算法，无 DOM 依赖，Node 与浏览器通用） */
+  function detectOcrCells(rgba, width, height) {
+    const w = Number(width) || 0, h = Number(height) || 0;
+    if (!rgba || w < 80 || h < 80 || rgba.length < w * h * 4) return [];
+    const step = Math.max(1, Math.min(4, Math.floor(Math.min(w, h) / 420)));
+    const gw = Math.floor(w / step), gh = Math.floor(h / step);
+    if (gw < 30 || gh < 30) return [];
+
+    /* 1. 用 16x16x16 颜色桶统计主体网格区域的背景主色（兼容浅色/樱花粉/深色模式） */
+    const hist = new Int32Array(4096);
+    const xStart = Math.floor(gw * 0.06), xEnd = Math.ceil(gw * 0.96);
+    const yStart = Math.floor(gh * 0.08), yEnd = Math.ceil(gh * 0.94);
+    for (let gy = yStart; gy < yEnd; gy += 2) {
+      const py = gy * step;
+      for (let gx = xStart; gx < xEnd; gx += 2) {
+        const idx = (py * w + gx * step) * 4;
+        const bin = ((rgba[idx] >> 4) << 8) | ((rgba[idx + 1] >> 4) << 4) | (rgba[idx + 2] >> 4);
+        hist[bin]++;
+      }
+    }
+    let bestBin = 0, bestCnt = -1;
+    for (let i = 0; i < 4096; i++) {
+      if (hist[i] > bestCnt) { bestCnt = hist[i]; bestBin = i; }
+    }
+    const br0 = (bestBin >> 8) & 15, bg0 = (bestBin >> 4) & 15, bb0 = bestBin & 15;
+    let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+    for (let gy = yStart; gy < yEnd; gy += 2) {
+      const py = gy * step;
+      for (let gx = xStart; gx < xEnd; gx += 2) {
+        const idx = (py * w + gx * step) * 4;
+        const r = rgba[idx], g = rgba[idx + 1], b = rgba[idx + 2];
+        if (Math.abs((r >> 4) - br0) <= 1 && Math.abs((g >> 4) - bg0) <= 1 && Math.abs((b >> 4) - bb0) <= 1) {
+          sumR += r; sumG += g; sumB += b; cnt++;
+        }
+      }
+    }
+    const bgR = cnt ? Math.round(sumR / cnt) : (br0 * 17);
+    const bgG = cnt ? Math.round(sumG / cnt) : (bg0 * 17);
+    const bgB = cnt ? Math.round(sumB / cnt) : (bb0 * 17);
+    const bgSat = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
+
+    /* 2. 采样网格像素并标记非背景色块（排除灰色细网格线） */
+    const n = gw * gh;
+    const gr = new Uint8Array(n), gg = new Uint8Array(n), gb = new Uint8Array(n);
+    const fg = new Uint8Array(n);
+    const rowCnt = new Int32Array(gh), colCnt = new Int32Array(gw);
+    for (let gy = 0; gy < gh; gy++) {
+      const py = gy * step;
+      for (let gx = 0; gx < gw; gx++) {
+        const idx = (py * w + gx * step) * 4;
+        const r = rgba[idx], g = rgba[idx + 1], b = rgba[idx + 2];
+        const k = gy * gw + gx;
+        gr[k] = r; gg[k] = g; gb[k] = b;
+        const dr = Math.abs(r - bgR), dg = Math.abs(g - bgG), db = Math.abs(b - bgB);
+        const maxD = Math.max(dr, dg, db);
+        const l1 = dr + dg + db;
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        if ((maxD >= 11 && l1 >= 22) || (sat - bgSat >= 10 && maxD >= 8)) {
+          fg[k] = 1;
+          rowCnt[gy]++;
+          colCnt[gx]++;
+        }
+      }
+    }
+
+    /* 剔除贯穿全表的细横竖网格线（跨度 >68% 且厚度 <=2 格） */
+    const thinRow = new Uint8Array(gh), thinCol = new Uint8Array(gw);
+    for (let gy = 0; gy < gh; gy++) {
+      if (rowCnt[gy] > gw * 0.68) {
+        const prevHeavy = gy > 1 && rowCnt[gy - 2] > gw * 0.68;
+        const nextHeavy = gy + 2 < gh && rowCnt[gy + 2] > gw * 0.68;
+        if (!prevHeavy && !nextHeavy) thinRow[gy] = 1;
+      }
+    }
+    for (let gx = 0; gx < gw; gx++) {
+      if (colCnt[gx] > gh * 0.60) {
+        const prevHeavy = gx > 1 && colCnt[gx - 2] > gh * 0.60;
+        const nextHeavy = gx + 2 < gw && colCnt[gx + 2] > gh * 0.60;
+        if (!prevHeavy && !nextHeavy) thinCol[gx] = 1;
+      }
+    }
+    for (let gy = 0; gy < gh; gy++) {
+      for (let gx = 0; gx < gw; gx++) {
+        if (thinRow[gy] || thinCol[gx]) fg[gy * gw + gx] = 0;
+      }
+    }
+
+    /* 3. 颜色一致性连通域搜索：只沿相似底色扩散（自动绕开字迹并切开相邻异色卡片） */
+    const vis = new Uint8Array(n);
+    const queue = new Int32Array(n);
+    const minCardW = Math.max(6, Math.floor(gw * 0.045));
+    const maxCardW = Math.ceil(gw * 0.38);
+    const minCardH = Math.max(6, Math.floor(gh * 0.026));
+    const maxCardH = Math.ceil(gh * 0.78);
+    const cells = [];
+
+    for (let gy = 1; gy < gh - 1; gy++) {
+      for (let gx = 1; gx < gw - 1; gx++) {
+        const start = gy * gw + gx;
+        if (!fg[start] || vis[start]) continue;
+        const sr = gr[start], sg = gg[start], sb = gb[start];
+        /* 种子点需是平滑底色块（3x3 邻域至少 5 个同色前景点），跳过孤立文字笔画 */
+        let smooth = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nk = (gy + dy) * gw + (gx + dx);
+            if (fg[nk] && Math.max(Math.abs(gr[nk] - sr), Math.abs(gg[nk] - sg), Math.abs(gb[nk] - sb)) <= 18) smooth++;
+          }
+        }
+        if (smooth < 6) continue;
+
+        let qh = 0, qt = 0;
+        queue[qt++] = start;
+        vis[start] = 1;
+        let minX = gx, maxX = gx, minY = gy, maxY = gy, count = 0;
+
+        while (qh < qt) {
+          const cur = queue[qh++];
+          const cy = Math.floor(cur / gw), cx = cur - cy * gw;
+          count++;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+          const cr = gr[cur], cg = gg[cur], cb = gb[cur];
+          const nbrs = [cur - 1, cur + 1, cur - gw, cur + gw];
+          for (let m = 0; m < 4; m++) {
+            const nb = nbrs[m];
+            if (nb < 0 || nb >= n || vis[nb] || !fg[nb]) continue;
+            const ny = Math.floor(nb / gw), nx = nb - ny * gw;
+            if (Math.abs(nx - cx) + Math.abs(ny - cy) !== 1) continue;
+            /* 同时限制与当前像素、以及与种子底色的偏离，防止渐变抗锯齿跨进相邻异色卡片 */
+            if (Math.max(Math.abs(gr[nb] - cr), Math.abs(gg[nb] - cg), Math.abs(gb[nb] - cb)) <= 16 &&
+                Math.max(Math.abs(gr[nb] - sr), Math.abs(gg[nb] - sg), Math.abs(gb[nb] - sb)) <= 34) {
+              vis[nb] = 1;
+              queue[qt++] = nb;
+            }
+          }
+        }
+
+        const bw = maxX - minX + 1, bh = maxY - minY + 1;
+        if (bw < minCardW || bw > maxCardW || bh < minCardH || bh > maxCardH) continue;
+        const boxArea = bw * bh;
+        /* 卡片内除了少量文字挖空外，同色填充率应较高（排除散碎笔画或细框） */
+        if (count < boxArea * 0.36) continue;
+
+        /* 检查垂直方向是否由两张同色卡片紧贴叠成（中间存在背景色水平缝隙） */
+        const subRanges = [];
+        let segStart = minY;
+        for (let ry = minY + 3; ry <= maxY - 3; ry++) {
+          let rowMatch = 0;
+          for (let rx = minX; rx <= maxX; rx++) {
+            const rk = ry * gw + rx;
+            if (fg[rk] && Math.max(Math.abs(gr[rk] - sr), Math.abs(gg[rk] - sg), Math.abs(gb[rk] - sb)) <= 34) rowMatch++;
+          }
+          if (rowMatch < bw * 0.18) {
+            if (ry - segStart >= minCardH) subRanges.push([segStart, ry - 1]);
+            segStart = ry + 1;
+          }
+        }
+        if (maxY - segStart + 1 >= minCardH) subRanges.push([segStart, maxY]);
+
+        subRanges.forEach(([y0, y1]) => {
+          cells.push({
+            x: minX * step,
+            y: y0 * step,
+            w: bw * step,
+            h: (y1 - y0 + 1) * step
+          });
+        });
+      }
+    }
+    return cells.sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+
+  /* 从左侧节次栏提取竖排堆叠或同行作息时间（如 1 / 08:00 / 08:45） */
+  function detectOcrSectionTimes(lines, leftEdge, headerBottom) {
+    const rail = (lines || []).filter(l => l.cx < leftEdge && l.cy > headerBottom);
+    if (!rail.length) return null;
+    const times = [];
+    rail.forEach(l => {
+      const m = String(l.t || '').match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g);
+      if (!m) return;
+      if (m.length >= 2) {
+        const s = normTime(m[0]), e = normTime(m[1]);
+        if (s && e && s < e) {
+          times.push({ t: s, cy: l.cy - 0.1 });
+          times.push({ t: e, cy: l.cy + 0.1 });
+        }
+      } else {
+        const nt = normTime(m[0]);
+        if (nt) times.push({ t: nt, cy: l.cy });
+      }
+    });
+    if (times.length < 4) return null;
+    times.sort((a, b) => a.cy - b.cy);
+    const pairs = [];
+    for (let i = 0; i + 1 < times.length; i += 2) {
+      const s = times[i].t, e = times[i + 1].t;
+      if (s < e && (!pairs.length || pairs[pairs.length - 1].end <= s)) {
+        pairs.push({ start: s, end: e });
+      } else {
+        /* 混入了一个杂散时间点时尝试错位一格重新配对 */
+        i -= 1;
+      }
+    }
+    return normalizeSections(pairs);
+  }
+
+  /* 同行跨列粘连文字切分：仅当行宽明显跨出单列或词块间有跨列大空隙时切分，避免单格略宽副标题（如「教A-302 · 张明」）尾词溢入邻列 */
+  function splitOcrLineByCols(line, cols, leftEdge, step) {
+    const findCol = cx => {
+      if (cx < leftEdge) return -1;
+      for (let i = 0; i < cols.length; i++) {
+        if (cx >= cols[i].l && cx < cols[i].r) return i;
+      }
+      return -1;
+    };
+    const colW = step || (cols[0] ? (cols[0].r - cols[0].l) : 100);
+    const cStart = findCol(line.x + Math.min(12, line.w * 0.15));
+    const cEnd = findCol(line.x + line.w - Math.min(12, line.w * 0.15));
+    let hasBigElGap = false;
+    if (Array.isArray(line.els) && line.els.length > 1) {
+      for (let i = 1; i < line.els.length; i++) {
+        const prevEnd = (Number(line.els[i - 1].x) || 0) + (Number(line.els[i - 1].w) || 0);
+        const curX = Number(line.els[i].x) || 0;
+        if (curX - prevEnd > Math.max(16, line.h * 1.15) && findCol(prevEnd) !== findCol(curX)) {
+          hasBigElGap = true;
+          break;
+        }
+      }
+    }
+    if (cStart === cEnd || cStart < 0 || cEnd < 0 || (line.w <= colW * 1.06 && !hasBigElGap)) {
+      const ci = findCol(line.cx);
+      return ci >= 0 ? [{ ci, line }] : [];
+    }
+    if (Array.isArray(line.els) && line.els.length > 1) {
+      const buckets = new Map();
+      line.els.forEach(el => {
+        const ex = Number(el.x) || 0, ew = Math.max(1, Number(el.w) || 1);
+        const ey = Number(el.y) || line.y, eh = Math.max(1, Number(el.h) || line.h);
+        const et = String(el.t || '').trim();
+        if (!et) return;
+        const ci = findCol(ex + ew / 2);
+        if (ci < 0) return;
+        if (!buckets.has(ci)) buckets.set(ci, []);
+        buckets.get(ci).push({ t: et, x: ex, y: ey, w: ew, h: eh });
+      });
+      if (buckets.size > 1) {
+        const out = [];
+        buckets.forEach((els, ci) => {
+          els.sort((a, b) => a.x - b.x);
+          const x0 = Math.min(...els.map(e => e.x));
+          const y0 = Math.min(...els.map(e => e.y));
+          const x1 = Math.max(...els.map(e => e.x + e.w));
+          const y1 = Math.max(...els.map(e => e.y + e.h));
+          let txt = els[0].t;
+          for (let i = 1; i < els.length; i++) {
+            const gap = els[i].x - (els[i - 1].x + els[i - 1].w);
+            const bothCjk = /[\u4e00-\u9fff]/.test(els[i - 1].t.slice(-1)) && /[\u4e00-\u9fff]/.test(els[i].t[0]);
+            txt += (bothCjk && gap <= Math.max(els[i].h, 12) * 0.8) ? els[i].t : (' ' + els[i].t);
+          }
+          const t = ocrClean(txt);
+          if (t && !ocrNoise(t)) {
+            out.push({ ci, line: { t, x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 } });
+          }
+        });
+        if (out.length) return out;
+      }
+    }
+    if (line.t.indexOf(' ') > 0) {
+      const parts = line.t.split(/\s+/).filter(Boolean);
+      if (parts.length > 1) {
+        const buckets = new Map();
+        let pos = 0;
+        const totalLen = Math.max(1, line.t.length);
+        parts.forEach(p => {
+          const idx = line.t.indexOf(p, pos);
+          pos = idx + p.length;
+          const x0 = line.x + line.w * (idx / totalLen);
+          const x1 = line.x + line.w * ((idx + p.length) / totalLen);
+          const ci = findCol((x0 + x1) / 2);
+          if (ci < 0) return;
+          if (!buckets.has(ci)) buckets.set(ci, { texts: [], x0, x1 });
+          const b = buckets.get(ci);
+          b.texts.push(p);
+          b.x0 = Math.min(b.x0, x0);
+          b.x1 = Math.max(b.x1, x1);
+        });
+        if (buckets.size > 1) {
+          const out = [];
+          buckets.forEach((b, ci) => {
+            const t = ocrClean(b.texts.join(' '));
+            if (t && !ocrNoise(t)) {
+              out.push({ ci, line: { t, x: b.x0, y: line.y, w: Math.max(1, b.x1 - b.x0), h: line.h, cx: (b.x0 + b.x1) / 2, cy: line.cy } });
+            }
+          });
+          if (out.length) return out;
+        }
+      }
+    }
+    const ci = findCol(line.cx);
+    return ci >= 0 ? [{ ci, line }] : [];
+  }
+
   function ocrNoise(t) {
-    const s = String(t || '').trim();
+    const s = ocrNormDigits(t).trim();
     if (!s) return true;
-    if (/^(今天|明天|昨天|返回|周视图|月视图|日视图|设置|添加|分享|本周|下周|上周|第\s*\d+\s*周)$/.test(s)) return true;
-    if (/^\d{1,2}月\d{1,2}日$/.test(s) || /^\d{1,2}[/.]\d{1,2}$/.test(s)) return true;
+    if (/^(今天|明天|昨天|返回|周视图|月视图|日视图|设置|添加|分享|本周|下周|上周|第\s*\d+\s*周|课表|课程表|我的课表)$/.test(s)) return true;
+    if (/^\d{1,2}月\d{1,2}日?$/.test(s) || /^\d{1,2}月$/.test(s) || /^\d{1,2}[/.]\d{1,2}$/.test(s)) return true;
     if (/^\d{1,2}:\d{2}(?:\s*[-–—~]\s*\d{1,2}:\d{2})?$/.test(s)) return true;
     if (/^20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(s)) return true;
     return false;
@@ -1050,10 +1600,20 @@
 
   /* 地点特征词，或「教A-101 / A101 / 一教205」这类房间号（纯数字开头的不算，避免把周次 1-16 当成教室） */
   const ocrIsLoc = s => {
-    const t = String(s || '');
-    return /(楼|室|场|馆|栋|机房|操场|泳池|校区)/.test(t) ||
+    const t = String(s || '').replace(/^@/, '').trim();
+    return /(楼|室|场|馆|栋|机房|操场|泳池|校区|实验中心|报告厅|阶梯)/.test(t) ||
       /^[A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5]{0,4}[- ]?[A-Za-z]?\d{2,4}[A-Za-z]?$/.test(t);
   };
+
+  function ocrNormWeekText(s) {
+    return ocrNormDigits(s)
+      .replace(/週/g, '周')
+      .replace(/單/g, '单')
+      .replace(/雙/g, '双')
+      .replace(/(\d)\s*[Oo]\s*(?=[\d\-–—~至周])/g, '$10')
+      .replace(/(^|[\-–—~至\s])[lI](?=\s*[\-–—~至\d周])/g, '$11')
+      .replace(/(\d{1,2}\s*[-–—~至]\s*\d{1,2})\s*[同圆用网](?=\s|$|[（(单双])/g, '$1周');
+  }
 
   /* 单个格子（多行文字）→ 一门课；周次缺失时默认全学期（带 _inferredWeeks 标记） */
   function parseOcrCell(text, day, start, end, totalWeeks) {
@@ -1061,17 +1621,37 @@
       .map(ocrClean)
       .filter(s => s && !ocrNoise(s));
     if (!lines.length) return null;
-    const isPeriod = s => /^第?\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?节$/.test(s);
+    const isPeriod = s => /^第?\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?[节節]$/.test(s);
     const isTag = s => /^(理论教学|实验教学|体育教学|实践教学|理论|实验|体育|必修|选修|考试|考查|考查课|考试课|公选|专选|任选)$/.test(s);
     const isTeacherLike = s => /^[\u4e00-\u9fa5·]{2,4}(?:[、,，]\s*[\u4e00-\u9fa5·]{2,4})*$/.test(s) && !ocrIsLoc(s) && !isTag(s);
-    const isParity = s => /^[（(]?\s*[单双]\s*周?\s*[)）]?$/.test(s);
+    const isParity = s => /^[（(]?\s*[单單双雙]\s*[周週]?\s*[)）]?$/.test(s);
     const roomLike = s => ocrIsLoc(s);
 
-    /* 周次行：N-M周 / 1-16（丢了「周」）/ 1-16F（「周」被认成 F）/ 全学期 / 单周·双周 */
+    /* 识别同行混排「教 A-302 · 张明」「@教A302 / 李华」 */
+    const splitMixedLocTeacher = raw => {
+      const clean = String(raw || '').trim();
+      const parts = clean.split(/\s*(?:[·•｜|]|\/)\s*/).map(x => x.trim()).filter(Boolean);
+      if (parts.length !== 2) return null;
+      const a = parts[0], b = parts[1];
+      const aLoc = a.charAt(0) === '@' || roomLike(a) || /^(地点|教室|场地|上课地点)[:：]/.test(a);
+      const bLoc = b.charAt(0) === '@' || roomLike(b) || /^(地点|教室|场地|上课地点)[:：]/.test(b);
+      const aTch = isTeacherLike(a) || /^(任课)?(老师|教师)[:：]/.test(a);
+      const bTch = isTeacherLike(b) || /^(任课)?(老师|教师)[:：]/.test(b);
+      if (aLoc && (bTch || (!bLoc && /^[\u4e00-\u9fa5A-Za-z]{2,8}$/.test(b)))) {
+        return { loc: a.replace(/^@/, ''), tch: b };
+      }
+      if (bLoc && (aTch || (!aLoc && /^[\u4e00-\u9fa5A-Za-z]{2,8}$/.test(a)))) {
+        return { loc: b.replace(/^@/, ''), tch: a };
+      }
+      return null;
+    };
+
+    /* 周次行：N-M周 / 1-16（丢了「周」）/ 1-16F / 1-1O周 / [1-16] / 全学期 / 单周·双周 */
     let weeks = null, wkIdx = -1, wkPre = '', wkPost = '', inferred = false;
     for (let i = 0; i < lines.length; i++) {
-      const s = lines[i];
-      if (isPeriod(s)) continue;
+      const rawLine = lines[i];
+      if (isPeriod(rawLine)) continue;
+      const s = ocrNormWeekText(rawLine);
       let m = s.match(/(?:第)?\s*\d+(?:\s*[-–—~至]\s*\d+)?\s*周(?:\s*[、,，]\s*\d+(?:\s*[-–—~至]\s*\d+)?\s*周)*(?:\s*[、,，]?\s*[（(]?\s*[单双]\s*周?\s*[)）]?)?/);
       if (m) {
         const w = D.parseWeeks(m[0], totalWeeks);
@@ -1082,12 +1662,12 @@
           break;
         }
       }
-      m = s.match(/^(?:第)?\s*\d{1,2}\s*[-–—~至]\s*\d{1,2}\s*[Ff]?\s*(?:[（(]?\s*[单双]\s*周?\s*[)）]?)?$/);
+      m = s.match(/^[\[【(（]?(?:第)?\s*\d{1,2}\s*[-–—~至]\s*\d{1,2}\s*[Ff\]】)）]?\s*(?:[（(]?\s*[单双]\s*周?\s*[)）]?)?$/);
       if (m) {
-        const w = D.parseWeeks(m[0].replace(/[Ff]\s*$/, ''), totalWeeks);
+        const w = D.parseWeeks(m[0].replace(/[\[\]【】()（）Ff]/g, ''), totalWeeks);
         if (w.length) { weeks = w; wkIdx = i; break; }
       }
-      if (/^(全|全部|全学期|全周)$/.test(s)) {
+      if (/^(全|全部|全学期|全周|全學期)$/.test(s)) {
         weeks = Array.from({ length: Math.max(1, totalWeeks) }, (_, k) => k + 1);
         wkIdx = i; break;
       }
@@ -1096,7 +1676,7 @@
       /* 只有「单周 / 双周」一行：按奇偶取全学期 */
       const pi = lines.findIndex(isParity);
       if (pi >= 0) {
-        const odd = /单/.test(lines[pi]);
+        const odd = /[单單]/.test(lines[pi]);
         weeks = Array.from({ length: Math.max(1, totalWeeks) }, (_, k) => k + 1).filter(n => (n % 2 === 1) === odd);
         wkIdx = pi;
       }
@@ -1115,16 +1695,35 @@
     if (wkPre && !isPeriod(wkPre)) head.push(wkPre);
     if (wkPost) tail.unshift(wkPost);
 
-    const stripTeacher = s => s.replace(/^(任课)?(老师|教师)[:：]?\s*/, '');
-    const stripLoc = s => s.replace(/^(地点|教室|上课地点)[:：]?\s*/, '');
+    const stripTeacher = s => s.replace(/^(任课)?(老师|教师|教師)[:：]?\s*/, '');
+    const stripLoc = s => s.replace(/^(地点|教室|场地|上课地点|上課地點)[:：]?\s*/, '');
     let name = '', teacher = '', location = '';
     const items = [];
-    head.forEach(s => {
-      if (/^(任课)?(老师|教师)[:：]/.test(s)) { if (!teacher) teacher = stripTeacher(s); return; }
-      if (/^(地点|教室|上课地点)[:：]/.test(s)) { if (!location) location = stripLoc(s); return; }
+    head.forEach((s, idx) => {
+      if (/^(任课)?(老师|教师|教師)[:：]/.test(s)) { if (!teacher) teacher = stripTeacher(s); return; }
+      if (/^(地点|教室|场地|上课地点|上課地點)[:：]/.test(s)) { if (!location) location = stripLoc(s); return; }
+      if (idx > 0) {
+        const mixed = splitMixedLocTeacher(s);
+        if (mixed) {
+          if (!location && mixed.loc) location = stripLoc(mixed.loc);
+          if (!teacher && mixed.tch) teacher = stripTeacher(mixed.tch);
+          return;
+        }
+      }
       if (s.charAt(0) === '@') { if (!location) location = s.slice(1).trim(); return; }
       const at = s.indexOf('@');
-      if (at > 0) { items.push(s.slice(0, at).trim()); if (!location) location = s.slice(at + 1).trim(); return; }
+      if (at > 0) {
+        items.push(s.slice(0, at).trim());
+        const rest = s.slice(at + 1).trim();
+        const mixed = splitMixedLocTeacher('@' + rest);
+        if (mixed) {
+          if (!location && mixed.loc) location = stripLoc(mixed.loc);
+          if (!teacher && mixed.tch) teacher = stripTeacher(mixed.tch);
+        } else if (!location) {
+          location = rest;
+        }
+        return;
+      }
       items.push(s);
     });
     /* 末尾的地点样式行（楼/室/场… 或 教A-101 这类房间号）先摘出来 */
@@ -1154,11 +1753,17 @@
       .replace(/\s*\[(理论教学|实验教学|体育教学|实践教学|理论|实验|体育|必修|选修|考试|考查|公选|专选|任选)\]$/g, '').trim();
     if (!name) return null;
 
-    /* 周次行之后：地点 / 教师（像人名的优先当教师） */
+    /* 周次行之后：地点 / 教师（含「地点 · 教师」同行混排） */
     tail.forEach(s => {
       if (!s || isPeriod(s) || isTag(s) || isParity(s)) return;
-      if (/^(任课)?(老师|教师)[:：]/.test(s)) { if (!teacher) teacher = stripTeacher(s); return; }
-      if (/^(地点|教室|上课地点)[:：]/.test(s)) { if (!location) location = stripLoc(s); return; }
+      if (/^(任课)?(老师|教师|教師)[:：]/.test(s)) { if (!teacher) teacher = stripTeacher(s); return; }
+      if (/^(地点|教室|场地|上课地点|上課地點)[:：]/.test(s)) { if (!location) location = stripLoc(s); return; }
+      const mixed = splitMixedLocTeacher(s);
+      if (mixed) {
+        if (!location && mixed.loc) location = stripLoc(mixed.loc);
+        if (!teacher && mixed.tch) teacher = stripTeacher(mixed.tch);
+        return;
+      }
       if (s.charAt(0) === '@') { if (!location) location = s.slice(1).trim(); return; }
       if (!teacher && isTeacherLike(s)) { teacher = s; return; }
       if (!location) { location = s; return; }
@@ -1174,6 +1779,7 @@
     const maxWeeks = Math.max(30, total);
     const warnings = [];
     const raw = ocr && Array.isArray(ocr.lines) ? ocr.lines : [];
+    const rawCells = ocr && Array.isArray(ocr.cells) ? ocr.cells : [];
     const lines = raw.map(l => {
       const rawT = l && (l.t != null ? l.t : l.text);
       const t = ocrClean(rawT == null ? '' : rawT);
@@ -1181,7 +1787,8 @@
       const y = Number(l && l.y) || 0;
       const w = Math.max(0, Number(l && l.w) || 0);
       const h = Math.max(1, Number(l && l.h) || 1);
-      return { t, x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+      const els = l && Array.isArray(l.els) ? l.els : undefined;
+      return { t, x, y, w, h, cx: x + w / 2, cy: y + h / 2, els };
     }).filter(l => l.t);
     if (lines.length < 4) {
       return { courses: [], sections: null, term: null, warnings: ['图片里没识别到足够的文字，换一张更清晰的课表截图试试。'] };
@@ -1191,26 +1798,40 @@
     const width = Number(ocr && ocr.width) || Math.max(...lines.map(l => l.x + l.w), 1);
     const height = Number(ocr && ocr.height) || Math.max(...lines.map(l => l.y + l.h), 1);
 
-    /* 表头：优先找含多个「星期X」的一行；否则找同一高度上的多个单日标签 */
+    /* 表头：1. 同行多个「星期X / 周X / Mon..Sun」；2. 同高度多行星期标签；3. 单字「一 二 三 四 五 六 日」 */
     let header = null, best = [];
     lines.forEach(l => {
       const toks = ocrDayTokens(l);
       if (toks.length > best.length) { best = toks; header = l; }
     });
     let dayCols = [], headerBottom = 0;
-    if (best.length >= 3 && header) {
+    if (best.length >= 2 && header) {
       dayCols = best.slice().sort((a, b) => a.cx - b.cx);
       headerBottom = header.y + header.h;
-    } else {
-      const cands = lines.filter(l => /^(?:[星呈是]期|周)[一二三四五六日天1-7]$/.test(l.t.replace(/\s+/g, '')));
-      if (cands.length >= 3) {
-        const ys = cands.map(l => l.cy).sort((a, b) => a - b);
-        const y0 = ys[Math.floor(ys.length / 2)];
-        const near = cands.filter(l => Math.abs(l.cy - y0) <= medH * 1.5);
-        const dayMap = new Map();
-        near.forEach(l => { const tk = ocrDayTokens(l)[0]; if (tk && !dayMap.has(tk.day)) dayMap.set(tk.day, { day: tk.day, cx: l.cx }); });
-        dayCols = [...dayMap.values()].sort((a, b) => a.cx - b.cx);
-        headerBottom = Math.max(...near.map(l => l.y + l.h));
+    }
+    if (dayCols.length < 3) {
+      const cands = lines.filter(l => ocrDayTokens(l).length === 1 && l.t.replace(/\s+/g, '').length <= 9);
+      if (cands.length >= 2) {
+        let bestNear = [];
+        cands.forEach(anchor => {
+          const near = cands.filter(l => Math.abs(l.cy - anchor.cy) <= medH * 1.5);
+          if (near.length > bestNear.length) bestNear = near;
+        });
+        if (bestNear.length > dayCols.length) {
+          const dayMap = new Map();
+          bestNear.forEach(l => { const tk = ocrDayTokens(l)[0]; if (tk && !dayMap.has(tk.day)) dayMap.set(tk.day, { day: tk.day, cx: l.cx }); });
+          if (dayMap.size >= 2) {
+            dayCols = [...dayMap.values()].sort((a, b) => a.cx - b.cx);
+            headerBottom = Math.max(...bestNear.map(l => l.y + l.h));
+          }
+        }
+      }
+    }
+    if (dayCols.length < 2) {
+      const single = detectSingleCharDayHeader(lines, medH, height);
+      if (single) {
+        dayCols = single.dayCols;
+        headerBottom = single.headerBottom;
       }
     }
     if (dayCols.length < 2) {
@@ -1221,7 +1842,14 @@
     }
     const uniqDays = [];
     dayCols.forEach(d => { if (!uniqDays.some(x => x.day === d.day)) uniqDays.push(d); });
-    dayCols = uniqDays;
+    dayCols = fitOcrDayColumns(uniqDays, lines, rawCells, width, headerBottom, medH);
+
+    /* 若表头紧挨着一行纯日期号（如 25 26 27 28 29 30 31），把 headerBottom 下推越过日期行 */
+    const dateRow = lines.filter(l => l.cy > headerBottom && l.cy <= headerBottom + medH * 2.2 &&
+      /^(?:\d{1,2}[/.月]\d{1,2}日?|[12]?\d|3[01])(?:\s+(?:\d{1,2}[/.月]\d{1,2}日?|[12]?\d|3[01]))*$/.test(l.t.trim()));
+    if (dateRow.length >= 2 || (dateRow.length === 1 && /\s/.test(dateRow[0].t))) {
+      headerBottom = Math.max(headerBottom, ...dateRow.map(l => l.y + l.h));
+    }
 
     const centers = dayCols.map(d => d.cx);
     const gaps = [];
@@ -1247,6 +1875,8 @@
     rowLabels.forEach(r => {
       const last = rows[rows.length - 1];
       if (last && Math.abs(r.cy - last.cy) <= medH * 0.8) return;
+      /* 过滤竖排节次栏偶发把时间/杂字误识成乱序节次的情况：保持单调递增 */
+      if (last && r.start < last.start) return;
       rows.push({ cy: r.cy, start: r.start, end: r.end });
     });
     const hasRows = rows.length > 0;
@@ -1257,52 +1887,99 @@
       bands.push({ top, bottom, start: r.start, end: r.end });
     });
 
-    /* 按星期列归集文字行（跳过表头、左侧节次列、日期/周次等噪声） */
+    /* 按星期列归集文字行（自动切分同行跨列粘连文字；跳过表头、左侧节次列、日期/周次等噪声） */
     const colLines = cols.map(() => []);
     lines.forEach(l => {
       if (l.cy <= headerBottom || ocrNoise(l.t)) return;
-      if (l.cx < leftEdge) return;
+      if (l.cx < leftEdge && l.x + l.w <= leftEdge + 6) return;
+      const pieces = splitOcrLineByCols(l, cols, leftEdge, step);
+      pieces.forEach(({ ci, line }) => {
+        if (!ocrNoise(line.t)) colLines[ci].push(line);
+      });
+    });
+
+    /* 归集每列的视觉课程卡片框（若有） */
+    const colCells = cols.map(() => []);
+    rawCells.forEach(c => {
+      if (!c || !(c.w > 0 && c.h > 0)) return;
+      const ccx = c.x + c.w / 2, ccy = c.y + c.h / 2;
+      if (ccy <= headerBottom || ccx < leftEdge) return;
       for (let i = 0; i < cols.length; i++) {
-        if (l.cx >= cols[i].l && l.cx < cols[i].r) { colLines[i].push(l); break; }
+        if (ccx >= cols[i].l && ccx < cols[i].r) { colCells[i].push(c); break; }
       }
     });
 
-    /* 同列内按 y 间距聚成课程块；同一块里有多门课（多个周次行）时再拆 */
-    const hasWeeksLine = s => /\d+\s*周/.test(s) || /^(全|全部|全学期|全周)$/.test(s) || /^\d{1,2}\s*[-–—~至]\s*\d{1,2}\s*[Ff]?\s*(?:[（(]?\s*[单双]\s*周?\s*[)）]?)?$/.test(s) || /^[（(]?\s*[单双]\s*周?\s*[)）]?$/.test(s);
+    /* 同列内优先按视觉卡片框聚合（防止无边框跨节卡片顶底留白被腰斩），未落入卡片的文字按 y 间距聚合 */
+    const hasWeeksLine = s => {
+      const ns = ocrNormWeekText(s);
+      return /\d+\s*周/.test(ns) || /^(全|全部|全学期|全周|全學期)$/.test(ns) ||
+        /^[\[【(（]?\d{1,2}\s*[-–—~至]\s*\d{1,2}\s*[Ff\]】)）]?\s*(?:[（(]?\s*[单双]\s*周?\s*[)）]?)?$/.test(ns) ||
+        /^[（(]?\s*[单双]\s*周?\s*[)）]?$/.test(ns);
+    };
     const blocks = [];
+    const emitBlockParts = (day, groupLines, visualCell) => {
+      if (!groupLines.length) return;
+      const sorted = groupLines.slice().sort((a, b) => a.cy - b.cy || a.x - b.x);
+      const baseCellTop = visualCell ? visualCell.y : sorted[0].y;
+      const parts = [];
+      let part = [];
+      for (let i = 0; i < sorted.length; i++) {
+        const ln = sorted[i];
+        const restHasWeeks = sorted.slice(i).some(x => hasWeeksLine(x.t));
+        const curHasWeeks = part.some(x => hasWeeksLine(x.t));
+        if (curHasWeeks && restHasWeeks && !ocrIsLoc(ln.t) && ln.t.charAt(0) !== '@') {
+          if (part.length) parts.push(part);
+          part = [];
+        }
+        part.push(ln);
+      }
+      if (part.length) parts.push(part);
+      parts.forEach(p => {
+        if (!p.length) return;
+        const top = visualCell && parts.length === 1 ? visualCell.y : Math.min(...p.map(x => x.y));
+        const bottom = visualCell && parts.length === 1 ? (visualCell.y + visualCell.h) : Math.max(...p.map(x => x.y + x.h));
+        blocks.push({
+          day,
+          lines: p,
+          top,
+          bottom,
+          cellTop: baseCellTop,
+          hasVisualCell: !!(visualCell && parts.length === 1)
+        });
+      });
+    };
+
     cols.forEach((col, ci) => {
       const list = colLines[ci].slice().sort((a, b) => a.cy - b.cy || a.x - b.x);
-      let cur = [];
-      const flush = () => {
-        if (!cur.length) return;
-        const cellTop = cur[0].y;
-        const parts = [];
-        let part = [];
-        for (let i = 0; i < cur.length; i++) {
-          const ln = cur[i];
-          const restHasWeeks = cur.slice(i).some(x => hasWeeksLine(x.t));
-          const curHasWeeks = part.some(x => hasWeeksLine(x.t));
-          if (curHasWeeks && restHasWeeks && !ocrIsLoc(ln.t) && ln.t.charAt(0) !== '@') {
-            if (part.length) parts.push(part);
-            part = [];
-          }
-          part.push(ln);
-        }
-        if (part.length) parts.push(part);
-        parts.forEach(p => {
-          if (!p.length) return;
-          const top = Math.min(...p.map(x => x.y));
-          const bottom = Math.max(...p.map(x => x.y + x.h));
-          blocks.push({ day: col.day, lines: p, top, bottom, cellTop });
-        });
-        cur = [];
-      };
+      const cellsHere = colCells[ci];
+      const cellBuckets = cellsHere.map(() => []);
+      const loose = [];
+      const pad = Math.max(4, medH * 0.35);
       list.forEach(l => {
+        let hit = -1;
+        for (let k = 0; k < cellsHere.length; k++) {
+          const c = cellsHere[k];
+          if (l.cx >= c.x - pad && l.cx <= c.x + c.w + pad && l.cy >= c.y - pad && l.cy <= c.y + c.h + pad) {
+            hit = k;
+            break;
+          }
+        }
+        if (hit >= 0) cellBuckets[hit].push(l);
+        else loose.push(l);
+      });
+      cellsHere.forEach((c, k) => {
+        if (cellBuckets[k].length) emitBlockParts(col.day, cellBuckets[k], c);
+      });
+      let cur = [];
+      loose.forEach(l => {
         const last = cur[cur.length - 1];
-        if (last && (l.y - (last.y + last.h)) > medH * 0.9) flush();
+        if (last && (l.y - (last.y + last.h)) > medH * 0.9) {
+          emitBlockParts(col.day, cur, null);
+          cur = [];
+        }
         cur.push(l);
       });
-      flush();
+      if (cur.length) emitBlockParts(col.day, cur, null);
     });
 
     let bandMode = hasRows;
@@ -1322,20 +1999,39 @@
       const cy = (b.top + b.bottom) / 2;
       let start = 1, end = 2;
       if (bandMode) {
-        /* 用课程块顶部（文字一般顶对齐在格子里）定位行带，避免多行文字块底部越过下一行中线被误判成跨节 */
-        const probe = (b.cellTop != null ? b.cellTop : b.top) + medH * 0.6;
-        let bi = bands.findIndex(bd => probe >= bd.top && probe < bd.bottom);
-        if (bi < 0) {
-          let bestD = Infinity; bi = 0;
-          bands.forEach((bd, i) => { const dd = Math.abs((bd.top + bd.bottom) / 2 - probe); if (dd < bestD) { bestD = dd; bi = i; } });
+        if (b.hasVisualCell) {
+          /* 有视觉卡片边界：直接按整张卡片覆盖的行带（重叠 >=36%）精确确定跨节范围 */
+          const hitIdx = [];
+          bands.forEach((bd, i) => {
+            const bandH = Math.max(1, bd.bottom - bd.top);
+            const ov = Math.min(b.bottom, bd.bottom) - Math.max(b.top, bd.top);
+            if (ov >= bandH * 0.36) hitIdx.push(i);
+          });
+          if (hitIdx.length) {
+            start = bands[hitIdx[0]].start;
+            end = bands[hitIdx[hitIdx.length - 1]].end;
+          } else {
+            let bestD = Infinity, bi = 0;
+            bands.forEach((bd, i) => { const dd = Math.abs((bd.top + bd.bottom) / 2 - cy); if (dd < bestD) { bestD = dd; bi = i; } });
+            start = bands[bi].start;
+            end = bands[bi].end;
+          }
+        } else {
+          /* 纯文字块：用顶部定位起始行带，避免多行文字块底部微越下一行中线被误判成跨节 */
+          const probe = (b.cellTop != null ? b.cellTop : b.top) + medH * 0.6;
+          let bi = bands.findIndex(bd => probe >= bd.top && probe < bd.bottom);
+          if (bi < 0) {
+            let bestD = Infinity; bi = 0;
+            bands.forEach((bd, i) => { const dd = Math.abs((bd.top + bd.bottom) / 2 - probe); if (dd < bestD) { bestD = dd; bi = i; } });
+          }
+          let lastBi = bi;
+          for (let k = bi + 1; k < bands.length; k++) {
+            const bd = bands[k];
+            const ov = Math.min(b.bottom, bd.bottom) - Math.max(b.top, bd.top);
+            if (ov > (bd.bottom - bd.top) * 0.45) lastBi = k; else break;
+          }
+          start = bands[bi].start; end = bands[lastBi].end;
         }
-        let lastBi = bi;
-        for (let k = bi + 1; k < bands.length; k++) {
-          const bd = bands[k];
-          const ov = Math.min(b.bottom, bd.bottom) - Math.max(b.top, bd.top);
-          if (ov > (bd.bottom - bd.top) * 0.45) lastBi = k; else break;
-        }
-        start = bands[bi].start; end = bands[lastBi].end;
       } else {
         let bi = 0, bestD = Infinity;
         bands.forEach((bd, i) => { const dd = Math.abs(bd.cy - cy); if (dd < bestD) { bestD = dd; bi = i; } });
@@ -1359,7 +2055,7 @@
       if (!m.location && c.location) m.location = c.location;
       c.sessions.forEach(s => {
         const dup = m.sessions.some(x => x.day === s.day && x.start === s.start && x.end === s.end && x.weeks.join(',') === s.weeks.join(','));
-        if (!dup) m.sessions.push({ day: s.day, start: s.start, end: s.end, weeks: s.weeks, location: s.location || '', teacher: s.teacher || '' });
+        if (!dup) m.sessions.push({ day: s.day, start: s.start, end: s.end, weeks: s.weeks, location: s.location || c.location || '', teacher: s.teacher || c.teacher || '' });
       });
     });
     const courses = [...map.values()].filter(c => c.sessions.length);
@@ -1369,7 +2065,8 @@
       if (inferred) warnings.push('有 ' + inferred + ' 门课没写周次，已默认全学期，导入后请核对。');
     }
     const term = detectTermDates(allText);
-    return { courses, sections: detectSectionTimes(allText), term: term && term.start ? term : null, warnings };
+    const sections = detectSectionTimes(allText) || detectOcrSectionTimes(lines, leftEdge, headerBottom);
+    return { courses, sections, term: term && term.start ? term : null, warnings };
   }
 
   /* ------------------------- 主入口 ------------------------- */
@@ -1424,7 +2121,8 @@
   global.SakuraImport = {
     importFile, detectType, parseTimetableText, parseGrid, parseWeekGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
     pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns, detectPdfSectionTimes, detectPeriodFromCell,
-    detectSectionTimes, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable
+    detectSectionTimes, detectOcrSectionTimes, detectOcrCells, ocrPeriodOf, detectTermDates,
+    parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

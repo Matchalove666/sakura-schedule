@@ -16,3 +16,9 @@ contextBridge.exposeInMainWorld('sakuraKeychain', {
   set: (value) => ipcRenderer.invoke('sakura-keychain-set', { value }),
   delete: () => ipcRenderer.invoke('sakura-keychain-delete')
 });
+
+/* 本机离线图片文字识别（不联网、不需要 API Key） */
+contextBridge.exposeInMainWorld('electronOcr', {
+  available: () => ipcRenderer.invoke('ocr-available'),
+  recognize: (dataUrl) => ipcRenderer.invoke('ocr-image', { dataUrl })
+});

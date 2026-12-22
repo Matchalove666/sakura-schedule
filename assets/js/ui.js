@@ -957,6 +957,13 @@
       }
       this.render();
       this.bind();
+      /* 桌面端（Electron）异步探测本机离线 OCR 可用性，就绪后缓存状态 */
+      if (global.electronOcr && typeof global.electronOcr.available === 'function') {
+        Promise.resolve(global.electronOcr.available()).then(ok => {
+          this.state.desktopOcr = !!ok;
+          if (ok && this.state.view === 'transfer') this.render(true);
+        }).catch(() => { this.state.desktopOcr = false; });
+      }
       /* 点通知冷启动：取走原生留下的「打开今日页」请求（没有就返回 null） */
       if (global.SakuraNative && global.SakuraNative.available && global.SakuraNative.consumeOpenRequest) {
         try {
@@ -2423,14 +2430,30 @@
         opts.push(optBtn('current', '沿用当前课表（' + curSecs.length + ' 节 · ' + rangeOf(curSecs) + '）'));
         opts.push(optBtn('custom', img.customSections && img.customSections.length ? ('自定义（' + img.customSections.length + ' 节 · ' + rangeOf(img.customSections) + '）') : '自定义时间…'));
         const slotCount = img.courses.reduce((n, c) => n + c.sessions.length, 0);
+        const courseRows = img.courses.map((c, ci) => {
+          const sessSummary = (c.sessions || []).map(s => {
+            const wd = i18nText(D.WEEKDAYS[(Number(s.day) || 1) - 1] || '');
+            const pd = i18nText('第 ' + s.start + (s.end > s.start ? '–' + s.end : '') + ' 节');
+            const wk = i18nText(D.summarizeWeeks(s.weeks || [], sem.totalWeeks));
+            return [wd, pd, wk].filter(Boolean).join(' · ');
+          }).join('；');
+          const locVal = c.location || ((c.sessions && c.sessions[0] && c.sessions[0].location) || '');
+          return '<div class="ocr-prev-row" data-no-i18n>' +
+            '<input class="input ocr-prev-name" data-img-ci="' + ci + '" data-img-f="name" value="' + esc(c.name) + '" placeholder="' + esc(i18nText('课程名')) + '" aria-label="' + esc(i18nText('课程名')) + '">' +
+            '<input class="input ocr-prev-loc" data-img-ci="' + ci + '" data-img-f="location" value="' + esc(locVal) + '" placeholder="' + esc(i18nText('教室')) + '" aria-label="' + esc(i18nText('教室')) + '">' +
+            '<span class="ocr-prev-meta">' + esc(sessSummary) + (c.teacher ? ' · ' + esc(c.teacher) : '') + '</span>' +
+            '<button type="button" class="ocr-prev-del" data-act="img-del-course" data-ci="' + ci + '" title="' + esc(i18nText('移除')) + '" aria-label="' + esc(i18nText('移除')) + '">' + ICON.x + '</button>' +
+          '</div>';
+        }).join('');
         imgNote = '<div class="result-note transfer-result">' +
           '<div class="tr-summary">' + (isEdu ? '教务系统读取到 ' : '图片识别到 ') + img.courses.length + ' 门课、' +
           slotCount + ' 个时间段。' + '</div>' +
           (img.term && img.term.start ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
           (img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
+          (courseRows ? '<div class="ocr-preview-list">' + courseRows + '</div>' : '') +
           '<div class="sec-choice"><div class="sec-choice-title">选择上课节次时间</div>' +
           '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></div>' +
-          '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-image">写入新课表</button>' +
+          '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-image"' + (!img.courses.length ? ' disabled' : '') + '>写入新课表</button>' +
           '<button class="btn btn-sm" data-act="cancel-image">算了</button></div></div>';
       }
 
@@ -2504,10 +2527,12 @@
             '<div class="drop" data-act="pick-file" data-target="image"><b>选择课程表图片</b>支持 JPG / PNG，识别完先预览再写入</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="image">' + ICON.upload + ' 选图片识别</button>' +
             (global.SakuraAI && global.SakuraAI.configured()
-              ? ''
-              : (global.SakuraNative && global.SakuraNative.ocrAvailable && global.SakuraNative.ocrAvailable()
+              ? (this.offlineOcrAvailable() ? '<button class="btn btn-sm" data-act="pick-image-offline">离线识别</button>' : '')
+              : (this.nativeOcrAvailable()
                 ? '<span class="tool-hint">未配置 AI 也能用：安卓版会用本机离线识别（不联网）</span>'
-                : '<span class="tool-hint">未配置 AI？点上面按钮，会带你一步步配置</span>')) + '</div>' +
+                : (this.desktopOcrAvailable()
+                  ? '<span class="tool-hint">未配置 AI 也能用：桌面版会用本机离线识别（不联网）</span>'
+                  : '<span class="tool-hint">未配置 AI？点上面按钮，会带你一步步配置</span>'))) + '</div>' +
           '</section>' +
 
           '<section class="tool" data-feature-card="csv">' +
@@ -2883,6 +2908,213 @@
         };
       }
       return this.state.secDraft;
+    },
+
+    nativeOcrAvailable() {
+      const nat = global.SakuraNative;
+      return !!(nat && nat.ocrAvailable && nat.ocrAvailable());
+    },
+
+    desktopOcrAvailable() {
+      return !!(this.state.desktopOcr && global.electronOcr && typeof global.electronOcr.recognize === 'function');
+    },
+
+    offlineOcrAvailable() {
+      return this.nativeOcrAvailable() || this.desktopOcrAvailable();
+    },
+
+    /* 离线 OCR 专用图像预处理：
+       1. 在原始配色上提取彩色课程卡片矩形 detectOcrCells（防无边框跨节卡片被腰斩）；
+       2. 低清截图平滑超分至 ~2000px 宽，长截图独立限制高 <=4400px 防止横向被压窄；
+       3. 深色模式截图（中位亮度 <96）自动反相为白底黑字；
+       4. 高光锚定幂次墨迹增强（只加深灰字与边缘，不截断浅色高光）。 */
+    prepareOcrImage(file) {
+      const unreadable = () => new Error('图片读不出来，换 JPG / PNG 试试');
+      return new Promise((resolve, reject) => {
+        if (!file || !/^image\//.test(file.type || '')) {
+          reject(new Error('请选择图片文件'));
+          return;
+        }
+        const processImg = img => {
+          const sw = img.naturalWidth || img.width || 1;
+          const sh = img.naturalHeight || img.height || 1;
+          let scale = 1;
+          if (sw >= 240 && sw < 1800) {
+            scale = Math.min(2.4, 2000 / sw, 4400 / Math.max(1, sh));
+          }
+          if (sw * scale > 2200) scale = 2200 / sw;
+          if (sh * scale > 4400) scale = Math.min(scale, 4400 / sh);
+          const w = Math.max(1, Math.round(sw * scale));
+          const h = Math.max(1, Math.round(sh * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+
+          let cells = [];
+          try {
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const data = imgData.data;
+            const TI = global.SakuraImport;
+            if (TI && TI.detectOcrCells && w >= 120 && h >= 120) {
+              cells = TI.detectOcrCells(data, w, h);
+            }
+            const totalPx = w * h;
+            if (totalPx >= 1600) {
+              const stride = Math.max(1, Math.floor(totalPx / 2400));
+              const samples = [];
+              for (let p = 0; p < totalPx; p += stride) {
+                const idx = p * 4;
+                samples.push((data[idx] * 77 + data[idx + 1] * 150 + data[idx + 2] * 29) >> 8);
+              }
+              samples.sort((a, b) => a - b);
+              const medLum = samples[samples.length >> 1] || 200;
+              const isDark = medLum < 96;
+              if (isDark) {
+                for (let i = 0; i < data.length; i += 4) {
+                  data[i] = 255 - data[i];
+                  data[i + 1] = 255 - data[i + 1];
+                  data[i + 2] = 255 - data[i + 2];
+                }
+              }
+              const bgLum = Math.max(180, isDark
+                ? (255 - (samples[Math.floor(samples.length * 0.1)] || 30))
+                : (samples[Math.floor(samples.length * 0.9)] || 245));
+              const thresh = bgLum - 10;
+              for (let i = 0; i < data.length; i += 4) {
+                const r = data[i], g = data[i + 1], b = data[i + 2];
+                const lum = (r * 77 + g * 150 + b * 29) >> 8;
+                if (lum < thresh && lum > 0) {
+                  const target = Math.pow(lum / bgLum, 1.42) * bgLum;
+                  const ratio = Math.max(0.35, Math.min(1, target / lum));
+                  data[i] = Math.round(r * ratio);
+                  data[i + 1] = Math.round(g * ratio);
+                  data[i + 2] = Math.round(b * ratio);
+                }
+              }
+              ctx.putImageData(imgData, 0, 0);
+            }
+          } catch (e) { /* Canvas 像素读取受限时退回原图直出 */ }
+          return { dataUrl: canvas.toDataURL('image/jpeg', 0.95), cells, width: w, height: h };
+        };
+        const load = (src, revoke, fallback) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const out = processImg(img);
+              if (revoke) URL.revokeObjectURL(src);
+              resolve(out);
+            } catch (e) {
+              if (revoke) URL.revokeObjectURL(src);
+              reject(e);
+            }
+          };
+          img.onerror = () => {
+            if (revoke) URL.revokeObjectURL(src);
+            if (fallback) fallback();
+            else reject(unreadable());
+          };
+          img.src = src;
+        };
+        load(URL.createObjectURL(file), true, () => {
+          const fr = new FileReader();
+          fr.onload = () => load(String(fr.result || ''), false, null);
+          fr.onerror = () => reject(unreadable());
+          fr.readAsDataURL(file);
+        });
+      });
+    },
+
+    async runOfflineOcr(file) {
+      const TI = global.SakuraImport;
+      if (!TI || !TI.parseOcrTimetable) throw new Error('识别模块没加载');
+      const prep = await this.prepareOcrImage(file);
+      let ocr = null;
+      if (this.nativeOcrAvailable()) {
+        ocr = await global.SakuraNative.ocrImage(prep.dataUrl);
+      } else if (this.desktopOcrAvailable()) {
+        ocr = await global.electronOcr.recognize(prep.dataUrl);
+      } else {
+        throw new Error('当前设备不支持离线图片识别');
+      }
+      if (ocr && Array.isArray(prep.cells) && prep.cells.length && !ocr.cells) {
+        if (ocr.width && prep.width && Math.abs(ocr.width - prep.width) > 4) {
+          const sx = ocr.width / prep.width;
+          const sy = (ocr.height || prep.height) / prep.height;
+          ocr.cells = prep.cells.map(c => ({
+            x: Math.round(c.x * sx),
+            y: Math.round(c.y * sy),
+            w: Math.max(1, Math.round(c.w * sx)),
+            h: Math.max(1, Math.round(c.h * sy))
+          }));
+        } else {
+          ocr.cells = prep.cells;
+        }
+      }
+      const result = TI.parseOcrTimetable(ocr, S.activeSchedule().totalWeeks);
+      if (!result || !result.courses || !result.courses.length) {
+        const hint = result && result.warnings && result.warnings.length ? result.warnings[0] : '没识别出课程，换一张更清晰的课表截图试试';
+        throw new Error(hint);
+      }
+      return result;
+    },
+
+    handleImageFile(file, forceOffline) {
+      if (!file) return;
+      if (!/^image\//.test(file.type || '')) {
+        this.toast('请选择图片文件', true);
+        return;
+      }
+      const AI = global.SakuraAI;
+      const aiOn = !!(AI && AI.configured());
+      const offOn = this.offlineOcrAvailable();
+      if (!aiOn && !offOn) {
+        this.state.modal = { type: 'image-ai-guide' };
+        this.renderModal();
+        return;
+      }
+      const applyResult = (result, viaFallback) => {
+        if (viaFallback) {
+          result.warnings = ['AI 识图未成功，已自动改用本机离线识别。'].concat(result.warnings || []);
+        }
+        this.state.transfer.imagePending = result;
+        this.state.transfer.message = null;
+        this.state.transfer.warn = false;
+        if (this.state.view === 'transfer') this.render(true);
+        this.toast((viaFallback ? '已自动改用本机离线识别，识别到 ' : '识别到 ') + result.courses.length + ' 门课');
+      };
+      const applyError = err => {
+        this.state.transfer.imagePending = null;
+        this.state.transfer.message = (err && err.message) || '识别失败';
+        this.state.transfer.warn = true;
+        if (this.state.view === 'transfer') this.render(true);
+      };
+      if (forceOffline || !aiOn) {
+        this.state.transfer.message = '正在本机识别图片…';
+        this.state.transfer.warn = false;
+        this.state.transfer.imagePending = null;
+        if (this.state.view === 'transfer') this.render(true);
+        this.runOfflineOcr(file).then(r => applyResult(r, false)).catch(applyError);
+        return;
+      }
+      this.state.transfer.message = '正在识别图片…';
+      this.state.transfer.warn = false;
+      this.state.transfer.imagePending = null;
+      if (this.state.view === 'transfer') this.render(true);
+      this.compressImage(file)
+        .then(dataUrl => AI.recognizeImage(dataUrl, S.activeSchedule().totalWeeks))
+        .then(r => applyResult(r, false))
+        .catch(aiErr => {
+          if (!offOn) { applyError(aiErr); return; }
+          /* 已配置纯文本 AI（如 deepseek-chat）或网络波动时，自动回退本机离线 OCR */
+          this.state.transfer.message = '正在本机识别图片…';
+          if (this.state.view === 'transfer') this.render(true);
+          this.runOfflineOcr(file).then(r => applyResult(r, true)).catch(() => applyError(aiErr));
+        });
     },
 
     /* 图片压缩：长边不超过 maxSide（默认 1600），统一转 JPEG，减少上传体积 */
@@ -5586,6 +5818,18 @@
           if (out) out.textContent = t.value + '%';
           const b = document.querySelector('.board.has-bg');
           if (b) b.style.setProperty('--photo-dim', t.value + '%');
+        } else if (t.dataset.imgCi !== undefined && t.dataset.imgF) {
+          const p = self.state.transfer.imagePending;
+          const ci = Number(t.dataset.imgCi);
+          if (p && p.courses && p.courses[ci]) {
+            const val = String(t.value || '').trim();
+            if (t.dataset.imgF === 'name') {
+              if (val) p.courses[ci].name = val;
+            } else if (t.dataset.imgF === 'location') {
+              p.courses[ci].location = val;
+              (p.courses[ci].sessions || []).forEach(s => { s.location = val; });
+            }
+          }
         }
       });
 
@@ -5702,67 +5946,29 @@
           S.updateSchedule(sem.id, { sections: secs });
           return;
         }
+        if (t.dataset.imgCi !== undefined && t.dataset.imgF) {
+          const p = self.state.transfer.imagePending;
+          const ci = Number(t.dataset.imgCi);
+          if (p && p.courses && p.courses[ci]) {
+            const val = String(t.value || '').trim();
+            if (t.dataset.imgF === 'name') {
+              if (val) p.courses[ci].name = val;
+            } else if (t.dataset.imgF === 'location') {
+              p.courses[ci].location = val;
+              (p.courses[ci].sessions || []).forEach(s => { s.location = val; });
+            }
+          }
+          return;
+        }
         if (t.dataset.file) {
           const file = t.files && t.files[0];
           if (!file) return;
           const kind = t.dataset.file;
           if (kind === 'image') {
             t.value = '';
-            const AI = window.SakuraAI;
-            const nat = window.SakuraNative;
-            const natOcr = !!(nat && nat.ocrAvailable && nat.ocrAvailable());
-            if (!AI || !AI.configured()) {
-              if (!natOcr) {
-                self.state.modal = { type: 'image-ai-guide' };
-                self.renderModal();
-                return;
-              }
-              /* 安卓未配置 AI：直接用本机离线 OCR（ML Kit 中文），不联网、不需要 Key */
-              self.state.transfer.message = '正在本机识别图片…';
-              self.state.transfer.warn = false;
-              self.state.transfer.imagePending = null;
-              if (self.state.view === 'transfer') self.render(true);
-              self.compressImage(file, 2400, 0.95)
-                .then(dataUrl => nat.ocrImage(dataUrl))
-                .then(ocr => {
-                  const TI = window.SakuraImport;
-                  if (!TI || !TI.parseOcrTimetable) throw new Error('识别模块没加载');
-                  const result = TI.parseOcrTimetable(ocr, S.activeSchedule().totalWeeks);
-                  if (!result || !result.courses || !result.courses.length) {
-                    const hint = result && result.warnings && result.warnings.length ? result.warnings[0] : '没识别出课程，换一张更清晰的课表截图试试';
-                    throw new Error(hint);
-                  }
-                  self.state.transfer.imagePending = result;
-                  self.state.transfer.message = null;
-                  if (self.state.view === 'transfer') self.render(true);
-                  self.toast('识别到 ' + result.courses.length + ' 门课');
-                })
-                .catch(err => {
-                  self.state.transfer.imagePending = null;
-                  self.state.transfer.message = (err && err.message) || '识别失败';
-                  self.state.transfer.warn = true;
-                  if (self.state.view === 'transfer') self.render(true);
-                });
-              return;
-            }
-            self.state.transfer.message = '正在识别图片…';
-            self.state.transfer.warn = false;
-            self.state.transfer.imagePending = null;
-            if (self.state.view === 'transfer') self.render(true);
-            self.compressImage(file)
-              .then(dataUrl => AI.recognizeImage(dataUrl, S.activeSchedule().totalWeeks))
-              .then(result => {
-                self.state.transfer.imagePending = result;
-                self.state.transfer.message = null;
-                if (self.state.view === 'transfer') self.render(true);
-                self.toast('识别到 ' + result.courses.length + ' 门课');
-              })
-              .catch(err => {
-                self.state.transfer.imagePending = null;
-                self.state.transfer.message = (err && err.message) || '识别失败';
-                self.state.transfer.warn = true;
-                if (self.state.view === 'transfer') self.render(true);
-              });
+            const forceOffline = !!self._forceOfflineOcr;
+            self._forceOfflineOcr = false;
+            self.handleImageFile(file, forceOffline);
             return;
           }
           if (kind === 'smart') {
@@ -5857,6 +6063,10 @@
         drop.classList.remove('is-over');
         const file = e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
+        if (drop.dataset.target === 'image') {
+          self.handleImageFile(file, false);
+          return;
+        }
         if (drop.dataset.target === 'smart') {
           const TI = window.SakuraImport;
           if (TI) {
@@ -5875,6 +6085,23 @@
             self.importJSONText(text);
           }
         });
+      });
+
+      /* 导入页支持 Ctrl+V 直接粘贴剪贴板截图识别 */
+      document.addEventListener('paste', e => {
+        if (self.state.view !== 'transfer' || self.state.modal) return;
+        const items = (e.clipboardData && e.clipboardData.items) || [];
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (it && /^image\//.test(it.type || '')) {
+            const imgFile = it.getAsFile && it.getAsFile();
+            if (imgFile) {
+              e.preventDefault();
+              self.handleImageFile(imgFile, false);
+              return;
+            }
+          }
+        }
       });
 
       window.addEventListener('sakura:calendar', ev => {
@@ -6503,6 +6730,24 @@
           this.state.secCustom = null;
           this.render(true);
           break;
+        case 'img-del-course': {
+          const p = this.state.transfer.imagePending;
+          const ci = Number(el.dataset.ci);
+          if (p && Array.isArray(p.courses) && ci >= 0 && ci < p.courses.length) {
+            p.courses.splice(ci, 1);
+            if (!p.courses.length) this.state.transfer.imagePending = null;
+            this.render(true);
+          }
+          break;
+        }
+        case 'pick-image-offline': {
+          const input = document.querySelector('[data-file="image"]');
+          if (input) {
+            this._forceOfflineOcr = true;
+            input.click();
+          }
+          break;
+        }
         case 'open-timetable':
           this.state.settingsPage = 'timetable';
           this.state.secDraft = null;

@@ -1409,6 +1409,62 @@
     U.state.view = 'week'; U.render();
   }
 
+  // 49e. 已配纯文本 AI 识图报错时自动回退桌面/原生离线 OCR，且支持预览内联编辑与移除
+  {
+    const AI = window.SakuraAI, elWas = window.electronOcr, deskWas = U.state.desktopOcr;
+    const origConfigured = AI && AI.configured, origRec = AI && AI.recognizeImage;
+    let aiTried = 0, deskOcrCalled = 0;
+    if (AI) {
+      AI.configured = () => true;
+      AI.recognizeImage = async () => { aiTried++; throw new Error('deepseek-chat does not support image_url'); };
+    }
+    window.electronOcr = {
+      available: async () => true,
+      recognize: async () => {
+        deskOcrCalled++;
+        return {
+          width: 600, height: 420,
+          lines: [
+            { t: '一 二 三', x: 140, y: 60, w: 300, h: 18 },
+            { t: '1', x: 35, y: 130, w: 16, h: 16 },
+            { t: '计算机网络', x: 130, y: 130, w: 80, h: 18 },
+            { t: '教B-201 · 刘洋', x: 130, y: 156, w: 90, h: 15 },
+            { t: '噪点误识块', x: 270, y: 130, w: 70, h: 18 }
+          ]
+        };
+      }
+    };
+    U.state.desktopOcr = true;
+    U.state.view = 'transfer'; U.state.transfer.imagePending = null; U.state.transfer.message = null; U.render();
+    const offBtn = document.querySelector('[data-act="pick-image-offline"]');
+    ok('同时具备 AI 与离线 OCR 时提供独立「离线识别」按钮', !!offBtn);
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 30;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#181a20'; cx.fillRect(0, 0, 40, 30);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    const dropZone = document.querySelector('.drop[data-target="image"]');
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'dark.png', { type: 'image/png' }));
+    const dropEv = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt });
+    dropZone.dispatchEvent(dropEv);
+    await sleep(600);
+    const p = U.state.transfer.imagePending;
+    ok('拖拽图片 + AI 报错自动回退桌面离线 OCR 成功', aiTried === 1 && deskOcrCalled === 1 && !!p && p.courses.length === 2,
+      'ai=' + aiTried + ' desk=' + deskOcrCalled);
+    const nameInput = document.querySelector('.ocr-prev-name[data-img-ci="0"]');
+    if (nameInput) {
+      nameInput.value = '计算机网络（荣誉）';
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const delBtn = document.querySelector('[data-act="img-del-course"][data-ci="1"]');
+    if (delBtn) delBtn.click();
+    ok('识图预览支持直接改课名与剔除误识课程', p && p.courses.length === 1 && p.courses[0].name === '计算机网络（荣誉）' && p.courses[0].teacher === '刘洋',
+      p && JSON.stringify(p.courses));
+    U.state.transfer.imagePending = null;
+    U.state.desktopOcr = deskWas;
+    if (elWas === undefined) delete window.electronOcr; else window.electronOcr = elWas;
+    if (AI) { AI.configured = origConfigured; AI.recognizeImage = origRec; }
+    U.state.view = 'week'; U.render();
+  }
+
   // 50. 分享码二维码弹层
   {
     U.state.view = 'transfer';
