@@ -191,6 +191,40 @@
   vsIdle.remove();
   U.state.update = null;
 
+  // 19b. 版本检测：GitHub 接口失败后依次试 jsDelivr 国内镜像（前一个失败才试下一个）
+  const vsCheck = document.createElement('span');
+  vsCheck.id = 'version-status'; vsCheck.textContent = '检测中…';
+  document.body.appendChild(vsCheck);
+  const realFetch = window.fetch;
+  const vcalls = [];
+  window.fetch = url => {
+    vcalls.push(String(url));
+    if (String(url).indexOf('api.github.com') >= 0) return Promise.reject(new TypeError('Failed to fetch'));
+    if (String(url).indexOf('fastly.jsdelivr.net') >= 0) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ version: '9.9.9' }) });
+    return Promise.reject(new TypeError('should not reach'));
+  };
+  const rels = await U.fetchReleases();
+  ok('版本检测：GitHub 失败后依次试 jsDelivr 国内镜像',
+    rels.length === 1 && rels[0].tag_name === 'v9.9.9' && vcalls.length === 2 &&
+    vcalls[0].indexOf('api.github.com') >= 0 && vcalls[1].indexOf('fastly.jsdelivr.net') >= 0,
+    vcalls.join(' | '));
+
+  // 19c. 版本检测失败原因细分：被限流 / 检测超时 / 网络不可用
+  window.fetch = () => Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) });
+  U.checkVersion(); await sleep(80);
+  const rateText = vsCheck.textContent;
+  window.fetch = () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+  U.checkVersion(); await sleep(80);
+  const timeoutText = vsCheck.textContent;
+  window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  U.checkVersion(); await sleep(80);
+  const netText = vsCheck.textContent;
+  window.fetch = realFetch;
+  ok('版本检测失败细分提示：被限流 / 检测超时 / 网络不可用',
+    rateText === '被限流' && timeoutText === '检测超时' && netText === '网络不可用',
+    rateText + ' / ' + timeoutText + ' / ' + netText);
+  vsCheck.remove();
+
   // 20. 图片导入：节次时间方案选择 + 自定义
   U.state.view = 'transfer';
   U.state.transfer.imagePending = {

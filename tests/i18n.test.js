@@ -249,5 +249,14 @@ t('服务大厅课表页导入文案有英文', () => {
   }
 });
 
+t('版本检测提示与公告文案有英文', () => {
+  for (const k of [
+    '网络不可用', '检测超时', '被限流',
+    '版本检测更稳：GitHub 接口连不上时依次尝试 jsDelivr 的国内镜像（fastly / gcore / testingcf / cdn），每个源单独限时，不再干等半分钟。',
+    '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

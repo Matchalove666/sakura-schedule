@@ -24,9 +24,9 @@ npm start
 ## Test
 
 ```bash
-npm test          # logic tests: 288
+npm test          # logic tests: 289
                   # domain 77 + AI 25 + holidays 10 + store 16
-                  # + importer 23 + edu 44 + schools 9 + i18n 23
+                  # + importer 23 + edu 44 + schools 9 + i18n 24
                   # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build     # single-file HTML
 ```
@@ -38,7 +38,7 @@ non-zero on failure. If the browser lives in a non-standard place, point
 `SAKURA_BROWSER` at its executable.
 
 ```bash
-npm run test:ui   # 207
+npm run test:ui   # 209
 ```
 
 CI runs syntax checks, logic tests, the single-file build, the UI smoke test

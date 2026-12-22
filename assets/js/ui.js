@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.5';
+  const APP_VERSION = '1.45.6';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.6',
+      date: '2026-12-22',
+      items: [
+        '版本检测更稳：GitHub 接口连不上时依次尝试 jsDelivr 的国内镜像（fastly / gcore / testingcf / cdn），每个源单独限时，不再干等半分钟。',
+        '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。'
+      ]
+    },
     {
       version: '1.45.5',
       date: '2026-12-22',
@@ -3512,28 +3520,67 @@
       return false;
     },
 
-    /* 拉取发布列表：GitHub API 优先；失败时退回 jsDelivr 上的 package.json（国内部分网络 api 不可达）。
+    /* 拉取发布列表：GitHub API 优先；失败时轮流试 jsDelivr 的国内可用镜像
+       （fastly / gcore / testingcf / cdn），每个源单独限时，避免一个源卡住干等。
+       全部失败时抛出带 kind 的错误：net（网络不可用）/ timeout（检测超时）/ rate（被限流）。
        返回统一结构的数组：{ tag_name, body, assets } */
     fetchReleases() {
       const api = 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30';
-      const cdn = 'https://cdn.jsdelivr.net/gh/Matchalove666/sakura-schedule@main/package.json';
-      const get = (url, ms) => {
+      const path = 'gh/Matchalove666/sakura-schedule@main/package.json';
+      const mirrors = [
+        'https://fastly.jsdelivr.net/' + path,
+        'https://gcore.jsdelivr.net/' + path,
+        'https://testingcf.jsdelivr.net/' + path,
+        'https://cdn.jsdelivr.net/' + path
+      ];
+      const API_TIMEOUT = 6000;
+      const MIRROR_TIMEOUT = 3000;
+      const kinds = [];
+      const kindErr = (kind, msg) => { const e = new Error(msg || kind); e.kind = kind; return e; };
+      const get = (url, ms) => new Promise((resolve, reject) => {
+        let timedOut = false;
         const ctl = new AbortController();
-        const timer = setTimeout(() => { try { ctl.abort(); } catch (e) { /* 忽略 */ } }, ms);
-        return fetch(url, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(timer));
+        const timer = setTimeout(() => { timedOut = true; try { ctl.abort(); } catch (e) { /* 忽略 */ } }, ms);
+        fetch(url, { cache: 'no-store', signal: ctl.signal }).then(r => {
+          clearTimeout(timer);
+          resolve(r);
+        }, e => {
+          clearTimeout(timer);
+          reject(kindErr((timedOut || (e && e.name === 'AbortError')) ? 'timeout' : 'net'));
+        });
+      });
+      const readJson = (r, ok) => {
+        if (!r || !r.ok) {
+          const status = r ? r.status : 0;
+          throw kindErr((status === 403 || status === 429) ? 'rate' : 'net', 'http ' + status);
+        }
+        return r.json().then(v => {
+          if (!ok(v)) throw kindErr('net', 'empty');
+          return v;
+        }, () => { throw kindErr('net', 'bad json'); });
       };
-      return get(api, 15000)
-        .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-        .then(arr => {
-          if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
-          return arr;
-        })
-        .catch(() => get(cdn, 12000)
-          .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-          .then(p => {
-            if (!p || !p.version) throw new Error('empty');
-            return [{ tag_name: 'v' + p.version, body: '', assets: [] }];
-          }));
+      const fail = () => {
+        let kind = 'net';
+        if (!(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+          if (kinds.indexOf('timeout') >= 0) kind = 'timeout';
+          else if (kinds.indexOf('rate') >= 0) kind = 'rate';
+        }
+        return kindErr(kind, 'all sources failed');
+      };
+      return get(api, API_TIMEOUT)
+        .then(r => readJson(r, arr => Array.isArray(arr) && arr.length > 0))
+        .catch(e => {
+          kinds.push((e && e.kind) || 'net');
+          /* 依次试 jsDelivr 镜像：前一个失败才试下一个 */
+          let p = Promise.reject(null);
+          mirrors.forEach(url => {
+            p = p.catch(() => get(url, MIRROR_TIMEOUT)
+              .then(r => readJson(r, j => !!(j && j.version)))
+              .then(j => [{ tag_name: 'v' + j.version, body: '', assets: [] }])
+              .catch(e2 => { kinds.push((e2 && e2.kind) || 'net'); throw e2; }));
+          });
+          return p.catch(() => { throw fail(); });
+        });
     },
 
     /* 版本检测：对比 GitHub 最新发布；autoPopup=true 时发现新版本自动弹更新框；
@@ -3585,7 +3632,10 @@
           this.state.modal = { type: 'update' };
           this.renderModal();
         }
-      }).catch(() => done('版本检测不可用'));
+      }).catch(err => {
+        const kind = err && err.kind;
+        done(kind === 'timeout' ? '检测超时' : kind === 'rate' ? '被限流' : '网络不可用');
+      });
     },
 
     /* ----------------------------- 弹层 ----------------------------- */

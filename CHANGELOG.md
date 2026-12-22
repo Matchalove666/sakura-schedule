@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.6] - 2026-12-22
+
+### Changed
+- **版本检测不再干等**：GitHub API 连不上时依次尝试 jsDelivr 的国内可用镜像（`fastly.jsdelivr.net` → `gcore.jsdelivr.net` → `testingcf.jsdelivr.net` → `cdn.jsdelivr.net`），每个源单独限时（API 6 秒、镜像各 3 秒，最坏 18 秒，原来 15 + 12 = 27 秒）；前一个失败才试下一个。
+- **版本检测失败会说原因**：不再只显示笼统的「版本检测不可用」，而是区分「网络不可用」（离线或各源都连不上）、「检测超时」（请求超时）和「被限流」（HTTP 403/429）。
+
+### Tests
+- 逻辑测试 288 → 289（`i18n` 23 → 24：版本检测提示与公告英文词条）；UI 冒烟 207 → 209（GitHub 失败后按顺序只试到 fastly 即成功；被限流 / 检测超时 / 网络不可用三种提示）。
+
 ## [1.45.5] - 2026-12-22
 
 ### Added
@@ -1209,7 +1218,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.5...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.6...HEAD
+[1.45.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.6
 [1.45.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.5
 [1.45.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.4
 [1.45.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.3

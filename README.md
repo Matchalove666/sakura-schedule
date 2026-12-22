@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.45.5`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.45.6`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -173,9 +173,9 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：288 项
+npm test                                        # 逻辑测试：289 项
                                                 # domain 77 + AI 25 + 节假日 10 + store 16
-                                                # + importer 23 + edu 44 + schools 9 + i18n 23
+                                                # + importer 23 + edu 44 + schools 9 + i18n 24
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build                                   # 单文件 HTML
 ```
@@ -183,7 +183,7 @@ npm run build                                   # 单文件 HTML
 真实浏览器交互测试（跨平台，本机有 Edge 或 Chrome 即可；会自动起本地服务与无头浏览器）：
 
 ```bash
-npm run test:ui                                 # 207 项
+npm run test:ui                                 # 209 项
 ```
 
 `tools/cdp.mjs` 支持注入 `tests/mock-bridge.js`，在桌面浏览器中模拟 Android 原生桥：
@@ -192,7 +192,7 @@ npm run test:ui                                 # 207 项
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 207 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
+CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建与 209 项 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release；真机测试不在 CI。
 
 ---
 

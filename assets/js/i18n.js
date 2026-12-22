@@ -345,6 +345,9 @@
     '复制当前课表的课程与节次时间': 'Copy courses and period times from the current timetable',
     '建立课表': 'Create timetable',
     '版本检测不可用': 'Update check unavailable',
+    '网络不可用': 'Network unavailable',
+    '检测超时': 'Check timed out',
+    '被限流': 'Rate limited',
     '暂无发布版本': 'No releases yet',
     '修复更新弹窗「更新内容」一条更新被拆成多条、多个圆点的问题。': 'Fixed the update dialog splitting one changelog item into several bullets.',
     '补齐英文界面遗漏的文案：新建课表、AI 助手、今日页提示与操作反馈。': 'Filled in missing English text: new timetable dialog, AI assistant, Today hints and action toasts.',
@@ -1223,7 +1226,9 @@
     '教务导入不再丢地点：课程格里分开展示的课名/周次和老师/教室明细会合并解析，导入后课程块重新显示教室。': 'Edu imports no longer lose rooms: the course name/weeks and the teacher/room details shown separately in a course cell are now merged, so imported blocks show the classroom again.',
     '课程格里的节次写法更全：像「[05-06-07]节」按 5–7 节计，「第十一十二节」按 11–12 节计。': 'More period formats in course cells: “[05-06-07]节” now counts as periods 5–7 and “第十一十二节” as periods 11–12.',
     '服务大厅教务导入支持「我的课表」周视图页面：课名、老师、教室、周次、节次都能识别，导入后课程块正常显示地点。': 'Service-hall imports now support the “My timetable” week view: course names, teachers, rooms, weeks and periods are all recognised, so imported blocks show rooms again.',
-    '服务大厅课表页会从课程时间反推出学校的逐节作息（如 08:30–21:20、14 节），导入后直接按学校作息排课。': 'Timetable pages in the service hall now infer the school\'s period times from class times (e.g. 08:30–21:20, 14 periods), so imported schedules use the school\'s own times.'
+    '服务大厅课表页会从课程时间反推出学校的逐节作息（如 08:30–21:20、14 节），导入后直接按学校作息排课。': 'Timetable pages in the service hall now infer the school\'s period times from class times (e.g. 08:30–21:20, 14 periods), so imported schedules use the school\'s own times.',
+    '版本检测更稳：GitHub 接口连不上时依次尝试 jsDelivr 的国内镜像（fastly / gcore / testingcf / cdn），每个源单独限时，不再干等半分钟。': 'More reliable update checks: when the GitHub API is unreachable, jsDelivr mirrors (fastly / gcore / testingcf / cdn) are tried in turn with a per-source timeout, so it no longer hangs for half a minute.',
+    '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。': 'Failed update checks now explain why: network unavailable, check timed out or rate limited, instead of a vague “Update check unavailable”.'
   };
 
   const W = {

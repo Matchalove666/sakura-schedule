@@ -108,7 +108,7 @@ npm run build:desktop:win    # Windows portable（mac/linux 有对应脚本，CI
 ## 7. 隐私
 
 - 无账号、无统计、无云端同步；课表数据不上传。
-- 版本检测仅请求 GitHub Release 元数据；AI 请求只发往你填写的接口地址。
+- 版本检测仅请求 GitHub Release 元数据（GitHub 接口连不上时改请求 jsDelivr 镜像上的 package.json，只读版本号）；AI 请求只发往你填写的接口地址。
 - 系统日历为单向写入，应用不会读取或删除你的其它日历事件。
 
 ## 8. 反馈
