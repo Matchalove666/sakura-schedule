@@ -1244,6 +1244,115 @@
     if (AI) AI.configured = origConfigured;
   }
 
+  // 49b. 安卓离线 OCR：未配置 AI 也能识别图片，且不再弹「必须 AI」引导
+  {
+    const AI = window.SakuraAI, natWas = window.SakuraNative, nat = natWas || (window.SakuraNative = {});
+    const origConfigured = AI && AI.configured;
+    const origRec = AI && AI.recognizeImage;
+    const origAvail = nat.ocrAvailable, origOcr = nat.ocrImage;
+    if (AI) { AI.configured = () => false; AI.recognizeImage = async () => { throw new Error('不该走 AI'); }; }
+    let ocrCalled = 0, lastUrl = '';
+    nat.ocrAvailable = () => true;
+    nat.ocrImage = async (dataUrl) => {
+      ocrCalled++; lastUrl = dataUrl;
+      return {
+        width: 700, height: 500,
+        lines: [
+          { t: '星期一', x: 170, y: 80, w: 50, h: 18 },
+          { t: '星期二', x: 300, y: 80, w: 50, h: 18 },
+          { t: '星期三', x: 430, y: 80, w: 50, h: 18 },
+          { t: '第1-2节', x: 40, y: 140, w: 60, h: 18 },
+          { t: '高等数学A', x: 140, y: 140, w: 80, h: 18 },
+          { t: '张伟', x: 140, y: 166, w: 30, h: 16 },
+          { t: '1-16周', x: 140, y: 190, w: 50, h: 16 },
+          { t: '教A-101', x: 140, y: 214, w: 60, h: 16 }
+        ]
+      };
+    };
+    U.state.view = 'transfer'; U.state.transfer.imagePending = null; U.state.transfer.message = null; U.render();
+    const imgCard = [...document.querySelectorAll('.tool')].find(el => (el.textContent || '').indexOf('识别课表图片') >= 0);
+    const cardHint = imgCard && imgCard.querySelector('.tool-hint');
+    ok('未配置 AI 且支持离线 OCR：图片卡片提示本机离线识别', !!cardHint && cardHint.textContent.indexOf('本机离线识别') >= 0, cardHint && cardHint.textContent);
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 30;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 40, 30); cx.fillStyle = '#222'; cx.fillRect(5, 5, 20, 8);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    const input = document.querySelector('input[data-file="image"]');
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'timetable.png', { type: 'image/png' })); input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(600);
+    ok('选图片后走原生离线 OCR（compressImage → ocrImage）', ocrCalled === 1 && /^data:image\/jpeg;base64,/.test(lastUrl), 'called=' + ocrCalled);
+    const p = U.state.transfer.imagePending;
+    ok('离线 OCR 结果写入 imagePending（课名 / 地点 / 星期 / 节次）', !!p && p.courses.length === 1 && p.courses[0].name === '高等数学A' &&
+      p.courses[0].location === '教A-101' && p.courses[0].sessions[0].day === 1 && p.courses[0].sessions[0].start === 1,
+      p && JSON.stringify(p.courses[0]));
+    const note = document.querySelector('.transfer-result');
+    ok('预览显示识别结果且不出现 null 学期', !!note && note.textContent.indexOf('图片识别到 1 门课') >= 0 && note.textContent.indexOf('null') < 0, note && note.textContent.slice(0, 140));
+    U.state.transfer.imagePending = null; U.render();
+    nat.ocrAvailable = origAvail; nat.ocrImage = origOcr;
+    if (natWas === undefined) delete window.SakuraNative; else window.SakuraNative = natWas;
+    if (AI) { AI.configured = origConfigured; AI.recognizeImage = origRec; }
+  }
+
+  // 49c. 其他平台（无原生 OCR）未配置 AI：仍弹引导，并说明离线识别其他平台正在研发中
+  {
+    const AI = window.SakuraAI, natWas = window.SakuraNative, nat = natWas || (window.SakuraNative = {});
+    const origConfigured = AI && AI.configured, origAvail = nat.ocrAvailable;
+    if (AI) AI.configured = () => false;
+    nat.ocrAvailable = () => false;
+    U.state.view = 'transfer'; U.state.transfer.message = null; U.render();
+    const imgCard = [...document.querySelectorAll('.tool')].find(el => (el.textContent || '').indexOf('识别课表图片') >= 0);
+    const cardHint = imgCard && imgCard.querySelector('.tool-hint');
+    ok('无原生 OCR 时图片卡片仍是去配置 AI 的提示', !!cardHint && cardHint.textContent.indexOf('一步步配置') >= 0, cardHint && cardHint.textContent);
+    const cv = document.createElement('canvas'); cv.width = 20; cv.height = 20;
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    const input = document.querySelector('input[data-file="image"]');
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'x.png', { type: 'image/png' })); input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(80);
+    const modalTxt = (document.querySelector('#modal-root') || {}).textContent || '';
+    ok('其他平台未配置 AI：弹原引导并说明「离线图片识别正在研发中」', U.state.modal && U.state.modal.type === 'image-ai-guide' &&
+      modalTxt.indexOf('离线图片识别') >= 0 && modalTxt.indexOf('其他平台正在研发中') >= 0, modalTxt.slice(0, 160));
+    U.closeModal();
+    nat.ocrAvailable = origAvail;
+    if (natWas === undefined) delete window.SakuraNative; else window.SakuraNative = natWas;
+    if (AI) AI.configured = origConfigured;
+    U.state.view = 'week'; U.render();
+  }
+
+  // 49d. 已配置 AI：即使安卓支持离线 OCR 也优先走 AI
+  {
+    const AI = window.SakuraAI, natWas = window.SakuraNative, nat = natWas || (window.SakuraNative = {});
+    const origConfigured = AI && AI.configured, origRec = AI && AI.recognizeImage;
+    const origAvail = nat.ocrAvailable, origOcr = nat.ocrImage;
+    let aiCalled = 0, ocrCalled = 0;
+    if (AI) {
+      AI.configured = () => true;
+      AI.recognizeImage = async () => {
+        aiCalled++;
+        return { courses: [{ name: 'AI识别课', teacher: '', location: '', sessions: [{ day: 2, start: 3, end: 4, weeks: [1, 2] }] }], warnings: [], term: null, sections: null };
+      };
+    }
+    nat.ocrAvailable = () => true;
+    nat.ocrImage = async () => { ocrCalled++; return { width: 10, height: 10, lines: [] }; };
+    U.state.view = 'transfer'; U.state.transfer.imagePending = null; U.state.transfer.message = null; U.render();
+    const cv = document.createElement('canvas'); cv.width = 20; cv.height = 20;
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    const input = document.querySelector('input[data-file="image"]');
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'y.png', { type: 'image/png' })); input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(300);
+    const p = U.state.transfer.imagePending;
+    ok('已配置 AI 时优先用 AI 识别，不调用离线 OCR', aiCalled === 1 && ocrCalled === 0 && !!p && p.courses[0].name === 'AI识别课', 'ai=' + aiCalled + ' ocr=' + ocrCalled);
+    const imgCard = [...document.querySelectorAll('.tool')].find(el => (el.textContent || '').indexOf('识别课表图片') >= 0);
+    const cardHint = imgCard && imgCard.querySelector('.tool-hint');
+    ok('已配置 AI 时图片卡片不显示离线提示', !cardHint || cardHint.textContent.indexOf('本机离线识别') < 0, cardHint && cardHint.textContent);
+    U.state.transfer.imagePending = null; U.render();
+    nat.ocrAvailable = origAvail; nat.ocrImage = origOcr;
+    if (natWas === undefined) delete window.SakuraNative; else window.SakuraNative = natWas;
+    if (AI) { AI.configured = origConfigured; AI.recognizeImage = origRec; }
+    U.state.view = 'week'; U.render();
+  }
+
   // 50. 分享码二维码弹层
   {
     U.state.view = 'transfer';

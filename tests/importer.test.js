@@ -348,5 +348,220 @@ t('detectPeriodFromCell：N-M节 / 第N-M节 / 单节', () => {
   assert.equal(T.detectPeriodFromCell('高数 1-16周 教A101'), null);
 });
 
+console.log('\n安卓离线 OCR（ML Kit 文字行 + 坐标）');
+
+/* 构造 ML Kit 返回的文字行：t 文字，x/y/w/h 像素坐标 */
+const ocrLine = (t, x, y, w, h) => ({ t, x, y, w: w || 50, h: h || 16 });
+const ocrOf = (lines, width, height) => ({ width: width || 700, height: height || 500, lines });
+const ocrHeader = () => [
+  ocrLine('星期一', 170, 80, 50, 18),
+  ocrLine('星期二', 300, 80, 50, 18),
+  ocrLine('星期三', 430, 80, 50, 18),
+  ocrLine('星期四', 560, 80, 50, 18)
+];
+
+t('完整网格：星期列 / 节次列 / 课名·教师·周次·教室都归到正确格子', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ...ocrHeader(),
+    ocrLine('节次', 45, 80, 36, 18),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('第3-4节', 40, 280, 60, 18),
+    ocrLine('高等数学A', 140, 140, 80, 18),
+    ocrLine('张伟', 140, 166, 30, 16),
+    ocrLine('1-16周', 140, 190, 50, 16),
+    ocrLine('教A-101', 140, 214, 60, 16),
+    ocrLine('大学英语', 400, 280, 70, 18),
+    ocrLine('李娜', 400, 306, 30, 16),
+    ocrLine('1-8周(单)', 400, 330, 70, 16),
+    ocrLine('外语楼B203', 400, 354, 80, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 2);
+  assert.deepEqual(out.warnings, []);
+  const m = out.courses.find(c => c.name === '高等数学A');
+  assert.ok(m, '应识别出高等数学A');
+  assert.equal(m.teacher, '张伟');
+  assert.equal(m.location, '教A-101');
+  assert.equal(m.sessions[0].day, 1);
+  assert.equal(m.sessions[0].start, 1);
+  assert.equal(m.sessions[0].end, 2);
+  assert.equal(m.sessions[0].weeks.length, 16);
+  const e = out.courses.find(c => c.name === '大学英语');
+  assert.ok(e, '应识别出大学英语');
+  assert.equal(e.teacher, '李娜');
+  assert.equal(e.location, '外语楼B203');
+  assert.equal(e.sessions[0].day, 3);
+  assert.equal(e.sessions[0].start, 3);
+  assert.equal(e.sessions[0].end, 4);
+  assert.deepEqual(e.sessions[0].weeks, [1, 3, 5, 7]);
+  assert.equal(out.term, null);
+});
+
+t('OCR 噪声：竖线、尾斜杠、把「节」认成 5 的节次、丢了「周」的周次都能还原', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ...ocrHeader(),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('$7-85', 40, 420, 60, 18),
+    ocrLine('国近现代史', 140, 420, 110, 18),
+    ocrLine('纲要', 140, 446, 35, 18),
+    ocrLine('孙丽', 140, 472, 30, 16),
+    ocrLine('1-16', 140, 496, 45, 16),
+    ocrLine('教C-201', 140, 520, 60, 16),
+    ocrLine('大学物理', 270, 140, 75, 18),
+    ocrLine('|刘洋', 270, 166, 40, 16),
+    ocrLine('1-12/', 270, 190, 45, 16),
+    ocrLine('|理科楼C105', 270, 214, 90, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 2);
+  const g = out.courses.find(c => c.name === '国近现代史纲要');
+  assert.ok(g, '多行课名应拼回一门课：' + out.courses.map(c => c.name).join('/'));
+  assert.equal(g.teacher, '孙丽');
+  assert.equal(g.location, '教C-201');
+  assert.equal(g.sessions[0].day, 1);
+  assert.equal(g.sessions[0].start, 7);
+  assert.equal(g.sessions[0].end, 8);
+  assert.equal(g.sessions[0].weeks.length, 16);
+  const p = out.courses.find(c => c.name === '大学物理');
+  assert.ok(p, '应识别出大学物理');
+  assert.equal(p.teacher, '刘洋');
+  assert.equal(p.location, '理科楼C105');
+  assert.equal(p.sessions[0].day, 2);
+  assert.equal(p.sessions[0].start, 1);
+  assert.equal(p.sessions[0].end, 2);
+  assert.deepEqual(p.sessions[0].weeks, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(out.warnings, []);
+});
+
+t('没有左侧节次列：按行顺序推断节次并提示核对', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ocrLine('星期一', 170, 80, 50, 18),
+    ocrLine('星期二', 300, 80, 50, 18),
+    ocrLine('星期三', 430, 80, 50, 18),
+    ocrLine('高等数学A', 140, 140, 80, 18),
+    ocrLine('张伟', 140, 166, 30, 16),
+    ocrLine('1-16周', 140, 190, 50, 16),
+    ocrLine('教A-101', 140, 214, 60, 16),
+    ocrLine('大学物理', 270, 300, 75, 18),
+    ocrLine('刘洋', 270, 326, 30, 16),
+    ocrLine('1-16周', 270, 350, 50, 16),
+    ocrLine('教B-101', 270, 374, 60, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 2);
+  assert.ok(out.warnings.some(w => w.indexOf('节次列') >= 0), '应提示按行顺序推断节次：' + out.warnings.join('|'));
+  const m = out.courses.find(c => c.name === '高等数学A');
+  const p = out.courses.find(c => c.name === '大学物理');
+  assert.deepEqual([m.sessions[0].day, m.sessions[0].start, m.sessions[0].end], [1, 1, 2]);
+  assert.deepEqual([p.sessions[0].day, p.sessions[0].start, p.sessions[0].end], [2, 3, 4]);
+});
+
+t('没写周次：默认全学期并给出核对提示', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ocrLine('星期一', 170, 80, 50, 18),
+    ocrLine('星期二', 300, 80, 50, 18),
+    ocrLine('星期三', 430, 80, 50, 18),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('体育(篮球)', 140, 140, 80, 18),
+    ocrLine('赵磊', 140, 166, 30, 16),
+    ocrLine('篮球场', 140, 190, 50, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 1);
+  const c = out.courses[0];
+  assert.equal(c.name, '体育(篮球)');
+  assert.equal(c.teacher, '赵磊');
+  assert.equal(c.location, '篮球场');
+  assert.equal(c.sessions[0].weeks.length, 18);
+  assert.ok(out.warnings.some(w => w.indexOf('默认全学期') >= 0));
+});
+
+t('只写「单周」：按单周取全学期', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ocrLine('星期一', 170, 80, 50, 18),
+    ocrLine('星期二', 300, 80, 50, 18),
+    ocrLine('星期三', 430, 80, 50, 18),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('体育', 140, 140, 40, 18),
+    ocrLine('赵磊', 140, 166, 30, 16),
+    ocrLine('单周', 140, 190, 30, 16),
+    ocrLine('篮球场', 140, 214, 50, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 1);
+  assert.deepEqual(out.courses[0].sessions[0].weeks, [1, 3, 5, 7, 9, 11, 13, 15, 17]);
+  assert.ok(!out.warnings.some(w => w.indexOf('默认全学期') >= 0), '单周是明确周次，不应提示补全学期');
+});
+
+t('同一格两门课（两个周次行）：拆成两门课并保持同一节次', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ...ocrHeader(),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('第3-4节', 40, 280, 60, 18),
+    ocrLine('高等数学A', 140, 140, 80, 18),
+    ocrLine('张伟', 140, 166, 30, 16),
+    ocrLine('1-8周', 140, 190, 50, 16),
+    ocrLine('教A-101', 140, 214, 60, 16),
+    ocrLine('线性代数', 140, 240, 70, 18),
+    ocrLine('王强', 140, 266, 30, 16),
+    ocrLine('9-16周', 140, 290, 50, 16),
+    ocrLine('教B-302', 140, 314, 60, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 2);
+  const a = out.courses.find(c => c.name === '高等数学A');
+  const b = out.courses.find(c => c.name === '线性代数');
+  assert.ok(a && b, '同一格里的两门课都要识别：' + out.courses.map(c => c.name).join('/'));
+  assert.deepEqual(a.sessions[0].weeks, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(b.sessions[0].weeks, [9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.equal(a.sessions[0].day, 1);
+  assert.equal(b.sessions[0].day, 1);
+  assert.equal(a.sessions[0].start, 1);
+  assert.equal(b.sessions[0].start, 1);
+  assert.equal(b.sessions[0].end, 2);
+  assert.equal(b.location, '教B-302');
+});
+
+t('表头写在同一行（星期一 星期二 星期三）：按字的位置定列', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ocrLine('星期一 星期二 星期三', 140, 80, 300, 18),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('语文', 160, 140, 40, 18),
+    ocrLine('张三', 160, 166, 30, 16),
+    ocrLine('1-16周', 160, 190, 50, 16),
+    ocrLine('数学', 270, 140, 40, 18),
+    ocrLine('李四', 270, 166, 30, 16),
+    ocrLine('1-16周', 270, 190, 50, 16),
+    ocrLine('英语', 380, 140, 40, 18),
+    ocrLine('王五', 380, 166, 30, 16),
+    ocrLine('1-16周', 380, 190, 50, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 3);
+  const days = out.courses.map(c => c.name + ':' + c.sessions[0].day).sort();
+  assert.deepEqual(days, ['数学:2', '英语:3', '语文:1']);
+});
+
+t('「课程名@教室」写在同一行', () => {
+  const out = T.parseOcrTimetable(ocrOf([
+    ocrLine('星期一', 170, 80, 50, 18),
+    ocrLine('星期二', 300, 80, 50, 18),
+    ocrLine('星期三', 430, 80, 50, 18),
+    ocrLine('第1-2节', 40, 140, 60, 18),
+    ocrLine('高等数学A@教A-101', 140, 140, 120, 18),
+    ocrLine('1-16周', 140, 166, 50, 16)
+  ]), 18);
+  assert.equal(out.courses.length, 1);
+  assert.equal(out.courses[0].name, '高等数学A');
+  assert.equal(out.courses[0].location, '教A-101');
+});
+
+t('文字太少或没有星期表头：给出明确提示而不是抛错', () => {
+  const few = T.parseOcrTimetable({ width: 100, height: 100, lines: [{ t: '星期一', x: 0, y: 0, w: 10, h: 10 }] }, 18);
+  assert.equal(few.courses.length, 0);
+  assert.ok(few.warnings[0].indexOf('足够的文字') >= 0);
+  const none = T.parseOcrTimetable({ width: 100, height: 100, lines: [
+    { t: '高等数学', x: 10, y: 10, w: 50, h: 12 }, { t: '张伟', x: 10, y: 30, w: 30, h: 12 },
+    { t: '1-16周', x: 10, y: 50, w: 40, h: 12 }, { t: '教A101', x: 10, y: 70, w: 40, h: 12 }
+  ] }, 18);
+  assert.equal(none.courses.length, 0);
+  assert.ok(none.warnings.some(w => w.indexOf('星期表头') >= 0));
+  assert.equal(none.term, null);
+  assert.equal(T.parseOcrTimetable(null, 18).courses.length, 0);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.45.6，2026-12-22）
+## 5. 当前状态（v1.45.7，2026-12-22）
 
-- 能跑：网页/PWA/Android/Electron 源码；289 项逻辑测试与 209 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；304 项逻辑测试与 217 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI，其他平台离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -604,3 +604,20 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - `checkVersion` 的 catch 按 `kind` 显示「网络不可用 / 检测超时 / 被限流」，不再统一显示「版本检测不可用」。
 - 公告与 i18n：`RELEASE_NOTES` 追加 1.45.6 两条；`i18n.js` 补「网络不可用 / 检测超时 / 被限流」与两条公告英文。
 - 测试：逻辑 288 → 289（i18n 23 → 24：版本检测提示与公告英文）；UI 冒烟 207 → 209（GitHub 失败后只试到 fastly 即成功且请求顺序正确；被限流 / 检测超时 / 网络不可用三种提示）。版本 v1.45.6（versionCode 142）。
+
+---
+
+## 48. v1.45.7（2026-12-22）：安卓离线图片识别（ML Kit 中文 OCR）
+
+- 需求：之前图片识别必须配置 AI（网页端还受 CORS 限制）。用户选择「安卓原生 OCR」方案：安卓壳内置离线 OCR，配置了 AI 直接用 AI，没配置就直接本机识别、不再提示必须 AI；其他平台暂时照旧，并在引导里显示「离线图片识别正在研发中」。
+- 安卓壳（`android/`）：
+  - 依赖：`mlkit-deps.txt` 列出 `com.google.mlkit:text-recognition-chinese:16.0.1` 及 45 个传递依赖；`build.sh` 首次按清单从 Google Maven 下载 AAR（缓存 `SAKURA_MLKIT_CACHE`，默认 `android/.mlkit-cache`，`.gitignore` 已忽略），解包取 `classes.jar` 参与 `javac` / `d8`，模型 `assets/` 与 `lib/<abi>/*.so`（`libmlkit_google_ocr_pipeline.so`）打进 APK；`SAKURA_ABIS` 默认 `arm64-v8a armeabi-v7a`，测试时可用 `SAKURA_ABIS="x86_64"`。
+  - `AndroidManifest.xml`：手写 `MlKitInitProvider`（authorities `cn.sakura.schedule.mlkitinitprovider`，initOrder 99）、`MlKitComponentDiscoveryService`（`CommonComponentRegistrar` / `TextRegistrar`）与 `com.google.android.gms.version=12451000`，不依赖 Google Play 服务（bundled 模型）。
+  - `SakuraBridge.java`：`ocrAvailable()` 恒 `true`；`ocrImage(id, dataUrl)` 在 UI 线程 Base64 解码（长边 > 2400 缩放）→ `InputImage.fromBitmap` → `ChineseTextRecognizerOptions` 识别，成功把 `{id, ok, width, height, lines:[{t,x,y,w,h}]}` 用 `evaluateJavascript` 回调 `window.sakuraNative.onOcrResult`，失败回调错误信息。
+- 前端：
+  - `native.js`：新增 `ocrAvailable()`、`ocrImage(dataUrl)`（Promise，40 秒超时，`onOcrResult` 解析 / 错误 reject）。
+  - `importer.js`：新增并导出 `parseOcrTimetable(ocr, totalWeeks)`——表头「星期X」定星期列，左侧节次列定行带（`ocrPeriodOf` 宽松模式容错「1-25」「$7-85」「9-105」这类把节认成 5/6/8/9 的噪声），同列按 y 聚块，`cellTop` + 顶部探测归属行带避免多行块被判跨节，同格多门课按多个周次行拆分；`parseOcrCell` 解析课名 / 教师 / 地点 / 周次（`1-16周`、丢了「周」的 `1-16`、单双周、全学期、无周次默认全学期并给 `_inferredWeeks` 提示），`ocrIsLoc` 识别「教A-101」这类房间号，长课名断行拼回；`term` 没识别到开学日期时返回 `null`。
+  - `ui.js`：图片卡片提示按状态区分（已配置 AI 无提示 / 未配置但有原生 OCR 提示「安卓版会用本机离线识别，不联网」/ 其他平台引导配置）；`data-file="image"` 分支未配置 AI 且有原生 OCR 时 `compressImage(file, 2400, 0.95)` → `nat.ocrImage` → `parseOcrTimetable` 直接进预览，否则弹 `image-ai-guide`；已配置 AI 仍走 `AI.recognizeImage`；`imageAIGuideModal` 第 ③ 条改为「离线图片识别（不用配置 AI）／安卓版已支持本机离线识别，其他平台正在研发中」；`compressImage` 改为 `URL.createObjectURL` + `img.onerror` 回退 `FileReader` data URL（修复部分安卓 WebView 读不了 `blob:` 图片报「图片读不出来」）；预览 `img.term.start` 才显示开学日期。
+  - `i18n.js`：补离线识别提示、引导第 ③ 条、1.45.7 公告英文与两条 OCR 提示的 PATTERNS。
+- 验证（Android 14 模拟器，x86_64 测试包）：WebView 调试直调 `SakuraNative.ocrImage` 识别测试截图得到 52 行文字；经真实选图（系统 Photo Picker）跑通本机 OCR → 预览 9 门课 → 写入新课表 → 配置流程 → 周视图 9 门课全部正确（含地点、单双周、节次）；期间按真实 OCR 数据（`/tmp/ocrtest/ocr.json`）回归修正解析器，JPEG 质量 0.9 会把「1-16周」认错，改 0.95 后正常。
+- 测试：逻辑 289 → 304（importer 23 → 32：离线 OCR 9 项；native 12 → 17：`ocrAvailable` / `ocrImage` 5 项；i18n 24 → 25：提示与公告英文）；UI 冒烟 209 → 217（安卓未配置 AI 直接本机识别、其他平台仍弹引导且含「正在研发中」、已配置 AI 仍走 AI）。版本 v1.45.7（versionCode 143），APK 因内置模型与 4 ABI 原生库增大约 20MB（约 30MB）。

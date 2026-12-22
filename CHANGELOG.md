@@ -6,6 +6,19 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.7] - 2026-12-22
+
+### Added
+- **安卓版离线图片识别（ML Kit 中文 OCR）**：安卓壳内置 ML Kit 中文文字识别（bundled 模型，不依赖 Google Play 服务、不联网、不需要 API Key）。没配置 AI 时选课表截图会直接在本机识别并解析出课程（课名 / 教师 / 地点 / 周次 / 节次），不再弹「必须先配置 AI」的引导；已配置 AI 的仍优先用 AI 识别。其他平台未配置 AI 时照旧弹出引导，第 ③ 条说明「离线图片识别：安卓版已支持，其他平台正在研发中」。
+- **OCR 课表解析器 `parseOcrTimetable`**：按表头坐标定星期列、左侧节次列定行带（容错 OCR 把「1-2节」认成「1-25」「$7-85」这类噪声）、同列按纵向位置聚块、同格多门课按多个周次行拆分；周次支持 `1-16周`、丢了「周」的 `1-16`、单双周、全学期；没写周次的课程默认全学期并提示核对。
+
+### Changed
+- `compressImage` 优先用 `URL.createObjectURL`，加载失败（部分安卓 WebView 读不了 `blob:` 图片）时回退 `FileReader` 的 data URL；离线 OCR 用长边 2400、JPEG 质量 0.95，减少小字误识别。
+- 图片识别预览在识别结果没有开学日期时不显示「学期开始：null」。
+
+### Tests
+- 逻辑测试 289 → 304（`importer` 23 → 32：安卓离线 OCR 文字行 + 坐标解析 9 项；`native` 12 → 17：`ocrAvailable` / `ocrImage` 结果、错误、坏数据、无桥；`i18n` 24 → 25：离线识别提示与公告英文）；UI 冒烟 209 → 217（安卓未配置 AI 直接本机识别并写入、其他平台仍弹引导且含「正在研发中」、已配置 AI 仍走 AI）。
+
 ## [1.45.6] - 2026-12-22
 
 ### Changed
@@ -1218,7 +1231,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.6...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.7...HEAD
+[1.45.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.7
 [1.45.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.6
 [1.45.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.5
 [1.45.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.4

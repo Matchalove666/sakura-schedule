@@ -30,6 +30,40 @@ echo "== JDK =="; java -version 2>&1 | head -1
 rm -rf build
 mkdir -p build/classes build/dex build/gen
 
+echo "== ML Kit (offline OCR) =="
+# 不用 Gradle：按 mlkit-deps.txt 直接下载 AAR/JAR，只取 classes.jar / assets / jni（不需要资源与清单合并）
+MLKIT_CACHE="${SAKURA_MLKIT_CACHE:-$PROJ/.mlkit-cache}"
+MLKIT_JARS="$PROJ/build/mlkit-jars"
+MLKIT_CLASSES="$PROJ/build/mlkit-classes"
+mkdir -p "$MLKIT_CACHE" "$MLKIT_JARS" "$MLKIT_CLASSES" build/mlkit-assets/assets build/mlkit-libs/jni build/mlkit-extract
+while IFS=: read -r g a v ext; do
+  case "$g" in ''|\#*) continue ;; esac
+  f="$MLKIT_CACHE/$a-$v.$ext"
+  if [ ! -f "$f" ]; then
+    rel="${g//./\/}/$a/$v/$a-$v.$ext"
+    if ! curl -fsSL --retry 2 --connect-timeout 20 -o "$f.part" "https://dl.google.com/dl/android/maven2/$rel"; then
+      curl -fsSL --retry 2 --connect-timeout 20 -o "$f.part" "https://repo1.maven.org/maven2/$rel"
+    fi
+    mv "$f.part" "$f"
+  fi
+  if [ "$ext" = "aar" ]; then
+    # 整个解包到临时目录再取 classes.jar / assets / jni（Windows 的 unzip 对通配符路径不稳定）
+    d="$PROJ/build/mlkit-extract/$a-$v"
+    rm -rf "$d"; mkdir -p "$d"
+    unzip -q -o "$f" -d "$d" 2>/dev/null || true
+    if [ -f "$d/classes.jar" ]; then
+      cp "$d/classes.jar" "$MLKIT_JARS/$a-$v.jar"
+      unzip -q -o "$d/classes.jar" -d "$MLKIT_CLASSES" 2>/dev/null || true
+    fi
+    if [ -d "$d/assets" ]; then cp -r "$d/assets/." build/mlkit-assets/assets/ 2>/dev/null || true; fi
+    if [ -d "$d/jni" ]; then cp -r "$d/jni/." build/mlkit-libs/jni/ 2>/dev/null || true; fi
+  else
+    cp "$f" "$MLKIT_JARS/$a-$v.jar"
+    unzip -q -o "$f" -d "$MLKIT_CLASSES" 2>/dev/null || true
+  fi
+done < "$PROJ/mlkit-deps.txt"
+echo "ML Kit jars: $(ls "$MLKIT_JARS" | wc -l)（缓存 $MLKIT_CACHE）"
+
 echo "== sync web assets =="
 WWW="app/src/main/assets/www"
 rm -rf "$WWW"
@@ -53,21 +87,37 @@ echo "== aapt2 link =="
 
 echo "== assets =="
 rm -rf build/stage
-mkdir -p build/stage/assets
+mkdir -p build/stage/assets build/stage/lib
 cp -r app/src/main/assets/www build/stage/assets/www
+# ML Kit 中文模型（assets/mlkit-google-ocr-models/...）
+if [ -d build/mlkit-assets/assets ]; then cp -r build/mlkit-assets/assets/. build/stage/assets/; fi
+# 原生库只带手机常见 ABI（默认 arm64-v8a + armeabi-v7a；本地模拟器测试可设 SAKURA_ABIS=x86_64）
+ABIS="${SAKURA_ABIS:-arm64-v8a armeabi-v7a}"
+for abi in $ABIS; do
+  if [ -d "build/mlkit-libs/jni/$abi" ]; then
+    mkdir -p "build/stage/lib/$abi"
+    cp "build/mlkit-libs/jni/$abi/"*.so "build/stage/lib/$abi/"
+  fi
+done
 (cd build/stage && zip -q -r ../app-unsigned.apk assets)
+if [ -n "$(ls -A build/stage/lib 2>/dev/null)" ]; then (cd build/stage && zip -q -r ../app-unsigned.apk lib); fi
 
 echo "== javac =="
 find app/src/main/java build/gen -name "*.java" > build/sources.txt
-javac --release 11 -encoding UTF-8 -classpath "$ANDROID_JAR" -d build/classes @build/sources.txt
+# Windows 下 classpath 分隔符是 ;，且 javac 需要 Windows 路径；Linux/macOS 用 :
+case "$(uname -s)" in
+  Linux|Darwin) CP_JAR="$ANDROID_JAR"; CP_ML="$MLKIT_CLASSES"; CPSEP=":" ;;
+  *)            CP_JAR="$(cygpath -w "$ANDROID_JAR")"; CP_ML="$(cygpath -w "$MLKIT_CLASSES")"; CPSEP=";" ;;
+esac
+javac --release 11 -encoding UTF-8 -classpath "$CP_JAR$CPSEP$CP_ML" -d build/classes @build/sources.txt
 
 echo "== d8 =="
 find build/classes -name "*.class" > build/classes.txt
-"$D8" --lib "$ANDROID_JAR" --min-api 24 --output build/dex $(cat build/classes.txt)
+"$D8" --lib "$ANDROID_JAR" --min-api 24 --output build/dex $(cat build/classes.txt) $(ls "$MLKIT_JARS"/*.jar)
 
 echo "== package =="
 cp build/app-unsigned.apk build/app.apk
-(cd build && zip -q -j app.apk dex/classes.dex)
+(cd build && zip -q -j app.apk dex/classes*.dex)
 
 "$ZIPALIGN" -f 4 build/app.apk build/app-aligned.apk
 

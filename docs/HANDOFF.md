@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.45.6，2026-12-22**。这是一个 WIP，不是完整版。
+> 快照：**v1.45.7，2026-12-22**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,8 +9,8 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **289 项**（13 个套件：domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 44 + schools 9 + i18n 24 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）；`npm run test:ui` 209 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
-- 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
+- 测试：`npm test` **304 项**（13 个套件：domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 25 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）；`npm run test:ui` 217 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 当前最大缺口：非安卓平台的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
 
@@ -26,7 +26,7 @@
 index.html                 入口；scripts 顺序：domain → store → native → i18n → ai → ui → main
 assets/js/domain.js        纯逻辑：周次、冲突、occurrence、CSV/ICS/分享码、智能调整节次（smartSections）
 assets/js/store.js         IndexedDB + localStorage 仓储；每张课表的 style/范围；默认设置含 ai
-assets/js/native.js        Android 桥：闹钟/日历/文件/测试上课提醒（临时闹钟）；不包含 AI（AI 在 ai.js）
+assets/js/native.js        Android 桥：闹钟/日历/文件/测试上课提醒（临时闹钟）/离线 OCR；不包含 AI（AI 在 ai.js）
 assets/js/feedback.js      反馈：诊断信息收集 + 错误日志环形缓冲 + 问卷链接
 assets/js/i18n.js          中文/English 后处理；data-no-i18n 保护用户数据
 assets/js/ai.js            AI 助手：配置、请求、解析、preview/apply/undo
@@ -39,7 +39,7 @@ main.js / preload.js       Electron 壳：窗口 + 保存文件桥
 build.js                   单文件 HTML（dist/樱花课程表.html）
 serve.js                   本地静态服务器（PWA/通知/UI 测试）
 sw.js                      Service Worker
-android/                   Java WebView 壳；build.sh 同步根目录 assets
+android/                   Java WebView 壳；build.sh 同步根目录 assets + 下载/合并 ML Kit（mlkit-deps.txt）
 ```
 
 `android/app/src/main/assets/www` 是 `build.sh` 生成的，不提交。
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（289 项：domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 44 + schools 9 + i18n 24 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）
+# 逻辑（304 项：domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 25 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 209
+npm run test:ui               # 217
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -75,7 +75,7 @@ npm run build                 # dist/樱花课程表.html
 
 ### Android APK
 
-需要 JDK 17、Android SDK build-tools 34.0.0、platform android-35、`zip`。
+需要 JDK 17、Android SDK build-tools 34.0.0、platform android-35、`zip` / `curl` / `unzip`。首次构建会按 `android/mlkit-deps.txt` 下载 ML Kit AAR/JAR（缓存到 `android/.mlkit-cache`，可用 `SAKURA_MLKIT_CACHE` 指定）；原生库默认带 `arm64-v8a armeabi-v7a`，模拟器测试可 `SAKURA_ABIS=x86_64 bash build.sh`。
 
 ```bash
 cd android
@@ -88,6 +88,7 @@ bash build.sh
   `android/app/src/main/assets/www`。
 - `android/debug.keystore` 是固定调试密钥（密码公开），已提交以让 CI 构建可复现、可覆盖安装；当前 APK 是 debug 签名，正式分发需换成自己的 keystore。
 - 显示名「樱花课程表」，输出文件名已统一为 `sakura-schedule.apk` / `樱花课程表.apk`；包名已改为 `cn.sakura.schedule`。
+- 离线 OCR：`AndroidManifest.xml` 里有 ML Kit 的 `MlKitInitProvider` / `MlKitComponentDiscoveryService`；`build.sh` 只取 AAR 的 `classes.jar` / `assets` / `jni`，javac 与 d8 一并合并（无 Gradle）。APK 体积约 30MB，不依赖 Google Play 服务。
 
 ### Electron
 
@@ -122,7 +123,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
   桌面通过 `window.electronAi` 由主进程 `ai-request` 转发，网页用 `fetch`。
 - 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
   支持撤销。
-- 已有逻辑测试 24 项（JSON 解析、动作解析、apply/undo、无 Key 判定、网络错误/超时/重试/错误分类、三端路由）；
+- 已有逻辑测试 25 项（JSON 解析、动作解析、apply/undo、无 Key 判定、网络错误/超时/重试/错误分类、三端路由）；
   模型输出必须按「提案」看待。
 - **已知安全缺口**：
   - 网页端 Key 仅为会话级存储（浏览器本身不提供系统钥匙串）；
@@ -140,8 +141,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.6、289 项逻辑测试与 209 项 UI 冒烟。
-7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.7、304 项逻辑测试与 217 项 UI 冒烟。
+7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR（`parseOcrTimetable` 解析文字行与坐标；不联网、不需要 Key），已配置 AI 仍优先走 `SakuraAI.recognizeImage()`；网页 / 桌面等其他平台未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
 
@@ -175,6 +176,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 教务导入保留隐藏明细（v1.45.4）：新版强智课程格的展示态 `kbcontent1`（课名+周次）与 `display:none` 的明细 `kbcontent`（老师/教室）不再被 `removeHiddenBlocks` 整块删掉，`qzCellBlocks` 返回 `{html,hidden}`，`mergeCellCourses` 按课程名合并补齐老师/地点；`parseSectionSpec` / `parseQzTimeText` / `parseCellCourses.isPeriod` 支持 `[05-06-07]节` → 5–7 节；修复 `第十一十二节` 被解析成 11–11；周次行与节次行分行时拼接解析；`addSession` 老师为空时并入同名课程。逻辑 282 → 284（edu 40 → 41、i18n 21 → 22），UI 冒烟 204 不变。版本 v1.45.4（versionCode 140）。
 - 服务大厅课表页（FullCalendar 周视图）导入（v1.45.5）：服务大厅「我的课表」页面不是 JSON 接口也不是网页表格，而是 FullCalendar 事件（`lay-tips` 属性里带课程 / 星期 / 节次 / 上课周次 / 教学场地 / 授课教师明细表，`fc-title` 三行只有课名 / 教师[周次][学时] / 教室）。新增 `parseServiceHallCalendar(html)` 解析这些事件（`fcTipsFields` 解 lay-tips、`fcTitleLines` 兜底、课程名去 `[课程代码]`、教师/场地顿号分隔、`不用场地` 视为空）；`parseHallRooms` 处理轮换场地 `篮球场1 [4,6-16周]游泳池 [1-3周]`（同周次多间合并、不同周次拆节）；`deriveSectionsFromSpans` 从事件 `data-full` 反推逐节作息（偏低中位数补齐，推不出返回 null）；`parseServiceHallHtml` 先试日历解析再退回网页表格；`confirm-image` 没带作息时按课程最大节次用 `D.resizeSections` 补足并放开 `style.sectionTo`；来源提示区分「课表页面 / 网页表格」。逻辑 284 → 288（edu 41 → 44、i18n 22 → 23），UI 冒烟 204 → 207。版本 v1.45.5（versionCode 141）。
 - 版本检测国内镜像与失败原因细分（v1.45.6）：`fetchReleases()` 改为 GitHub API（6 秒）失败后依次试 jsDelivr 国内镜像 `fastly.jsdelivr.net` → `gcore.jsdelivr.net` → `testingcf.jsdelivr.net` → `cdn.jsdelivr.net`（各 3 秒，最坏 18 秒，原 27 秒）；全部失败时抛出带 `kind` 的错误（`net` / `timeout` / `rate`，403/429 视为限流，AbortError 视为超时），`checkVersion` 显示「网络不可用 / 检测超时 / 被限流」替代笼统的「版本检测不可用」。逻辑 288 → 289（i18n 23 → 24），UI 冒烟 207 → 209。版本 v1.45.6（versionCode 142）。
+- 安卓离线图片识别（v1.45.7）：安卓壳接入 ML Kit 中文离线 OCR（`android/mlkit-deps.txt` + `build.sh` 下载/合并 AAR，Manifest 手写 ML Kit provider/service；`SakuraBridge.ocrAvailable()` / `ocrImage(id, dataUrl)` → `sakuraNative.onOcrResult`）；`native.js` 增加 `ocrAvailable` / `ocrImage`（40 秒超时）；`importer.js` 新增 `parseOcrTimetable(ocr, totalWeeks)` 按表头坐标定星期列、左侧节次定行带（容错「1-25」这类把节认成 5 的标签）、同列按 y 聚块并按多个周次行拆同格多课、`parseOcrCell` 解析课名/教师/地点/周次（丢了「周」、单双周、无周次默认全学期并提示）；`ui.js` 未配置 AI 且 `nat.ocrAvailable()` 时直接本机识别（不弹必须 AI 引导），已配置 AI 仍优先 AI，其他平台仍弹 `image-ai-guide`（第 ③ 条说明安卓已支持、其他平台研发中）；`compressImage` 增加 FileReader 回退修复部分 WebView 读不了 `blob:` 图片。在 Android 14 模拟器实测识别 9 门课并成功写入课表。逻辑 289 → 304（importer 23 → 32、native 12 → 17、i18n 24 → 25），UI 冒烟 209 → 217。版本 v1.45.7（versionCode 143）。
 
 ## 7. 不要提交 / 不要做
 
@@ -195,8 +197,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **289 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 44 + schools 9 + i18n 24 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
-- `npm run test:ui` → 209 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **304 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 25 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
+- `npm run test:ui` → 217 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

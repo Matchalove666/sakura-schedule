@@ -1216,6 +1216,17 @@
     '让对方用手机相机 / 微信扫一扫，复制内容后到「分享码 → 导入这段码」粘贴即可。': 'Have them scan it with the phone camera / WeChat, copy the result, then paste it under Share code → Import this code.',
     '先点「生成我的」生成一段分享码，再来生成二维码。': 'Tap “Generate mine” first to create a share code, then generate the QR.',
     '未配置 AI？点上面按钮，会带你一步步配置': 'No AI configured yet? Tap the button above for step-by-step setup.',
+    '未配置 AI 也能用：安卓版会用本机离线识别（不联网）': 'Works without AI: the Android app recognises images offline on-device (no network).',
+    '正在本机识别图片…': 'Recognising image on-device…',
+    '没识别出课程，换一张更清晰的课表截图试试': 'No courses recognised — try a clearer timetable screenshot.',
+    '③ 离线图片识别（不用配置 AI）': '③ Offline image recognition (no AI needed)',
+    '安卓版已支持本机离线识别，其他平台正在研发中，暂时先配置 AI 或用文件导入。': 'The Android app supports on-device recognition; other platforms are still in development — configure AI or use file import for now.',
+    '图片里没识别到足够的文字，换一张更清晰的课表截图试试。': 'Not enough text recognised in the image — try a clearer timetable screenshot.',
+    '没识别到星期表头，尽量用包含「星期一…星期日」的完整课表截图。': 'No weekday header recognised — use a full timetable screenshot that includes the weekday row (Mon–Sun).',
+    '没识别到左侧节次列，按行顺序推断节次，请导入后核对。': 'No period column recognised; periods were inferred from row order — please check after import.',
+    '没识别出课程：尽量用清晰、正对、包含完整星期与节次的课表截图。': 'No courses recognised — use a clear, straight-on screenshot that includes the weekday and period labels.',
+    '安卓版新增离线图片识别：没配置 AI 也能直接识别课表截图（本机 ML Kit 中文 OCR，不联网、不需要 Key）；已配置 AI 的仍优先用 AI。': 'Android now supports offline image recognition: you can recognise timetable screenshots without configuring AI (on-device ML Kit Chinese OCR — no network, no key); if AI is configured it is still used first.',
+    '其他平台未配置 AI 时仍按原引导配置；离线图片识别正在研发中。': 'Other platforms keep the existing AI setup guide when AI is unconfigured; offline image recognition is in development for them.',
     '上手更快：空课表一键「导入课表」，新增 3 步上手引导；分享码升级为「完整克隆」，节次时间、开学日期、周数和外观一并带走，扫码或粘贴即可导入，不用再配置。': 'Faster onboarding: an empty timetable now has a one-tap “Import timetable” button and a 3-step guide; share codes became a “full clone” that carries period times, start date, weeks and appearance, so scanning or pasting imports everything without further setup.',
     '导入更好用：选择学校新增「热门学校 · 可直接导入」快捷入口、搜索自动聚焦，教务登录默认电脑版；图片识别未配置 AI 时改为友好引导，不再硬拦。': 'Better imports: the school picker gained a “Popular schools · import directly” shortcut with auto-focused search and desktop mode by default; image recognition now guides you to set up AI instead of blocking when unconfigured.',
     '智能调整不再需要手动开关大课间：根据你填的每个时段起止时间、每节课时长和课间时长，自动判断有没有大课间、该留多长时间。': 'Smart setup no longer needs a long-break switch: it infers whether and how long a long break should be from the start/end time of each block plus the class and break lengths you enter.',
@@ -1483,7 +1494,9 @@
     [/^已选「(.+)」，地址已自动填入$/, (m) => 'Picked "' + m[1] + '" — URL auto-filled'],
     [/^已选「(.+)」，请手动补全教务系统地址$/, (m) => 'Picked "' + m[1] + '" — please fill in the timetable system URL manually'],
     [/^抓到 (\d+) 个接口响应$/, (m) => m[1] + ' API response' + (m[1] === '1' ? '' : 's') + ' captured'],
-    [/^页面 HTML 已捕获（约 (\d+) KB）$/, (m) => 'page HTML captured (~' + m[1] + ' KB)']
+    [/^页面 HTML 已捕获（约 (\d+) KB）$/, (m) => 'page HTML captured (~' + m[1] + ' KB)'],
+    [/^有 (\d+) 个课程块没认出周次\/课名，已跳过。$/, (m) => m[1] + ' course block' + (m[1] === '1' ? '' : 's') + ' had no recognisable weeks/name and ' + (m[1] === '1' ? 'was' : 'were') + ' skipped.'],
+    [/^有 (\d+) 门课没写周次，已默认全学期，导入后请核对。$/, (m) => m[1] + ' course' + (m[1] === '1' ? ' has' : 's have') + ' no weeks listed; defaulted to the whole term — please check after import.']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

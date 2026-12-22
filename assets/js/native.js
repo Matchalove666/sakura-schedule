@@ -13,6 +13,8 @@
   let eduLoginResolve = null;
   let eduSeq = 0;
   const eduPending = new Map();
+  let ocrSeq = 0;
+  const ocrPending = new Map();
   /* 设置页「测试上课提醒」生成的临时课程：只存在内存里，不进课表、不落盘，过期自动丢弃 */
   let testAlarm = null;
   const TEST_ALARM_TTL = 30000;
@@ -361,6 +363,30 @@
         try { bridge.eduClearCookies(); } catch (e) { /* 忽略 */ }
       }
     },
+    /* ---- 离线 OCR（安卓原生 ML Kit 中文文字识别，未配置 AI 时识别课表图片） ---- */
+    ocrAvailable() {
+      return !!(bridge && typeof bridge.ocrImage === 'function');
+    },
+    ocrImage(dataUrl) {
+      return new Promise((resolve, reject) => {
+        if (!bridge || typeof bridge.ocrImage !== 'function') { reject(new Error('当前设备不支持离线图片识别')); return; }
+        const id = 'ocr' + (++ocrSeq);
+        const timer = setTimeout(() => {
+          if (ocrPending.has(id)) {
+            ocrPending.delete(id);
+            reject(new Error('识别超时，请重试'));
+          }
+        }, 40000);
+        ocrPending.set(id, { resolve, reject, timer });
+        try {
+          bridge.ocrImage(id, String(dataUrl || ''));
+        } catch (e) {
+          clearTimeout(timer);
+          ocrPending.delete(id);
+          reject(e);
+        }
+      });
+    },
     toast(msg) { if (bridge) bridge.toast(String(msg || '')); }
   };
 
@@ -426,6 +452,17 @@
       const data = { ok: !!ok, captured: captured, html: html };
       if (r) r(data);
       global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: data }));
+    },
+    /* 原生离线 OCR 的响应：{ id, ok, width, height, lines:[{t,x,y,w,h}] } 或 { id, ok:false, error } */
+    onOcrResult(payload) {
+      const data = typeof payload === 'string' ? parse(payload, null) : payload;
+      if (!data || !data.id) return;
+      const p = ocrPending.get(data.id);
+      if (!p) return;
+      ocrPending.delete(data.id);
+      clearTimeout(p.timer);
+      if (data.ok === false || data.error) { p.reject(new Error(data.error || '识别失败')); return; }
+      p.resolve(data);
     },
     /* 原生 eduRequest 的响应：{ id, status, body, url, contentType, error } */
     onEduResult(payload) {

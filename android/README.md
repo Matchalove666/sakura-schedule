@@ -4,10 +4,10 @@
 
 - 用 `WebView` 承载 `app/src/main/assets/www` 里的同一套页面；
 - 页面通过 `https://sakura.local/` 加载资源，由 `MainActivity.shouldInterceptRequest` 从 assets 返回，所以 `localStorage` 有稳定 origin，也不依赖外网；
-- 网页做不到的几件事交给 Java：**闹钟调度（精确到点，无权限时自动降级非精确）**、**高优先级系统通知**、**写入系统日历**、**文件导入导出**、**AI 请求转发（绕 CORS）**、**应用内更新下载安装**、**AI Key 系统密钥库存储**；
+- 网页做不到的几件事交给 Java：**闹钟调度（精确到点，无权限时自动降级非精确）**、**高优先级系统通知**、**写入系统日历**、**文件导入导出**、**AI 请求转发（绕 CORS）**、**应用内更新下载安装**、**AI Key 系统密钥库存储**、**离线图片文字识别（ML Kit 中文 OCR）**；
 - 另外补了 WebView 的**文件选择器**、**通知文案**（三语由 JS 生成，Java 只负责发）。
 
-整套代码 10 个类、约 1200 行，不依赖 AndroidX / Gradle。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 的「闹钟和提醒」特殊访问权限是**必须权限**：未允许时启动会弹出不可跳过的强制引导去系统设置开启，开齐才放行；原生侧在无权限时仍保留 `setAndAllowWhileIdle` 非精确兜底（不会一条都排不上）。
+整套代码 10 个类、约 1300 行，不依赖 AndroidX / Gradle（离线 OCR 用的 ML Kit AAR 由 `build.sh` 按 `mlkit-deps.txt` 直接下载，只取 `classes.jar` / `assets` / `jni`，不做资源与清单合并）。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 的「闹钟和提醒」特殊访问权限是**必须权限**：未允许时启动会弹出不可跳过的强制引导去系统设置开启，开齐才放行；原生侧在无权限时仍保留 `setAndAllowWhileIdle` 非精确兜底（不会一条都排不上）。
 
 ---
 
@@ -15,7 +15,8 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.45.6`（`versionCode=142`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.45.7`（`versionCode=143`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- 内置 ML Kit 中文离线 OCR 模型与原生库（`arm64-v8a` / `armeabi-v7a`），不依赖 Google Play 服务；APK 体积约 30MB；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
 - 桌面图标名随系统语言切换：樱花课程表 / 櫻花課程表 / Sakura Schedule。
@@ -54,7 +55,8 @@
 
 - JDK 17
 - Android SDK：`build-tools;34.0.0`、`platforms;android-35`（`android.jar`）
-- `zip` 命令（Git Bash 自带）
+- `zip` / `curl` / `unzip` 命令（Git Bash 自带）
+- 首次构建会从 `dl.google.com/dl/android/maven2` 下载 `mlkit-deps.txt` 里的 ML Kit AAR/JAR（约 40MB，缓存到 `android/.mlkit-cache`，可用 `SAKURA_MLKIT_CACHE` 指定）
 
 ```bash
 cd android
@@ -64,9 +66,12 @@ bash build.sh
 脚本走的是无 Gradle 的流水线：
 
 ```
-aapt2 compile → aapt2 link → javac → d8 → zip(assets + classes.dex)
+下载/解包 ML Kit 依赖 → aapt2 compile → aapt2 link → javac（含 ML Kit classes）
+→ d8（合并 App classes 与 ML Kit jar）→ zip(assets + 模型 assets + lib/<abi>/*.so + classes*.dex)
 → zipalign → apksigner → dist/樱花课程表.apk
 ```
+
+原生库只带手机常见 ABI（默认 `arm64-v8a armeabi-v7a`）；本地模拟器测试可用 `SAKURA_ABIS="x86_64" bash build.sh` 只打 x86_64 包（体积更小）。
 
 如果 SDK 不在默认位置，覆盖环境变量：
 
@@ -82,10 +87,10 @@ ANDROID_SDK=/path/to/sdk JAVA_HOME=/path/to/jdk bash build.sh
 
 ```
 android/app/src/main/
-├─ AndroidManifest.xml
+├─ AndroidManifest.xml（含 ML Kit 初始化 provider / 组件发现 service）
 ├─ java/cn/sakura/schedule/
 │  ├─ MainActivity.java      WebView + 本地资源服务器 + 文件选择器 + 教务登录页（错误页/证书放行/默认电脑版 UA/window.open）
-│  ├─ SakuraBridge.java      JS 桥：状态/权限/闹钟/日历/文件/AI/更新
+│  ├─ SakuraBridge.java      JS 桥：状态/权限/闹钟/日历/文件/AI/更新/离线 OCR
 │  ├─ AlarmScheduler.java    闹钟排程（精确 / 无权限降级非精确）、取消、开机恢复
 │  ├─ ReminderReceiver.java  发高优先级通知（含 fullScreenIntent 全屏提醒与关闭 action）
 │  ├─ ReminderActivity.java  全屏提醒页（锁屏/熄屏点亮屏幕，关闭提醒入口）
@@ -97,6 +102,7 @@ android/app/src/main/
 │  └─ WidgetProvider.java    桌面小组件（Manifest 中临时禁用）
 ├─ res/                     主题、图标、通知小图标
 └─ assets/www/              从项目根目录复制来的页面
+android/mlkit-deps.txt      ML Kit 离线 OCR 依赖清单（group:artifact:version:ext）
 ```
 
 ---
@@ -120,6 +126,8 @@ Java 侧注册为 `AndroidSakura`，JS 侧包装成 `window.SakuraNative`（`ass
 | `downloadUpdate(url, filename)` | 下载新版本 APK 到下载目录 |
 | `installApk(path)` | 调起系统安装器（需 `REQUEST_INSTALL_PACKAGES`） |
 | `setWidgetData(json)` | 写入小组件数据（小组件当前禁用，保留接口） |
+| `ocrAvailable()` | 是否支持离线 OCR（当前恒为 `true`；JS 侧据此在未配置 AI 时直接走本机识别） |
+| `ocrImage(id, dataUrl)` | 用 ML Kit 中文识别器识别图片里的文字行与坐标，异步回 `sakuraNative.onOcrResult`，不联网 |
 | `tap()` / `tapLevel(n)` | 按键震动反馈 |
 | `toast(msg)` | 原生 Toast |
 
@@ -129,6 +137,7 @@ Java 侧注册为 `AndroidSakura`，JS 侧包装成 `window.SakuraNative`（`ass
 | `sakuraNative.onPermission(name, granted)` | 权限结果 |
 | `sakuraNative.onCalendarResult(json)` | 日历写入结果 |
 | `SakuraAI.onResult(id, payload)` | AI 请求结果回灌（`ai.js`） |
+| `sakuraNative.onOcrResult(json)` | 离线 OCR 结果：`{id, ok, width, height, lines:[{t,x,y,w,h}]}` 或 `{id, ok:false, error}`（`native.js`） |
 
 闹钟的 `at` 是提醒目标时间的 epoch 毫秒，`lead` 是提前分钟数；Java 负责 `at - lead * 60000` 并在到点时弹通知。下课提醒的 `at` 是「下课时间 + 延后分钟」，`lead: 0`；`head`、`vibrate`、`persistent` 也由 JS 传过来。
 
@@ -142,3 +151,4 @@ Java 侧注册为 `AndroidSakura`，JS 侧包装成 `window.SakuraNative`（`ass
 - Android 版本已在真机持续使用；若首次运行异常，看 `adb logcat -s AndroidRuntime`。
 - 国产 ROM 可能限制后台闹钟；建议允许自启动、关闭电池优化。
 - 应用内更新下载的是 GitHub Release 的 debug APK；安装前需授予「安装未知应用」权限。
+- 离线图片识别只在安卓版提供：未配置 AI 时直接本机 ML Kit 识别（不联网、不需要 Key），已配置 AI 仍优先走 AI；其他平台未配置 AI 时仍弹配置引导（离线识别研发中）。

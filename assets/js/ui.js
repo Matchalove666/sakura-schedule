@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.6';
+  const APP_VERSION = '1.45.7';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.7',
+      date: '2026-12-22',
+      items: [
+        '安卓版新增离线图片识别：没配置 AI 也能直接识别课表截图（本机 ML Kit 中文 OCR，不联网、不需要 Key）；已配置 AI 的仍优先用 AI。',
+        '其他平台未配置 AI 时仍按原引导配置；离线图片识别正在研发中。'
+      ]
+    },
     {
       version: '1.45.6',
       date: '2026-12-22',
@@ -2403,7 +2411,7 @@
         imgNote = '<div class="result-note transfer-result">' +
           '<div class="tr-summary">' + (isEdu ? '教务系统读取到 ' : '图片识别到 ') + img.courses.length + ' 门课、' +
           slotCount + ' 个时间段。' + '</div>' +
-          (img.term ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
+          (img.term && img.term.start ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
           (img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
           '<div class="sec-choice"><div class="sec-choice-title">选择上课节次时间</div>' +
           '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></div>' +
@@ -2480,7 +2488,11 @@
             '<p>上传课程表截图或照片，自动认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
             '<div class="drop" data-act="pick-file" data-target="image"><b>选择课程表图片</b>支持 JPG / PNG，识别完先预览再写入</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="image">' + ICON.upload + ' 选图片识别</button>' +
-            (global.SakuraAI && global.SakuraAI.configured() ? '' : '<span class="tool-hint">未配置 AI？点上面按钮，会带你一步步配置</span>') + '</div>' +
+            (global.SakuraAI && global.SakuraAI.configured()
+              ? ''
+              : (global.SakuraNative && global.SakuraNative.ocrAvailable && global.SakuraNative.ocrAvailable()
+                ? '<span class="tool-hint">未配置 AI 也能用：安卓版会用本机离线识别（不联网）</span>'
+                : '<span class="tool-hint">未配置 AI？点上面按钮，会带你一步步配置</span>')) + '</div>' +
           '</section>' +
 
           '<section class="tool" data-feature-card="csv">' +
@@ -2858,42 +2870,56 @@
       return this.state.secDraft;
     },
 
-    /* 图片压缩：长边不超过 1600，统一转 JPEG，减少上传体积 */
+    /* 图片压缩：长边不超过 maxSide（默认 1600），统一转 JPEG，减少上传体积 */
     compressImage(file, maxSide, quality) {
+      const unreadable = () => new Error('图片读不出来，换 JPG / PNG 试试');
       return new Promise((resolve, reject) => {
         if (!file || !/^image\//.test(file.type || '')) {
           reject(new Error('请选择图片文件'));
           return;
         }
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-          try {
-            const sw = img.naturalWidth || 1;
-            const sh = img.naturalHeight || 1;
-            const scale = Math.min(1, (maxSide || 1600) / Math.max(sw, sh));
-            const w = Math.max(1, Math.round(sw * scale));
-            const h = Math.max(1, Math.round(sh * scale));
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            /* 透明 PNG 转 JPEG 会变黑，先铺白底 */
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, w, h);
-            ctx.drawImage(img, 0, 0, w, h);
-            URL.revokeObjectURL(url);
-            resolve(canvas.toDataURL('image/jpeg', quality || 0.82));
-          } catch (e) {
-            URL.revokeObjectURL(url);
-            reject(e);
-          }
+        const draw = img => {
+          const sw = img.naturalWidth || img.width || 1;
+          const sh = img.naturalHeight || img.height || 1;
+          const scale = Math.min(1, (maxSide || 1600) / Math.max(sw, sh));
+          const w = Math.max(1, Math.round(sw * scale));
+          const h = Math.max(1, Math.round(sh * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          /* 透明 PNG 转 JPEG 会变黑，先铺白底 */
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          return canvas.toDataURL('image/jpeg', quality || 0.82);
         };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error('图片读不出来，换 JPG / PNG 试试'));
+        const load = (src, revoke, fallback) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const out = draw(img);
+              if (revoke) URL.revokeObjectURL(src);
+              resolve(out);
+            } catch (e) {
+              if (revoke) URL.revokeObjectURL(src);
+              reject(e);
+            }
+          };
+          img.onerror = () => {
+            if (revoke) URL.revokeObjectURL(src);
+            if (fallback) fallback();
+            else reject(unreadable());
+          };
+          img.src = src;
         };
-        img.src = url;
+        /* 部分安卓 WebView 加载不了 blob: 图片，失败时回退到 FileReader 的 data: URL */
+        load(URL.createObjectURL(file), true, () => {
+          const fr = new FileReader();
+          fr.onload = () => load(String(fr.result || ''), false, null);
+          fr.onerror = () => reject(unreadable());
+          fr.readAsDataURL(file);
+        });
       });
     },
 
@@ -4860,6 +4886,9 @@
             '<div class="guide-row">' +
               '<div><b>② 改用文件导入（不需要 AI）</b><span>PDF / Word / Excel / 文本的「智能识别」无需配置，直接把课表文件拖进来就能导入。</span></div>' +
             '</div>' +
+            '<div class="guide-row">' +
+              '<div><b>③ 离线图片识别（不用配置 AI）</b><span>安卓版已支持本机离线识别，其他平台正在研发中，暂时先配置 AI 或用文件导入。</span></div>' +
+            '</div>' +
           '</div>' +
         '</div>'
       );
@@ -5572,9 +5601,40 @@
           if (kind === 'image') {
             t.value = '';
             const AI = window.SakuraAI;
+            const nat = window.SakuraNative;
+            const natOcr = !!(nat && nat.ocrAvailable && nat.ocrAvailable());
             if (!AI || !AI.configured()) {
-              self.state.modal = { type: 'image-ai-guide' };
-              self.renderModal();
+              if (!natOcr) {
+                self.state.modal = { type: 'image-ai-guide' };
+                self.renderModal();
+                return;
+              }
+              /* 安卓未配置 AI：直接用本机离线 OCR（ML Kit 中文），不联网、不需要 Key */
+              self.state.transfer.message = '正在本机识别图片…';
+              self.state.transfer.warn = false;
+              self.state.transfer.imagePending = null;
+              if (self.state.view === 'transfer') self.render(true);
+              self.compressImage(file, 2400, 0.95)
+                .then(dataUrl => nat.ocrImage(dataUrl))
+                .then(ocr => {
+                  const TI = window.SakuraImport;
+                  if (!TI || !TI.parseOcrTimetable) throw new Error('识别模块没加载');
+                  const result = TI.parseOcrTimetable(ocr, S.activeSchedule().totalWeeks);
+                  if (!result || !result.courses || !result.courses.length) {
+                    const hint = result && result.warnings && result.warnings.length ? result.warnings[0] : '没识别出课程，换一张更清晰的课表截图试试';
+                    throw new Error(hint);
+                  }
+                  self.state.transfer.imagePending = result;
+                  self.state.transfer.message = null;
+                  if (self.state.view === 'transfer') self.render(true);
+                  self.toast('识别到 ' + result.courses.length + ' 门课');
+                })
+                .catch(err => {
+                  self.state.transfer.imagePending = null;
+                  self.state.transfer.message = (err && err.message) || '识别失败';
+                  self.state.transfer.warn = true;
+                  if (self.state.view === 'transfer') self.render(true);
+                });
               return;
             }
             self.state.transfer.message = '正在识别图片…';

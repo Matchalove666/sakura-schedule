@@ -7,7 +7,11 @@ import android.content.Intent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.util.Base64;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
@@ -22,6 +26,12 @@ import android.webkit.WebView;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import android.widget.Toast;
+
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -594,6 +604,114 @@ public class SakuraBridge {
                 }
             });
         }).start();
+    }
+
+    /* ---------------- 离线 OCR（ML Kit 中文文字识别，本地运行、不联网） ---------------- */
+
+    /** 是否支持离线图片文字识别（JS 侧据此在未配置 AI 时直接走本地 OCR） */
+    @JavascriptInterface
+    public boolean ocrAvailable() {
+        return true;
+    }
+
+    /** 识别图片里的文字行与坐标：结果回灌 window.sakuraNative.onOcrResult(json)，不经过网络 */
+    @JavascriptInterface
+    public void ocrImage(final String id, final String dataUrl) {
+        activity.runOnUiThread(() -> {
+            try {
+                Bitmap bmp = decodeOcrDataUrl(dataUrl);
+                if (bmp == null) { notifyOcrError(id, "图片读不出来"); return; }
+                int maxSide = 2400;
+                int bw = bmp.getWidth(), bh = bmp.getHeight();
+                if (Math.max(bw, bh) > maxSide) {
+                    float sc = maxSide / (float) Math.max(bw, bh);
+                    Bitmap scaled = Bitmap.createScaledBitmap(bmp,
+                            Math.max(1, Math.round(bw * sc)), Math.max(1, Math.round(bh * sc)), true);
+                    if (scaled != null) bmp = scaled;
+                }
+                final Bitmap bitmap = bmp;
+                InputImage image = InputImage.fromBitmap(bitmap, 0);
+                final TextRecognizer recognizer = TextRecognition.getClient(
+                        new ChineseTextRecognizerOptions.Builder().build());
+                recognizer.process(image)
+                        .addOnSuccessListener(text -> {
+                            try { notifyOcrResult(id, text, bitmap.getWidth(), bitmap.getHeight()); }
+                            finally { try { recognizer.close(); } catch (Throwable ignored) { } }
+                        })
+                        .addOnFailureListener(e -> {
+                            try { recognizer.close(); } catch (Throwable ignored) { }
+                            notifyOcrError(id, e == null || e.getMessage() == null
+                                    ? "识别失败" : String.valueOf(e.getMessage()));
+                        });
+            } catch (Throwable e) {
+                notifyOcrError(id, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        });
+    }
+
+    private static Bitmap decodeOcrDataUrl(String dataUrl) {
+        if (dataUrl == null) return null;
+        String s = dataUrl.trim();
+        int comma = s.indexOf(',');
+        if (comma >= 0) s = s.substring(comma + 1);
+        try {
+            byte[] bytes = Base64.decode(s, Base64.DEFAULT);
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private void notifyOcrResult(final String id, Text text, int width, int height) {
+        try {
+            JSONObject out = new JSONObject();
+            out.put("id", id == null ? "" : id);
+            out.put("ok", true);
+            out.put("width", width);
+            out.put("height", height);
+            JSONArray arr = new JSONArray();
+            if (text != null) {
+                for (Text.TextBlock block : text.getTextBlocks()) {
+                    for (Text.Line line : block.getLines()) {
+                        String t = line.getText();
+                        if (t == null || t.trim().isEmpty()) continue;
+                        Rect r = line.getBoundingBox();
+                        if (r == null) continue;
+                        JSONObject o = new JSONObject();
+                        o.put("t", t.trim());
+                        o.put("x", r.left);
+                        o.put("y", r.top);
+                        o.put("w", r.width());
+                        o.put("h", r.height());
+                        arr.put(o);
+                    }
+                }
+            }
+            out.put("lines", arr);
+            final String json = out.toString();
+            activity.runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onOcrResult(" + JSONObject.quote(json) + ");", null);
+                }
+            });
+        } catch (Throwable e) {
+            notifyOcrError(id, "识别结果解析失败");
+        }
+    }
+
+    private void notifyOcrError(final String id, String message) {
+        try {
+            JSONObject out = new JSONObject();
+            out.put("id", id == null ? "" : id);
+            out.put("ok", false);
+            out.put("error", message == null ? "识别失败" : message);
+            final String json = out.toString();
+            activity.runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onOcrResult(" + JSONObject.quote(json) + ");", null);
+                }
+            });
+        } catch (Throwable ignored) { }
     }
 
     @JavascriptInterface

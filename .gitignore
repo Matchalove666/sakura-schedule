@@ -2,6 +2,7 @@
 /dist/
 /release/
 /android/build/
+/android/.mlkit-cache/
 /android/app/src/main/assets/www/
 /android/sakura-schedule.apk
 *.apk

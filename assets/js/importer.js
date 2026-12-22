@@ -962,6 +962,416 @@
     return { courses, sections, term, warnings };
   }
 
+  /* ------------------------- 图片 OCR（安卓原生 ML Kit 文字行 + 坐标） ------------------------- */
+  /* 输入：{ width, height, lines: [{ t, x, y, w, h }] }（ML Kit 返回的每行文字与像素坐标）。
+     思路：用表头「星期X」的 x 坐标定星期列，左侧节次标签定节次行，把文字行按坐标归到格子
+     （同列内相邻文字按 y 间距聚成课程块），再解析出课程名 / 教师 / 周次 / 教室。 */
+  const OCR_CN = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+
+  function ocrCnNum(s) {
+    const t = String(s || '');
+    if (!t) return 0;
+    if (/^\d+$/.test(t)) return Number(t);
+    const idx = t.indexOf('十');
+    if (idx >= 0) {
+      const a = idx === 0 ? 1 : (OCR_CN[t[idx - 1]] || 0);
+      const b = idx === t.length - 1 ? 0 : (OCR_CN[t[idx + 1]] || 0);
+      return a * 10 + b;
+    }
+    let n = 0;
+    for (const ch of t) n = n * 10 + (OCR_CN[ch] || 0);
+    return n;
+  }
+
+  /* 清理 OCR 行两端的竖线、货币符号等噪声，并把「1-16 周」里的空格去掉 */
+  function ocrClean(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim()
+      .replace(/^[|｜丨¦$¢£¥'"“”‘’`~_=+*•·\-\s]+/, '')
+      .replace(/[|｜丨¦/\\,，;；:：~_=+*•·\-\s]+$/, '')
+      .replace(/(\d)\s*周/g, '$1周')
+      .trim();
+  }
+
+  /* 节次标签：宽松模式兼容「第1-2节」被认成「1-25」「3-45」「$7-85」「9-105」这类把「节」认成 5/6/8/9 的情况 */
+  function ocrPeriodOf(text, loose) {
+    let s = String(text || '').replace(/\s+/g, '');
+    if (!s) return null;
+    if (loose) s = s.replace(/^[^\d一二三四五六七八九十第]+/, '');
+    let m = s.match(/^第?(\d{1,3})[-–—~至](\d{1,3})节?$/);
+    if (m) {
+      let a = +m[1], b = +m[2];
+      if (loose && b > 20 && /[5689]$/.test(String(b))) {
+        const nb = Math.floor(b / 10);
+        if (nb >= a && nb <= 20) b = nb;
+      }
+      if (a >= 1 && b >= a && b <= 20) return { start: a, end: b };
+    }
+    m = s.match(/^第?(\d{1,3})节?$/);
+    if (m) {
+      let a = +m[1];
+      if (loose && a > 20 && /[5689]$/.test(String(a))) {
+        const na = Math.floor(a / 10);
+        if (na >= 1 && na <= 20) a = na;
+      }
+      if (a >= 1 && a <= 20) return { start: a, end: a };
+    }
+    m = s.match(/^第?([一二三四五六七八九十]{1,3})(?:[-–—~至]([一二三四五六七八九十]{1,3}))?节$/);
+    if (m) {
+      const a = ocrCnNum(m[1]), b = m[2] ? ocrCnNum(m[2]) : a;
+      if (a >= 1 && b >= a && b <= 20) return { start: a, end: b };
+    }
+    return null;
+  }
+
+  function ocrDayTokens(line) {
+    const t = String(line.t || '');
+    const out = [];
+    const re = /(?:[星呈是]期|周)\s*([一二三四五六日天1-7])/g;
+    let m;
+    while ((m = re.exec(t))) {
+      const ch = m[1];
+      const day = ch === '日' || ch === '天' ? 7 : /^[1-7]$/.test(ch) ? Number(ch) : ({ '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 }[ch] || 0);
+      if (!day) continue;
+      const len = Math.max(1, t.length);
+      out.push({ day, cx: line.x + line.w * ((m.index + m[0].length / 2) / len) });
+    }
+    return out;
+  }
+
+  function ocrNoise(t) {
+    const s = String(t || '').trim();
+    if (!s) return true;
+    if (/^(今天|明天|昨天|返回|周视图|月视图|日视图|设置|添加|分享|本周|下周|上周|第\s*\d+\s*周)$/.test(s)) return true;
+    if (/^\d{1,2}月\d{1,2}日$/.test(s) || /^\d{1,2}[/.]\d{1,2}$/.test(s)) return true;
+    if (/^\d{1,2}:\d{2}(?:\s*[-–—~]\s*\d{1,2}:\d{2})?$/.test(s)) return true;
+    if (/^20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(s)) return true;
+    return false;
+  }
+
+  /* 地点特征词，或「教A-101 / A101 / 一教205」这类房间号（纯数字开头的不算，避免把周次 1-16 当成教室） */
+  const ocrIsLoc = s => {
+    const t = String(s || '');
+    return /(楼|室|场|馆|栋|机房|操场|泳池|校区)/.test(t) ||
+      /^[A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5]{0,4}[- ]?[A-Za-z]?\d{2,4}[A-Za-z]?$/.test(t);
+  };
+
+  /* 单个格子（多行文字）→ 一门课；周次缺失时默认全学期（带 _inferredWeeks 标记） */
+  function parseOcrCell(text, day, start, end, totalWeeks) {
+    const lines = String(text || '').split(/\r?\n/)
+      .map(ocrClean)
+      .filter(s => s && !ocrNoise(s));
+    if (!lines.length) return null;
+    const isPeriod = s => /^第?\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?节$/.test(s);
+    const isTag = s => /^(理论教学|实验教学|体育教学|实践教学|理论|实验|体育|必修|选修|考试|考查|考查课|考试课|公选|专选|任选)$/.test(s);
+    const isTeacherLike = s => /^[\u4e00-\u9fa5·]{2,4}(?:[、,，]\s*[\u4e00-\u9fa5·]{2,4})*$/.test(s) && !ocrIsLoc(s) && !isTag(s);
+    const isParity = s => /^[（(]?\s*[单双]\s*周?\s*[)）]?$/.test(s);
+    const roomLike = s => ocrIsLoc(s);
+
+    /* 周次行：N-M周 / 1-16（丢了「周」）/ 1-16F（「周」被认成 F）/ 全学期 / 单周·双周 */
+    let weeks = null, wkIdx = -1, wkPre = '', wkPost = '', inferred = false;
+    for (let i = 0; i < lines.length; i++) {
+      const s = lines[i];
+      if (isPeriod(s)) continue;
+      let m = s.match(/(?:第)?\s*\d+(?:\s*[-–—~至]\s*\d+)?\s*周(?:\s*[、,，]\s*\d+(?:\s*[-–—~至]\s*\d+)?\s*周)*(?:\s*[、,，]?\s*[（(]?\s*[单双]\s*周?\s*[)）]?)?/);
+      if (m) {
+        const w = D.parseWeeks(m[0], totalWeeks);
+        if (w.length) {
+          weeks = w; wkIdx = i;
+          wkPre = s.slice(0, m.index).trim();
+          wkPost = s.slice(m.index + m[0].length).trim();
+          break;
+        }
+      }
+      m = s.match(/^(?:第)?\s*\d{1,2}\s*[-–—~至]\s*\d{1,2}\s*[Ff]?\s*(?:[（(]?\s*[单双]\s*周?\s*[)）]?)?$/);
+      if (m) {
+        const w = D.parseWeeks(m[0].replace(/[Ff]\s*$/, ''), totalWeeks);
+        if (w.length) { weeks = w; wkIdx = i; break; }
+      }
+      if (/^(全|全部|全学期|全周)$/.test(s)) {
+        weeks = Array.from({ length: Math.max(1, totalWeeks) }, (_, k) => k + 1);
+        wkIdx = i; break;
+      }
+    }
+    if (!weeks || !weeks.length) {
+      /* 只有「单周 / 双周」一行：按奇偶取全学期 */
+      const pi = lines.findIndex(isParity);
+      if (pi >= 0) {
+        const odd = /单/.test(lines[pi]);
+        weeks = Array.from({ length: Math.max(1, totalWeeks) }, (_, k) => k + 1).filter(n => (n % 2 === 1) === odd);
+        wkIdx = pi;
+      }
+    }
+    if (!weeks || !weeks.length) {
+      weeks = Array.from({ length: Math.max(1, totalWeeks) }, (_, k) => k + 1);
+      inferred = true;
+    }
+
+    /* 周次行前后拆成 head / tail：head = 课名 + 教师（+ 可能的地点），tail = 地点 / 教师 */
+    const head = [], tail = [];
+    lines.forEach((s, i) => {
+      if (i === wkIdx || isPeriod(s) || isTag(s)) return;
+      if (wkIdx < 0 || i < wkIdx) head.push(s); else tail.push(s);
+    });
+    if (wkPre && !isPeriod(wkPre)) head.push(wkPre);
+    if (wkPost) tail.unshift(wkPost);
+
+    const stripTeacher = s => s.replace(/^(任课)?(老师|教师)[:：]?\s*/, '');
+    const stripLoc = s => s.replace(/^(地点|教室|上课地点)[:：]?\s*/, '');
+    let name = '', teacher = '', location = '';
+    const items = [];
+    head.forEach(s => {
+      if (/^(任课)?(老师|教师)[:：]/.test(s)) { if (!teacher) teacher = stripTeacher(s); return; }
+      if (/^(地点|教室|上课地点)[:：]/.test(s)) { if (!location) location = stripLoc(s); return; }
+      if (s.charAt(0) === '@') { if (!location) location = s.slice(1).trim(); return; }
+      const at = s.indexOf('@');
+      if (at > 0) { items.push(s.slice(0, at).trim()); if (!location) location = s.slice(at + 1).trim(); return; }
+      items.push(s);
+    });
+    /* 末尾的地点样式行（楼/室/场… 或 教A-101 这类房间号）先摘出来 */
+    if (items.length >= 2 && !isTeacherLike(items[items.length - 1]) && roomLike(items[items.length - 1])) {
+      const loc = items.pop();
+      if (!location) location = loc;
+    }
+    /* 多行课名：周次行前的最后一行若像人名（2-4 个汉字）就当教师，其余行并回课名 */
+    if (items.length >= 2 && isTeacherLike(items[items.length - 1])) {
+      if (items.length === 3 && items[0].length <= 4 && isTeacherLike(items[1]) && items[1].length <= 3) {
+        name = items[0];
+        teacher = teacher || (items[1] + '、' + items[2]);
+      } else {
+        teacher = teacher || items[items.length - 1];
+        name = items.slice(0, -1).join('');
+      }
+    } else {
+      name = items.join('');
+    }
+    if (!name) {
+      /* 整个格子都是地点样式的行：拿第一行当课名，避免整块被丢掉 */
+      name = head[0] || tail[0] || '';
+      if (location === name) location = '';
+    }
+    if (!name) return null;
+    name = name.replace(/^\s*\d{8}-/, '').replace(/\[\s*\d{1,3}\s*\]/g, '')
+      .replace(/\s*\[(理论教学|实验教学|体育教学|实践教学|理论|实验|体育|必修|选修|考试|考查|公选|专选|任选)\]$/g, '').trim();
+    if (!name) return null;
+
+    /* 周次行之后：地点 / 教师（像人名的优先当教师） */
+    tail.forEach(s => {
+      if (!s || isPeriod(s) || isTag(s) || isParity(s)) return;
+      if (/^(任课)?(老师|教师)[:：]/.test(s)) { if (!teacher) teacher = stripTeacher(s); return; }
+      if (/^(地点|教室|上课地点)[:：]/.test(s)) { if (!location) location = stripLoc(s); return; }
+      if (s.charAt(0) === '@') { if (!location) location = s.slice(1).trim(); return; }
+      if (!teacher && isTeacherLike(s)) { teacher = s; return; }
+      if (!location) { location = s; return; }
+    });
+    if (location) location = stripLoc(location);
+    if (/^(不用场地|无需场地|无需教室|无|暂无|无教室|待定)$/.test(location)) location = '';
+    if (location === name) location = '';
+    return { name, teacher, location, sessions: [{ day, start, end, weeks }], _inferredWeeks: inferred };
+  }
+
+  function parseOcrTimetable(ocr, totalWeeks) {
+    const total = Math.max(1, Math.min(30, Number(totalWeeks) || 18));
+    const maxWeeks = Math.max(30, total);
+    const warnings = [];
+    const raw = ocr && Array.isArray(ocr.lines) ? ocr.lines : [];
+    const lines = raw.map(l => {
+      const rawT = l && (l.t != null ? l.t : l.text);
+      const t = ocrClean(rawT == null ? '' : rawT);
+      const x = Number(l && l.x) || 0;
+      const y = Number(l && l.y) || 0;
+      const w = Math.max(0, Number(l && l.w) || 0);
+      const h = Math.max(1, Number(l && l.h) || 1);
+      return { t, x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+    }).filter(l => l.t);
+    if (lines.length < 4) {
+      return { courses: [], sections: null, term: null, warnings: ['图片里没识别到足够的文字，换一张更清晰的课表截图试试。'] };
+    }
+    const allText = lines.map(l => l.t).join('\n');
+    const medH = (() => { const a = lines.map(l => l.h).sort((x, y) => x - y); return a[Math.floor(a.length / 2)] || 20; })();
+    const width = Number(ocr && ocr.width) || Math.max(...lines.map(l => l.x + l.w), 1);
+    const height = Number(ocr && ocr.height) || Math.max(...lines.map(l => l.y + l.h), 1);
+
+    /* 表头：优先找含多个「星期X」的一行；否则找同一高度上的多个单日标签 */
+    let header = null, best = [];
+    lines.forEach(l => {
+      const toks = ocrDayTokens(l);
+      if (toks.length > best.length) { best = toks; header = l; }
+    });
+    let dayCols = [], headerBottom = 0;
+    if (best.length >= 3 && header) {
+      dayCols = best.slice().sort((a, b) => a.cx - b.cx);
+      headerBottom = header.y + header.h;
+    } else {
+      const cands = lines.filter(l => /^(?:[星呈是]期|周)[一二三四五六日天1-7]$/.test(l.t.replace(/\s+/g, '')));
+      if (cands.length >= 3) {
+        const ys = cands.map(l => l.cy).sort((a, b) => a - b);
+        const y0 = ys[Math.floor(ys.length / 2)];
+        const near = cands.filter(l => Math.abs(l.cy - y0) <= medH * 1.5);
+        const dayMap = new Map();
+        near.forEach(l => { const tk = ocrDayTokens(l)[0]; if (tk && !dayMap.has(tk.day)) dayMap.set(tk.day, { day: tk.day, cx: l.cx }); });
+        dayCols = [...dayMap.values()].sort((a, b) => a.cx - b.cx);
+        headerBottom = Math.max(...near.map(l => l.y + l.h));
+      }
+    }
+    if (dayCols.length < 2) {
+      const courses = parseTimetableText(allText, maxWeeks);
+      if (!courses.length) warnings.push('没识别到星期表头，尽量用包含「星期一…星期日」的完整课表截图。');
+      const term0 = detectTermDates(allText);
+      return { courses, sections: detectSectionTimes(allText), term: term0 && term0.start ? term0 : null, warnings };
+    }
+    const uniqDays = [];
+    dayCols.forEach(d => { if (!uniqDays.some(x => x.day === d.day)) uniqDays.push(d); });
+    dayCols = uniqDays;
+
+    const centers = dayCols.map(d => d.cx);
+    const gaps = [];
+    for (let i = 1; i < centers.length; i++) gaps.push(centers[i] - centers[i - 1]);
+    gaps.sort((a, b) => a - b);
+    const step = gaps[Math.floor(gaps.length / 2)] || (width / dayCols.length);
+    const leftEdge = Math.max(0, centers[0] - step / 2);
+    const cols = dayCols.map((d, i) => ({
+      day: d.day,
+      l: i === 0 ? leftEdge : (centers[i - 1] + centers[i]) / 2,
+      r: i === dayCols.length - 1 ? Math.max(width, centers[i] + step / 2) : (centers[i] + centers[i + 1]) / 2
+    }));
+
+    /* 左侧节次标签（在第一条星期列左边） */
+    const rowLabels = [];
+    lines.forEach(l => {
+      if (l.cy <= headerBottom || l.cx >= leftEdge) return;
+      const p = ocrPeriodOf(l.t, true);
+      if (p) rowLabels.push({ cy: l.cy, start: p.start, end: p.end });
+    });
+    rowLabels.sort((a, b) => a.cy - b.cy);
+    const rows = [];
+    rowLabels.forEach(r => {
+      const last = rows[rows.length - 1];
+      if (last && Math.abs(r.cy - last.cy) <= medH * 0.8) return;
+      rows.push({ cy: r.cy, start: r.start, end: r.end });
+    });
+    const hasRows = rows.length > 0;
+    const bands = [];
+    rows.forEach((r, i) => {
+      const top = i === 0 ? headerBottom : (rows[i - 1].cy + r.cy) / 2;
+      const bottom = i === rows.length - 1 ? height : (r.cy + rows[i + 1].cy) / 2;
+      bands.push({ top, bottom, start: r.start, end: r.end });
+    });
+
+    /* 按星期列归集文字行（跳过表头、左侧节次列、日期/周次等噪声） */
+    const colLines = cols.map(() => []);
+    lines.forEach(l => {
+      if (l.cy <= headerBottom || ocrNoise(l.t)) return;
+      if (l.cx < leftEdge) return;
+      for (let i = 0; i < cols.length; i++) {
+        if (l.cx >= cols[i].l && l.cx < cols[i].r) { colLines[i].push(l); break; }
+      }
+    });
+
+    /* 同列内按 y 间距聚成课程块；同一块里有多门课（多个周次行）时再拆 */
+    const hasWeeksLine = s => /\d+\s*周/.test(s) || /^(全|全部|全学期|全周)$/.test(s) || /^\d{1,2}\s*[-–—~至]\s*\d{1,2}\s*[Ff]?\s*(?:[（(]?\s*[单双]\s*周?\s*[)）]?)?$/.test(s) || /^[（(]?\s*[单双]\s*周?\s*[)）]?$/.test(s);
+    const blocks = [];
+    cols.forEach((col, ci) => {
+      const list = colLines[ci].slice().sort((a, b) => a.cy - b.cy || a.x - b.x);
+      let cur = [];
+      const flush = () => {
+        if (!cur.length) return;
+        const cellTop = cur[0].y;
+        const parts = [];
+        let part = [];
+        for (let i = 0; i < cur.length; i++) {
+          const ln = cur[i];
+          const restHasWeeks = cur.slice(i).some(x => hasWeeksLine(x.t));
+          const curHasWeeks = part.some(x => hasWeeksLine(x.t));
+          if (curHasWeeks && restHasWeeks && !ocrIsLoc(ln.t) && ln.t.charAt(0) !== '@') {
+            if (part.length) parts.push(part);
+            part = [];
+          }
+          part.push(ln);
+        }
+        if (part.length) parts.push(part);
+        parts.forEach(p => {
+          if (!p.length) return;
+          const top = Math.min(...p.map(x => x.y));
+          const bottom = Math.max(...p.map(x => x.y + x.h));
+          blocks.push({ day: col.day, lines: p, top, bottom, cellTop });
+        });
+        cur = [];
+      };
+      list.forEach(l => {
+        const last = cur[cur.length - 1];
+        if (last && (l.y - (last.y + last.h)) > medH * 0.9) flush();
+        cur.push(l);
+      });
+      flush();
+    });
+
+    let bandMode = hasRows;
+    if (!bands.length) {
+      /* 没有节次列：按所有课程块的中心 y 聚成行，顺序映射成 1-2、3-4… 节（并提示核对） */
+      const cs = blocks.map(b => (b.top + b.bottom) / 2).sort((a, b) => a - b);
+      const rowY = [];
+      cs.forEach(y => { if (!rowY.length || y - rowY[rowY.length - 1] > medH * 1.5) rowY.push(y); });
+      rowY.forEach((y, i) => bands.push({ cy: y, start: i * 2 + 1, end: i * 2 + 2 }));
+      bandMode = false;
+      if (blocks.length) warnings.push('没识别到左侧节次列，按行顺序推断节次，请导入后核对。');
+    }
+
+    const parsed = [];
+    let skipped = 0, inferred = 0;
+    blocks.forEach(b => {
+      const cy = (b.top + b.bottom) / 2;
+      let start = 1, end = 2;
+      if (bandMode) {
+        /* 用课程块顶部（文字一般顶对齐在格子里）定位行带，避免多行文字块底部越过下一行中线被误判成跨节 */
+        const probe = (b.cellTop != null ? b.cellTop : b.top) + medH * 0.6;
+        let bi = bands.findIndex(bd => probe >= bd.top && probe < bd.bottom);
+        if (bi < 0) {
+          let bestD = Infinity; bi = 0;
+          bands.forEach((bd, i) => { const dd = Math.abs((bd.top + bd.bottom) / 2 - probe); if (dd < bestD) { bestD = dd; bi = i; } });
+        }
+        let lastBi = bi;
+        for (let k = bi + 1; k < bands.length; k++) {
+          const bd = bands[k];
+          const ov = Math.min(b.bottom, bd.bottom) - Math.max(b.top, bd.top);
+          if (ov > (bd.bottom - bd.top) * 0.45) lastBi = k; else break;
+        }
+        start = bands[bi].start; end = bands[lastBi].end;
+      } else {
+        let bi = 0, bestD = Infinity;
+        bands.forEach((bd, i) => { const dd = Math.abs(bd.cy - cy); if (dd < bestD) { bestD = dd; bi = i; } });
+        start = bands[bi].start; end = bands[bi].end;
+      }
+      const text = b.lines.slice().sort((a, b2) => a.y - b2.y || a.x - b2.x).map(x => x.t).join('\n');
+      const own = detectPeriodFromCell(text);
+      if (own) { start = own.start; end = own.end; }
+      let info = parseOcrCell(text, b.day, start, end, total);
+      if (!info) info = parseCell(text, b.day, start, end, total);
+      if (!info) { skipped++; return; }
+      if (info._inferredWeeks) inferred++;
+      parsed.push(info);
+    });
+
+    const map = new Map();
+    parsed.forEach(c => {
+      let m = map.get(c.name);
+      if (!m) { m = { name: c.name, teacher: c.teacher || '', location: c.location || '', sessions: [] }; map.set(c.name, m); }
+      if (!m.teacher && c.teacher) m.teacher = c.teacher;
+      if (!m.location && c.location) m.location = c.location;
+      c.sessions.forEach(s => {
+        const dup = m.sessions.some(x => x.day === s.day && x.start === s.start && x.end === s.end && x.weeks.join(',') === s.weeks.join(','));
+        if (!dup) m.sessions.push({ day: s.day, start: s.start, end: s.end, weeks: s.weeks, location: s.location || '', teacher: s.teacher || '' });
+      });
+    });
+    const courses = [...map.values()].filter(c => c.sessions.length);
+    if (!courses.length) warnings.push('没识别出课程：尽量用清晰、正对、包含完整星期与节次的课表截图。');
+    else {
+      if (skipped) warnings.push('有 ' + skipped + ' 个课程块没认出周次/课名，已跳过。');
+      if (inferred) warnings.push('有 ' + inferred + ' 门课没写周次，已默认全学期，导入后请核对。');
+    }
+    const term = detectTermDates(allText);
+    return { courses, sections: detectSectionTimes(allText), term: term && term.start ? term : null, warnings };
+  }
+
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
@@ -1014,7 +1424,7 @@
   global.SakuraImport = {
     importFile, detectType, parseTimetableText, parseGrid, parseWeekGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
     pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns, detectPdfSectionTimes, detectPeriodFromCell,
-    detectSectionTimes, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt
+    detectSectionTimes, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -266,21 +266,21 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **289 项**，分 13 个套件：
+`npm test` 共 **304 项**，分 13 个套件：
 
 - `tests/domain.test.js`：77 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：16 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
-- `tests/importer.test.js`：23 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析。
+- `tests/importer.test.js`：32 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析、**安卓离线 OCR 版面解析（`parseOcrTimetable`：星期表头 / 节次列 / 多行课名 / 同格多课 / 噪声还原 / 无节次列 / 无周次 / 单周 / @ 教室）**。
 - `tests/edu.test.js`：44 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**、**服务大厅 FullCalendar 课表页解析（lay-tips 明细 / 轮换场地 / 逐节作息反推）**。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：24 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**。
+- `tests/i18n.test.js`：25 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
-- `tests/native.test.js`：12 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）与后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）。
-- `tests/ui-smoke.js`：209 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**、**课程块虚化仅限单双周（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）**、**服务大厅 FullCalendar 课表页导入（课表与地点 / 反推作息默认采用 / 写入新课表与地点）**、**版本检测（GitHub 失败后试 jsDelivr 国内镜像 / 失败原因细分）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/native.test.js`：17 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）、后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）与离线 OCR 桥（`ocrAvailable`、`ocrImage` 回传文字行、错误 reject、忽略未知 id / 坏 JSON、无桥拒绝）。
+- `tests/ui-smoke.js`：217 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**、**课程块虚化仅限单双周（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）**、**服务大厅 FullCalendar 课表页导入（课表与地点 / 反推作息默认采用 / 写入新课表与地点）**、**版本检测（GitHub 失败后试 jsDelivr 国内镜像 / 失败原因细分）**、**安卓离线图片识别（未配置 AI 走本机 OCR 并写入预览 / 卡片提示 / 其他平台引导含研发中说明 / 已配置 AI 仍优先 AI）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -300,7 +300,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 
 这不是 Compose 原生移植，而是一个极薄的 Java 壳 + WebView。
 
-原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——闹钟调度（精确到点，无权限时自动降级非精确）、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 10 个类（约 1200 行），没有 AndroidX / Gradle 依赖。
+原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——闹钟调度（精确到点，无权限时自动降级非精确）、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 10 个类（约 1300 行），没有 Gradle 依赖；离线 OCR 的 ML Kit AAR 由 `build.sh` 按 `android/mlkit-deps.txt` 直接下载，只取 `classes.jar` / `assets` / `jni`（含少量 androidx 传递类），不做资源与清单合并。
 
 ### 8.1 结构
 
@@ -498,10 +498,10 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.45.6）
+### 10.6 当前测试（v1.45.7）
 
-- `npm test`：289 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 44 + schools 9 + i18n 24 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
-- `npm run test:ui`：209 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- `npm test`：304 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 25 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
+- `npm run test:ui`：217 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
@@ -743,3 +743,25 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   - `fetchReleases()` 改为：GitHub API（6 秒）失败后，依次试 jsDelivr 的国内可用镜像 `fastly.jsdelivr.net` → `gcore.jsdelivr.net` → `testingcf.jsdelivr.net` → `cdn.jsdelivr.net`（各 3 秒，前一个失败才试下一个），最坏 18 秒。
   - 失败时抛出带 `kind` 的错误：`net`（网络不可用）/ `timeout`（检测超时，含 AbortError）/ `rate`（403/429 被限流）；`checkVersion` 按 kind 显示「网络不可用 / 检测超时 / 被限流」，不再统一显示「版本检测不可用」；离线（`navigator.onLine === false`）直接归为网络不可用。
 - 版本 v1.45.6（versionCode 142）；逻辑 288 → 289（i18n 23 → 24：版本检测提示与公告英文），UI 冒烟 207 → 209（镜像回退顺序 / 失败原因细分）。
+
+### 10.28 安卓离线图片识别（ML Kit 中文 OCR，v1.45.7）
+
+- **目标**：图片识别原来必须配置 AI 视觉模型，安卓用户没配 Key 就用不了。本版在安卓壳内置 ML Kit 中文离线 OCR：**未配置 AI 时直接本机识别**（不联网、不需要 Key），**已配置 AI 仍优先用 AI**；网页 / 桌面等其他平台照旧（未配置 AI 时仍弹配置引导，引导中说明离线识别其他平台正在研发中）。
+- **Android 接入（无 Gradle）**：
+  - 新增 `android/mlkit-deps.txt`（46 项 `group:artifact:version:ext`，`com.google.mlkit:text-recognition-chinese:16.0.1` 及传递依赖）。
+  - `android/build.sh` 按清单从 `dl.google.com/dl/android/maven2`（失败回退 Maven Central）下载到 `SAKURA_MLKIT_CACHE`（默认 `android/.mlkit-cache`）；AAR 整包解压后只取 `classes.jar`、`assets/`（中文模型 `mlkit-google-ocr-models/...`）与 `jni/`（`libmlkit_google_ocr_pipeline.so`）。javac classpath 并入 ML Kit classes（Windows 用 `cygpath -w` + `;`），d8 合并 App classes 与全部 ML Kit jar（`classes*.dex`）。
+  - 原生库按 `SAKURA_ABIS` 裁剪（默认 `arm64-v8a armeabi-v7a`；本地模拟器测试用 `SAKURA_ABIS=x86_64`），APK 体积约 30MB；不依赖 Google Play 服务（bundled 模型）。
+  - `AndroidManifest.xml` 手写 ML Kit 需要的组件：`MlKitInitProvider`（authorities `cn.sakura.schedule.mlkitinitprovider`，`initOrder=99`）、`MlKitComponentDiscoveryService`（`CommonComponentRegistrar` / `TextRegistrar` 两个 meta-data）与 `com.google.android.gms.version=12451000`。
+- **桥接**（`SakuraBridge.java` + `native.js`）：
+  - `ocrAvailable()` 恒为 `true`；`ocrImage(id, dataUrl)` 在 UI 线程解码 Base64 图片（长边 > 2400 先缩放），用 `ChineseTextRecognizerOptions` 识别，把 `{id, ok, width, height, lines:[{t,x,y,w,h}]}` 经 `evaluateJavascript` 回灌 `window.sakuraNative.onOcrResult`（失败回 `{id, ok:false, error}`）。
+  - `native.js`：`ocrAvailable()` 判断桥是否有 `ocrImage`；`ocrImage(dataUrl)` 返回 Promise（40 秒超时「识别超时，请重试」），`onOcrResult` 解析 JSON 并按 id resolve / reject。
+- **版面解析**（`importer.js` 的 `parseOcrTimetable(ocr, totalWeeks)`）：
+  - 输入 ML Kit 的文字行与像素坐标。`ocrClean` 去掉行首尾竖线 / 货币符号 / 尾斜杠等噪声；`ocrNoise` 过滤日期、时间与界面按钮文字（不误杀 `1-16` 这类丢了「周」的周次）。
+  - 表头：支持一行多个「星期X」或同一高度的多个单日标签，容错「星」被认成「呈 / 是」；用表头中心 x 与中位间距定星期列。
+  - 节次：左侧节次标签用宽松 `ocrPeriodOf`（`第1-2节` 被认成 `1-25` / `$7-85` / `9-105` 时按末位 5/6/8/9 还原成 1-2 / 7-8 / 9-10）；没有节次列时按块中心 y 聚行顺序映射成 1-2、3-4… 并提示核对。
+  - 行带归属用课程块顶部（文字顶对齐）定位，块底覆盖下一行 > 45% 才视为跨节；同格拆出的多门课共用原格顶部（`cellTop`），不会因第二门课靠下而错行。
+  - 同列文字按 y 间距聚成课程块；块内出现多个周次行时再拆成多门课。`parseOcrCell` 以周次行为界拆 head / tail：周次支持 `1-16周`、`1-16周(单)`、`1-16`（丢「周」）、`1-16F`（「周」被认成 F）、`单周` / `双周`、全学期（缺失时默认全学期并标 `_inferredWeeks`）；head 里多行课名拼回（最后一行像人名 2-4 汉字时当教师）、`课程名@教室`、末尾房间号（`教A-101` / `A101` / 含楼室场馆等特征词）先摘为地点；tail 里像人名的优先当教师，其余当地点；`detectPeriodFromCell` 仍可覆盖块内写的节次。
+  - 返回 `{courses, sections, term, warnings}`；没有识别到开学日期时 `term` 为 `null`（避免预览显示「学期开始：null」），警告文案覆盖「文字太少 / 没识别到星期表头 / 没识别到左侧节次列 / 有 N 个课程块没认出 / 有 N 门课没写周次」。
+- **UI**（`ui.js`）：`data-file="image"` 分支未配置 AI 且 `nat.ocrAvailable()` 时，`compressImage(file, 2400, 0.95)` → `nat.ocrImage` → `parseOcrTimetable` 写入 `state.transfer.imagePending`（不弹 `image-ai-guide`）；图片卡片提示「未配置 AI 也能用：安卓版会用本机离线识别（不联网）」；其他平台仍弹 `image-ai-guide`，新增第 ③ 条说明安卓已支持、其他平台正在研发中。`compressImage` 增加 FileReader 回退：部分安卓 WebView 加载不了 `blob:` 图片时改读 `data:` URL。
+- **验证**：本机用 `SAKURA_ABIS=x86_64` 构建并在 Android 14 模拟器实测（ML Kit 识别出 52 行文字、9 门课含教师 / 地点 / 周次 / 单双周，写入课表正常）；模拟器不随 CI 运行。
+- 版本 v1.45.7（versionCode 143）；逻辑 289 → 304（importer 23 → 32、native 12 → 17、i18n 24 → 25），UI 冒烟 209 → 217。

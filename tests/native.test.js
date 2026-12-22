@@ -31,13 +31,19 @@ let exactOpened = 0;
 let batteryAsked = 0;
 let appSettingsOpened = 0;
 let fullScreenOpened = 0;
+let ocrCalls = [];
+let ocrReply = null;
 global.AndroidSakura = {
   status() { return JSON.stringify({ native: true, notifications: true, exact: false, calendar: true, alarms: 0, batteryFree: false, fullScreen: false }); },
   syncAlarms(json) { synced = JSON.parse(json || '[]'); },
   openExactAlarmSettings() { exactOpened++; },
   requestIgnoreBattery() { batteryAsked++; },
   openAppSettings() { appSettingsOpened++; },
-  openFullScreenSettings() { fullScreenOpened++; }
+  openFullScreenSettings() { fullScreenOpened++; },
+  ocrImage(id, dataUrl) {
+    ocrCalls.push({ id, dataUrl });
+    if (ocrReply) { const fn = ocrReply; ocrReply = null; fn(id, dataUrl); }
+  }
 };
 
 require('../assets/js/native.js');
@@ -153,5 +159,70 @@ t('openFullScreenSettings 透传到系统「全屏通知」设置页', () => {
   assert.equal(fullScreenOpened, before + 1);
 });
 
-console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
-process.exit(fail ? 1 : 0);
+async function ta(name, fn) {
+  try { await fn(); pass++; console.log('  ✓ ' + name); }
+  catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message)); }
+}
+
+(async () => {
+  console.log('\n离线 OCR（ML Kit 中文文字识别桥）');
+
+  await ta('ocrAvailable 在桥提供 ocrImage 时返回 true', () => {
+    assert.equal(N.ocrAvailable(), true);
+  });
+
+  await ta('ocrImage 把 dataUrl 交给桥，并解析 onOcrResult 回传的文字行与坐标', async () => {
+    ocrCalls = [];
+    ocrReply = id => {
+      setTimeout(() => global.sakuraNative.onOcrResult(JSON.stringify({
+        id, ok: true, width: 1080, height: 880,
+        lines: [{ t: '星期一', x: 173, y: 87, w: 50, h: 17 }, { t: '高等数学A', x: 140, y: 148, w: 88, h: 18 }]
+      })), 5);
+    };
+    const r = await N.ocrImage('data:image/jpeg;base64,AAAA');
+    assert.equal(ocrCalls.length, 1);
+    assert.equal(ocrCalls[0].dataUrl, 'data:image/jpeg;base64,AAAA');
+    assert.ok(/^ocr\d+$/.test(ocrCalls[0].id), '请求 id 应为 ocrN：' + ocrCalls[0].id);
+    assert.equal(r.width, 1080);
+    assert.equal(r.height, 880);
+    assert.equal(r.lines.length, 2);
+    assert.equal(r.lines[1].t, '高等数学A');
+    assert.equal(r.lines[1].x, 140);
+  });
+
+  await ta('onOcrResult 报错时 reject 桥返回的错误信息', async () => {
+    ocrReply = id => setTimeout(() => global.sakuraNative.onOcrResult({ id, ok: false, error: '图片读不出来' }), 5);
+    await assert.rejects(() => N.ocrImage('data:image/png;base64,BBBB'), /图片读不出来/);
+  });
+
+  await ta('onOcrResult 忽略未知 id 与坏 JSON，不会影响其他请求', async () => {
+    ocrReply = id => setTimeout(() => {
+      global.sakuraNative.onOcrResult('{bad json');
+      global.sakuraNative.onOcrResult(JSON.stringify({ id: 'ocr-nope', ok: true, lines: [] }));
+      global.sakuraNative.onOcrResult(JSON.stringify({ id, ok: true, width: 10, height: 10, lines: [] }));
+    }, 5);
+    const r = await N.ocrImage('data:image/png;base64,CCCC');
+    assert.equal(r.width, 10);
+    assert.equal(r.lines.length, 0);
+  });
+
+  await ta('没有原生 OCR 桥时 ocrImage 明确拒绝', async () => {
+    const saved = global.AndroidSakura;
+    const savedNative = global.SakuraNative;
+    delete require.cache[require.resolve('../assets/js/native.js')];
+    global.AndroidSakura = {};
+    require('../assets/js/native.js');
+    assert.equal(global.SakuraNative.ocrAvailable(), false);
+    await assert.rejects(() => global.SakuraNative.ocrImage('data:image/png;base64,DDDD'), /不支持离线图片识别/);
+    global.AndroidSakura = saved;
+    global.SakuraNative = savedNative;
+    delete require.cache[require.resolve('../assets/js/native.js')];
+    require('../assets/js/native.js');
+  });
+
+  console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
+  process.exit(fail ? 1 : 0);
+})().catch(e => {
+  console.error('未捕获错误', e);
+  process.exit(1);
+});
