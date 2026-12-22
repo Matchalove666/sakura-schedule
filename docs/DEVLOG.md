@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.45.8，2026-12-22）
+## 5. 当前状态（v1.45.9，2026-12-22）
 
 - 能跑：网页/PWA/Android/Electron 源码；305 项逻辑测试与 221 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI，其他平台离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
@@ -634,3 +634,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - i18n：DICT 加「已是最新版本（刚刚检测）」；PATTERNS 加「发现新版本 vX（刚刚检测）/ 已是最新版本（刚刚检测）/ N 分钟|小时|天前检测」四种句式（`agoEn()`）；补 1.45.8 两条公告英文。
 - 测试：逻辑 304 → 305（i18n 25 → 26：缓存提示句式与公告英文）；UI 冒烟 217 → 221（19b 所有源并行请求且 npmmirror 可用、19d jsDelivr 数据接口取最高版本、19e GitHub 完整数据优先于先返回的版本号源、19f 失败回退缓存已是最新、19g 缓存发现新版本仍提示并可打开更新弹窗；19c 失败细分前清缓存）。
 - 版本 v1.45.8（versionCode 144）；文档同步 README / README.en / CONTRIBUTING / BUILDING / USER_GUIDE / ARCHITECTURE（§7、§10.6、§10.29）/ HANDOFF / DEVLOG / CHANGELOG。注意：需要在 GitHub 仓库 Secrets 配置 `NPM_TOKEN` 后 npmmirror 源才会生效（npm 账号的 Automation 或 Granular publish token）；未配置时版本检测仍走 GitHub / jsDelivr 源。
+
+## 50. npm 可信发布（OIDC）与安卓依赖镜像加固（v1.45.9，2026-12-22）
+
+- 现象：用户配置 Granular + Bypass 2FA 的 `NPM_TOKEN` 后首次 CI 仍报 `E403`（需要 2FA 或带 bypass 2fa 的 granular token），换 token 后安卓构建又因 Google Maven 404 / Maven Central 429 限流失败，连带 `publish-npm` 被跳过；加固后 CI 全绿并发布 `sakura-schedule@1.45.8`，npm 官方源短暂出现 `0.0.0-stage` 占位版本（异步处理延迟，并非 staged 待审核），稍后 `latest` 自动转正为 1.45.8，手动触发 npmmirror 同步后生效。
+- 需求：结合 npm 的 2FA 收紧公告（2026 年 8 月限制令牌管理操作、2027 年初取消 2FA 绕过令牌直接发布），用户选择现在迁移到 npm Trusted Publishing（OIDC），彻底免掉长期令牌。
+- 改动：`.github/workflows/ci.yml` 的 `publish-npm` 加 `permissions: id-token: write`、Node 升 24（npm CLI ≥ 11.5.1）、移除 `registry-url` 与 `NODE_AUTH_TOKEN`，改 `npm publish --access public`（保留 `npm view` 幂等检查与 npmmirror 同步）；`android/build.sh` 下载 `mlkit-deps.txt` 改为 6 镜像 + 每镜像 3 次退避重试（3/6/9 秒），404 直接换源并打印失败 URL / HTTP 码；`android/README.md` 同步说明。
+- npm 端配置：包 → Settings → Trusted Publishing → GitHub Actions，填 `Matchalove666` / `sakura-schedule` / `ci.yml`、Environment 留空、Allowed actions 勾选 `Allow npm publish`（否则默认仅 stage publish）；配置后 2 天内需一次真实发布验证，验证通过后删除 GitHub `NPM_TOKEN` secret。
+- 版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）；文档同步 README / README.en / CONTRIBUTING / BUILDING / ARCHITECTURE（§7、§10.6、§10.30）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

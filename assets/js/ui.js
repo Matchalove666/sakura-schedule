@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.8';
+  const APP_VERSION = '1.45.9';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.9',
+      date: '2026-12-22',
+      items: [
+        '版本检测元数据发布改用 npm 可信发布（OIDC），不再依赖长期令牌，npmmirror 同步更稳定。'
+      ]
+    },
     {
       version: '1.45.8',
       date: '2026-12-22',

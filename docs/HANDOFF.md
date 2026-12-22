@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.45.8，2026-12-22**。这是一个 WIP，不是完整版。
+> 快照：**v1.45.9，2026-12-22**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -141,7 +141,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.8、305 项逻辑测试与 221 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.9、305 项逻辑测试与 221 项 UI 冒烟。
 7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR（`parseOcrTimetable` 解析文字行与坐标；不联网、不需要 Key），已配置 AI 仍优先走 `SakuraAI.recognizeImage()`；网页 / 桌面等其他平台未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -178,6 +178,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 版本检测国内镜像与失败原因细分（v1.45.6）：`fetchReleases()` 改为 GitHub API（6 秒）失败后依次试 jsDelivr 国内镜像 `fastly.jsdelivr.net` → `gcore.jsdelivr.net` → `testingcf.jsdelivr.net` → `cdn.jsdelivr.net`（各 3 秒，最坏 18 秒，原 27 秒）；全部失败时抛出带 `kind` 的错误（`net` / `timeout` / `rate`，403/429 视为限流，AbortError 视为超时），`checkVersion` 显示「网络不可用 / 检测超时 / 被限流」替代笼统的「版本检测不可用」。逻辑 288 → 289（i18n 23 → 24），UI 冒烟 207 → 209。版本 v1.45.6（versionCode 142）。
 - 安卓离线图片识别（v1.45.7）：安卓壳接入 ML Kit 中文离线 OCR（`android/mlkit-deps.txt` + `build.sh` 下载/合并 AAR，Manifest 手写 ML Kit provider/service；`SakuraBridge.ocrAvailable()` / `ocrImage(id, dataUrl)` → `sakuraNative.onOcrResult`）；`native.js` 增加 `ocrAvailable` / `ocrImage`（40 秒超时）；`importer.js` 新增 `parseOcrTimetable(ocr, totalWeeks)` 按表头坐标定星期列、左侧节次定行带（容错「1-25」这类把节认成 5 的标签）、同列按 y 聚块并按多个周次行拆同格多课、`parseOcrCell` 解析课名/教师/地点/周次（丢了「周」、单双周、无周次默认全学期并提示）；`ui.js` 未配置 AI 且 `nat.ocrAvailable()` 时直接本机识别（不弹必须 AI 引导），已配置 AI 仍优先 AI，其他平台仍弹 `image-ai-guide`（第 ③ 条说明安卓已支持、其他平台研发中）；`compressImage` 增加 FileReader 回退修复部分 WebView 读不了 `blob:` 图片。在 Android 14 模拟器实测识别 9 门课并成功写入课表。逻辑 289 → 304（importer 23 → 32、native 12 → 17、i18n 24 → 25），UI 冒烟 209 → 217。版本 v1.45.7（versionCode 143）。
 - 版本检测多源并行 + npmmirror 国内源 + 结果缓存（v1.45.8）：`package.json` 去掉 `private` 并加 `files`（只发元数据），CI 新增 `publish-npm`（`needs: [publish-desktop]`，仅 main；有 `secrets.NPM_TOKEN` 时 `npm publish` 并触发 npmmirror 同步，已发布版本跳过，未配置则跳过）；`ui.js` 的 `fetchReleases()` 改为 7 个源并行竞速（GitHub Releases 完整数据返回即采用；npmmirror `/latest`；data.jsdelivr.com 版本列表取最高；jsDelivr 四个文件镜像；各自限时、整体 6 秒，只有版本号的源返回后等 1 秒看 GitHub 是否更完整）；`checkVersion()` 成功写入 `localStorage['sakura.version.cache.v1']`，全部源失败时回退显示「已是最新版本 / 发现新版本 vX（N 分钟/小时/天前检测）」（发现新版本仍可打开更新弹窗）；i18n 补缓存提示句式与公告英文。逻辑 304 → 305（i18n 25 → 26），UI 冒烟 217 → 221。版本 v1.45.8（versionCode 144）。
+- npm 可信发布（OIDC）与安卓依赖镜像加固（v1.45.9）：`publish-npm` 加 `id-token: write`、Node 24、去掉 `registry-url` / `NODE_AUTH_TOKEN`，改用 OIDC 直接 `npm publish`（无需长期 `NPM_TOKEN`，规避 npm 2027 年取消 2FA 绕过令牌直接发布）；npm 包需登记 GitHub Actions 受信任发布者并勾选 `Allow npm publish`（否则默认仅 stage publish），2 天内完成一次真实发布验证后删除 `NPM_TOKEN`。`android/build.sh` 的 ML Kit 依赖下载改为 6 镜像 + 3/6/9 秒退避重试，解决 Google Maven 404 / Maven Central 429 导致的 CI 安卓构建失败。版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）。
 
 ## 7. 不要提交 / 不要做
 
@@ -195,13 +196,13 @@ npm run build:desktop:linux  # Linux AppImage / deb
 4. 更新 `docs/screenshots/`（当前截图已改为暮砂主题；若有新 UI 变化需重截）。
 5. 提交；打 tag `vX.Y.Z`；GitHub Release 上传 APK/单文件 HTML（如需要）。
 6. Release notes 由 CI 从 `CHANGELOG.md` 自动生成（`tools/release-notes.mjs`），所以**发布前必须先写好 CHANGELOG 条目**；底注会自动说明 debug 签名与覆盖安装。
-7. 版本号发布到 npm 由 CI 的 `publish-npm` 自动完成（只发 `package.json` / README / LICENSE 元数据）：在仓库 Settings → Secrets and variables → Actions 配置 `NPM_TOKEN`（npm 账号的 Automation 或 Granular publish token）；未配置时该任务自动跳过，不影响 Release。发布后 CI 会触发 npmmirror 同步，客户端版本检测即可用 `registry.npmmirror.com/sakura-schedule/latest`。
+7. 版本号发布到 npm 由 CI 的 `publish-npm` 通过 **OIDC 可信发布**自动完成（只发 `package.json` / README / LICENSE 元数据，无需长期 token）：在 npmjs.com 的 `sakura-schedule` → Settings → Trusted Publishing 登记 GitHub Actions（Organization `Matchalove666`、Repository `sakura-schedule`、Workflow `ci.yml`、Environment 留空、Allowed actions 勾选 `Allow npm publish`）；CI 中该 job 有 `id-token: write` 与 Node 24。配置后 2 天内须完成一次真实发布验证。发布后 CI 触发 npmmirror 同步，客户端版本检测即可用 `registry.npmmirror.com/sakura-schedule/latest`。
 
 ## 9. 当前测试基线
 
 - `npm test` → **305 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
 - `npm run test:ui` → 221 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
-- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，需 `NPM_TOKEN` secret，未配置则跳过）；不含真机。
+- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 
 ## 10. 需要产品决策的问题

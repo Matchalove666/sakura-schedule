@@ -1242,7 +1242,8 @@
     '版本检测更稳：GitHub 接口连不上时依次尝试 jsDelivr 的国内镜像（fastly / gcore / testingcf / cdn），每个源单独限时，不再干等半分钟。': 'More reliable update checks: when the GitHub API is unreachable, jsDelivr mirrors (fastly / gcore / testingcf / cdn) are tried in turn with a per-source timeout, so it no longer hangs for half a minute.',
     '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。': 'Failed update checks now explain why: network unavailable, check timed out or rate limited, instead of a vague “Update check unavailable”.',
     '版本检测再提速：新增 npm 淘宝镜像（npmmirror）、jsDelivr 数据接口等国内源，所有源同时请求、谁先返回有效结果用谁，最坏 6 秒出结果。': 'Faster update checks: added domestic sources such as the npm Taobao mirror (npmmirror) and the jsDelivr data API; all sources are queried in parallel and the first valid result wins, taking at most 6 seconds.',
-    '所有源都失败时显示上次成功检测的版本与时间（发现新版本仍可直接更新），不再只剩一句「网络不可用」。': 'When every source fails, the last successful check (version and time) is shown instead of just “Network unavailable”, and a newer version can still be updated directly.'
+    '所有源都失败时显示上次成功检测的版本与时间（发现新版本仍可直接更新），不再只剩一句「网络不可用」。': 'When every source fails, the last successful check (version and time) is shown instead of just “Network unavailable”, and a newer version can still be updated directly.',
+    '版本检测元数据发布改用 npm 可信发布（OIDC），不再依赖长期令牌，npmmirror 同步更稳定。': 'Update-check metadata now uses npm Trusted Publishing (OIDC) instead of long-lived tokens, making npmmirror sync more reliable.'
   };
 
   const W = {

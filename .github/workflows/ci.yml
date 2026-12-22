@@ -208,6 +208,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: [publish-desktop]
+    permissions:
+      contents: read
+      id-token: write  # OIDC 可信发布：无需长期 NPM_TOKEN
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -215,23 +218,18 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: '24'  # 需 npm CLI >= 11.5.1
+          # 不设置 registry-url，避免生成依赖 NODE_AUTH_TOKEN 的 .npmrc
 
       - name: Publish to npm and sync npmmirror
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN secret 未配置，跳过 npm 发布（版本检测仍可使用 GitHub / jsDelivr 源）"
-            exit 0
-          fi
+          npm --version
           VERSION=$(node -p "require('./package.json').version")
           if npm view "sakura-schedule@$VERSION" version >/dev/null 2>&1; then
             echo "sakura-schedule@$VERSION 已发布，跳过"
           else
-            npm publish --access public --provenance=false
-            echo "已发布 sakura-schedule@$VERSION 到 npm"
+            npm publish --access public
+            echo "已通过 OIDC 发布 sakura-schedule@$VERSION 到 npm"
           fi
           # 主动触发 npmmirror 同步（失败不影响发布）
           curl -sS -m 15 -X PUT "https://registry.npmmirror.com/-/package/sakura-schedule/syncs" || true

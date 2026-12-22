@@ -498,11 +498,11 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.45.8）
+### 10.6 当前测试（v1.45.9）
 
 - `npm test`：305 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
 - `npm run test:ui`：221 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
-- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，未配置 `NPM_TOKEN` 时跳过）；真机不在 CI。
+- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
 
@@ -779,3 +779,11 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **结果缓存**：`saveVersionCache()` 在每次检测成功时把 `{version, at, body}` 写入 `localStorage['sakura.version.cache.v1']`（body 截 4000 字）；`checkVersion()` 在全部源失败时用 `readVersionCache()` 回退：`versionAgo()` 生成「刚刚 / N 分钟前 / N 小时前 / N 天前」，显示「已是最新版本（N 小时前检测）」或「发现新版本 vX（N 小时前检测）」（带 `is-new`，仍可点开更新弹窗，下载地址按固定产物名拼 GitHub Release）；没有缓存才显示失败原因。
 - **i18n**：`已是最新版本（刚刚检测）` 走词典，`发现新版本 vX（刚刚检测）` 与带 `N 分钟/小时/天前检测` 的四种组合走 PATTERNS（`agoEn()` 转 `min ago / h ago / day(s) ago`）；`RELEASE_NOTES` 追加 1.45.8 两条英文。
 - 版本 v1.45.8（versionCode 144）；逻辑 304 → 305（i18n 25 → 26），UI 冒烟 217 → 221。
+
+### 10.30 npm 可信发布（OIDC）与安卓依赖镜像加固（v1.45.9）
+
+- **背景**：npm 自 2026 年 8 月起限制 2FA 绕过令牌的管理权限，并计划于 2027 年初取消其直接发布能力；长期 `NPM_TOKEN` 不再是稳妥方案。同时 GitHub Actions 构建安卓 APK 时 Google Maven 偶发 404、Maven Central 共享出口 IP 偶发 429 限流。
+- **OIDC 可信发布**（`.github/workflows/ci.yml` 的 `publish-npm`）：加 `permissions: id-token: write`、Node 升到 24（npm CLI ≥ 11.5.1）、移除 `registry-url` 与 `NODE_AUTH_TOKEN`，直接 `npm publish --access public`（仍以 `npm view` 做幂等检查，发布后触发 npmmirror 同步）。npm 包设置中需登记 GitHub Actions 受信任发布者：`Matchalove666` / `sakura-schedule` / `ci.yml`，环境变量留空，Allowed actions 勾选 `Allow npm publish`（否则默认只允许 stage publish，会变成分阶段待审）。新配置须在 2 天内完成一次真实发布验证，否则过期；验证通过后删除 GitHub 的 `NPM_TOKEN` secret，并可在包 Publishing access 设为「禁止 token 发布」。
+- **安卓依赖下载加固**（`android/build.sh`）：`mlkit-deps.txt` 的 AAR/JAR 依次尝试 6 个镜像（dl.google.com、maven.google.com、repo1.maven.org、repo.maven.apache.org、maven.aliyun.com/repository/google、central），每镜像最多 3 次退避重试（3/6/9 秒），404 直接换源、失败打印 URL 与 HTTP 码。
+- **发布链路观察**：npm 新包首次发布后会短暂出现 `0.0.0-stage` 占位版本（`stub: true`），属异步处理延迟而非待审；待 `dist-tags.latest` 变为正式版本后再触发 npmmirror 同步即可。
+- 版本 v1.45.9（versionCode 145）；测试计数不变（逻辑 305、UI 冒烟 221）。

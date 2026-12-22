@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.9] - 2026-12-22
+
+### Changed
+
+- 版本检测元数据发布改用 npm 可信发布（OIDC），不再依赖长期 `NPM_TOKEN`，规避 npm 2027 年取消 2FA 绕过令牌直接发布的政策；npmmirror 同步更稳定。
+- 安卓构建下载 ML Kit 依赖改为 6 个 Maven 镜像与退避重试，修复 Google Maven 404 / Maven Central 429 限流导致的 CI 失败。
+
 ## [1.45.8] - 2026-12-22
 
 ### Added
@@ -1243,7 +1250,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.8...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.9...HEAD
+[1.45.9]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.9
 [1.45.8]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.8
 [1.45.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.7
 [1.45.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.6

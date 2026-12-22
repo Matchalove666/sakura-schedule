@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.45.8`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.45.9`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -329,8 +329,8 @@ CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
 the 221-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux, publishes
 them to GitHub Releases and publishes the version metadata to npm (read by
-the npmmirror mirror for in-app update checks; requires the `NPM_TOKEN`
-secret); real-device testing stays manual.
+the npmmirror mirror for in-app update checks; uses npm Trusted Publishing
+(OIDC), no long-lived token needed); real-device testing stays manual.
 
 ---
 

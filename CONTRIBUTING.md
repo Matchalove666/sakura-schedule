@@ -44,7 +44,7 @@ npm run test:ui   # 221
 CI runs syntax checks, logic tests, the single-file build, the UI smoke test
 (windows-latest + headless Edge) and the Android APK + Electron desktop builds for
 Windows/macOS/Linux, publishes them to GitHub Releases and publishes the version
-metadata to npm (skipped when the `NPM_TOKEN` secret is not set). Real-device
+metadata to npm via OIDC Trusted Publishing (no long-lived token). Real-device
 testing is still manual.
 
 ## Code notes
