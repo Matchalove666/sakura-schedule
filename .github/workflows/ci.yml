@@ -129,8 +129,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 固定 macOS 镜像：macos-latest 是浮动标签，迁移期 arm64 池更容易排队超时
-        os: [ubuntu-latest, windows-latest, macos-15]
+        # 用 Intel 池避开长期拥堵的 macOS arm64 队列（electron-builder 仍可同时打 x64 + arm64）
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -152,7 +152,7 @@ jobs:
           case "${{ matrix.os }}" in
             ubuntu-latest)   npx electron-builder --linux --publish never ;;
             windows-latest)  npx electron-builder --win --x64 --publish never ;;
-            macos-15)        npx electron-builder --mac --x64 --arm64 --publish never ;;
+            macos-15-intel)  npx electron-builder --mac --x64 --arm64 --publish never ;;
           esac
 
       - name: Upload desktop artifacts
