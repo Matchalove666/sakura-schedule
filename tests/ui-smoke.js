@@ -1187,6 +1187,35 @@
     U.state.view = 'week'; U.render();
   }
 
+  // 51. 课程块虚化仅限明确单双周
+  {
+    const sid = S.activeSchedule().id;
+    const tw = Math.max(4, S.activeSchedule().totalWeeks || 18);
+    const oddWeeks = Array.from({ length: Math.ceil(tw / 2) }, (_, i) => i * 2 + 1);
+    S.addCourses(sid, [
+      { name: '单周虚化课', teacher: '', location: '', color: '#2F7E8C', note: '',
+        sessions: [{ day: 6, start: 1, end: 1, weeks: oddWeeks, location: '' }] },
+      { name: '普通周次课', teacher: '', location: '', color: '#B25B7C', note: '',
+        sessions: [{ day: 6, start: 1, end: 1, weeks: [1, 2, 3, 4, 5, 6, 7, 8], location: '' }] }
+    ]);
+    const oddC = S.coursesOf(sid).find(c => c.name === '单周虚化课');
+    const regC = S.coursesOf(sid).find(c => c.name === '普通周次课');
+    const oddSid = oddC.sessions[0].id, regSid = regC.sessions[0].id;
+    U.state.view = 'week'; U.state.week = 2; U.render();
+    let blocks = [...document.querySelectorAll('.board-pane.is-current .block')];
+    const oddB = blocks.find(b => b.dataset.session === oddSid);
+    const regB = blocks.find(b => b.dataset.session === regSid);
+    ok('第 2 周：单周课淡化显示', !!oddB && oddB.classList.contains('is-dim'));
+    ok('第 2 周：普通周次课正常显示', !!regB && !regB.classList.contains('is-dim'));
+    U.state.week = 9; U.render();
+    blocks = [...document.querySelectorAll('.board-pane.is-current .block')];
+    ok('第 9 周：已结束的普通周次课不残留淡化块', !blocks.some(b => b.dataset.session === regSid));
+    U.state.view = 'settings'; U.state.settingsPage = 'look'; U.render();
+    ok('外观页开关为「淡化显示单双周课程」', (document.querySelector('.settings-detail') || {}).textContent.indexOf('淡化显示单双周课程') >= 0);
+    S.deleteCourse(oddC.id); S.deleteCourse(regC.id);
+    U.state.settingsPage = null; U.state.view = 'week'; U.state.week = 11; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

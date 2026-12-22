@@ -395,6 +395,17 @@
   /* ---------------- 周视图布局 ---------------- */
 
   /**
+   * 是否「明确单双周」：周次全部同一奇偶、且相邻间隔为 2（如 1,3,5… 或 2,4,6…）。
+   * 只有这类课程在非本周时才保留并淡化（隔周的另一半），普通周次课程非本周直接隐藏。
+   */
+  function isOddEvenWeeks(weeks) {
+    const arr = [...new Set((weeks || []).map(Number).filter(n => n >= 1))].sort((a, b) => a - b);
+    if (arr.length < 2) return false;
+    const parity = arr[0] % 2;
+    return arr.every((n, i) => n % 2 === parity && (i === 0 || n - arr[i - 1] === 2));
+  }
+
+  /**
    * 把课程摊平成某一周的格子，并计算重叠车道。
    * @returns {Array<{courseId, sessionId, day, start, end, lane, lanes, dim, ...}>}
    */
@@ -405,7 +416,11 @@
     (courses || []).forEach(course => {
       (course.sessions || []).forEach(session => {
         const inWeek = (session.weeks || []).indexOf(week) >= 0;
-        if (!inWeek && !includeAll) return;
+        if (!inWeek) {
+          if (!includeAll) return;
+          /* 非本周只保留明确单双周的课程（淡化），其余隐藏 */
+          if (!isOddEvenWeeks(session.weeks)) return;
+        }
         raw.push({
           courseId: course.id,
           sessionId: session.id,
@@ -641,8 +656,9 @@
         /* 调课（move/cancel）显式指定了这一天：按「本周」处理，不淡化，也不因「无未来周」隐藏 */
         if (!inWeek && !isMove && !isCancel) {
           if (!includeAll) return;
-          /* 非本周：仅当「紧邻下周」还会上时才淡化预览，更远的未来周不显示。
-             否则分散周次课表（每周都不一样/几乎不一样）翻到任意一周都会堆满半透明块。 */
+          /* 非本周：只有明确单双周的课程才淡化显示（隔周的另一半），普通周次课程直接隐藏；
+             单双周也仅当「紧邻下周」还会上时才淡化，避免翻到课程结束后仍残留半透明块。 */
+          if (!isOddEvenWeeks(weeks)) return;
           if (weeks.indexOf(week + 1) < 0) return;
         }
         const span = sessionSpan(sem.sections, session);
@@ -1025,7 +1041,7 @@
     pad, ymd, parseYMD, dateOnly, addDays, mondayOf, daysBetween,
     fmtMD, fmtCn, fmtMDLong, weekdayOf,
     clampWeek, weekOf, weekDates, semesterProgress, reorderDays,
-    parseWeeks, weeksToRanges, summarizeWeeks,
+    parseWeeks, weeksToRanges, summarizeWeeks, isOddEvenWeeks,
     hmToMin, minToHM, nowMinutes, sectionTime, sessionSpan,
     sessionsOverlap, findConflicts, weekBlocks, layoutLanes,
     todaySessions, sessionsOnDate, mergeAdjacentSessions, nowState, stateFromList,

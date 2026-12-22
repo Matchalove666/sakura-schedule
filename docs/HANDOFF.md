@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.45.2，2026-12-21**。这是一个 WIP，不是完整版。
+> 快照：**v1.45.3，2026-12-22**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **276 项**（13 个套件：domain 72 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 20 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）；`npm run test:ui` 200 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **282 项**（13 个套件：domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 21 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）；`npm run test:ui` 204 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：图片识别依赖用户自备视觉模型（未配置时不可用）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（276 项：domain 72 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 20 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）
+# 逻辑（282 项：domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 21 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 200
+npm run test:ui               # 204
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -140,7 +140,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.2、276 项逻辑测试与 200 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.45.3、282 项逻辑测试与 204 项 UI 冒烟。
 7. **图片识别**：`SakuraAI.recognizeImage()` 走用户配置的视觉模型，没有 Key 或模型不支持图片时只给提示；识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -171,6 +171,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 首屏上手 + 分享码完整克隆 + 二维码 + 热门学校 + 图片识别引导（v1.45.0）：空课表加「3 步上手」引导与「导入课表」主按钮（`.btn-lg`）；`encodeShare`/`decodeShare` 增 `st`（节次时间）/`stl`（外观），`import-share` 导入后应用并跳过配置流程直接可用；vendor `qrcode-generator` 加分享码「二维码」（过长降级复制）；`schools.hot()` + 学校弹窗「热门学校 · 可直接导入」、搜索自动聚焦、教务浏览器默认电脑版 UA；未配置 AI 时图片识别改为 `image-ai-guide` 友好引导；逻辑 268 → 271（domain 72、i18n 19）、UI 冒烟 191 → 201。版本 v1.45.0（versionCode 136）。
 - 大课间自动推断 + 导入节次以文字为准（v1.45.1）：`smartSections` 去掉 `bigBreak` 手动开关，改按板块起止 + 每节/课间时长自动推断大课间（`extra>0 且 N≥3` 时第 2 节后插入，长度 = 课间 + extra），返回 `bigBreaks`；`deriveSmartParams` 与智能调整 UI 移除大课间开关/时长，预览显示「自动识别大课间」；`importer` 新增 `detectPeriodFromCell`（识别 `05-06(07)节`→5~7、`N-M节`、`第N节`），`parseCell` 以课表文字写的节次为准，覆盖按行推断；逻辑 271 → 274（importer 23、i18n 20）、UI 冒烟 201 → 200。版本 v1.45.1（versionCode 137）。
 - 教务中文节次标签 + 课程文字节次优先（v1.45.2）：`edu.parseSectionSpec` 新增中文数字节次解析（`第一二节`→1–2、`第七八节`→7–8、`第九十节`→9–10、`第十一二节`→11–12、`第五至七节`→5–7）；`parseQzTimeText` 与 `qzBlockCourse` 支持从课程格文字提取中文/阿拉伯数字节次并优先于排版行；`parseQiangzhiTimetable` 表头/说明行不再计入 fallback 行号，修复整体下移；服务大厅 `parseCellCourses` 同步支持中文节次。逻辑 274 → 276（edu 38 → 40），UI 冒烟 200 不变。版本 v1.45.2（versionCode 138）。
+- 课程块虚化仅限单双周（v1.45.3）：`domain.isOddEvenWeeks(weeks)` 判断周次是否全部同奇偶且步长 2；`weekOccurrences` 与 `weekBlocks` 中非本周课程仅单双周保留并淡化（仍受「紧邻下周还会上」限制），普通周次 / 分散周次课程非本周直接隐藏；调课 / 停课仍按本周显示不淡化。外观页开关改为「淡化显示单双周课程」并更新说明与 i18n。逻辑 276 → 282（domain 72 → 77、i18n 20 → 21），UI 冒烟 200 → 204（单周课在双周淡化 / 普通周次正常显示 / 已结束普通周次不残留 / 外观页开关文案）。版本 v1.45.3（versionCode 139）。
 
 ## 7. 不要提交 / 不要做
 
@@ -191,8 +192,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **276 通过**（domain 72 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 20 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
-- `npm run test:ui` → 200 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **282 通过**（domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 21 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
+- `npm run test:ui` → 204 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

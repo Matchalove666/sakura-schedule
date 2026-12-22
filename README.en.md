@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.45.2`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.45.3`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -69,7 +69,8 @@ code, resources, fonts or icons were copied. See
 
 - **Week view**: Monday–Sunday × 13 periods by default (period times are
   editable); a course can span multiple periods, conflicts split into lanes with
-  a red dot; non-current-week courses are faded; today has a live time rail.
+  a red dot; only courses with explicit odd/even weeks fade in other weeks;
+  today has a live time rail.
 - **Today**: current class, next-class countdown, today's progress ring,
   tomorrow preview. The clock page's entry is hidden but the code is kept.
 - **Courses**: one course can have multiple time slots; weeks support `1-16`,
@@ -299,9 +300,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 276 items
-                                                # domain 72 + AI 25 + holidays 10 + store 16
-                                                # + importer 23 + edu 40 + schools 9 + i18n 20
+npm test                                        # logic tests: 282 items
+                                                # domain 77 + AI 25 + holidays 10 + store 16
+                                                # + importer 23 + edu 40 + schools 9 + i18n 21
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build                                   # single-file HTML
 ```
@@ -309,7 +310,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 200 items
+npm run test:ui                                 # 204 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -320,7 +321,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 200-check UI smoke test (windows-latest + headless Edge), then builds the
+the 204-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 

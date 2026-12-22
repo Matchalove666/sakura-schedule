@@ -107,10 +107,17 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.2';
+  const APP_VERSION = '1.45.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.3',
+      date: '2026-12-22',
+      items: [
+        '课程块虚化更清爽：只有明确单双周的课程会在非本周淡化显示（隔周的另一半），普通周次课程非本周直接隐藏。'
+      ]
+    },
     {
       version: '1.45.2',
       date: '2026-12-21',
@@ -3236,7 +3243,7 @@
         styleSwitch('地点前加 @', '像 @教 A-302 这样', 'showRoomPrefix', style.showRoomPrefix) +
         styleSwitch('文字水平居中', '默认靠左', 'centerH', style.centerH) +
         styleSwitch('文字竖直居中', '默认贴着顶部', 'centerV', style.centerV) +
-        styleSwitch('显示非本周课程', '仅下周还会上的才淡化显示，其余隐藏', 'showOtherWeek', style.showOtherWeek) +
+        styleSwitch('淡化显示单双周课程', '只有明确单双周的课程会在非本周淡化显示，其余课程直接隐藏', 'showOtherWeek', style.showOtherWeek) +
         styleRange('非本周不透明度', '0 完全看不见，100 和不淡化一样', 'otherWeekAlpha', style.otherWeekAlpha, 0, 100, 1, '%') +
         styleSwitch('详情里显示时间条', '课程详情顶部的时间范围', 'showTimeBar', style.showTimeBar) +
         '</section>';

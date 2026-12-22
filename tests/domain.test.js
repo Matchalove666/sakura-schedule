@@ -56,10 +56,15 @@ t('相邻不冲突', () => {
   ]);
   assert.equal(set.size, 0);
 });
-t('非本周置灰但不丢', () => {
+t('普通周次课程非本周不保留（不淡化）', () => {
   const blocks = D.weekBlocks(courses, 4, { includeAll: true });
-  const b = blocks.find(x => x.courseId === 'a');
-  assert.equal(b.dim, true);
+  assert.equal(blocks.find(x => x.courseId === 'a'), undefined);
+});
+t('明确单双周课程非本周保留并淡化', () => {
+  const odd = { id: 'odd', sessions: [{ weeks: [1, 3, 5, 7], day: 2, start: 1, end: 2 }] };
+  const blocks = D.weekBlocks([odd], 4, { includeAll: true });
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].dim, true);
 });
 t('车道分配：三门叠在一起 → 3 道', () => {
   const blocks = D.weekBlocks([
@@ -299,17 +304,42 @@ t('无调课时单周课在偶数周仍淡化', () => {
   assert.equal(w.list[0].start, '08:00');
 });
 
-console.log('\n分散周次淡化收窄（避免堆满半透明块）');
-t('分散课翻到非紧邻周：下周不上则隐藏', () => {
+console.log('\n非本周淡化仅限明确单双周');
+t('isOddEvenWeeks 识别单双周', () => {
+  assert.equal(D.isOddEvenWeeks([1, 3, 5, 7]), true);
+  assert.equal(D.isOddEvenWeeks([2, 4, 6, 8]), true);
+  assert.equal(D.isOddEvenWeeks([1, 2, 3, 4]), false);
+  assert.equal(D.isOddEvenWeeks([1, 4, 7, 10]), false);
+  assert.equal(D.isOddEvenWeeks([5]), false);
+});
+t('普通周次课程紧邻下周会上也不淡化', () => {
+  const c = { id: 'rg', scheduleId: 'sch', name: '后半学期', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'rg1', day: 1, start: 1, end: 2, weeks: [9, 10, 11, 12], location: '', teacher: '' }] };
+  const w = D.weekOccurrences(mSem, [c], 8, [], { includeAll: true });
+  assert.equal(w.list.length, 0);
+  const w9 = D.weekOccurrences(mSem, [c], 9, [], { includeAll: true });
+  assert.equal(w9.list.length, 1);
+  assert.equal(w9.list[0].dim, false);
+});
+t('单周课程在双周淡化显示', () => {
+  const w = D.weekOccurrences(mSem, [mCourse], 2, [], { includeAll: true });
+  assert.equal(w.list.length, 1);
+  assert.equal(w.list[0].dim, true);
+});
+t('双周课程在单周淡化显示', () => {
+  const c = { id: 'ev', scheduleId: 'sch', name: '双周课', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'ev1', day: 2, start: 3, end: 4, weeks: [2, 4, 6, 8, 10, 12, 14, 16], location: '', teacher: '' }] };
+  const w = D.weekOccurrences(mSem, [c], 3, [], { includeAll: true });
+  assert.equal(w.list.length, 1);
+  assert.equal(w.list[0].dim, true);
+});
+t('分散周次（非单双周）翻到非紧邻周：隐藏', () => {
   const c = { id: 'sc', scheduleId: 'sch', name: '分散课', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'ss1', day: 1, start: 1, end: 2, weeks: [1, 4, 7, 10], location: '', teacher: '' }] };
   const w = D.weekOccurrences(mSem, [c], 2, [], { includeAll: true });
   assert.equal(w.list.length, 0, '第2周：下周(3)不上，不应显示');
 });
-t('分散课翻到紧邻上一周：下周会上则淡化预览', () => {
+t('分散周次（非单双周）紧邻上一周也不再淡化', () => {
   const c = { id: 'sc2', scheduleId: 'sch', name: '分散课2', teacher: '', location: '', color: '#333333', note: '', sessions: [{ id: 'ss2', day: 1, start: 1, end: 2, weeks: [1, 4, 7, 10], location: '', teacher: '' }] };
   const w = D.weekOccurrences(mSem, [c], 3, [], { includeAll: true });
-  assert.equal(w.list.length, 1);
-  assert.equal(w.list[0].dim, true);
+  assert.equal(w.list.length, 0);
 });
 
 t('起始日默认周一保持原顺序', () => {

@@ -186,7 +186,7 @@
     '关掉之后只剩课程块': 'Only course blocks remain',
     '虚线网格': 'Dashed grid',
     '把横线换成一小段一小段': 'Break the lines into dashes',
-    '显示非本周课程': 'Show other-week courses',
+    '淡化显示单双周课程': 'Dim odd/even-week courses',
     '看得见，但会淡化': 'Visible, but dimmed',
     '非本周不透明度': 'Other-week opacity',
     '0 完全看不见，100 和不淡化一样': '0 hides them, 100 looks the same',
@@ -829,7 +829,7 @@
     '深色': 'Dark',
     '未选主色': 'No primary color selected',
     '给整张课表定一个主色，课程色跟着它换。': 'Set a primary color; course colors follow it.',
-    '仅下周还会上的才淡化显示，其余隐藏': 'Fade only classes that resume next week; hide the rest',
+    '只有明确单双周的课程会在非本周淡化显示，其余课程直接隐藏': 'Only classes with explicit odd/even weeks fade in other weeks; the rest are hidden',
     '课表从这一节往下排': 'The grid starts from this period',
     '表头文字': 'Header text',
     '中文 一 二 三': 'Chinese 一 二 三',
@@ -1218,7 +1218,8 @@
     '智能调整不再需要手动开关大课间：根据你填的每个时段起止时间、每节课时长和课间时长，自动判断有没有大课间、该留多长时间。': 'Smart setup no longer needs a long-break switch: it infers whether and how long a long break should be from the start/end time of each block plus the class and break lengths you enter.',
     '导入识别更准：课程格里的节次以课表里写的信息为准（如「05-06(07)节」按 5–7 节计），不再被排版占几行误导。': 'More accurate import: a course cell\'s periods now follow what the timetable actually says (e.g. “05-06(07)节” counts as periods 5–7) instead of how many rows the block spans.',
     '教务导入不再整体下移：识别课表左侧的「第一二节 / 第七八节 / 第九十节」等中文节次标签，按真实节次对齐，不再靠表格行号猜。': 'Edu imports no longer shift down: Chinese period labels on the left of the timetable, such as “第一二节 / 第七八节 / 第九十节”, are mapped to their real periods instead of being guessed from table row numbers.',
-    '课程格里写的节次优先：同一门课占多行时，按课表文字标注的节次计（如「第五至七节」按 3 节），不再被排版占几行误导。': 'Periods written inside a course cell take priority: when one course spans multiple rows, the periods stated in the timetable are used (e.g. “第五至七节” counts as 3 periods) instead of the number of rows it occupies.'
+    '课程格里写的节次优先：同一门课占多行时，按课表文字标注的节次计（如「第五至七节」按 3 节），不再被排版占几行误导。': 'Periods written inside a course cell take priority: when one course spans multiple rows, the periods stated in the timetable are used (e.g. “第五至七节” counts as 3 periods) instead of the number of rows it occupies.',
+    '课程块虚化更清爽：只有明确单双周的课程会在非本周淡化显示（隔周的另一半），普通周次课程非本周直接隐藏。': 'Cleaner dimming: only classes with explicit odd/even weeks fade in other weeks (the other half of the alternation); regular week-range classes are hidden when not in the current week.'
   };
 
   const W = {

@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.3] - 2026-12-22
+
+### Changed
+- **课程块虚化只针对明确单双周**：非本周课程不再一律淡化——只有周次明确为单周 / 双周（隔周）的课程，才会在另一周以淡化块显示（隔周的另一半）；普通周次课程（如 1–8 周、9–16 周、分散周次）非本周直接隐藏，不再留半透明块占位。单双周课程仍保留「紧邻下周还会上」的预览限制，课程结束后不再残留淡化块；调课 / 停课仍按本周显示、不淡化。
+- 外观页开关改为「淡化显示单双周课程」，说明同步更新。
+
+### Tests
+- 逻辑测试 276 → 282（`domain` 72 → 77：`isOddEvenWeeks`、普通周次紧邻下周也不淡化、单/双周在另一周淡化、分散周次不再淡化；`i18n` 20 → 21：虚化策略文案）；UI 冒烟 200 → 204（单周课在双周淡化、普通周次课正常显示、已结束普通周次不残留淡化块、外观页开关文案）。
+
 ## [1.45.2] - 2026-12-21
 
 ### Fixed
@@ -1177,7 +1186,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.3...HEAD
+[1.45.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.3
 [1.45.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.2
 [1.45.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.1
 [1.45.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.0
