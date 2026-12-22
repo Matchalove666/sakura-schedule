@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.4';
+  const APP_VERSION = '1.45.5';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.5',
+      date: '2026-12-22',
+      items: [
+        '服务大厅教务导入支持「我的课表」周视图页面：课名、老师、教室、周次、节次都能识别，导入后课程块正常显示地点。',
+        '服务大厅课表页会从课程时间反推出学校的逐节作息（如 08:30–21:20、14 节），导入后直接按学校作息排课。'
+      ]
+    },
     {
       version: '1.45.4',
       date: '2026-12-22',
@@ -1738,7 +1746,8 @@
           meta: result.meta || {}
         };
         this.render(true);
-        const srcLabel = result.meta && result.meta.source === 'html' ? '网页表格'
+        const srcLabel = result.meta && result.meta.source === 'html'
+          ? (result.meta.via === 'calendar' ? '课表页面' : '网页表格')
           : (result.meta && result.meta.sourceUrl ? '教务接口' : '');
         const srcNote = srcLabel ? '（来源：' + srcLabel + '）' : '';
         this.toast((result.sections && result.sections.length
@@ -6181,6 +6190,7 @@
             if (pre) secs = pre.sections;
           }
           const sem = S.createSchedule(isEdu ? '教务导入课表' : '图片识别课表', { copySections: !secs });
+          const baseSecCount = ((S.schedule(sem.id) || sem).sections || []).length;
           /* 自带时间：导入结果本身带节次时间（教务系统作息 / 图片识别出的作息），跳过智能调整 */
           const hasOwnTime = choice === 'image' && !!(p.sections && p.sections.length);
           if (secs && secs.length) {
@@ -6202,6 +6212,19 @@
               }
             }
           }
+          /* 没带作息（沿用当前作息）但课程用到更多节次（如第 14 节）时：顺延补足末尾节次并放开显示范围，避免最后一节被裁掉 */
+          const curSem = S.schedule(sem.id) || sem;
+          const curSecs = (curSem.sections || []).slice();
+          let maxEnd = 0;
+          (p.courses || []).forEach(c => (c.sessions || []).forEach(s => { maxEnd = Math.max(maxEnd, Number(s.end) || 0); }));
+          if (!secs && curSecs.length && maxEnd > curSecs.length) {
+            const grown = D.resizeSections(curSecs, Math.min(20, maxEnd));
+            if (grown.length > curSecs.length) S.updateSchedule(sem.id, { sections: grown, sectionsPreset: 0 });
+          }
+          const finalSem = S.schedule(sem.id) || sem;
+          const finalCount = (finalSem.sections || []).length;
+          const stTo = Number((finalSem.style || {}).sectionTo) || 0;
+          if (finalCount > baseSecCount && stTo === baseSecCount) S.updateStyle({ sectionTo: finalCount });
           const n = S.addCourses(sem.id, p.courses);
           this.state.transfer.imagePending = null;
           if (isEdu) this.state.transfer.edu = { protocol: p.protocol || this.state.transfer.eduProtocol || 'qz', step: 'idle', message: '' };

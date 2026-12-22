@@ -462,6 +462,42 @@
       pHtml && JSON.stringify({ c: pHtml.courses.length }));
     U.action('cancel-image', {});
     U.state.view = 'week'; U.render();
+
+    /* 服务大厅「我的课表」FullCalendar 周视图：课名 / 老师 / 地点 / 周次 / 节次 + 逐节作息 */
+    const hallCal = (() => {
+      const ev = (name, sub, room, time, tips) => {
+        const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        const rows = tips.map(([k, v]) => '<tr><th>' + k + '：</th><td>' + esc(v) + '</td></tr>').join('');
+        return '<a class="fc-time-grid-event fc-v-event fc-event fc-start fc-end" lay-tips="<table class=&quot;kb-tips&quot;>' + rows + '</table>" style="inset: 0;">' +
+          '<div class="fc-content"><div class="fc-time" data-start="' + time.split(' - ')[0] + '" data-full="' + time + '"><span>' + time + '</span></div>' +
+          '<div class="fc-title"><div>' + name + '</div><div>' + sub + '</div><div>' + room + '</div></div></div><div class="fc-bg"></div></a>';
+      };
+      return '<html><body><div id="calendar" class="fc">' +
+        ev('病理学', '金贺[1-2周][2学时]', '教学楼A503', '08:30 - 10:00', [['类型', '上课任务[理论教学]'], ['课程', '[TMP0119]病理学'], ['星期', '1'], ['节次', '第01-02节'], ['上课周次', '1-2'], ['教学场地', '教学楼A503'], ['授课教师', '金贺']]) +
+        ev('体育(3)', '林苑[1-2周][2学时]', '游泳池', '14:00 - 15:30', [['类型', '上课任务[体育教学]'], ['课程', '[TMP0733]体育(3)'], ['星期', '2'], ['节次', '第06-07节'], ['上课周次', '1-2'], ['教学场地', '游泳池'], ['授课教师', '林苑']]) +
+        '</div></body></html>';
+    })();
+    window.SakuraNative.eduLogin = async (url, opts) => ({ ok: true, captured: [], html: hallCal });
+    U.state.transfer.imagePending = null;
+    U.state.transfer.eduUrl = 'https://jw.gzucm.edu.cn';
+    U.state.transfer.eduProtocol = 'servicehall';
+    U.state.view = 'transfer'; U.render();
+    await U.eduStartImport();
+    const pCal = U.state.transfer.imagePending;
+    ok('服务大厅从 FullCalendar 课表页解析出课表（含地点）', !!pCal && pCal.source === 'edu' && pCal.courses.length === 2 &&
+      pCal.courses.some(c => c.name === '病理学' && c.location === '教学楼A503'),
+      pCal && JSON.stringify({ c: pCal.courses.length, l: pCal.courses[0] && pCal.courses[0].location }));
+    ok('服务大厅课表页反推出逐节作息并默认采用', !!pCal && Array.isArray(pCal.sections) && pCal.sections.length === 7 &&
+      pCal.sections[0].start === '08:30' && pCal.sectionsChoice === 'image',
+      pCal && JSON.stringify({ s: pCal.sections && pCal.sections.length, c: pCal.sectionsChoice }));
+    const beforeCal = S.db.schedules.length;
+    U.action('confirm-image', {});
+    const semCal = S.activeSchedule();
+    const calCourses = S.coursesOf(semCal.id);
+    ok('FullCalendar 导入写入新课表与地点', S.db.schedules.length === beforeCal + 1 && semCal.sections.length === 7 &&
+      semCal.style.sectionTo === 7 && calCourses.some(c => c.name === '病理学' && c.sessions[0].location === '教学楼A503'),
+      JSON.stringify({ secs: semCal.sections.length, to: semCal.style.sectionTo, n: calCourses.length }));
+    if (U.state.modal) U.closeModal();
   }
 
   // 26-28. 权限自检：通知 + 精确闹钟 + 锁屏通知 + 日历必须开启；通知被系统关掉；每次更新后检查其他权限

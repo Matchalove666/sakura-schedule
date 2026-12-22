@@ -1351,6 +1351,217 @@
     return out;
   }
 
+  /* ------------------------------ 服务大厅：FullCalendar 周课表页面（如「我的课表」） ------------------------------ */
+  /*
+   * 部分服务大厅（如广州中医药大学教学管理系统的 /new/student/xsgrkb/week.page）课表既不是 JSON 接口，
+   * 也不是网页表格，而是 FullCalendar 渲染的课程事件：
+   *   <a class="fc-time-grid-event …" lay-tips="<table class=kb-tips>…">…<div class="fc-title">…</div></a>
+   * lay-tips 属性里是一张明细表（课程 / 星期 / 节次 / 上课周次 / 教学场地 / 授课教师），可见的 fc-title
+   * 只有三行：课名 / 教师[周次][学时] / 教室。这里优先读 lay-tips 明细，缺失时退回 fc-title。
+   */
+
+  /** 事件 lay-tips 明细表 → { 键: 值 }（键去掉末尾冒号；值去掉 HTML 标签） */
+  function fcTipsFields(evHtml) {
+    const m = String(evHtml || '').match(/\blay-tips\s*=\s*(["'])([\s\S]*?)\1/i);
+    if (!m) return {};
+    const tips = decodeEntities(m[2]);
+    const fields = {};
+    const re = /<th\b[^>]*>([\s\S]*?)<\/th>\s*<td\b[^>]*>([\s\S]*?)<\/td>/gi;
+    let x;
+    while ((x = re.exec(tips))) {
+      const key = cleanText(stripTags(x[1])).replace(/[:：]\s*$/, '');
+      const val = cleanText(stripTags(x[2]));
+      if (key && !Object.prototype.hasOwnProperty.call(fields, key)) fields[key] = val;
+    }
+    return fields;
+  }
+
+  /** 事件可见标题 fc-title 的各行（课名 / 教师[周次][学时] / 教室） */
+  function fcTitleLines(evHtml) {
+    const s = String(evHtml || '');
+    const m = s.match(/<div\b[^>]*class\s*=\s*["'][^"']*\bfc-title\b[^"']*["'][^>]*>/i);
+    if (!m) return [];
+    let rest = s.slice(m.index + m[0].length);
+    const lines = [];
+    for (let i = 0; i < 8; i++) {
+      const x = rest.match(/^\s*<div\b[^>]*>([\s\S]*?)<\/div>/i);
+      if (!x) break;
+      const t = htmlText(x[1]);
+      if (t) lines.push(t);
+      rest = rest.slice(x[0].length);
+    }
+    if (!lines.length) {
+      const t = htmlText(rest.split(/<\/div>/i)[0]);
+      if (t) lines.push(t);
+    }
+    return lines;
+  }
+
+  /**
+   * 教学场地字段 → [{ room, weeks }]。
+   * 兼容单间「教学楼B501」、无标注多间「篮球场1,游泳池」，以及带周次标注的轮换场地：
+   * 「篮球场1 [4,6-16周]游泳池 [1-3周]」「基础楼形态二311 [4,6周]基础楼形态二313 [4,6周]」。
+   * 「不用场地 / 无」视为没有场地。
+   */
+  function parseHallRooms(raw) {
+    const s = cleanText(raw);
+    if (!s || /^(不用场地|无需场地|无需教室|无|暂无|—|--|-)$/.test(s)) return [];
+    const parts = [];
+    const re = /([^\[\]]+?)\s*\[\s*([^\[\]]*?周[^\[\]]*?)\s*\]/g;
+    let m, last = 0;
+    while ((m = re.exec(s))) {
+      const room = cleanText(m[1].replace(/^[,，、;；\/]+/, ''));
+      if (room) parts.push({ room: room, weeks: parseWeeksText(m[2], 30) });
+      last = re.lastIndex;
+    }
+    const tail = cleanText(s.slice(last).replace(/^[,，、;；\/]+/, ''));
+    if (tail) parts.push({ room: tail, weeks: null });
+    if (!parts.length) return [{ room: s.replace(/[,，]/g, '、'), weeks: null }];
+    return parts;
+  }
+
+  /** "08:30 - 10:00" → [510, 600]（分钟）；解析失败返回 null */
+  function parseClockRange(text) {
+    const m = String(text || '').match(/(\d{1,2})\s*[:：]\s*(\d{2})\s*[-–—~至]\s*(\d{1,2})\s*[:：]\s*(\d{2})/);
+    if (!m) return null;
+    const a = Number(m[1]) * 60 + Number(m[2]);
+    const b = Number(m[3]) * 60 + Number(m[4]);
+    return (a >= 0 && b > a) ? [a, b] : null;
+  }
+  const clockOfMin = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+
+  /**
+   * 从课程事件的时间范围反推逐节作息：单节事件给出该节起止，跨节事件给出首节开始 / 末节结束，
+   * 其余按「上一节结束 + 常见课间」「该节开始 + 常见时长」补齐；缺信息太多时返回 null。
+   * spans = [{ a: 起始节, b: 结束节, t0: 开始分钟, t1: 结束分钟 }]
+   */
+  function deriveSectionsFromSpans(spans) {
+    if (!spans || !spans.length) return null;
+    let maxSec = 0;
+    spans.forEach(sp => { if (sp.b > maxSec) maxSec = sp.b; });
+    if (maxSec < 1 || maxSec > 20) return null;
+    const starts = new Array(maxSec + 1).fill(null);
+    const ends = new Array(maxSec + 1).fill(null);
+    spans.forEach(sp => {
+      if (sp.a < 1 || sp.b < sp.a || sp.t0 == null || sp.t1 == null) return;
+      if (sp.a === sp.b) {
+        starts[sp.a] = sp.t0; ends[sp.a] = sp.t1;
+      } else {
+        if (starts[sp.a] == null) starts[sp.a] = sp.t0;
+        if (ends[sp.b] == null) ends[sp.b] = sp.t1;
+      }
+    });
+    const median = arr => {
+      if (!arr.length) return null;
+      const a = arr.slice().sort((x, y) => x - y);
+      return a[Math.floor((a.length - 1) / 2)]; /* 取偏低中位数：课间/时长的常见值（大课间不参与） */
+    };
+    const durs = [], gaps = [];
+    for (let i = 1; i <= maxSec; i++) {
+      if (starts[i] != null && ends[i] != null && ends[i] > starts[i]) durs.push(ends[i] - starts[i]);
+      if (i > 1 && ends[i - 1] != null && starts[i] != null && starts[i] > ends[i - 1]) gaps.push(starts[i] - ends[i - 1]);
+    }
+    const dur = median(durs) || 40;
+    const gap = median(gaps) != null ? median(gaps) : 10;
+    const out = [];
+    for (let i = 1; i <= maxSec; i++) {
+      if (starts[i] == null) {
+        if (i > 1 && ends[i - 1] != null) starts[i] = ends[i - 1] + gap;
+        else if (ends[i] != null) starts[i] = ends[i] - dur;
+      }
+      if (ends[i] == null && starts[i] != null) {
+        const byDur = starts[i] + dur;
+        const byNext = (i < maxSec && starts[i + 1] != null) ? starts[i + 1] - gap : null;
+        ends[i] = (byNext != null && byDur > byNext) ? byNext : byDur;
+      }
+      if (starts[i] == null || ends[i] == null || ends[i] <= starts[i]) return null;
+      if (i > 1 && starts[i] < ends[i - 1]) return null; /* 时间重叠说明推断不成立 */
+      out.push({ no: i, start: clockOfMin(starts[i]), end: clockOfMin(ends[i]) });
+    }
+    return out;
+  }
+
+  /** 服务大厅 FullCalendar 周课表解析；页面里没有课程事件时返回 null */
+  function parseServiceHallCalendar(html) {
+    const raw = String(html == null ? '' : html).replace(/<!--[\s\S]*?-->/g, '');
+    if (!/fc-time-grid-event|fc-event/.test(raw)) return null;
+    const events = raw.match(/<a\b[^>]*class\s*=\s*["'][^"']*\bfc-(?:time-grid-)?event\b[^"']*["'][\s\S]*?<\/a>/gi) || [];
+    if (!events.length) return null;
+
+    const warnings = [];
+    const courseMap = new Map();
+    const spans = []; /* 事件时间范围，用于反推逐节作息 */
+    let skipped = 0;
+    const addSession = (course, day, start, end, weeks, loc, teacher) => {
+      if (!course.location && loc) course.location = loc;
+      const sid = [day, start, end, weeks.join(',')].join('|');
+      const exist = course.sessions.find(s => [s.day, s.start, s.end, s.weeks.join(',')].join('|') === sid);
+      if (exist) {
+        if (loc && exist.location.indexOf(loc) < 0) exist.location = exist.location ? (exist.location + '、' + loc) : loc;
+        if (!exist.teacher && teacher) exist.teacher = teacher;
+        return;
+      }
+      course.sessions.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: loc || '', teacher: teacher || '' });
+    };
+
+    events.forEach(ev => {
+      const tips = fcTipsFields(ev);
+      const title = fcTitleLines(ev);
+      const type = tips['类型'] || '';
+      if (/考试/.test(type)) return; /* 考试安排不是课程 */
+      /* 课程名：lay-tips「课程」带 [课程代码] 前缀，去掉；退回 fc-title 第一行 */
+      let name = String(tips['课程'] || '').replace(/^\s*[\[【][^\]】]*[\]】]\s*/, '').trim();
+      if (!name) name = title[0] || '';
+      if (!name) return;
+      /* 教师：lay-tips「授课教师」→ 逗号统一成顿号；退回 fc-title 第二行（去掉 [周次][学时]） */
+      let teacher = tips['授课教师'] || '';
+      if (!teacher && title[1]) teacher = title[1].replace(/\[[^\]]*\]/g, ' ');
+      teacher = teacher.split(/[,，]/).map(cleanText).filter(Boolean).join('、');
+      /* 周次：lay-tips「上课周次」；退回 fc-title 第二行里的 [..周] */
+      let weeks = tips['上课周次'] ? parseWeeksText(tips['上课周次'], 30) : [];
+      if (!weeks.length && title[1]) {
+        const wm = title[1].match(/\[([^\]]*周[^\]]*)\]/);
+        if (wm) weeks = parseWeeksText(wm[1], 30);
+      }
+      /* 星期 / 节次：lay-tips 里的「星期：7」「节次：第01-02节」 */
+      const day = parseDayValue(tips['星期'] || '');
+      const secs = parseSectionSpec(tips['节次'] || '');
+      if (!day || !secs.length || !weeks.length) { skipped++; return; }
+      const sec = secs[0];
+      const fullM = ev.match(/data-full\s*=\s*["']([^"']*)["']/i);
+      const range = fullM ? parseClockRange(fullM[1]) : null;
+      if (range) spans.push({ a: sec.start, b: sec.end, t0: range[0], t1: range[1] });
+      /* 场地：lay-tips「教学场地」；字段不存在时退回 fc-title 第三行 */
+      const roomRaw = tips['教学场地'] != null ? tips['教学场地'] : (title[2] || '');
+      const rooms = parseHallRooms(roomRaw);
+      const key = name; /* 同一门课不同周次/老师合并成一门，老师与地点记在每节课上 */
+      let course = courseMap.get(key);
+      if (!course) { course = { name: name, teacher: teacher, location: '', note: '', sessions: [] }; courseMap.set(key, course); }
+      if (!course.teacher && teacher) course.teacher = teacher;
+      if (!rooms.length) {
+        addSession(course, day, sec.start, sec.end, weeks, '', teacher);
+        return;
+      }
+      /* 多个场地带周次标注（轮换教室/实验室分组）：同周次的多间合并，不同周次拆成多节 */
+      const groups = [];
+      rooms.forEach(r => {
+        const w = r.weeks && r.weeks.length ? r.weeks : weeks;
+        const gk = w.join(',');
+        let g = groups.find(x => x.key === gk);
+        if (!g) { g = { key: gk, weeks: w, rooms: [] }; groups.push(g); }
+        if (g.rooms.indexOf(r.room) < 0) g.rooms.push(r.room);
+      });
+      groups.forEach(g => addSession(course, day, sec.start, sec.end, g.weeks, g.rooms.join('、'), teacher));
+    });
+
+    const courses = [...courseMap.values()].filter(c => c.sessions.length);
+    if (!courses.length) return null;
+    if (skipped) warnings.push('有 ' + skipped + ' 个课程事件缺少星期/节次/周次，已跳过。');
+    /* 逐节作息：从事件的时间范围反推（页面本身没有节次时间表），推不出来就交给现有作息 */
+    const sections = deriveSectionsFromSpans(spans);
+    return { courses: courses, sections: sections || null, term: null, warnings: warnings, meta: { protocol: 'servicehall', via: 'calendar' } };
+  }
+
   /** 通用课表网页表格解析（服务大厅课表可能不走 JSON 接口） */
   function parseServiceHallHtml(html, opts) {
     opts = opts || {};
@@ -1358,6 +1569,10 @@
     const mk = () => ({ courses: [], sections: null, term: opts.term || null, warnings: warnings, meta: { protocol: 'servicehall' } });
     const raw = String(html == null ? '' : html).replace(/<!--[\s\S]*?-->/g, '');
     if (!raw) { const e = mk(); e.error = 'PARSE'; warnings.push('页面是空的，没抓到课表内容。'); return e; }
+
+    /* 0. FullCalendar 周课表（服务大厅「我的课表」）：先于网页表格尝试 */
+    const cal = parseServiceHallCalendar(raw);
+    if (cal) { cal.term = opts.term || null; return cal; }
 
     /* 1. 挑最像课表的表格：星期表头 + 节次关键词 */
     const tables = raw.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
@@ -1524,6 +1739,7 @@
     parseDayValue,
     parseServiceHallData,
     parseServiceHallHtml,
+    parseServiceHallCalendar,
     parseWeeksBitmap,
     parseYPSJDD,
     parseScheduleText,

@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.5] - 2026-12-22
+
+### Added
+- **服务大厅「我的课表」周视图（FullCalendar）导入**：这类服务大厅（如广州中医药大学教学管理系统 `/new/student/xsgrkb/week.page`）的课表既不是 JSON 接口也不是网页表格，而是 FullCalendar 渲染的课程事件，明细（课程 / 星期 / 节次 / 上课周次 / 教学场地 / 授课教师）放在 `lay-tips` 属性的 `kb-tips` 表格里。新增 `parseServiceHallCalendar` 解析这些事件：课程名去掉 `[课程代码]` 前缀，教师 / 场地统一用顿号分隔，`不用场地` 视为没有地点，`lay-tips` 缺字段时退回可见的 `fc-title` 三行；轮换场地（如 `篮球场1 [4,6-16周]游泳池 [1-3周]`）同周次多间合并、不同周次拆成多节；考试事件跳过。
+- **从课程时间反推逐节作息**：课表页没有作息表，按事件 `data-full` 的时间范围（如 `08:30 - 10:00`）推出逐节起止（如 08:30–21:20、14 节），导入后默认按学校作息排课。
+
+### Changed
+- 没带作息的导入（如服务大厅课表页沿用当前作息）若课程用到更多节次（如第 14 节），自动顺延补足末尾节次并放开显示范围，最后一节不再被裁掉；导入来源提示区分「课表页面 / 网页表格」。
+
+### Tests
+- 逻辑测试 284 → 288（`edu` 41 → 44：FullCalendar 解析出课名 / 老师 / 地点 / 周次 / 节次与轮换场地、逐节作息反推、编排回退；`i18n` 22 → 23：公告英文词条）；UI 冒烟 204 → 207（FullCalendar 导入出课表与地点、反推作息默认采用、写入新课表与地点）。
+
 ## [1.45.4] - 2026-12-22
 
 ### Fixed
@@ -1197,7 +1209,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.4...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.5...HEAD
+[1.45.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.5
 [1.45.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.4
 [1.45.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.3
 [1.45.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.2

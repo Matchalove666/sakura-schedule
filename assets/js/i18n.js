@@ -1221,7 +1221,9 @@
     '课程格里写的节次优先：同一门课占多行时，按课表文字标注的节次计（如「第五至七节」按 3 节），不再被排版占几行误导。': 'Periods written inside a course cell take priority: when one course spans multiple rows, the periods stated in the timetable are used (e.g. “第五至七节” counts as 3 periods) instead of the number of rows it occupies.',
     '课程块虚化更清爽：只有明确单双周的课程会在非本周淡化显示（隔周的另一半），普通周次课程非本周直接隐藏。': 'Cleaner dimming: only classes with explicit odd/even weeks fade in other weeks (the other half of the alternation); regular week-range classes are hidden when not in the current week.',
     '教务导入不再丢地点：课程格里分开展示的课名/周次和老师/教室明细会合并解析，导入后课程块重新显示教室。': 'Edu imports no longer lose rooms: the course name/weeks and the teacher/room details shown separately in a course cell are now merged, so imported blocks show the classroom again.',
-    '课程格里的节次写法更全：像「[05-06-07]节」按 5–7 节计，「第十一十二节」按 11–12 节计。': 'More period formats in course cells: “[05-06-07]节” now counts as periods 5–7 and “第十一十二节” as periods 11–12.'
+    '课程格里的节次写法更全：像「[05-06-07]节」按 5–7 节计，「第十一十二节」按 11–12 节计。': 'More period formats in course cells: “[05-06-07]节” now counts as periods 5–7 and “第十一十二节” as periods 11–12.',
+    '服务大厅教务导入支持「我的课表」周视图页面：课名、老师、教室、周次、节次都能识别，导入后课程块正常显示地点。': 'Service-hall imports now support the “My timetable” week view: course names, teachers, rooms, weeks and periods are all recognised, so imported blocks show rooms again.',
+    '服务大厅课表页会从课程时间反推出学校的逐节作息（如 08:30–21:20、14 节），导入后直接按学校作息排课。': 'Timetable pages in the service hall now infer the school\'s period times from class times (e.g. 08:30–21:20, 14 periods), so imported schedules use the school\'s own times.'
   };
 
   const W = {

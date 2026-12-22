@@ -584,6 +584,77 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(r.courses[0].sessions[0].weeks.length, 11, '1-8 + 10-12');
   });
 
+  /* ---------- 服务大厅「我的课表」：FullCalendar 周视图（lay-tips 明细表） ---------- */
+  const calEv = o => {
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const rows = o.tips.map(([k, v]) => '<tr><th>' + k + '：</th><td>' + esc(v) + '</td></tr>').join('');
+    const tips = '<table class=&quot;kb-tips&quot; border=&quot;1&quot;>' + rows + '</table>';
+    return '<a class="fc-time-grid-event fc-v-event fc-event fc-start fc-end" lay-tips="' + tips + '" style="inset: 0;">' +
+      '<div class="fc-content"><div class="fc-time" data-start="' + (o.time || '').split(' - ')[0] + '" data-full="' + (o.time || '') + '"><span>' + (o.time || '') + '</span></div>' +
+      '<div class="fc-title"><div>' + o.name + '</div><div>' + (o.sub || '') + '</div><div>' + (o.room || '') + '</div></div></div><div class="fc-bg"></div></a>';
+  };
+  const HALL_CAL_HTML = '<html><body><div id="calendar" class="fc">' +
+    calEv({ name: '病理生理学', sub: '王馨苑[3周][2学时]', room: '教学楼B501', time: '08:30 - 10:00',
+      tips: [['类型', '上课任务[理论教学]'], ['课程', '[TMP0419]病理生理学'], ['星期', '7'], ['节次', '第01-02节'], ['上课周次', '3'], ['教学场地', '教学楼B501'], ['授课教师', '王馨苑']] }) +
+    calEv({ name: '体育(3)', sub: '林苑[1-4,6-16周][2学时]', room: '篮球场1,游泳池', time: '14:00 - 15:30',
+      tips: [['类型', '上课任务[体育教学]'], ['课程', '[TMP0733]体育(3)'], ['星期', '2'], ['节次', '第06-07节'], ['上课周次', '1-4,6-16'], ['教学场地', '篮球场1 [4,6-16周]游泳池 [1-3周]'], ['授课教师', '林苑']] }) +
+    calEv({ name: '毛概', sub: '邢华平[2,4周][2学时]', room: '', time: '17:20 - 18:50',
+      tips: [['类型', '上课任务[理论教学]'], ['课程', '[TMP0087]毛泽东思想和中国特色社会主义理论体系概论'], ['星期', '2'], ['节次', '第10-11节'], ['上课周次', '2,4,7-8'], ['教学场地', '不用场地'], ['授课教师', '邢华平']] }) +
+    calEv({ name: '病理学', sub: '金贺,王馨苑[3周][1学时]', room: '教学楼A503', time: '08:30 - 09:10',
+      tips: [['类型', '上课任务[理论教学]'], ['课程', '[TMP0119]病理学'], ['星期', '1'], ['节次', '第01-01节'], ['上课周次', '3'], ['教学场地', '教学楼A503'], ['授课教师', '金贺,王馨苑']] }) +
+    calEv({ name: '病理学', sub: '金贺[3周][1学时]', room: '教学楼A503', time: '09:20 - 10:00',
+      tips: [['类型', '上课任务[理论教学]'], ['课程', '[TMP0119]病理学'], ['星期', '1'], ['节次', '第02-02节'], ['上课周次', '3'], ['教学场地', '教学楼A503'], ['授课教师', '金贺']] }) +
+    /* 只有可见标题、lay-tips 缺教师/场地：回退到 fc-title 第二、三行 */
+    calEv({ name: '分析化学', sub: '曹骋,迟玉广[4周][4学时]', room: '药科楼A503', time: '10:20 - 11:50',
+      tips: [['类型', '上课任务[实验教学]'], ['课程', '[TMP0789]分析化学'], ['星期', '1'], ['节次', '第03-04节'], ['上课周次', '4']] }) +
+    '</div></body></html>';
+
+  t('服务大厅 FullCalendar 课表：课名/老师/地点/周次/节次', () => {
+    const r = Edu.parseServiceHallHtml(HALL_CAL_HTML);
+    assert.equal(r.error, undefined);
+    assert.equal(r.courses.length, 5, JSON.stringify(r.courses.map(c => c.name)));
+    const patho = r.courses.find(c => c.name === '病理生理学');
+    assert.ok(patho, '应解析出病理生理学（去掉 [课程代码]）');
+    assert.equal(patho.teacher, '王馨苑');
+    assert.equal(patho.location, '教学楼B501', '地点取 lay-tips 教学场地');
+    assert.deepEqual([patho.sessions[0].day, patho.sessions[0].start, patho.sessions[0].end], [7, 1, 2]);
+    assert.deepEqual(patho.sessions[0].weeks, [3]);
+    const pe = r.courses.find(c => c.name === '体育(3)');
+    assert.equal(pe.sessions.length, 2, '轮换场地按周次拆成两节');
+    const pool = pe.sessions.find(s => s.location === '游泳池');
+    const court = pe.sessions.find(s => s.location === '篮球场1');
+    assert.deepEqual(pool.weeks, [1, 2, 3]);
+    assert.deepEqual(court.weeks, [4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    const mao = r.courses.find(c => c.name === '毛泽东思想和中国特色社会主义理论体系概论');
+    assert.equal(mao.location, '', '「不用场地」不算地点');
+    assert.equal(mao.teacher, '邢华平');
+    const path = r.courses.find(c => c.name === '病理学');
+    assert.equal(path.teacher, '金贺、王馨苑', '教师逗号统一成顿号');
+    assert.equal(path.sessions.length, 2);
+    const chem = r.courses.find(c => c.name === '分析化学');
+    assert.equal(chem.location, '药科楼A503', 'lay-tips 缺场地时退回 fc-title 第三行');
+    assert.equal(chem.teacher, '曹骋、迟玉广', 'lay-tips 缺教师时退回 fc-title 第二行');
+    assert.equal(r.meta.via, 'calendar');
+  });
+
+  t('服务大厅 FullCalendar 课表：从事件时间反推逐节作息', () => {
+    const r = Edu.parseServiceHallHtml(HALL_CAL_HTML);
+    assert.ok(Array.isArray(r.sections), '应推出逐节作息');
+    assert.equal(r.sections.length, 11, '第 1–11 节');
+    assert.deepEqual(r.sections[0], { no: 1, start: '08:30', end: '09:10' });
+    assert.deepEqual(r.sections[1], { no: 2, start: '09:20', end: '10:00' });
+    assert.deepEqual(r.sections[5], { no: 6, start: '14:00', end: '14:40' });
+    assert.deepEqual(r.sections[10], { no: 11, start: '18:10', end: '18:50' });
+  });
+
+  await ta('服务大厅编排：FullCalendar 页面（无 JSON 接口）也能识别', async () => {
+    const r = await Edu.fetchServiceHallTimetable({ captured: [], html: HALL_CAL_HTML });
+    assert.equal(r.courses.length, 5);
+    assert.equal(r.meta.source, 'html');
+    assert.ok(r.sections && r.sections.length === 11);
+    assert.ok(r.courses.some(c => c.name === '体育(3)' && c.sessions.some(s => s.location === '游泳池')));
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

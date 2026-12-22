@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.45.4`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.45.5`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -300,9 +300,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 284 items
+npm test                                        # logic tests: 288 items
                                                 # domain 77 + AI 25 + holidays 10 + store 16
-                                                # + importer 23 + edu 41 + schools 9 + i18n 22
+                                                # + importer 23 + edu 44 + schools 9 + i18n 23
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build                                   # single-file HTML
 ```
@@ -310,7 +310,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 204 items
+npm run test:ui                                 # 207 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -321,7 +321,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 204-check UI smoke test (windows-latest + headless Edge), then builds the
+the 207-check UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
 them to GitHub Releases; real-device testing stays manual.
 
