@@ -750,7 +750,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **Android 接入（无 Gradle）**：
   - 新增 `android/mlkit-deps.txt`（46 项 `group:artifact:version:ext`，`com.google.mlkit:text-recognition-chinese:16.0.1` 及传递依赖）。
   - `android/build.sh` 按清单从 `dl.google.com/dl/android/maven2`（失败回退 Maven Central）下载到 `SAKURA_MLKIT_CACHE`（默认 `android/.mlkit-cache`）；AAR 整包解压后只取 `classes.jar`、`assets/`（中文模型 `mlkit-google-ocr-models/...`）与 `jni/`（`libmlkit_google_ocr_pipeline.so`）。javac classpath 并入 ML Kit classes（Windows 用 `cygpath -w` + `;`），d8 合并 App classes 与全部 ML Kit jar（`classes*.dex`）。
-  - 原生库按 `SAKURA_ABIS` 裁剪（默认 `arm64-v8a armeabi-v7a`；本地模拟器测试用 `SAKURA_ABIS=x86_64`），APK 体积约 30MB；不依赖 Google Play 服务（bundled 模型）。
+  - 原生库按 `SAKURA_ABIS` 裁剪（默认 `arm64-v8a armeabi-v7a`；本地模拟器测试用 `SAKURA_ABIS=x86_64`），APK 体积约 13MB（v1.45.6 约 2.4MB）；不依赖 Google Play 服务（bundled 模型）。
   - `AndroidManifest.xml` 手写 ML Kit 需要的组件：`MlKitInitProvider`（authorities `cn.sakura.schedule.mlkitinitprovider`，`initOrder=99`）、`MlKitComponentDiscoveryService`（`CommonComponentRegistrar` / `TextRegistrar` 两个 meta-data）与 `com.google.android.gms.version=12451000`。
 - **桥接**（`SakuraBridge.java` + `native.js`）：
   - `ocrAvailable()` 恒为 `true`；`ocrImage(id, dataUrl)` 在 UI 线程解码 Base64 图片（长边 > 2400 先缩放），用 `ChineseTextRecognizerOptions` 识别，把 `{id, ok, width, height, lines:[{t,x,y,w,h}]}` 经 `evaluateJavascript` 回灌 `window.sakuraNative.onOcrResult`（失败回 `{id, ok:false, error}`）。

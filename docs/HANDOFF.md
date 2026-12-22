@@ -88,7 +88,7 @@ bash build.sh
   `android/app/src/main/assets/www`。
 - `android/debug.keystore` 是固定调试密钥（密码公开），已提交以让 CI 构建可复现、可覆盖安装；当前 APK 是 debug 签名，正式分发需换成自己的 keystore。
 - 显示名「樱花课程表」，输出文件名已统一为 `sakura-schedule.apk` / `樱花课程表.apk`；包名已改为 `cn.sakura.schedule`。
-- 离线 OCR：`AndroidManifest.xml` 里有 ML Kit 的 `MlKitInitProvider` / `MlKitComponentDiscoveryService`；`build.sh` 只取 AAR 的 `classes.jar` / `assets` / `jni`，javac 与 d8 一并合并（无 Gradle）。APK 体积约 30MB，不依赖 Google Play 服务。
+- 离线 OCR：`AndroidManifest.xml` 里有 ML Kit 的 `MlKitInitProvider` / `MlKitComponentDiscoveryService`；`build.sh` 只取 AAR 的 `classes.jar` / `assets` / `jni`，javac 与 d8 一并合并（无 Gradle）。APK 体积约 13MB（v1.45.6 约 2.4MB），不依赖 Google Play 服务。
 
 ### Electron
 
