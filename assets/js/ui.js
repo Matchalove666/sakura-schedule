@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.3';
+  const APP_VERSION = '1.45.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.4',
+      date: '2026-12-22',
+      items: [
+        '教务导入不再丢地点：课程格里分开展示的课名/周次和老师/教室明细会合并解析，导入后课程块重新显示教室。',
+        '课程格里的节次写法更全：像「[05-06-07]节」按 5–7 节计，「第十一十二节」按 11–12 节计。'
+      ]
+    },
     {
       version: '1.45.3',
       date: '2026-12-22',

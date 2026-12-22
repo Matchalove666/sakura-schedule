@@ -176,52 +176,60 @@
 
   const CN_DIGIT = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
 
-  /** 中文节次标签 → {start,end}。兼容「第一二节」「第七八节」「第九十节」「第十一二节」「第五至七节」。 */
+  /** 中文数字串 → 数值序列：「一二」→[1,2]，「十一十二」→[11,12]，「二十」→[20]。 */
+  function cnNumSeq(raw) {
+    const s = String(raw || '');
+    const out = [];
+    let i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '十') {
+        const d = CN_DIGIT[s[i + 1]];
+        if (d) { out.push(10 + d); i += 2; } else { out.push(10); i += 1; }
+      } else if (CN_DIGIT[c]) {
+        if (s[i + 1] === '十') {
+          const tens = CN_DIGIT[c];
+          const d = CN_DIGIT[s[i + 2]];
+          if (d) { out.push(tens * 10 + d); i += 3; } else { out.push(tens * 10); i += 2; }
+        } else { out.push(CN_DIGIT[c]); i += 1; }
+      } else i += 1;
+    }
+    return out;
+  }
+
+  /**
+   * 中文节次标签 → {start,end}。兼容「第一二节」「第七八节」「第九十节」「第十一二节」
+   * 「第十一十二节」「第五至七节」。行标签里「第十一二节」和「第十一十二节」都是 11–12。
+   */
   function parseCnSectionSpec(raw) {
     const m = String(raw == null ? '' : raw).match(/([一二三四五六七八九十]+)(?:\s*[-–—~～至]\s*([一二三四五六七八九十]+))?/);
     if (!m) return null;
-    const one = n => {
-      if (n === '十') return 10;
-      const ten = n.indexOf('十');
-      if (ten >= 0) {
-        const tens = ten === 0 ? 1 : CN_DIGIT[n[ten - 1]];
-        const ones = ten + 1 < n.length ? CN_DIGIT[n[ten + 1]] : 0;
-        return tens ? tens * 10 + ones : null;
-      }
-      return CN_DIGIT[n] || null;
-    };
     if (m[2]) {
-      const a = one(m[1]), b = one(m[2]);
+      const a = cnNumSeq(m[1])[0], b = cnNumSeq(m[2])[0];
       if (!a || !b) return null;
       return { start: Math.min(a, b), end: Math.max(a, b) };
     }
-    const n = m[1];
     /* 节次行标签里的「九十」是 9–10 的简写，不是 90 */
-    if (n === '九十') return { start: 9, end: 10 };
-    const ten = n.indexOf('十');
-    if (ten >= 0) {
-      const tens = ten === 0 ? 1 : CN_DIGIT[n[ten - 1]];
-      if (!tens) return null;
-      const a = tens * 10 + (ten + 1 < n.length ? CN_DIGIT[n[ten + 1]] : 0);
-      if (ten + 2 < n.length && CN_DIGIT[n[ten + 2]]) {
-        const b = tens * 10 + CN_DIGIT[n[ten + 2]];
-        return { start: Math.min(a, b), end: Math.max(a, b) };
-      }
-      return { start: a, end: a };
+    if (m[1] === '九十') return { start: 9, end: 10 };
+    const seq = cnNumSeq(m[1]);
+    if (!seq.length) return null;
+    /* 「第十一二节」被拆成 11 和 2：个位数字跟随前一个数的十位 → 12 */
+    for (let i = 1; i < seq.length; i++) {
+      if (seq[i] < 10 && seq[i - 1] >= 10) seq[i] += Math.floor(seq[i - 1] / 10) * 10;
     }
-    const nums = n.split('').map(c => CN_DIGIT[c]).filter(Boolean);
-    if (!nums.length) return null;
-    return { start: nums[0], end: nums[nums.length - 1] };
+    if (seq.length === 1 && seq[0] > 30) return null;
+    return { start: Math.min(seq[0], seq[seq.length - 1]), end: Math.max(seq[0], seq[seq.length - 1]) };
   }
 
   /**
    * 节次文本 → [{start,end}, ...]。兼容 "1-2节" "1-2" "3节" "0102" "3-4,6-7"，
-   * 以及教务表格里常见的中文行标签「第一二节 / 第七八节 / 第九十节 / 第十一二节」。
+   * 以及教务表格里常见的中文行标签「第一二节 / 第七八节 / 第九十节 / 第十一二节」，
+   * 和强智的括号三段写法 "[05-06-07]节"（5–7 节）。
    * 会先剔除 "08:30-10:00" 这类时间范围，避免把 30-10 当节次。
    */
   function parseSectionSpec(raw) {
     let s = String(raw == null ? '' : raw)
-      .replace(/[（）()]/g, ' ')
+      .replace(/[（）()\[\]【】]/g, ' ')
       .replace(/[－–—~～]/g, '-')
       .replace(/\d{1,2}\s*:\s*\d{2}\s*-\s*\d{1,2}\s*:\s*\d{2}/g, ' ')
       .replace(/节/g, ' ')
@@ -234,10 +242,11 @@
       const cn = parseCnSectionSpec(part);
       if (cn) { out.push(cn); return; }
       let a = 0, b = 0;
-      const m = part.match(/(\d+)\s*-\s*(\d+)/);
-      if (m) {
-        a = parseInt(m[1], 10);
-        b = parseInt(m[2], 10);
+      const chain = part.match(/\d{1,2}(?:\s*-\s*\d{1,2})+/);
+      if (chain) {
+        const seq = chain[0].match(/\d{1,2}/g) || [];
+        a = parseInt(seq[0], 10);
+        b = parseInt(seq[seq.length - 1], 10);
       } else {
         const digits = part.replace(/\D+/g, '');
         if (!digits) return;
@@ -272,6 +281,11 @@
     let m = s.match(/[\[(]([^\]\)]*节[^\]\)]*)[\])]/);
     if (m) { secRaw = m[1]; s = s.replace(m[0], ' '); }
     if (!secRaw) {
+      /* 强智紧凑写法：[05-06-07]节 / 05-06-07节（节字在括号外面，可能是三段连写） */
+      m = s.match(/[\[(]?\s*\d{1,2}(?:\s*-\s*\d{1,2})+\s*[\]）)]?\s*节/);
+      if (m) { secRaw = m[0]; s = s.replace(m[0], ' '); }
+    }
+    if (!secRaw) {
       m = s.match(/第?\s*(?:\d+\s*(?:[-–—~～]\s*\d+)?|[一二三四五六七八九十]+(?:\s*[-–—~～至]\s*[一二三四五六七八九十]+)?)\s*节/);
       if (m) { secRaw = m[0]; s = s.replace(m[0], ' '); }
     }
@@ -293,40 +307,74 @@
 
   /* ------------------------------ 强智课表 HTML 解析 ------------------------------ */
 
-  function removeHiddenBlocks(html) {
+  function removeHiddenBlocks(html, opts) {
+    const keepKb = !!(opts && opts.keepKb);
     let h = String(html || '').replace(/<!--[\s\S]*?-->/g, '');
-    /* 隐藏的重复层（悬停提示层）：<div style="display:none">…</div> */
+    /* 隐藏的重复层（悬停提示层）：<div style="display:none">…</div>
+       keepKb=true 时保留 class 带 kbcontent 的隐藏块：新版强智把老师/教室明细放在
+       display:none 的 div.kbcontent 里，展示态 div.kbcontent1 只有课名和周次，删了就会丢地点。 */
     for (let i = 0; i < 3; i++) {
-      const next = h.replace(/<(div|span|font|p)\b[^>]*style\s*=\s*["'][^"']*display\s*:\s*none[^"']*["'][^>]*>[\s\S]*?<\/\1>/gi, '');
+      const next = h.replace(/<(div|span|font|p)\b([^>]*?)style\s*=\s*["'][^"']*display\s*:\s*none[^"']*["']([^>]*?)>[\s\S]*?<\/\1>/gi,
+        (all, tag, before, after) => (keepKb && /kbcontent/i.test(before + after)) ? all : '');
       if (next === h) break;
       h = next;
     }
     return h;
   }
 
+  /** 单元格 → 课程块列表 [{ html, hidden }]。同格多门课用连续短横线分隔。 */
   function qzCellBlocks(cellHtml) {
-    const h = removeHiddenBlocks(cellHtml);
+    const h = String(cellHtml || '').replace(/<!--[\s\S]*?-->/g, '');
     const blocks = [];
-    const divRe = /<div\b[^>]*class\s*=\s*["'][^"']*kbcontent[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi;
+    const divRe = /<div\b([^>]*)>([\s\S]*?)<\/div>/gi;
     let m;
-    while ((m = divRe.exec(h))) blocks.push(m[1]);
+    while ((m = divRe.exec(h))) {
+      const attrs = m[1] || '';
+      if (!/class\s*=\s*["'][^"']*kbcontent/i.test(attrs)) continue;
+      blocks.push({ html: m[2], hidden: /style\s*=\s*["'][^"']*display\s*:\s*none/i.test(attrs) });
+    }
     if (!blocks.length && htmlText(h)) {
       /* 老版强智不带 kbcontent class：先把同格里的多个 div 拆开（同格多门课），再兜底整格 */
       const divs = h.match(/<div\b[^>]*>[\s\S]*?<\/div>/gi) || [];
       if (divs.length > 1) {
         divs.forEach(d => {
+          const attrs = (d.match(/^<div\b([^>]*)>/i) || [])[1] || '';
           const inner = d.replace(/^<div\b[^>]*>/i, '').replace(/<\/div>$/i, '');
-          if (htmlText(inner)) blocks.push(inner);
+          if (htmlText(inner)) blocks.push({ html: inner, hidden: /display\s*:\s*none/i.test(attrs) });
         });
       } else {
-        blocks.push(h);
+        blocks.push({ html: h, hidden: false });
       }
     }
     const out = [];
     blocks.forEach(b => {
-      String(b).split(/-{5,}/).forEach(part => {
-        if (htmlText(part)) out.push(part);
+      String(b.html).split(/-{5,}/).forEach(part => {
+        if (htmlText(part)) out.push({ html: part, hidden: b.hidden });
       });
+    });
+    return out;
+  }
+
+  /**
+   * 同一个格子里「展示态 kbcontent1」和「隐藏明细 kbcontent」往往是同一门课：
+   * 按课程名合并，把展示态缺的老师/地点从明细里补上，避免同一格出两份重复课程。
+   */
+  function mergeCellCourses(list) {
+    const norm = s => String(s || '').replace(/[\s()（）\[\]【】\-—_·.,，、:：]/g, '');
+    const sameWeeks = (a, b) => a.weeks.length === b.weeks.length && a.weeks.every((w, i) => w === b.weeks[i]);
+    const out = [];
+    list.forEach(p => {
+      const key = norm(p.name);
+      let hit = null;
+      for (const x of out) {
+        if (norm(x.name) !== key) continue;
+        if (sameWeeks(x, p)) { hit = x; break; }
+      }
+      if (!hit) { out.push({ ...p }); return; }
+      if (!hit.teacher && p.teacher) hit.teacher = p.teacher;
+      if (!hit.room && p.room) hit.room = p.room;
+      /* 课程文字里写了节次（如 [05-06-07]节）的块更可信，覆盖按行号推断的节次 */
+      if (p.ownSec && !hit.ownSec) { hit.start = p.start; hit.end = p.end; hit.ownSec = true; }
     });
     return out;
   }
@@ -341,8 +389,8 @@
       if (key && val && !Object.prototype.hasOwnProperty.call(titled, key)) titled[key] = val;
     }
     const timeTitle = titled['周次(节次)'] || titled['周次（节次）'] || titled['周次'] || titled['上课周次'] || titled['时间'] || '';
-    const teacherTitle = titled['老师'] || titled['教师'] || titled['任课教师'] || '';
-    const roomTitle = titled['教室'] || titled['上课地点'] || titled['地点'] || '';
+    const teacherTitle = titled['老师'] || titled['教师'] || titled['任课教师'] || titled['任课老师'] || '';
+    const roomTitle = titled['教室'] || titled['上课教室'] || titled['上课地点'] || titled['地点'] || titled['场地'] || '';
 
     const rawLines = stripTags(blockHtml).split(/\n+/).map(cleanText).filter(ln => {
       if (!ln) return false;
@@ -368,7 +416,8 @@
       if (roomTitle && ln === roomTitle) return;
       if (timeTitle && ln === timeTitle) return;
       if (looksTime(ln)) {
-        if (!timeText) timeText = ln;
+        /* 周次行和节次行可能分成两行（如 "1-16(周)" 与 "[05-06-07]节"），拼起来一起解析 */
+        timeText = timeText ? (timeText + ' ' + ln) : ln;
         return;
       }
       if (!teacher) { teacher = ln; return; }
@@ -377,10 +426,11 @@
 
     const t = parseQzTimeText(timeText);
     let start = t.start, end = t.end;
+    const ownSec = start != null && end != null;
     if (start == null && rowSec) { start = rowSec.start; end = rowSec.end; }
     if (start == null || end == null) return null;
     if (!t.weeks.length) return null;
-    return { name: name, teacher: teacher || '', room: room || '', weeks: t.weeks, start: start, end: end };
+    return { name: name, teacher: teacher || '', room: room || '', weeks: t.weeks, start: start, end: end, ownSec: ownSec };
   }
 
   function parseQiangzhiTimetable(html, opts) {
@@ -403,7 +453,7 @@
       if (out.error === 'LOGIN') out.warnings.push('登录状态已失效，请重新登录教务系统。');
       return out;
     }
-    tableHtml = removeHiddenBlocks(tableHtml);
+    tableHtml = removeHiddenBlocks(tableHtml, { keepKb: true });
 
     const rows = [];
     const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
@@ -428,8 +478,14 @@
       const key = name + '|' + (teacher || '');
       let course = courseMap.get(key);
       if (!course) {
-        course = { name: name, teacher: teacher || '', location: room || '', note: '', sessions: [] };
-        courseMap.set(key, course);
+        /* 同名课程老师没解析出来时并入已有那门，避免同一门课出现「有地点/没地点」两份 */
+        for (const c of courseMap.values()) {
+          if (c.name === name && (!teacher || !c.teacher || c.teacher === teacher)) { course = c; break; }
+        }
+        if (!course) {
+          course = { name: name, teacher: teacher || '', location: room || '', note: '', sessions: [] };
+          courseMap.set(key, course);
+        } else if (!course.teacher && teacher) course.teacher = teacher;
       }
       if (!course.location && room) course.location = room;
       const sid = [day, start, end, weeks.join(',')].join('|');
@@ -474,10 +530,15 @@
         const cell = cells[col.idx];
         if (!cell) return;
         const blocks = qzCellBlocks(cell.html);
+        const parsedList = [];
         blocks.forEach(block => {
-          const parsed = qzBlockCourse(block, rowSec);
-          if (!parsed) { if (htmlText(block)) skipped++; return; }
-          addSession(parsed.name, parsed.teacher, parsed.room, col.day, parsed.start, parsed.end, parsed.weeks);
+          const parsed = qzBlockCourse(block.html, rowSec);
+          if (!parsed) { if (!block.hidden && htmlText(block.html)) skipped++; return; }
+          parsedList.push(parsed);
+        });
+        /* 展示态（只有课名+周次）和隐藏明细（含老师/教室）合并成一门课，地点才不会丢 */
+        mergeCellCourses(parsedList).forEach(p => {
+          addSession(p.name, p.teacher, p.room, col.day, p.start, p.end, p.weeks);
         });
       });
     });
@@ -1240,7 +1301,8 @@
     const isNum = ln => /^\d{5,}$/.test(ln); /* 课程编号：纯数字 5 位以上（区分 A101 这类教室号） */
     const isWeeks = ln => (/周/.test(ln) && /\d/.test(ln)) || /单双|全学期/.test(ln);
     const isRoom = ln => /楼|室|馆|场|校区|实验|机房|教\s*\d/i.test(ln) || /^[A-Za-z]{1,3}\s*[-–—]?\d{3,}$/.test(ln);
-    const isPeriod = ln => /第?\s*(?:\d+\s*(?:[-–—~]\s*\d+)?|[一二三四五六七八九十]+(?:\s*[-–—~至]\s*[一二三四五六七八九十]+)?)\s*节/.test(ln);
+    const isPeriod = ln => /第?\s*[\[(（]?\s*\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})*\s*[\]）)]?\s*节/.test(ln) ||
+      /[一二三四五六七八九十]+(?:\s*[-–—~至]\s*[一二三四五六七八九十]+)?\s*节/.test(ln);
     const isTeacher = ln => /(老师|教师|任课|主讲)[:：]/.test(ln) || /[、,，]/.test(ln);
 
     const out = [];

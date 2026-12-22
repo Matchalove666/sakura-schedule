@@ -266,16 +266,16 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **282 项**，分 13 个套件：
+`npm test` 共 **284 项**，分 13 个套件：
 
 - `tests/domain.test.js`：77 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：16 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）。
 - `tests/importer.test.js`：23 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析。
-- `tests/edu.test.js`：40 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断。
+- `tests/edu.test.js`：41 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：21 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**。
+- `tests/i18n.test.js`：22 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
@@ -498,9 +498,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.45.3）
+### 10.6 当前测试（v1.45.4）
 
-- `npm test`：282 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 40 + schools 9 + i18n 21 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
+- `npm test`：284 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 23 + edu 41 + schools 9 + i18n 22 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12）。
 - `npm run test:ui`：204 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
 
@@ -709,3 +709,18 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **渲染数据**：`weekOccurrences` 对非本周的 session 先要求 `isOddEvenWeeks(weeks)` 且 `weeks` 含 `week + 1`，否则直接跳过；满足时保留并 `dim: true`。调课（`move`）与停课（`cancel`）仍按本周处理、不淡化。`weekBlocks` 同步改为非本周只保留单双周课程。
 - **外观页**：开关文案「显示非本周课程 / 仅下周还会上的才淡化显示，其余隐藏」改为「淡化显示单双周课程 / 只有明确单双周的课程会在非本周淡化显示，其余课程直接隐藏」；`i18n` 同步替换中英词条。
 - 版本 v1.45.3（versionCode 139）；逻辑 276 → 282（domain 72 → 77、i18n 20 → 21），UI 冒烟 200 → 204（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）。
+
+### 10.25 教务导入保留隐藏明细：老师 / 地点不再丢（v1.45.4）
+
+- **现象**：教务导入（强智）后课程块只剩课名，地点和老师都不显示。
+- **根因**：新版强智每个课程格有两个 `div`：展示态 `div.kbcontent1` 只有课名 + 周次；`style="display:none"` 的 `div.kbcontent` 才带 `<font title="老师">` / `<font title="教室">` 明细。旧解析在表级和格级都调用 `removeHiddenBlocks()` 把隐藏块整块删掉，明细就一起没了。
+- **改动**：
+  - `removeHiddenBlocks(html, { keepKb })`：表级清理保留 class 含 `kbcontent` 的隐藏块（其它悬停提示层照旧删除）。
+  - `qzCellBlocks(cellHtml)` 改为返回 `[{ html, hidden }]`，同格多课仍按连续短横线拆分。
+  - 新增 `mergeCellCourses(list)`：同格内按课程名（去标点归一）合并展示态与明细态，老师 / 地点取非空值；带显式节次文字（`ownSec`）的块覆盖按行号推断的节次。
+  - `qzBlockCourse` 返回 `ownSec`；周次行与节次行分两行时拼起来一起解析（如 `1-16(周)` + `[05-06-07]节`）；补充 `上课教室 / 场地 / 任课老师` 等 title 别名。
+  - `parseSectionSpec` 支持括号三段写法 `[05-06-07]节` → 5–7（先剥方括号，再取连字符链首尾数字）；`parseQzTimeText` 增加 `[05-06-07]节` 分支。
+  - `parseCnSectionSpec` 改为顺序扫描中文数字：`第十一十二节` 之前被解析成 11–11，现在正确得 11–12；`第十一二节` 的个位数跟随十位（11、2 → 12）仍为 11–12。
+  - `parseCellCourses` 的 `isPeriod` 支持括号写法，避免 `[05-06-07]节` 被当成教室。
+  - `parseQiangzhiTimetable` 的 `addSession` 在老师为空时并入同名课程，避免「有地点 / 没地点」两份重复课。
+- 版本 v1.45.4（versionCode 140）；逻辑 282 → 284（edu 40 → 41、i18n 21 → 22），UI 冒烟 204 不变。

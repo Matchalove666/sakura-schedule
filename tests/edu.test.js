@@ -132,10 +132,15 @@ t('中文节次标签与课程文字节次解析', () => {
   assert.deepEqual(Edu.parseSectionSpec('第七八节'), [{ start: 7, end: 8 }]);
   assert.deepEqual(Edu.parseSectionSpec('第九十节'), [{ start: 9, end: 10 }]);
   assert.deepEqual(Edu.parseSectionSpec('第十一二节'), [{ start: 11, end: 12 }]);
+  assert.deepEqual(Edu.parseSectionSpec('第十一十二节'), [{ start: 11, end: 12 }]);
   assert.deepEqual(Edu.parseSectionSpec('第五至七节'), [{ start: 5, end: 7 }]);
+  assert.deepEqual(Edu.parseSectionSpec('[05-06-07]节'), [{ start: 5, end: 7 }]);
   const t = Edu.parseQzTimeText('1-16周 第五至七节');
   assert.deepEqual([t.start, t.end], [5, 7]);
   assert.equal(t.weeks.length, 16);
+  const t2 = Edu.parseQzTimeText('1-16(周)[05-06-07]节');
+  assert.deepEqual([t2.start, t2.end], [5, 7]);
+  assert.equal(t2.weeks.length, 16);
 });
 
 console.log('\n强智解析');
@@ -217,6 +222,28 @@ t('强智中文行标签：表头不偏移、课程文字节次优先', () => {
   assert.deepEqual([macro.sessions[1].start, macro.sessions[1].end], [9, 10]);
   const health = r.courses.find(c => c.name === '健康与养生');
   assert.deepEqual([health.sessions[0].start, health.sessions[0].end], [11, 12]);
+});
+t('强智新版：展示态 kbcontent1 + 隐藏明细 kbcontent 合并出老师与地点', () => {
+  /* 新版强智每格两个 div：展示态 kbcontent1 只有课名+周次；display:none 的 kbcontent 才有老师/教室明细 */
+  const cell = '<div class="kbcontent1" style="display: block;">病理学<br><font title="周次(节次)">1-16(周)</font></div>' +
+    '<div class="kbcontent" style="display: none;">病理学<br><font title="老师">张三</font><br><font title="教室">博学楼304</font><br><font title="周次(节次)">1-16(周)[05-06-07]节</font></div>';
+  const days = ['一', '二', '三', '四', '五', '六', '日'];
+  let html = '<table id="kbtable"><tr><th>节次</th>' + days.map(d => '<th>星期' + d + '</th>').join('') + '</tr>';
+  html += '<tr><td>第五六节<br>14:00-15:40</td>' + days.map((d, i) => '<td>' + (i === 0 ? cell : '') + '</td>').join('') + '</tr>';
+  html += '<tr><td>第十一十二节<br>19:00-20:40</td>' + days.map((d, i) =>
+    '<td>' + (i === 1 ? '<div class="kbcontent">健康与养生<br>陈老师<br>1-16(周)<br>勤学楼105<br>[11-12]节</div>' : '') + '</td>').join('') + '</tr>';
+  html += '</table>';
+  const r = Edu.parseQiangzhiTimetable(html);
+  assert.equal(r.courses.length, 2, '同格的展示态和隐藏明细不能算成两门课');
+  const path = r.courses.find(c => c.name === '病理学');
+  assert.ok(path, '病理学要能认出来');
+  assert.equal(path.teacher, '张三');
+  assert.equal(path.location, '博学楼304');
+  assert.deepEqual([path.sessions[0].start, path.sessions[0].end], [5, 7], '课程文字写了 [05-06-07]节 就以它为准');
+  const health = r.courses.find(c => c.name === '健康与养生');
+  assert.equal(health.location, '勤学楼105');
+  assert.equal(health.teacher, '陈老师');
+  assert.deepEqual([health.sessions[0].start, health.sessions[0].end], [11, 12], '「第十一十二节」是 11–12 节');
 });
 
 console.log('\n新正方解析');

@@ -6,6 +6,17 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.4] - 2026-12-22
+
+### Fixed
+- **教务导入后课程块不显示地点**：新版强智的课程格把「展示态」和「明细态」拆成两个 `div`（`kbcontent1` 只写课名 + 周次，`display:none` 的 `kbcontent` 才有老师 / 教室）。之前整块删掉隐藏层，地点和老师就一起丢了。现在解析时保留带 `kbcontent` 类的隐藏块，并按课程名把展示态与明细态合并成同一门课，老师 / 地点从明细里补齐；同名课程老师没解析出来时也会并入已有课程，不再出现「有地点 / 没地点」两份重复课。
+- **括号三段节次**：课程格文字写成 `[05-06-07]节` 时按 5–7 节计（之前只取到 5–6 节），服务大厅表格的节次行判定也支持这种括号写法，不再被误当成教室。
+- **中文节次标签「第十一十二节」**：之前被解析成 11–11（少一节），现在与「第十一二节」一样按 11–12 节计。
+- **课程格里周次与节次分行**：`1-16(周)` 和 `[05-06-07]节` 写在两行时会拼起来一起解析，节次不再只取第一行。
+
+### Tests
+- 逻辑测试 282 → 284（`edu` 40 → 41：新版强智展示态 + 隐藏明细合并出老师与地点、`[05-06-07]节` 与「第十一十二节」解析；`i18n` 21 → 22：公告英文词条）；UI 冒烟 204 不变。
+
 ## [1.45.3] - 2026-12-22
 
 ### Changed
@@ -1186,7 +1197,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.4...HEAD
+[1.45.4]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.4
 [1.45.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.3
 [1.45.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.2
 [1.45.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.1

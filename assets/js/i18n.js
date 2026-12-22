@@ -1219,7 +1219,9 @@
     '导入识别更准：课程格里的节次以课表里写的信息为准（如「05-06(07)节」按 5–7 节计），不再被排版占几行误导。': 'More accurate import: a course cell\'s periods now follow what the timetable actually says (e.g. “05-06(07)节” counts as periods 5–7) instead of how many rows the block spans.',
     '教务导入不再整体下移：识别课表左侧的「第一二节 / 第七八节 / 第九十节」等中文节次标签，按真实节次对齐，不再靠表格行号猜。': 'Edu imports no longer shift down: Chinese period labels on the left of the timetable, such as “第一二节 / 第七八节 / 第九十节”, are mapped to their real periods instead of being guessed from table row numbers.',
     '课程格里写的节次优先：同一门课占多行时，按课表文字标注的节次计（如「第五至七节」按 3 节），不再被排版占几行误导。': 'Periods written inside a course cell take priority: when one course spans multiple rows, the periods stated in the timetable are used (e.g. “第五至七节” counts as 3 periods) instead of the number of rows it occupies.',
-    '课程块虚化更清爽：只有明确单双周的课程会在非本周淡化显示（隔周的另一半），普通周次课程非本周直接隐藏。': 'Cleaner dimming: only classes with explicit odd/even weeks fade in other weeks (the other half of the alternation); regular week-range classes are hidden when not in the current week.'
+    '课程块虚化更清爽：只有明确单双周的课程会在非本周淡化显示（隔周的另一半），普通周次课程非本周直接隐藏。': 'Cleaner dimming: only classes with explicit odd/even weeks fade in other weeks (the other half of the alternation); regular week-range classes are hidden when not in the current week.',
+    '教务导入不再丢地点：课程格里分开展示的课名/周次和老师/教室明细会合并解析，导入后课程块重新显示教室。': 'Edu imports no longer lose rooms: the course name/weeks and the teacher/room details shown separately in a course cell are now merged, so imported blocks show the classroom again.',
+    '课程格里的节次写法更全：像「[05-06-07]节」按 5–7 节计，「第十一十二节」按 11–12 节计。': 'More period formats in course cells: “[05-06-07]节” now counts as periods 5–7 and “第十一十二节” as periods 11–12.'
   };
 
   const W = {

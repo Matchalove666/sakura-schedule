@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.45.3`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.45.4`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -300,9 +300,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 282 items
+npm test                                        # logic tests: 284 items
                                                 # domain 77 + AI 25 + holidays 10 + store 16
-                                                # + importer 23 + edu 40 + schools 9 + i18n 21
+                                                # + importer 23 + edu 41 + schools 9 + i18n 22
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
 npm run build                                   # single-file HTML
 ```
