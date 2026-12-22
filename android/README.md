@@ -56,7 +56,7 @@
 - JDK 17
 - Android SDK：`build-tools;34.0.0`、`platforms;android-35`（`android.jar`）
 - `zip` / `curl` / `unzip` 命令（Git Bash 自带）
-- 首次构建会从 `dl.google.com/dl/android/maven2` 下载 `mlkit-deps.txt` 里的 ML Kit AAR/JAR（约 40MB，缓存到 `android/.mlkit-cache`，可用 `SAKURA_MLKIT_CACHE` 指定）
+- 首次构建会下载 `mlkit-deps.txt` 里的 ML Kit AAR/JAR（约 40MB，缓存到 `android/.mlkit-cache`，可用 `SAKURA_MLKIT_CACHE` 指定）。依次尝试 Google Maven、Maven Central、阿里云 Maven 等镜像，并对 429 限流做退避重试
 
 ```bash
 cd android

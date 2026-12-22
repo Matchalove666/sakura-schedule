@@ -41,9 +41,27 @@ while IFS=: read -r g a v ext; do
   f="$MLKIT_CACHE/$a-$v.$ext"
   if [ ! -f "$f" ]; then
     rel="${g//./\/}/$a/$v/$a-$v.$ext"
-    if ! curl -fsSL --retry 2 --connect-timeout 20 -o "$f.part" "https://dl.google.com/dl/android/maven2/$rel"; then
-      curl -fsSL --retry 2 --connect-timeout 20 -o "$f.part" "https://repo1.maven.org/maven2/$rel"
-    fi
+    # 多镜像 + 退避重试：Google Maven 偶发 404、Maven Central 共享出口 IP 偶发 429 限流
+    mirrors=(
+      "https://dl.google.com/dl/android/maven2/$rel"
+      "https://maven.google.com/$rel"
+      "https://repo1.maven.org/maven2/$rel"
+      "https://repo.maven.apache.org/maven2/$rel"
+      "https://maven.aliyun.com/repository/google/$rel"
+      "https://maven.aliyun.com/repository/central/$rel"
+    )
+    ok=0
+    for url in "${mirrors[@]}"; do
+      for attempt in 1 2 3; do
+        code=$(curl -sSL --connect-timeout 20 --max-time 120 -w '%{http_code}' -o "$f.part" "$url" || echo 000)
+        if [ "$code" = "200" ] && [ -s "$f.part" ]; then ok=1; break 2; fi
+        echo "下载失败 HTTP $code：$url" >&2
+        rm -f "$f.part"
+        [ "$code" = "404" ] && break
+        sleep $((attempt * 3))
+      done
+    done
+    if [ "$ok" != 1 ]; then echo "无法下载 $a-$v.$ext，已尝试全部镜像" >&2; exit 1; fi
     mv "$f.part" "$f"
   fi
   if [ "$ext" = "aar" ]; then
