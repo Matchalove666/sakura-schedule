@@ -272,5 +272,21 @@ t('离线图片识别（安卓 OCR）提示与公告文案有英文', () => {
   assert.ok(I18n.translate('有 1 门课没写周次，已默认全学期，导入后请核对。').indexOf('1 course has no weeks') === 0, I18n.translate('有 1 门课没写周次，已默认全学期，导入后请核对。'));
 });
 
+t('版本检测缓存提示与 1.45.8 公告有英文', () => {
+  for (const k of [
+    '已是最新版本（刚刚检测）',
+    '版本检测再提速：新增 npm 淘宝镜像（npmmirror）、jsDelivr 数据接口等国内源，所有源同时请求、谁先返回有效结果用谁，最坏 6 秒出结果。',
+    '所有源都失败时显示上次成功检测的版本与时间（发现新版本仍可直接更新），不再只剩一句「网络不可用」。']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+  const cases = [
+    ['发现新版本 v9.9.9（刚刚检测）', 'New version v9.9.9 (checked just now)'],
+    ['发现新版本 v9.9.9（2 小时前检测）', 'New version v9.9.9 (checked 2 h ago)'],
+    ['已是最新版本（5 分钟前检测）', 'Up to date (checked 5 min ago)'],
+    ['已是最新版本（1 天前检测）', 'Up to date (checked 1 day ago)']
+  ];
+  for (const [zh, en] of cases) assert.equal(I18n.translate(zh), en, zh);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

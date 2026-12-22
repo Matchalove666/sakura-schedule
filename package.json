@@ -1,10 +1,14 @@
 {
   "name": "sakura-schedule",
   "productName": "樱花课程表",
-  "version": "1.45.7",
-  "private": true,
+  "version": "1.45.8",
   "description": "樱花课程表 —— 本地优先的大学课表（网页 / PWA / Android / 桌面壳）",
   "main": "main.js",
+  "files": [
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
   "author": "Matchalove666",
   "license": "MIT",
   "repository": {

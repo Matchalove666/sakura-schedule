@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.45.7';
+  const APP_VERSION = '1.45.8';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.45.8',
+      date: '2026-12-22',
+      items: [
+        '版本检测再提速：新增 npm 淘宝镜像（npmmirror）、jsDelivr 数据接口等国内源，所有源同时请求、谁先返回有效结果用谁，最坏 6 秒出结果。',
+        '所有源都失败时显示上次成功检测的版本与时间（发现新版本仍可直接更新），不再只剩一句「网络不可用」。'
+      ]
+    },
     {
       version: '1.45.7',
       date: '2026-12-22',
@@ -3546,84 +3554,168 @@
       return false;
     },
 
-    /* 拉取发布列表：GitHub API 优先；失败时轮流试 jsDelivr 的国内可用镜像
-       （fastly / gcore / testingcf / cdn），每个源单独限时，避免一个源卡住干等。
-       全部失败时抛出带 kind 的错误：net（网络不可用）/ timeout（检测超时）/ rate（被限流）。
+    /* 拉取发布列表：所有源同时请求，谁先给出有效结果用谁（GitHub API 带完整更新说明，
+       直接采用；其余源只有版本号，稍等 1 秒看有没有更完整 / 更新的结果）。
+       源：GitHub Releases、npm 淘宝镜像 npmmirror、jsDelivr 数据接口（按 tag）、
+       jsDelivr 文件镜像（fastly / gcore / testingcf / cdn 的 @main/package.json）。
+       每个源单独限时，整体最坏 6 秒；全部失败时抛出带 kind 的错误：
+       net（网络不可用）/ timeout（检测超时）/ rate（被限流）。
        返回统一结构的数组：{ tag_name, body, assets } */
     fetchReleases() {
-      const api = 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30';
       const path = 'gh/Matchalove666/sakura-schedule@main/package.json';
-      const mirrors = [
-        'https://fastly.jsdelivr.net/' + path,
-        'https://gcore.jsdelivr.net/' + path,
-        'https://testingcf.jsdelivr.net/' + path,
-        'https://cdn.jsdelivr.net/' + path
+      const verArr = v => [{ tag_name: 'v' + v, body: '', assets: [] }];
+      const sources = [
+        { name: 'github', ms: 6000, full: true,
+          url: 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30',
+          parse: j => (Array.isArray(j) && j.length > 0) ? j : null },
+        { name: 'npmmirror', ms: 4000,
+          url: 'https://registry.npmmirror.com/sakura-schedule/latest?t=' + Date.now(),
+          parse: j => (j && j.version) ? verArr(j.version) : null },
+        { name: 'jsdelivr-data', ms: 4000,
+          url: 'https://data.jsdelivr.com/v1/packages/gh/Matchalove666/sakura-schedule',
+          parse: j => {
+            const list = (j && Array.isArray(j.versions))
+              ? j.versions.map(v => String((v && v.version) || '')).filter(v => /^\d+(\.\d+)*$/.test(v))
+              : [];
+            if (!list.length) return null;
+            return verArr(list.reduce((a, b) => this.versionNewer(b, a) ? b : a, list[0]));
+          } },
+        { name: 'fastly', ms: 4000, url: 'https://fastly.jsdelivr.net/' + path,
+          parse: j => (j && j.version) ? verArr(j.version) : null },
+        { name: 'gcore', ms: 4000, url: 'https://gcore.jsdelivr.net/' + path,
+          parse: j => (j && j.version) ? verArr(j.version) : null },
+        { name: 'testingcf', ms: 4000, url: 'https://testingcf.jsdelivr.net/' + path,
+          parse: j => (j && j.version) ? verArr(j.version) : null },
+        { name: 'cdn', ms: 4000, url: 'https://cdn.jsdelivr.net/' + path,
+          parse: j => (j && j.version) ? verArr(j.version) : null }
       ];
-      const API_TIMEOUT = 6000;
-      const MIRROR_TIMEOUT = 3000;
+      const GRACE = 1000;   /* 只有版本号的源返回后，最多再等这么久看 GitHub / 其他源有没有更好的结果 */
+      const OVERALL = 6000;
       const kinds = [];
       const kindErr = (kind, msg) => { const e = new Error(msg || kind); e.kind = kind; return e; };
-      const get = (url, ms) => new Promise((resolve, reject) => {
+      const req = (url, ms, ctl) => new Promise((resolve, reject) => {
         let timedOut = false;
-        const ctl = new AbortController();
         const timer = setTimeout(() => { timedOut = true; try { ctl.abort(); } catch (e) { /* 忽略 */ } }, ms);
         fetch(url, { cache: 'no-store', signal: ctl.signal }).then(r => {
           clearTimeout(timer);
-          resolve(r);
+          if (!r || !r.ok) {
+            const status = r ? r.status : 0;
+            reject(kindErr((status === 403 || status === 429) ? 'rate' : 'net', 'http ' + status));
+            return;
+          }
+          r.json().then(v => resolve(v), () => reject(kindErr('net', 'bad json')));
         }, e => {
           clearTimeout(timer);
           reject(kindErr((timedOut || (e && e.name === 'AbortError')) ? 'timeout' : 'net'));
         });
       });
-      const readJson = (r, ok) => {
-        if (!r || !r.ok) {
-          const status = r ? r.status : 0;
-          throw kindErr((status === 403 || status === 429) ? 'rate' : 'net', 'http ' + status);
-        }
-        return r.json().then(v => {
-          if (!ok(v)) throw kindErr('net', 'empty');
-          return v;
-        }, () => { throw kindErr('net', 'bad json'); });
-      };
-      const fail = () => {
-        let kind = 'net';
-        if (!(typeof navigator !== 'undefined' && navigator.onLine === false)) {
-          if (kinds.indexOf('timeout') >= 0) kind = 'timeout';
-          else if (kinds.indexOf('rate') >= 0) kind = 'rate';
-        }
-        return kindErr(kind, 'all sources failed');
-      };
-      return get(api, API_TIMEOUT)
-        .then(r => readJson(r, arr => Array.isArray(arr) && arr.length > 0))
-        .catch(e => {
-          kinds.push((e && e.kind) || 'net');
-          /* 依次试 jsDelivr 镜像：前一个失败才试下一个 */
-          let p = Promise.reject(null);
-          mirrors.forEach(url => {
-            p = p.catch(() => get(url, MIRROR_TIMEOUT)
-              .then(r => readJson(r, j => !!(j && j.version)))
-              .then(j => [{ tag_name: 'v' + j.version, body: '', assets: [] }])
-              .catch(e2 => { kinds.push((e2 && e2.kind) || 'net'); throw e2; }));
+      return new Promise((resolve, reject) => {
+        let finished = false, settled = 0, best = null, graceTimer = null, overallTimer = null;
+        const ctls = sources.map(() => new AbortController());
+        const failKind = () => {
+          let kind = 'net';
+          if (!(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            if (kinds.indexOf('timeout') >= 0) kind = 'timeout';
+            else if (kinds.indexOf('rate') >= 0) kind = 'rate';
+          }
+          return kind;
+        };
+        const finish = (arr, err) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(overallTimer);
+          clearTimeout(graceTimer);
+          ctls.forEach(c => { try { c.abort(); } catch (e) { /* 忽略 */ } });
+          if (err) reject(err); else resolve(arr);
+        };
+        const finishIfSettled = () => {
+          if (finished || settled < sources.length) return;
+          if (best) finish(best.arr);
+          else finish(null, kindErr(failKind(), 'all sources failed'));
+        };
+        const scheduleGrace = () => {
+          if (finished || graceTimer) return;
+          graceTimer = setTimeout(() => {
+            if (best) finish(best.arr);
+            else finish(null, kindErr(failKind(), 'all sources failed'));
+          }, GRACE);
+        };
+        overallTimer = setTimeout(() => {
+          if (best) finish(best.arr);
+          else finish(null, kindErr(failKind(), 'all sources failed'));
+        }, OVERALL);
+        sources.forEach((src, i) => {
+          req(src.url, src.ms, ctls[i]).then(j => {
+            if (finished) return;
+            let arr = null;
+            try { arr = src.parse(j); } catch (e) { arr = null; }
+            settled++;
+            if (!arr) { kinds.push('net'); finishIfSettled(); return; }
+            if (src.full) { finish(arr); return; }
+            const v = String(arr[0].tag_name || '').replace(/^v/i, '');
+            const bv = best ? String(best.arr[0].tag_name || '').replace(/^v/i, '') : '';
+            if (!best || this.versionNewer(v, bv)) best = { arr: arr };
+            if (settled >= sources.length) finishIfSettled();
+            else scheduleGrace();
+          }, e => {
+            if (finished) return;
+            kinds.push((e && e.kind) || 'net');
+            settled++;
+            finishIfSettled();
           });
-          return p.catch(() => { throw fail(); });
         });
+      });
     },
 
-    /* 版本检测：对比 GitHub 最新发布；autoPopup=true 时发现新版本自动弹更新框；
-       forcePopup=true（用户手动点版本状态）时忽略「暂不更新」，直接弹更新框 */
+    /* 上次成功检测的结果缓存在本地：所有源都失败时回退显示，避免只剩「网络不可用」 */
+    readVersionCache() {
+      try {
+        const raw = localStorage.getItem('sakura.version.cache.v1');
+        if (!raw) return null;
+        const c = JSON.parse(raw);
+        if (!c || !/^\d+(\.\d+)*$/.test(String(c.version || '')) || !Number(c.at)) return null;
+        return c;
+      } catch (e) { return null; }
+    },
+
+    saveVersionCache(arr) {
+      try {
+        const rel = arr && arr[0];
+        const version = String((rel && rel.tag_name) || '').replace(/^v/i, '');
+        if (!/^\d+(\.\d+)*$/.test(version)) return;
+        localStorage.setItem('sakura.version.cache.v1', JSON.stringify({
+          version: version,
+          at: Date.now(),
+          body: String((rel && rel.body) || '').slice(0, 4000)
+        }));
+      } catch (e) { /* 忽略 */ }
+    },
+
+    versionAgo(at) {
+      const ms = Math.max(0, Date.now() - Number(at || 0));
+      if (ms < 60000) return '刚刚';
+      if (ms < 3600000) return Math.floor(ms / 60000) + ' 分钟前';
+      if (ms < 86400000) return Math.floor(ms / 3600000) + ' 小时前';
+      return Math.floor(ms / 86400000) + ' 天前';
+    },
+
+    /* 版本检测：对比最新发布；autoPopup=true 时发现新版本自动弹更新框；
+       forcePopup=true（用户手动点版本状态）时忽略「暂不更新」，直接弹更新框。
+       全部源都失败时用上次成功的缓存结果（标注检测时间），发现新版本仍可更新 */
     checkVersion(autoPopup, forcePopup) {
       const el = $('#version-status');
       const done = txt => { const e = $('#version-status'); if (e) { e.textContent = i18nText(txt); e.classList.remove('is-new'); e.dataset.url = ''; e.dataset.version = ''; } };
       if (el) { el.textContent = i18nText('检测中…'); el.classList.remove('is-new'); el.dataset.url = ''; el.dataset.version = ''; }
-      this.fetchReleases().then(arr => {
+      const apply = (arr, cachedAt) => {
         if (!arr || !arr.length) { done('暂无发布版本'); return; }
         const rel = arr[0];
         const tag = String(rel.tag_name || '');
         const latest = tag.replace(/^v/i, '');
-        if (!this.versionNewer(latest, APP_VERSION)) { done('已是最新版本'); return; }
+        const suffix = cachedAt ? '（' + this.versionAgo(cachedAt) + '检测）' : '';
+        if (!this.versionNewer(latest, APP_VERSION)) { done('已是最新版本' + suffix); return; }
         const e = $('#version-status');
         if (e) {
-          e.textContent = i18nText('发现新版本 v' + latest);
+          e.textContent = i18nText('发现新版本 v' + latest + suffix);
           e.classList.add('is-new');
           e.dataset.url = 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag;
           e.dataset.version = latest;
@@ -3658,7 +3750,16 @@
           this.state.modal = { type: 'update' };
           this.renderModal();
         }
+      };
+      this.fetchReleases().then(arr => {
+        this.saveVersionCache(arr);
+        apply(arr, 0);
       }).catch(err => {
+        const c = this.readVersionCache();
+        if (c) {
+          apply([{ tag_name: 'v' + c.version, body: c.body || '', assets: [] }], c.at);
+          return;
+        }
         const kind = err && err.kind;
         done(kind === 'timeout' ? '检测超时' : kind === 'rate' ? '被限流' : '网络不可用');
       });

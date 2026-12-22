@@ -120,6 +120,7 @@ npx wrangler deploy
 1. `test`：语法检查 + 全部逻辑测试 + 单文件构建。
 2. `build-android`：构建 APK，并调用 `gh release` 把 APK 发布到 GitHub Release。
 3. `build-desktop` / `publish-desktop`：Windows / macOS / Linux 三平台桌面壳，产物同样发布到 Release。
+4. `publish-npm`：把版本元数据（`package.json` / README / LICENSE）发布到 npm 并触发 npmmirror 同步；仅 `main` 分支、需在仓库 Secrets 配 `NPM_TOKEN`（未配置时自动跳过）。客户端版本检测的国内源 `registry.npmmirror.com/sakura-schedule/latest` 就来自这里。
 
 发布逻辑按版本号走：`tag = v{version}` 已存在就覆盖 APK 并刷新说明，不存在就新建 Release。所以**版本号不变时不重复建 Release，版本号递增时自动出新 Release**。
 
@@ -199,7 +200,7 @@ npm run test:ui            # 交互冒烟（自动起服务；有失败则非零
 node tools/clean-temp.mjs  # 查看/清理 UI 验证留下的浏览器临时目录（默认只列清单）
 ```
 
-CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）与 Android APK / Electron 三平台桌面壳构建，并发布到 Release；真机不在 CI。
+CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）与 Android APK / Electron 三平台桌面壳构建，并发布到 Release（以及把版本元数据发布到 npm，供 npmmirror 国内镜像版本检测，需配置 `NPM_TOKEN`）；真机不在 CI。
 
 ---
 

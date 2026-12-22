@@ -6,6 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.45.8] - 2026-12-22
+
+### Added
+- **版本检测新增国内源 npmmirror（npm 淘宝镜像）**：`package.json` 去掉 `private`，CI 在发布后把版本元数据 `npm publish` 到 npm（仓库配置 `NPM_TOKEN` secret 后生效，未配置时自动跳过）并触发 npmmirror 同步；客户端直接读 `registry.npmmirror.com/sakura-schedule/latest`。同时新增 jsDelivr 数据接口（`data.jsdelivr.com/v1/packages/gh/...`，按 tag 返回版本列表，不受 `@main` 分支缓存延迟影响）。
+- **版本检测结果缓存**：每次检测成功把版本号、时间与更新说明存到本机；所有源都失败时不再只剩「网络不可用」，而是显示「已是最新版本（N 小时前检测）」或「发现新版本 vX（N 小时前检测）」，发现新版本仍可直接打开更新弹窗并下载。
+
+### Changed
+- **版本检测改为所有源并行竞速**：GitHub Releases（完整更新说明，返回即采用）、npmmirror、jsDelivr 数据接口、4 个 jsDelivr 文件镜像同时请求，谁先给出有效结果用谁；只有版本号的源返回后再等 1 秒看 GitHub 有没有更完整的结果，整体最坏 6 秒（v1.45.6 为 18 秒）。失败原因细分（网络不可用 / 检测超时 / 被限流）保留。
+
+### Tests
+- 逻辑测试 304 → 305（`i18n` 25 → 26：缓存提示句式与 1.45.8 公告英文）；UI 冒烟 217 → 221（所有源并行请求 / jsDelivr 数据接口取最高版本 / GitHub 完整数据优先 / 全部失败回退缓存 / 缓存发现新版本仍可打开更新弹窗）。
+
 ## [1.45.7] - 2026-12-22
 
 ### Added
@@ -1231,7 +1243,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.7...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.45.8...HEAD
+[1.45.8]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.8
 [1.45.7]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.7
 [1.45.6]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.6
 [1.45.5]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.5

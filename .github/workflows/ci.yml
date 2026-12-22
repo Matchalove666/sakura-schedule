@@ -202,3 +202,36 @@ jobs:
             echo "上传 $f"
             gh release upload "$TAG" "$f" --clobber
           done
+
+  publish-npm:
+    name: Publish version metadata to npm
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [publish-desktop]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Publish to npm and sync npmmirror
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN secret 未配置，跳过 npm 发布（版本检测仍可使用 GitHub / jsDelivr 源）"
+            exit 0
+          fi
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "sakura-schedule@$VERSION" version >/dev/null 2>&1; then
+            echo "sakura-schedule@$VERSION 已发布，跳过"
+          else
+            npm publish --access public --provenance=false
+            echo "已发布 sakura-schedule@$VERSION 到 npm"
+          fi
+          # 主动触发 npmmirror 同步（失败不影响发布）
+          curl -sS -m 15 -X PUT "https://registry.npmmirror.com/-/package/sakura-schedule/syncs" || true

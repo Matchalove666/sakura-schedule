@@ -191,25 +191,27 @@
   vsIdle.remove();
   U.state.update = null;
 
-  // 19b. 版本检测：GitHub 接口失败后依次试 jsDelivr 国内镜像（前一个失败才试下一个）
+  // 19b. 版本检测：所有源并行请求；GitHub 失败时国内源（npmmirror / jsDelivr 数据接口 / 镜像）任一成功即可
   const vsCheck = document.createElement('span');
   vsCheck.id = 'version-status'; vsCheck.textContent = '检测中…';
   document.body.appendChild(vsCheck);
   const realFetch = window.fetch;
+  try { localStorage.removeItem('sakura.version.cache.v1'); } catch (e) { /* 忽略 */ }
   const vcalls = [];
   window.fetch = url => {
     vcalls.push(String(url));
     if (String(url).indexOf('api.github.com') >= 0) return Promise.reject(new TypeError('Failed to fetch'));
-    if (String(url).indexOf('fastly.jsdelivr.net') >= 0) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ version: '9.9.9' }) });
-    return Promise.reject(new TypeError('should not reach'));
+    if (String(url).indexOf('registry.npmmirror.com') >= 0) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ version: '9.9.9' }) });
+    return Promise.reject(new TypeError('Failed to fetch'));
   };
   const rels = await U.fetchReleases();
-  ok('版本检测：GitHub 失败后依次试 jsDelivr 国内镜像',
-    rels.length === 1 && rels[0].tag_name === 'v9.9.9' && vcalls.length === 2 &&
-    vcalls[0].indexOf('api.github.com') >= 0 && vcalls[1].indexOf('fastly.jsdelivr.net') >= 0,
-    vcalls.join(' | '));
+  const calledAll = ['api.github.com', 'registry.npmmirror.com', 'data.jsdelivr.com', 'fastly.jsdelivr.net', 'gcore.jsdelivr.net', 'testingcf.jsdelivr.net', 'cdn.jsdelivr.net']
+    .every(k => vcalls.some(u => u.indexOf(k) >= 0));
+  ok('版本检测：所有源并行请求，npmmirror 返回即可用',
+    rels.length === 1 && rels[0].tag_name === 'v9.9.9' && calledAll,
+    vcalls.length + ' calls: ' + vcalls.map(u => u.split('/')[2]).join(','));
 
-  // 19c. 版本检测失败原因细分：被限流 / 检测超时 / 网络不可用
+  // 19c. 版本检测失败原因细分：被限流 / 检测超时 / 网络不可用（没有缓存时）
   window.fetch = () => Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) });
   U.checkVersion(); await sleep(80);
   const rateText = vsCheck.textContent;
@@ -219,10 +221,64 @@
   window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
   U.checkVersion(); await sleep(80);
   const netText = vsCheck.textContent;
-  window.fetch = realFetch;
   ok('版本检测失败细分提示：被限流 / 检测超时 / 网络不可用',
     rateText === '被限流' && timeoutText === '检测超时' && netText === '网络不可用',
     rateText + ' / ' + timeoutText + ' / ' + netText);
+
+  // 19d. npmmirror 失败时 jsDelivr 数据接口（按 tag）可用
+  window.fetch = url => {
+    const u = String(url);
+    if (u.indexOf('api.github.com') >= 0) return Promise.reject(new TypeError('Failed to fetch'));
+    if (u.indexOf('registry.npmmirror.com') >= 0) return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    if (u.indexOf('data.jsdelivr.com') >= 0) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ versions: [{ version: '9.9.8' }, { version: '9.9.9' }] }) });
+    return Promise.reject(new TypeError('Failed to fetch'));
+  };
+  const rels2 = await U.fetchReleases();
+  ok('版本检测：jsDelivr 数据接口取最高版本',
+    rels2.length === 1 && rels2[0].tag_name === 'v9.9.9', JSON.stringify(rels2));
+
+  // 19e. GitHub 完整数据优先：npmmirror 先返回旧版本号，GitHub 稍后返回带更新说明的新版本
+  window.fetch = url => {
+    const u = String(url);
+    if (u.indexOf('api.github.com') >= 0) return sleep(80).then(() => ({ ok: true, status: 200, json: () => Promise.resolve([{ tag_name: 'v9.9.9', body: '- 新版本说明', assets: [] }]) }));
+    if (u.indexOf('registry.npmmirror.com') >= 0) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ version: '9.9.8' }) });
+    return Promise.reject(new TypeError('Failed to fetch'));
+  };
+  const rels3 = await U.fetchReleases();
+  ok('版本检测：GitHub 完整数据优先于先返回的版本号源',
+    rels3.length === 1 && rels3[0].tag_name === 'v9.9.9' && rels3[0].body === '- 新版本说明', JSON.stringify(rels3));
+
+  // 19f. 缓存：成功检测后写入缓存；全部源失败时回退到上次结果（已是最新）
+  window.fetch = url => String(url).indexOf('registry.npmmirror.com') >= 0
+    ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ version: '1.45.8' }) })
+    : Promise.reject(new TypeError('Failed to fetch'));
+  U.checkVersion(); await sleep(150);
+  const upToDateText = vsCheck.textContent;
+  const cached = JSON.parse(localStorage.getItem('sakura.version.cache.v1') || '{}');
+  window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  U.checkVersion(); await sleep(80);
+  const cachedText = vsCheck.textContent;
+  ok('版本检测：全部失败时显示上次检测结果（已是最新）',
+    upToDateText === '已是最新版本' && cached.version === '1.45.8' && /^已是最新版本（刚刚检测）$/.test(cachedText),
+    upToDateText + ' | ' + cachedText + ' | ' + JSON.stringify(cached));
+
+  // 19g. 缓存发现新版本：全部源失败时仍显示「发现新版本（N 小时前检测）」并可打开更新弹窗
+  try {
+    localStorage.setItem('sakura.version.cache.v1', JSON.stringify({ version: '99.0.0', at: Date.now() - 2 * 3600000, body: '- 缓存里的更新说明' }));
+  } catch (e) { /* 忽略 */ }
+  U.state.modal = null; U.state.update = null;
+  U.checkVersion(false, true); await sleep(80);
+  const cacheNewText = vsCheck.textContent;
+  const cacheNewOk = cacheNewText === '发现新版本 v99.0.0（2 小时前检测）' && vsCheck.classList.contains('is-new') &&
+    vsCheck.dataset.version === '99.0.0' && U.state.update && U.state.update.version === '99.0.0';
+  if (vsCheck.dataset.url) vsCheck.click();
+  const cacheModal = U.state.modal && U.state.modal.type;
+  ok('版本检测：缓存发现新版本仍提示并可打开更新弹窗',
+    cacheNewOk && cacheModal === 'update',
+    cacheNewText + ' | ' + JSON.stringify(U.state.update && U.state.update.version) + ' | ' + JSON.stringify(U.state.modal));
+  U.closeModal(); U.state.update = null;
+  try { localStorage.removeItem('sakura.version.cache.v1'); } catch (e) { /* 忽略 */ }
+  window.fetch = realFetch;
   vsCheck.remove();
 
   // 20. 图片导入：节次时间方案选择 + 自定义

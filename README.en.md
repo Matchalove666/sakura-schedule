@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.45.7`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.45.8`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -305,9 +305,9 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 304 items
+npm test                                        # logic tests: 305 items
                                                 # domain 77 + AI 25 + holidays 10 + store 16
-                                                # + importer 32 + edu 44 + schools 9 + i18n 25
+                                                # + importer 32 + edu 44 + schools 9 + i18n 26
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17
 npm run build                                   # single-file HTML
 ```
@@ -315,7 +315,7 @@ npm run build                                   # single-file HTML
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 217 items
+npm run test:ui                                 # 221 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -326,9 +326,11 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 217-check UI smoke test (windows-latest + headless Edge), then builds the
-Android APK and Electron desktop shells for Windows/macOS/Linux and publishes
-them to GitHub Releases; real-device testing stays manual.
+the 221-check UI smoke test (windows-latest + headless Edge), then builds the
+Android APK and Electron desktop shells for Windows/macOS/Linux, publishes
+them to GitHub Releases and publishes the version metadata to npm (read by
+the npmmirror mirror for in-app update checks; requires the `NPM_TOKEN`
+secret); real-device testing stays manual.
 
 ---
 

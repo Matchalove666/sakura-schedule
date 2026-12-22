@@ -930,6 +930,7 @@
     '通知': 'Notifications',
     '未开启': 'Off',
     '已是最新版本': 'Up to date',
+    '已是最新版本（刚刚检测）': 'Up to date (checked just now)',
     '上次上传': 'Last upload',
     '上次下载': 'Last download',
     '服务器': 'Server',
@@ -1239,7 +1240,9 @@
     '服务大厅教务导入支持「我的课表」周视图页面：课名、老师、教室、周次、节次都能识别，导入后课程块正常显示地点。': 'Service-hall imports now support the “My timetable” week view: course names, teachers, rooms, weeks and periods are all recognised, so imported blocks show rooms again.',
     '服务大厅课表页会从课程时间反推出学校的逐节作息（如 08:30–21:20、14 节），导入后直接按学校作息排课。': 'Timetable pages in the service hall now infer the school\'s period times from class times (e.g. 08:30–21:20, 14 periods), so imported schedules use the school\'s own times.',
     '版本检测更稳：GitHub 接口连不上时依次尝试 jsDelivr 的国内镜像（fastly / gcore / testingcf / cdn），每个源单独限时，不再干等半分钟。': 'More reliable update checks: when the GitHub API is unreachable, jsDelivr mirrors (fastly / gcore / testingcf / cdn) are tried in turn with a per-source timeout, so it no longer hangs for half a minute.',
-    '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。': 'Failed update checks now explain why: network unavailable, check timed out or rate limited, instead of a vague “Update check unavailable”.'
+    '版本检测失败会说明原因：网络不可用、检测超时或被限流，不再只显示笼统的「版本检测不可用」。': 'Failed update checks now explain why: network unavailable, check timed out or rate limited, instead of a vague “Update check unavailable”.',
+    '版本检测再提速：新增 npm 淘宝镜像（npmmirror）、jsDelivr 数据接口等国内源，所有源同时请求、谁先返回有效结果用谁，最坏 6 秒出结果。': 'Faster update checks: added domestic sources such as the npm Taobao mirror (npmmirror) and the jsDelivr data API; all sources are queried in parallel and the first valid result wins, taking at most 6 seconds.',
+    '所有源都失败时显示上次成功检测的版本与时间（发现新版本仍可直接更新），不再只剩一句「网络不可用」。': 'When every source fails, the last successful check (version and time) is shown instead of just “Network unavailable”, and a newer version can still be updated directly.'
   };
 
   const W = {
@@ -1304,6 +1307,8 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* 周次总结（summarizeWeeks）里的「1、2」「1–3、7」→「1, 2」「1–3, 7」 */
   const weekTokensEn = s => String(s || '').split('、').map(x => x.replace('-', '–')).join(', ');
+  /* 版本检测缓存时间：N 分钟前 / N 小时前 / N 天前 → N min ago / N h ago / N day(s) ago */
+  const agoEn = (unit, n) => unit === '分钟' ? 'min ago' : unit === '小时' ? 'h ago' : (String(n) === '1' ? 'day ago' : 'days ago');
 
   const PATTERNS = [
     [/^共 (\d+) 节$/, (m) => m[1] + (m[1] === '1' ? ' period' : ' periods')],
@@ -1443,6 +1448,10 @@
     [/^明天 (\d+) 节 · 第一节 (.+)$/, (m) => 'Tomorrow: ' + m[1] + ' periods · first ' + m[2]],
     [/^明天 (\d+) 段课$/, (m) => 'Tomorrow: ' + m[1] + ' classes'],
     [/^发现新版本 v([\d.]+)$/, (m) => 'New version v' + m[1]],
+    [/^发现新版本 v([\d.]+)（刚刚检测）$/, (m) => 'New version v' + m[1] + ' (checked just now)'],
+    [/^已是最新版本（刚刚检测）$/, () => 'Up to date (checked just now)'],
+    [/^发现新版本 v([\d.]+)（(\d+) (分钟|小时|天)前检测）$/, (m) => 'New version v' + m[1] + ' (checked ' + m[2] + ' ' + agoEn(m[3], m[2]) + ')'],
+    [/^已是最新版本（(\d+) (分钟|小时|天)前检测）$/, (m) => 'Up to date (checked ' + m[1] + ' ' + agoEn(m[2], m[1]) + ')'],
     [/^开学日期设为 (.+)$/, (m) => 'Term starts on ' + m[1]],
     [/^已切到「(.+)」$/, (m) => 'Switched to "' + m[1] + '"'],
     [/^换成「(.+)」$/, (m) => 'Switched to "' + m[1] + '"'],

@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **304 项**，分 13 个套件：
+`npm test` 共 **305 项**，分 13 个套件：
 
 - `tests/domain.test.js`：77 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -275,12 +275,12 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/importer.test.js`：32 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析、**安卓离线 OCR 版面解析（`parseOcrTimetable`：星期表头 / 节次列 / 多行课名 / 同格多课 / 噪声还原 / 无节次列 / 无周次 / 单周 / @ 教室）**。
 - `tests/edu.test.js`：44 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**、**服务大厅 FullCalendar 课表页解析（lay-tips 明细 / 轮换场地 / 逐节作息反推）**。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：25 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**。
+- `tests/i18n.test.js`：26 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：17 项，在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）、后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）与离线 OCR 桥（`ocrAvailable`、`ocrImage` 回传文字行、错误 reject、忽略未知 id / 坏 JSON、无桥拒绝）。
-- `tests/ui-smoke.js`：217 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**、**课程块虚化仅限单双周（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）**、**服务大厅 FullCalendar 课表页导入（课表与地点 / 反推作息默认采用 / 写入新课表与地点）**、**版本检测（GitHub 失败后试 jsDelivr 国内镜像 / 失败原因细分）**、**安卓离线图片识别（未配置 AI 走本机 OCR 并写入预览 / 卡片提示 / 其他平台引导含研发中说明 / 已配置 AI 仍优先 AI）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：221 项，在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**、**课程块虚化仅限单双周（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）**、**服务大厅 FullCalendar 课表页导入（课表与地点 / 反推作息默认采用 / 写入新课表与地点）**、**版本检测（所有源并行竞速 / npmmirror 与 jsDelivr 数据接口 / GitHub 完整数据优先 / 缓存回退 / 失败原因细分）**、**安卓离线图片识别（未配置 AI 走本机 OCR 并写入预览 / 卡片提示 / 其他平台引导含研发中说明 / 已配置 AI 仍优先 AI）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
@@ -498,11 +498,11 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.45.7）
+### 10.6 当前测试（v1.45.8）
 
-- `npm test`：304 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 25 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
-- `npm run test:ui`：217 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
-- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release；真机不在 CI。
+- `npm test`：305 通过（domain 77 + AI 25 + 节假日 10 + store 16 + importer 32 + edu 44 + schools 9 + i18n 26 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17）。
+- `npm run test:ui`：221 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
+- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，未配置 `NPM_TOKEN` 时跳过）；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
 
@@ -765,3 +765,17 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **UI**（`ui.js`）：`data-file="image"` 分支未配置 AI 且 `nat.ocrAvailable()` 时，`compressImage(file, 2400, 0.95)` → `nat.ocrImage` → `parseOcrTimetable` 写入 `state.transfer.imagePending`（不弹 `image-ai-guide`）；图片卡片提示「未配置 AI 也能用：安卓版会用本机离线识别（不联网）」；其他平台仍弹 `image-ai-guide`，新增第 ③ 条说明安卓已支持、其他平台正在研发中。`compressImage` 增加 FileReader 回退：部分安卓 WebView 加载不了 `blob:` 图片时改读 `data:` URL。
 - **验证**：本机用 `SAKURA_ABIS=x86_64` 构建并在 Android 14 模拟器实测（ML Kit 识别出 52 行文字、9 门课含教师 / 地点 / 周次 / 单双周，写入课表正常）；模拟器不随 CI 运行。
 - 版本 v1.45.7（versionCode 143）；逻辑 289 → 304（importer 23 → 32、native 12 → 17、i18n 24 → 25），UI 冒烟 209 → 217。
+
+### 10.29 版本检测多源并行 + npmmirror 国内源 + 结果缓存（v1.45.8）
+
+- **背景**：v1.45.6 的源全部押在 GitHub 与 jsDelivr（同一家 CDN）上，国内仍可能全部失败；串行轮询最坏 18 秒；全失败时只显示「网络不可用」，看不到上次已知的版本。
+- **国内源 npmmirror**：`package.json` 去掉 `private` 并加 `files`（只发布 `README.md` / `README.en.md` / `LICENSE` 等元数据，不上传源码与资源）；CI 新增 `publish-npm` 任务（`needs: [publish-desktop]`，仅 `main` 分支）：读取 `secrets.NPM_TOKEN`，未配置时打印提示并跳过；已发布过的版本用 `npm view` 判断后跳过（可重跑）；发布后 `PUT https://registry.npmmirror.com/-/package/sakura-schedule/syncs` 触发同步（失败不影响发布）。
+- **并行竞速**（`assets/js/ui.js` 的 `fetchReleases()`）：7 个源同时请求，每个源独立 `AbortController` 限时（GitHub 6 秒，其余 4 秒），整体 6 秒上限：
+  - `api.github.com/.../releases?per_page=30`：完整数据（tag / body / assets），**返回即采用**；
+  - `registry.npmmirror.com/sakura-schedule/latest?t=...`：只读 `version`；
+  - `data.jsdelivr.com/v1/packages/gh/Matchalove666/sakura-schedule`：按 tag 的版本列表，取最高版本（比 `@main/package.json` 的 12 小时分支缓存更新）；
+  - `fastly / gcore / testingcf / cdn.jsdelivr.net/gh/...@main/package.json`：只读 `version`。
+  - 只有版本号的源先返回时，记录最高版本并等 1 秒（`GRACE`）：期间 GitHub 返回完整数据就改用 GitHub 的；否则用最高版本。所有源都结束且无结果时按 `kind` 报「网络不可用 / 检测超时 / 被限流」。
+- **结果缓存**：`saveVersionCache()` 在每次检测成功时把 `{version, at, body}` 写入 `localStorage['sakura.version.cache.v1']`（body 截 4000 字）；`checkVersion()` 在全部源失败时用 `readVersionCache()` 回退：`versionAgo()` 生成「刚刚 / N 分钟前 / N 小时前 / N 天前」，显示「已是最新版本（N 小时前检测）」或「发现新版本 vX（N 小时前检测）」（带 `is-new`，仍可点开更新弹窗，下载地址按固定产物名拼 GitHub Release）；没有缓存才显示失败原因。
+- **i18n**：`已是最新版本（刚刚检测）` 走词典，`发现新版本 vX（刚刚检测）` 与带 `N 分钟/小时/天前检测` 的四种组合走 PATTERNS（`agoEn()` 转 `min ago / h ago / day(s) ago`）；`RELEASE_NOTES` 追加 1.45.8 两条英文。
+- 版本 v1.45.8（versionCode 144）；逻辑 304 → 305（i18n 25 → 26），UI 冒烟 217 → 221。

@@ -24,10 +24,10 @@ npm start
 ## Test
 
 ```bash
-npm test          # logic tests: 304
+npm test          # logic tests: 305
                   # domain 77 + AI 25 + holidays 10 + store 16
-                  # + importer 23 + edu 44 + schools 9 + i18n 24
-                  # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 12
+                  # + importer 32 + edu 44 + schools 9 + i18n 26
+                  # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 17
 npm run build     # single-file HTML
 ```
 
@@ -38,12 +38,14 @@ non-zero on failure. If the browser lives in a non-standard place, point
 `SAKURA_BROWSER` at its executable.
 
 ```bash
-npm run test:ui   # 217
+npm run test:ui   # 221
 ```
 
 CI runs syntax checks, logic tests, the single-file build, the UI smoke test
 (windows-latest + headless Edge) and the Android APK + Electron desktop builds for
-Windows/macOS/Linux. Real-device testing is still manual.
+Windows/macOS/Linux, publishes them to GitHub Releases and publishes the version
+metadata to npm (skipped when the `NPM_TOKEN` secret is not set). Real-device
+testing is still manual.
 
 ## Code notes
 

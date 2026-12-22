@@ -111,7 +111,7 @@ npm run build:desktop:win    # Windows portable（mac/linux 有对应脚本，CI
 ## 7. 隐私
 
 - 无账号、无统计、无云端同步；课表数据不上传。
-- 版本检测仅请求 GitHub Release 元数据（GitHub 接口连不上时改请求 jsDelivr 镜像上的 package.json，只读版本号）；AI 请求只发往你填写的接口地址。
+- 版本检测会同时请求 GitHub Releases、npm 淘宝镜像（npmmirror）、jsDelivr 数据接口与 jsDelivr 文件镜像，只读版本号（GitHub 接口还会返回更新说明）；所有源都连不上时显示上次成功检测的版本与时间（缓存在本机）。AI 请求只发往你填写的接口地址。
 - 系统日历为单向写入，应用不会读取或删除你的其它日历事件。
 - 安卓离线图片识别完全在本机运行（ML Kit 中文 OCR，模型与识别都在应用内），图片不会上传到任何服务器。
 

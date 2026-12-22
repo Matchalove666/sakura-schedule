@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.45.7，2026-12-22）
+## 5. 当前状态（v1.45.8，2026-12-22）
 
-- 能跑：网页/PWA/Android/Electron 源码；304 项逻辑测试与 217 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI，其他平台离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；305 项逻辑测试与 221 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI，其他平台离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -621,3 +621,16 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - `i18n.js`：补离线识别提示、引导第 ③ 条、1.45.7 公告英文与两条 OCR 提示的 PATTERNS。
 - 验证（Android 14 模拟器，x86_64 测试包）：WebView 调试直调 `SakuraNative.ocrImage` 识别测试截图得到 52 行文字；经真实选图（系统 Photo Picker）跑通本机 OCR → 预览 9 门课 → 写入新课表 → 配置流程 → 周视图 9 门课全部正确（含地点、单双周、节次）；期间按真实 OCR 数据（`/tmp/ocrtest/ocr.json`）回归修正解析器，JPEG 质量 0.9 会把「1-16周」认错，改 0.95 后正常。
 - 测试：逻辑 289 → 304（importer 23 → 32：离线 OCR 9 项；native 12 → 17：`ocrAvailable` / `ocrImage` 5 项；i18n 24 → 25：提示与公告英文）；UI 冒烟 209 → 217（安卓未配置 AI 直接本机识别、其他平台仍弹引导且含「正在研发中」、已配置 AI 仍走 AI）。版本 v1.45.7（versionCode 143），APK 因内置模型与原生库增大到约 13MB（v1.45.6 约 2.4MB，默认含 arm64-v8a + armeabi-v7a 两个 ABI）。
+
+---
+
+## 49. v1.45.8（2026-12-22）：版本检测多源并行 + npmmirror 国内源 + 结果缓存
+
+- 需求：用户问「有没有什么方法能保证版本检测的有效性，比如换一个国内平台」，讨论后选择零成本的 npmmirror 方案（npm 发布 + 淘宝镜像）+ 客户端三项改动（并行竞速 / 上次结果缓存 / jsDelivr 数据接口）。
+- CI 与发布（`package.json`、`.github/workflows/ci.yml`）：`package.json` 去掉 `private`、加 `files`（只发布元数据：README / README.en / LICENSE）；新增 `publish-npm` 任务（`needs: [publish-desktop]`，仅 main）：有 `secrets.NPM_TOKEN` 时 `npm publish --access public`（已发布版本跳过），随后 `PUT registry.npmmirror.com/-/package/sakura-schedule/syncs` 触发同步；未配置 token 时打印提示并跳过，不影响 CI。
+- 客户端（`assets/js/ui.js`）：
+  - `fetchReleases()` 重写为并行竞速：GitHub Releases（完整数据，返回即采用）、npmmirror `/sakura-schedule/latest`、data.jsdelivr.com 版本列表（取最高版本）、jsDelivr 四个文件镜像；每个源独立 AbortController 限时（GitHub 6s，其余 4s），整体 6s 上限；只有版本号的源先返回时等 1 秒（GRACE）看 GitHub 是否返回完整数据；全失败按 kind 抛 net / timeout / rate。
+  - 新增 `readVersionCache()` / `saveVersionCache()` / `versionAgo()`：成功检测写入 `localStorage['sakura.version.cache.v1']`（`{version, at, body}`）；`checkVersion()` 失败时回退缓存显示「已是最新版本（N 小时前检测）」或「发现新版本 vX（N 小时前检测）」，发现新版本仍设 `is-new` / `dataset` 并可打开更新弹窗（`notes` 用缓存 body 解析，下载链接按固定产物名拼 GitHub Release）。
+- i18n：DICT 加「已是最新版本（刚刚检测）」；PATTERNS 加「发现新版本 vX（刚刚检测）/ 已是最新版本（刚刚检测）/ N 分钟|小时|天前检测」四种句式（`agoEn()`）；补 1.45.8 两条公告英文。
+- 测试：逻辑 304 → 305（i18n 25 → 26：缓存提示句式与公告英文）；UI 冒烟 217 → 221（19b 所有源并行请求且 npmmirror 可用、19d jsDelivr 数据接口取最高版本、19e GitHub 完整数据优先于先返回的版本号源、19f 失败回退缓存已是最新、19g 缓存发现新版本仍提示并可打开更新弹窗；19c 失败细分前清缓存）。
+- 版本 v1.45.8（versionCode 144）；文档同步 README / README.en / CONTRIBUTING / BUILDING / USER_GUIDE / ARCHITECTURE（§7、§10.6、§10.29）/ HANDOFF / DEVLOG / CHANGELOG。注意：需要在 GitHub 仓库 Secrets 配置 `NPM_TOKEN` 后 npmmirror 源才会生效（npm 账号的 Automation 或 Granular publish token）；未配置时版本检测仍走 GitHub / jsDelivr 源。
