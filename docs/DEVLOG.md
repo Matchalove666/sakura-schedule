@@ -753,3 +753,9 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 主流课程表软件导入：`importer.js` 新增 `parseThirdPartySchedule` 并支持 `.json` 分流，直接适配 WakeUp（`.wakeup_schedule`）、拾光课程表、小爱课程表（AISchedule）、超级/纯纯/嘎嘎课程表（`.json`）与 `.ics` 日历；导入页新增「从主流课程表软件导入」专属卡片。
 - 测试：逻辑 348 → 350（importer 43、i18n 40），UI 冒烟 250 → 251，`npm run build` 通过。
 - 版本 v1.55.0（versionCode 159）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.44）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 65. 课程块拖动体验优化（v1.55.1，2026-12-23）
+
+- 拖动幽灵块：改挂在原 `.board` 内以 100% 继承原课程块的字号与样式，去掉放大缩放并保持半透明虚化。
+- 完整跨度落点预览：拖动时在目标 `.day-col` 内按课程实际节数跨度渲染完整 `.drop-preview` 虚线框并标注起止节次。
+- 测试：逻辑 350 → 351（i18n 41），UI 冒烟 251，`npm run build` 通过；版本 v1.55.1（versionCode 160）。

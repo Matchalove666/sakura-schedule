@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.55.0';
+  const APP_VERSION = '1.55.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.55.1',
+      date: '2026-12-23',
+      title: '优化课程块拖动体验：保持原样虚化 + 完整跨度落点预览',
+      items: [
+        '拖动课程块保持原样：拖动时课程块不再放大变形、字体与颜色和原块完全一致，并保持半透明虚化便于看清下方格子',
+        '完整跨度落点预览：拖动连堂课（如 2 节 / 3 节）时，目标位置直接按整块课程的实际节数高亮展示，松手后的落位一目了然'
+      ]
+    },
     {
       version: '1.55.0',
       date: '2026-12-23',
@@ -6479,14 +6488,47 @@
 
       /* ---- 长按课程块拖动改上课时间 ---- */
       (function dragBlock() {
-        const st = { x0: 0, y0: 0, timer: null, dragging: false, block: null, courseId: null, sessionId: null, ghost: null, target: null };
+        const st = { x0: 0, y0: 0, timer: null, dragging: false, block: null, courseId: null, sessionId: null, spanCount: 1, ghost: null, preview: null, targetDay: 0, targetSec: 0 };
         const clear = () => {
           if (st.timer) { clearTimeout(st.timer); st.timer = null; }
           if (st.ghost) { st.ghost.remove(); st.ghost = null; }
+          if (st.preview) { st.preview.remove(); st.preview = null; }
           if (st.block) { st.block.classList.remove('is-dragging'); st.block = null; }
-          if (st.target) { st.target.classList.remove('is-drop-target'); st.target = null; }
+          st.targetDay = 0; st.targetSec = 0;
           document.body.classList.remove('is-block-drag');
           self._draggingBlock = false;
+        };
+        const updatePreview = (slot) => {
+          if (!slot) {
+            if (st.preview) { st.preview.remove(); st.preview = null; }
+            st.targetDay = 0; st.targetSec = 0;
+            return;
+          }
+          const day = Number(slot.dataset.day) || 0;
+          const sec = Number(slot.dataset.sec) || 0;
+          if (!day || !sec) return;
+          if (day === st.targetDay && sec === st.targetSec && st.preview) return;
+          st.targetDay = day;
+          st.targetSec = sec;
+          const col = slot.closest('.day-col');
+          if (!col) return;
+          const slots = Array.prototype.slice.call(col.querySelectorAll('.slot'));
+          const startIdx = slots.indexOf(slot);
+          if (startIdx < 0) return;
+          const endIdx = Math.min(slots.length - 1, startIdx + Math.max(1, st.spanCount) - 1);
+          const endSlot = slots[endIdx] || slot;
+          const topPx = slot.offsetTop + 2;
+          const bottomPx = endSlot.offsetTop + endSlot.offsetHeight - 2;
+          const heightPx = Math.max(20, bottomPx - topPx);
+          if (!st.preview) {
+            st.preview = document.createElement('div');
+            st.preview.className = 'drop-preview';
+          }
+          if (st.preview.parentElement !== col) col.appendChild(st.preview);
+          st.preview.style.top = topPx + 'px';
+          st.preview.style.height = heightPx + 'px';
+          const endSec = Number(endSlot.dataset.sec) || sec;
+          st.preview.textContent = endSec > sec ? ('第 ' + sec + '–' + endSec + ' 节') : ('第 ' + sec + ' 节');
         };
         const apply = (day, sec) => {
           const course = S.course(st.courseId);
@@ -6512,6 +6554,9 @@
           st.block = block;
           st.courseId = block.dataset.id;
           st.sessionId = block.dataset.session;
+          const cObj = S.course(st.courseId);
+          const sObj = cObj && cObj.sessions.find(s => s.id === st.sessionId);
+          st.spanCount = sObj ? Math.max(1, (Number(sObj.end) || Number(sObj.start)) - Number(sObj.start) + 1) : 1;
           st.x0 = e.clientX;
           st.y0 = e.clientY;
           st.dragging = false;
@@ -6528,8 +6573,12 @@
             ghost.style.top = rect.top + 'px';
             ghost.style.width = rect.width + 'px';
             ghost.style.height = rect.height + 'px';
+            ghost.style.right = 'auto';
+            ghost.style.bottom = 'auto';
             ghost.style.margin = '0';
-            document.body.appendChild(ghost);
+            /* 挂在原 .board 内以 100% 继承课程块字号、配色与圆角样式，不脱离作用域导致文字放大 */
+            const host = block.closest('.board') || document.body;
+            host.appendChild(ghost);
             st.ghost = ghost;
             block.classList.add('is-dragging');
             document.body.classList.add('is-block-drag');
@@ -6544,12 +6593,18 @@
                 ghost.style.top = (ev.clientY - ghost.offsetHeight / 2) + 'px';
               }
               const el = document.elementFromPoint(ev.clientX, ev.clientY);
-              const slot = el && el.closest('.slot');
-              if (slot !== st.target) {
-                if (st.target) st.target.classList.remove('is-drop-target');
-                st.target = slot || null;
-                if (slot) slot.classList.add('is-drop-target');
+              let slot = el && el.closest('.slot');
+              if (!slot && el) {
+                const col = el.closest('.day-col');
+                if (col) {
+                  const slots = col.querySelectorAll('.slot');
+                  for (let i = 0; i < slots.length; i++) {
+                    const r = slots[i].getBoundingClientRect();
+                    if (ev.clientY >= r.top && ev.clientY <= r.bottom) { slot = slots[i]; break; }
+                  }
+                }
               }
+              updatePreview(slot);
             } else if (Math.abs(ev.clientX - st.x0) > 9 || Math.abs(ev.clientY - st.y0) > 9) {
               if (st.timer) { clearTimeout(st.timer); st.timer = null; }
             }
@@ -6557,8 +6612,8 @@
           const up = ev => {
             const wasDragging = st.dragging;
             if (st.timer) { clearTimeout(st.timer); st.timer = null; }
-            if (wasDragging && st.target) {
-              apply(Number(st.target.dataset.day), Number(st.target.dataset.sec));
+            if (wasDragging && st.targetDay && st.targetSec) {
+              apply(st.targetDay, st.targetSec);
               self._dragJustEnded = Date.now();
             }
             clear();

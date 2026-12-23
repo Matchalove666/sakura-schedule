@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.55.1] - 2026-12-23
+
+### Changed
+
+- **课程块长按拖动体验优化（`ui.js` / `app.css`）**：
+  - 将拖动幽灵块（`.block-ghost`）挂载在原 `.board` 容器内并移除缩放，100% 继承原课程块的字号、颜色与圆角样式，不再出现文字放大变形；同时保持半透明虚化（`opacity: 0.58`）便于看清下方格子。
+  - 将落点指示从单格小正方形升级为**完整跨度落点预览框（`.drop-preview`）**，按该课程实际占用的连续节数在目标列完整框出松手后的落位并标注「第 S–E 节」。
+
+### Tests
+
+- 逻辑测试 350 → 351（i18n 40 → 41：1.55.1 公告英文）；UI 冒烟 251 项全通过。
+
 ## [1.55.0] - 2026-12-23
 
 ### Added
@@ -1489,7 +1501,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.1...HEAD
+[1.55.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.1
 [1.55.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.0
 [1.54.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.54.0
 [1.53.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.53.0

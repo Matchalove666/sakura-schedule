@@ -1451,7 +1451,11 @@
     '上传 PDF / Word / Excel / CSV / 课表截图，或 WakeUp、拾光、小爱、超级、纯纯、嘎嘎课程表与 ICS 导出文件，自动按格式分流。': 'Upload PDF, Word, Excel, CSV, screenshots, or exports from WakeUp, ShiGuang, AISchedule, Super/Pure/Gaga Timetable & ICS.',
     '选择文件、主流课表导出文件或课表截图（自动分流）': 'Pick a file, app export, or timetable screenshot',
     '支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .json .ics .txt 与 JPG / PNG': 'Supports .pdf .docx .xlsx .xls .csv .wakeup_schedule .json .ics .txt & JPG / PNG',
-    '没找到匹配的设置项，换个关键词试试。': 'No matching settings found — try another keyword.'
+    '没找到匹配的设置项，换个关键词试试。': 'No matching settings found — try another keyword.',
+    /* v1.55.1 */
+    '优化课程块拖动体验：保持原样虚化 + 完整跨度落点预览': 'Improved drag-and-drop: original styling, translucent ghost & full-span drop preview',
+    '拖动课程块保持原样：拖动时课程块不再放大变形、字体与颜色和原块完全一致，并保持半透明虚化便于看清下方格子': 'Consistent drag ghost: keeps exact size, font, and colors with a translucent fade instead of scaling up.',
+    '完整跨度落点预览：拖动连堂课（如 2 节 / 3 节）时，目标位置直接按整块课程的实际节数高亮展示，松手后的落位一目了然': 'Full-span drop preview: highlights the full multi-period height of the dragged course so the landing spot is crystal clear.'
   };
 
   const W = {
