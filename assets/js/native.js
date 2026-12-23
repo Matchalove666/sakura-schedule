@@ -370,7 +370,14 @@
         if (eduLoginResolve) { const old = eduLoginResolve; eduLoginResolve = null; old(done); }
         eduLoginResolve = resolve;
         const capture = !!(opts && opts.capture);
-        try { bridge.eduOpenLogin(String(url || ''), capture); }
+        const adapterScript = opts && opts.adapterScript ? String(opts.adapterScript) : '';
+        try {
+          if (adapterScript && bridge.eduOpenLoginWithAdapter) {
+            bridge.eduOpenLoginWithAdapter(String(url || ''), capture, adapterScript);
+          } else {
+            bridge.eduOpenLogin(String(url || ''), capture);
+          }
+        }
         catch (e) { eduLoginResolve = null; resolve(done); }
       });
     },
@@ -479,7 +486,7 @@
     onEduLoginDone(ok, payloadJson) {
       const r = eduLoginResolve;
       eduLoginResolve = null;
-      let captured = [], html = '', visualGrid = [];
+      let captured = [], html = '', visualGrid = [], shiguang = null;
       try {
         if (payloadJson != null) {
           const p = typeof payloadJson === 'string' ? JSON.parse(payloadJson) : payloadJson;
@@ -489,10 +496,11 @@
             captured = Array.isArray(p.capture) ? p.capture : [];
             html = typeof p.html === 'string' ? p.html : '';
             visualGrid = Array.isArray(p.visualGrid) ? p.visualGrid : [];
+            if (p.shiguang && typeof p.shiguang === 'object') shiguang = p.shiguang;
           }
         }
-      } catch (e) { captured = []; html = ''; visualGrid = []; }
-      const data = { ok: !!ok, captured: captured, html: html, visualGrid: visualGrid };
+      } catch (e) { captured = []; html = ''; visualGrid = []; shiguang = null; }
+      const data = { ok: !!ok, captured: captured, html: html, visualGrid: visualGrid, shiguang: shiguang };
       if (r) r(data);
       global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: data }));
     },

@@ -193,6 +193,13 @@ public class MainActivity extends Activity {
      * CookieManager 里，随后原生 eduRequest 会复用它去读课表，App 不接触也不保存密码。
      */
     void showEduLoginTab(final String url, final boolean capture) {
+        showEduLoginTab(url, capture, null);
+    }
+
+    void showEduLoginTab(final String url, final boolean capture, final String adapterScript) {
+        final boolean hasAdapter = adapterScript != null && adapterScript.trim().length() > 40;
+        final boolean[] adapterRunning = { false };
+        final String[] sgBuf = new String[4]; /* 0:courses, 1:timeSlots, 2:config, 3:combo */
         runOnUiThread(() -> {
             if (root == null) return;
             if (eduOverlay != null) {
@@ -228,8 +235,6 @@ public class MainActivity extends Activity {
             done.setPadding(dp(12), dp(8), dp(12), dp(8));
             done.setTextColor(Color.WHITE);
             try { done.setBackgroundColor(Color.parseColor("#FFE15A95")); } catch (Throwable ignored) { }
-            done.setOnClickListener(v -> closeEduLogin(true));
-            bar.addView(done);
             final boolean[] detected = { false };
             final Runnable[] probeLoop = new Runnable[1];
             final android.os.Handler probeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -271,6 +276,146 @@ public class MainActivity extends Activity {
             CookieManager cm = CookieManager.getInstance();
             cm.setAcceptCookie(true);
             cm.setAcceptThirdPartyCookies(ew, true);
+
+            /* 开源社区教务脚本兼容层（ShiGuangSchedule/shiguang_warehouse, MIT）：仅在本次教务页存活，失败自动兜底 */
+            if (hasAdapter) {
+                ew.addJavascriptInterface(new Object() {
+                    @android.webkit.JavascriptInterface
+                    public void showToast(final String msg) {
+                        runOnUiThread(() -> {
+                            try {
+                                android.widget.Toast.makeText(MainActivity.this, msg == null ? "" : msg, android.widget.Toast.LENGTH_SHORT).show();
+                            } catch (Throwable ignored) { }
+                        });
+                    }
+                    @android.webkit.JavascriptInterface
+                    public void showAlert(final String cbId, final String titleText, final String content, final String confirmText) {
+                        runOnUiThread(() -> {
+                            try {
+                                new android.app.AlertDialog.Builder(MainActivity.this)
+                                        .setTitle(titleText == null || titleText.isEmpty() ? Lang.tr(MainActivity.this, "提示", "Notice") : titleText)
+                                        .setMessage(content == null ? "" : content)
+                                        .setPositiveButton(confirmText == null || confirmText.isEmpty() ? Lang.tr(MainActivity.this, "确定", "OK") : confirmText,
+                                                (d, w) -> resolveSgCallback(ew, cbId, "true"))
+                                        .setNegativeButton(Lang.tr(MainActivity.this, "取消", "Cancel"),
+                                                (d, w) -> resolveSgCallback(ew, cbId, "false"))
+                                        .setOnCancelListener(d -> resolveSgCallback(ew, cbId, "false"))
+                                        .show();
+                            } catch (Throwable e) {
+                                resolveSgCallback(ew, cbId, "false");
+                            }
+                        });
+                    }
+                    @android.webkit.JavascriptInterface
+                    public void showPrompt(final String cbId, final String titleText, final String tip, final String defaultVal) {
+                        runOnUiThread(() -> {
+                            try {
+                                final android.widget.EditText et = new android.widget.EditText(MainActivity.this);
+                                et.setText(defaultVal == null ? "" : defaultVal);
+                                new android.app.AlertDialog.Builder(MainActivity.this)
+                                        .setTitle(titleText == null ? "" : titleText)
+                                        .setMessage(tip == null ? "" : tip)
+                                        .setView(et)
+                                        .setPositiveButton(Lang.tr(MainActivity.this, "确定", "OK"),
+                                                (d, w) -> resolveSgCallback(ew, cbId, org.json.JSONObject.quote(String.valueOf(et.getText()))))
+                                        .setNegativeButton(Lang.tr(MainActivity.this, "取消", "Cancel"),
+                                                (d, w) -> resolveSgCallback(ew, cbId, "null"))
+                                        .setOnCancelListener(d -> resolveSgCallback(ew, cbId, "null"))
+                                        .show();
+                            } catch (Throwable e) {
+                                resolveSgCallback(ew, cbId, "null");
+                            }
+                        });
+                    }
+                    @android.webkit.JavascriptInterface
+                    public void showSingleSelection(final String cbId, final String titleText, final String itemsJson, final int defIdx) {
+                        runOnUiThread(() -> {
+                            try {
+                                org.json.JSONArray arr = new org.json.JSONArray(itemsJson == null ? "[]" : itemsJson);
+                                final CharSequence[] items = new CharSequence[arr.length()];
+                                for (int i = 0; i < arr.length(); i++) items[i] = arr.optString(i, "");
+                                final int[] picked = { Math.max(0, Math.min(arr.length() - 1, defIdx)) };
+                                new android.app.AlertDialog.Builder(MainActivity.this)
+                                        .setTitle(titleText == null || titleText.isEmpty() ? Lang.tr(MainActivity.this, "请选择", "Select") : titleText)
+                                        .setSingleChoiceItems(items, picked[0], (d, which) -> picked[0] = which)
+                                        .setPositiveButton(Lang.tr(MainActivity.this, "确定", "OK"),
+                                                (d, w) -> resolveSgCallback(ew, cbId, String.valueOf(picked[0])))
+                                        .setNegativeButton(Lang.tr(MainActivity.this, "取消", "Cancel"),
+                                                (d, w) -> resolveSgCallback(ew, cbId, "null"))
+                                        .setOnCancelListener(d -> resolveSgCallback(ew, cbId, "null"))
+                                        .show();
+                            } catch (Throwable e) {
+                                resolveSgCallback(ew, cbId, "null");
+                            }
+                        });
+                    }
+                    @android.webkit.JavascriptInterface
+                    public void saveImportedCourses(final String json) { sgBuf[0] = json; }
+                    @android.webkit.JavascriptInterface
+                    public void savePresetTimeSlots(final String json) { sgBuf[1] = json; }
+                    @android.webkit.JavascriptInterface
+                    public void saveCourseConfig(final String json) { sgBuf[2] = json; }
+                    @android.webkit.JavascriptInterface
+                    public void saveComboSchedule(final String json) { sgBuf[3] = json; }
+                    @android.webkit.JavascriptInterface
+                    public void notifyTaskCompletion() {
+                        runOnUiThread(() -> {
+                            try {
+                                org.json.JSONObject sg = new org.json.JSONObject();
+                                if (sgBuf[0] != null) sg.put("courses", sgBuf[0]);
+                                if (sgBuf[1] != null) sg.put("timeSlots", sgBuf[1]);
+                                if (sgBuf[2] != null) sg.put("config", sgBuf[2]);
+                                if (sgBuf[3] != null) sg.put("combo", sgBuf[3]);
+                                org.json.JSONObject out = new org.json.JSONObject();
+                                out.put("capture", new org.json.JSONArray());
+                                out.put("html", "");
+                                out.put("shiguang", sg);
+                                finishEduLogin(true, out.toString());
+                            } catch (Throwable e) {
+                                closeEduLogin(true);
+                            }
+                        });
+                    }
+                    @android.webkit.JavascriptInterface
+                    public void notifyFailed(final String reason) {
+                        runOnUiThread(() -> closeEduLogin(true));
+                    }
+                }, "SakuraSgHost");
+            }
+
+            done.setOnClickListener(v -> {
+                if (hasAdapter && !adapterRunning[0]) {
+                    adapterRunning[0] = true;
+                    done.setText(Lang.tr(this, "改用通用抓取", "Fallback parse"));
+                    final String shim =
+                            "(function(){" +
+                            "var cbs={},seq=0;" +
+                            "window.__sakuraSgResolve=function(id,val){var f=cbs[id];delete cbs[id];if(f)f(val);};" +
+                            "function mkP(fn){return new Promise(function(res){var id='sg'+(++seq);cbs[id]=res;try{fn(id);}catch(e){delete cbs[id];res(null);}});}" +
+                            "var b={" +
+                            "showToast:function(m){try{SakuraSgHost.showToast(String(m||''));}catch(e){}}," +
+                            "notifyTaskCompletion:function(){try{SakuraSgHost.notifyTaskCompletion();}catch(e){}}" +
+                            "};" +
+                            "var bp={" +
+                            "showAlert:function(t,c,ok){return mkP(function(id){SakuraSgHost.showAlert(id,String(t||''),String(c||''),String(ok||''));});}," +
+                            "showPrompt:function(t,tip,def){return mkP(function(id){SakuraSgHost.showPrompt(id,String(t||''),String(tip||''),String(def||''));});}," +
+                            "showSingleSelection:function(t,items,def){var s=typeof items==='string'?items:JSON.stringify(items||[]);return mkP(function(id){SakuraSgHost.showSingleSelection(id,String(t||''),s,Number(def)||0);});}," +
+                            "saveImportedCourses:function(j){try{SakuraSgHost.saveImportedCourses(typeof j==='string'?j:JSON.stringify(j));}catch(e){}return Promise.resolve(true);}," +
+                            "savePresetTimeSlots:function(j){try{SakuraSgHost.savePresetTimeSlots(typeof j==='string'?j:JSON.stringify(j));}catch(e){}return Promise.resolve(true);}," +
+                            "saveCourseConfig:function(j){try{SakuraSgHost.saveCourseConfig(typeof j==='string'?j:JSON.stringify(j));}catch(e){}return Promise.resolve(true);}," +
+                            "saveComboSchedule:function(j){try{SakuraSgHost.saveComboSchedule(typeof j==='string'?j:JSON.stringify(j));}catch(e){}return Promise.resolve(true);}" +
+                            "};" +
+                            "window.shiguangBridge=b;window.AndroidBridge=b;" +
+                            "window.shiguangBridgePromise=bp;window.AndroidBridgePromise=bp;" +
+                            "window.addEventListener('unhandledrejection',function(ev){try{SakuraSgHost.notifyFailed(String(ev&&ev.reason||''));}catch(e){}},{once:true});" +
+                            "})();";
+                    final String wrapped = shim + "\ntry{\n" + adapterScript + "\n}catch(__sgErr){try{SakuraSgHost.notifyFailed(String(__sgErr));}catch(e){}}";
+                    ew.evaluateJavascript(wrapped, null);
+                } else {
+                    closeEduLogin(true);
+                }
+            });
+            bar.addView(done);
 
             /* 错误页 */
             LinearLayout err = new LinearLayout(this);
@@ -722,6 +867,14 @@ public class MainActivity extends Activity {
     }
     private boolean overlayClosing = false;
     private android.os.Handler eduProbeHandler = null;
+
+    private void resolveSgCallback(final WebView ew, final String cbId, final String jsLiteral) {
+        if (ew == null || cbId == null) return;
+        try {
+            ew.evaluateJavascript("window.__sakuraSgResolve && window.__sakuraSgResolve(" +
+                    org.json.JSONObject.quote(cbId) + ", " + jsLiteral + ");", null);
+        } catch (Throwable ignored) { }
+    }
 
     boolean isEduLoginOpen() {
         return eduOverlay != null;

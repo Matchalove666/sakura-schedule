@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.54.0] - 2026-12-23
+
+### Added
+
+- **开源社区 287 所高校专属抓取脚本兼容引擎（`MainActivity.java` / `SakuraBridge.java` / `edu.js` / `native.js` / `ui.js`）**：
+  - 按 MIT 协议兼容 **`ShiGuangSchedule/shiguang_warehouse`** 的 287 所高校专属教务抓取脚本，在 `assets/js/schools.js` 与 `rules/schools.json` 中为对应高校写入 `edu.adapter` 路径。
+  - `edu.js` 新增 `fetchShiguangAdapterScript`（严格校验安全路径，按 jsDelivr / GitHub 多源云端按需拉取，不增加 APK 体积）与 `parseShiguangResult`（将脚本回传的课程、逐节作息与开学日期转为樱花标准格式）。
+  - Android 教务 WebView 新增拾光桥接兼容层（`shiguangBridge` / `AndroidBridge` / `shiguangBridgePromise`，映射原生提示、单选学期、输入框与数据回传）。
+- **双保险自动兜底机制**：
+  - 专属脚本不存在、拉取超时、执行报错或返回空课表时，自动无缝回落至内置通用教务抓取引擎（强智 / 新正方 / URP / 青果 / 树维 / 金智 / FullCalendar / 视觉坐标 / 手动点选）；运行中也可再次点击顶部「改用通用抓取」手动切换兜底。
+
+### Tests
+
+- 逻辑测试 346 → 348（edu 50 → 51：`parseShiguangResult` 解析与 `fetchShiguangAdapterScript` 路径安全校验；i18n 38 → 39：1.54.0 公告英文）；UI 冒烟 250 项全通过。
+
 ## [1.53.0] - 2026-12-23
 
 ### Added
@@ -1455,7 +1470,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.53.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.54.0...HEAD
+[1.54.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.54.0
 [1.53.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.53.0
 [1.52.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.52.0
 [1.51.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.51.0

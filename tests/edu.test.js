@@ -791,6 +791,36 @@ console.log('\n请求编排（模拟 request）');
     assert.ok(scrubbed.indexOf('secret123') < 0, 'token 必须被脱敏');
   });
 
+  await ta('开源拾光脚本兼容层：parseShiguangResult 解析课程/作息/开学日 + fetchShiguangAdapterScript 校验安全路径', async () => {
+    const sg = Edu.parseShiguangResult({
+      courses: JSON.stringify([
+        { name: '微观经济学', teacher: '刘敏', position: '博学楼204', day: 2, startSection: 3, endSection: 4, weeks: [1, 2, 3, 4] },
+        { name: '微观经济学', teacher: '刘敏', position: '博学楼204', day: 4, startSection: 1, endSection: 2, weeks: [1, 2, 3, 4] }
+      ]),
+      timeSlots: JSON.stringify([
+        { number: 1, startTime: '08:00', endTime: '08:45' },
+        { number: 2, startTime: '8:55', endTime: '9:40' }
+      ]),
+      config: JSON.stringify({ semesterStartDate: '2026-09-07', semesterTotalWeeks: 18 })
+    }, 18);
+    assert.equal(sg.courses.length, 1, '同名课程合并为 1 门多时段');
+    assert.equal(sg.courses[0].sessions.length, 2);
+    assert.equal(sg.sections.length, 2);
+    assert.equal(sg.sections[1].start, '08:55');
+    assert.equal(sg.term.start, '2026-09-07');
+    assert.equal(sg.term.totalWeeks, 18);
+
+    // 路径穿越直接拒绝
+    const bad = await Edu.fetchShiguangAdapterScript('../evil.js', async () => { throw new Error('不应发起请求'); });
+    assert.equal(bad, null);
+    // 合法路径从模拟镜像拉取成功
+    const okJs = await Edu.fetchShiguangAdapterScript('AUFE/aufe_01.js', async () => ({
+      ok: true,
+      text: async () => '// valid adapter script payload length > 40 chars ok ok ok ok'
+    }));
+    assert.ok(okJs && okJs.includes('valid adapter'));
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

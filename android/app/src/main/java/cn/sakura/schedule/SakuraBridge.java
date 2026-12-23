@@ -436,11 +436,19 @@ public class SakuraBridge {
     /** 打开内嵌教务登录页；关闭后页面会收到 window.sakuraNative.onEduLoginDone(ok, captured) */
     @JavascriptInterface
     public void eduOpenLogin(final String url, final boolean capture) {
+        eduOpenLoginWithAdapter(url, capture, "");
+    }
+
+    /** 打开内嵌教务登录页并附带可选开源社区专属抓取脚本（失败或未命中时自动回退通用抓取） */
+    @JavascriptInterface
+    public void eduOpenLoginWithAdapter(final String url, final boolean capture, final String adapterScript) {
         if (url == null) return;
         final String u = url.trim();
         if (!(u.startsWith("http://") || u.startsWith("https://"))) return;
         activity.runOnUiThread(() -> {
-            if (activity instanceof MainActivity) ((MainActivity) activity).showEduLoginTab(u, capture);
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).showEduLoginTab(u, capture, adapterScript);
+            }
         });
     }
 

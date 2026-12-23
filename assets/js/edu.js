@@ -1947,6 +1947,105 @@
     throw eduErr('ARG', '暂不支持这种教务系统');
   }
 
+  /* ---- 开源社区教务脚本兼容层（ShiGuangSchedule/shiguang_warehouse, MIT） ---- */
+  const SHIGUANG_MIRRORS = [
+    'https://fastly.jsdelivr.net/gh/ShiGuangSchedule/shiguang_warehouse@main/resources/',
+    'https://cdn.jsdelivr.net/gh/ShiGuangSchedule/shiguang_warehouse@main/resources/',
+    'https://raw.githubusercontent.com/ShiGuangSchedule/shiguang_warehouse/main/resources/'
+  ];
+
+  async function fetchShiguangAdapterScript(adapterPath, fetchFn) {
+    const p = String(adapterPath || '').trim();
+    if (!/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.js$/.test(p)) return null;
+    const f = fetchFn || (typeof fetch === 'function' ? fetch : null);
+    if (!f) return null;
+    for (let i = 0; i < SHIGUANG_MIRRORS.length; i++) {
+      try {
+        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ac ? setTimeout(() => ac.abort(), 5000) : null;
+        const res = await f(SHIGUANG_MIRRORS[i] + p, ac ? { signal: ac.signal, cache: 'no-store' } : undefined);
+        if (timer) clearTimeout(timer);
+        if (!res || !res.ok) continue;
+        const text = await res.text();
+        if (text && text.length > 40 && text.length < 260000) return text;
+      } catch (e) { /* 尝试下一镜像 */ }
+    }
+    return null;
+  }
+
+  function parseShiguangResult(payload, totalWeeks) {
+    const maxW = Math.max(1, Number(totalWeeks) || 20);
+    const p = (payload && typeof payload === 'object') ? payload : {};
+    const safeJson = v => {
+      if (v == null || v === '') return null;
+      if (typeof v !== 'string') return v;
+      try { return JSON.parse(v); } catch (e) { return null; }
+    };
+    const combo = safeJson(p.combo);
+    const rawCourses = safeJson(p.courses) || (combo && combo.courses) || [];
+    const rawSlots = safeJson(p.timeSlots) || (combo && combo.timeSlots) || [];
+    const rawConfig = safeJson(p.config) || (combo && combo.config) || null;
+
+    const byName = new Map();
+    (Array.isArray(rawCourses) ? rawCourses : []).forEach(it => {
+      if (!it || typeof it !== 'object') return;
+      const name = cleanText(it.name || it.courseName || '');
+      if (!name) return;
+      const day = Math.min(7, Math.max(1, Number(it.day) || 1));
+      const start = Math.max(1, Number(it.startSection != null ? it.startSection : it.start) || 1);
+      const end = Math.max(start, Number(it.endSection != null ? it.endSection : it.end) || start);
+      const weeks = Array.isArray(it.weeks)
+        ? [...new Set(it.weeks.map(Number).filter(w => w >= 1 && w <= 30))].sort((a, b) => a - b)
+        : Array.from({ length: maxW }, (_, i) => i + 1);
+      if (!weeks.length) return;
+      const teacher = cleanText(it.teacher || '');
+      const location = cleanText(it.position || it.location || '');
+      let c = byName.get(name);
+      if (!c) {
+        c = { name, teacher, location, sessions: [] };
+        byName.set(name, c);
+      } else {
+        if (!c.teacher && teacher) c.teacher = teacher;
+        if (!c.location && location) c.location = location;
+      }
+      c.sessions.push({ day, start, end, weeks, location, teacher });
+    });
+
+    const sections = (Array.isArray(rawSlots) ? rawSlots : [])
+      .map((s, idx) => ({
+        no: Number(s && s.number) || (idx + 1),
+        start: String((s && (s.startTime || s.start)) || '').trim(),
+        end: String((s && (s.endTime || s.end)) || '').trim()
+      }))
+      .filter(s => /^\d{1,2}:\d{2}$/.test(s.start) && /^\d{1,2}:\d{2}$/.test(s.end))
+      .map(s => ({
+        no: s.no,
+        start: s.start.length === 4 ? '0' + s.start : s.start,
+        end: s.end.length === 4 ? '0' + s.end : s.end
+      }))
+      .sort((a, b) => a.no - b.no);
+
+    let term = null;
+    if (rawConfig && typeof rawConfig === 'object') {
+      const sd = String(rawConfig.semesterStartDate || rawConfig.startDate || '').trim();
+      const tw = Number(rawConfig.semesterTotalWeeks || rawConfig.totalWeeks) || 0;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(sd) || tw > 0) {
+        term = {
+          start: /^\d{4}-\d{2}-\d{2}$/.test(sd) ? sd : '',
+          totalWeeks: tw > 0 ? Math.min(30, Math.max(1, tw)) : 0
+        };
+      }
+    }
+
+    return {
+      courses: Array.from(byName.values()),
+      sections: sections.length ? sections : null,
+      term,
+      warnings: [],
+      meta: { protocol: 'shiguang', source: 'adapter' }
+    };
+  }
+
   const API = {
     PROTOCOLS,
     detectProtocol,
@@ -1978,6 +2077,8 @@
     parseVisualGrid,
     enrichCoursesFromDom,
     parseAiScheduleResult,
+    fetchShiguangAdapterScript,
+    parseShiguangResult,
     sanitizeEduDebugSample,
     stripTags,
     htmlText

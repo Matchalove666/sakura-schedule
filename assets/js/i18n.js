@@ -1433,7 +1433,11 @@
     /* v1.53.0 */
     '高校教务直连库扩充至 428 所，选校优先展示直连学校': 'Expanded built-in edu URLs to 428 universities with direct-import sorting',
     '高校教务网址大幅扩充：整合开源社区高校适配库（shiguang_warehouse / WakeupSchedule），内置直连教务高校从 9 所暴增至 428 所（同步更新云端热更新规则 rules/schools.json）': 'Massively expanded university edu URLs from 9 to 428 by integrating open-source community repositories (shiguang_warehouse / WakeupSchedule), synced to rules/schools.json.',
-    '选校体验优化：「选择学校」弹窗按省份或搜索浏览时优先展示支持教务直连的高校，并显示当前已收录的直连学校数量': 'Improved school picker: prioritizes universities with direct edu login URLs when filtering by province or searching, and shows the total direct-import count.'
+    '选校体验优化：「选择学校」弹窗按省份或搜索浏览时优先展示支持教务直连的高校，并显示当前已收录的直连学校数量': 'Improved school picker: prioritizes universities with direct edu login URLs when filtering by province or searching, and shows the total direct-import count.',
+    /* v1.54.0 */
+    '教务导入接入 287 所高校开源专属抓取脚本 + 通用引擎自动兜底': 'Integrated 287 open-source university edu adapters with automatic fallback',
+    '开源高校专属抓取引擎：按 MIT 协议兼容 shiguang_warehouse 287 所高校专属抓取脚本（云端按需拉取、不增 APK 体积），可自动选学期并同步抓回课表、逐节作息与开学日期': 'Open-source university adapters: compatible with 287 MIT-licensed shiguang_warehouse scripts fetched on demand (zero APK bloat), capturing courses, period times, and term start dates.',
+    '双保险自动兜底：无专属脚本、脚本拉取失败或执行异常时，自动无缝回落至内置通用教务解析引擎（强智/新正方/URP/青果/树维/金智/视觉坐标/手动点选）': 'Automatic fallback: seamlessly falls back to the built-in universal parser whenever no adapter exists or an adapter fails.'
   };
 
   const W = {

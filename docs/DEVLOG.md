@@ -739,3 +739,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 选校体验优化：`ui.js` 的选校弹窗按省份/搜索浏览时优先排序直连教务高校，并展示当前收录的直连学校总数。
 - 测试：逻辑 345 → 346（i18n 38，schools 校验 ≥ 400 所直连与 URL 全量合法），UI 冒烟 250，`npm run build` 通过。
 - 版本 v1.53.0（versionCode 157）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.42）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 63. 开源 287 所高校专属抓取脚本兼容引擎与通用兜底（v1.54.0，2026-12-23）
+
+- 开源专属脚本接入：`tools/sync-schools.mjs` 为 287 所来自 `ShiGuangSchedule/shiguang_warehouse`（MIT）的高校写入 `edu.adapter` 路径；`edu.js` 新增 `fetchShiguangAdapterScript`（路径校验 + jsDelivr/GitHub 多源按需拉取）与 `parseShiguangResult`。
+- Android 教务 WebView 兼容层与双保险兜底：`SakuraBridge.java` 新增 `eduOpenLoginWithAdapter`，`MainActivity.java` 在教务登录页注入 `shiguangBridge` / `AndroidBridge` / `shiguangBridgePromise` 兼容层并映射原生弹窗/单选学期/输入/回传；拉取失败、执行报错或返回空课表时自动无缝回落内置通用教务抓取引擎，运行中亦可点「改用通用抓取」手动兜底。
+- 测试：逻辑 346 → 348（edu 51、i18n 39），UI 冒烟 250，`npm run build` 通过。
+- 版本 v1.54.0（versionCode 158）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.43）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

@@ -131,15 +131,20 @@ function parseShiguang(dir) {
       const catM = ab.match(/category:\s*"?([^"\r\n#]+)"?/);
       const anM = ab.match(/adapter_name:\s*"?([^"\r\n#]+)"?/);
       const descM = ab.match(/description:\s*"?([^"\r\n#]+)"?/);
+      const jsM = ab.match(/asset_js_path:\s*"?([^"\r\n#]+)"?/);
       const url = cleanUrl(urlM ? urlM[1] : '');
       if (!url) continue;
       const cat = catM ? catM[1].trim() : '';
       const an = anM ? anM[1].trim() : '';
       const desc = descM ? descM[1].trim() : '';
+      const jsName = jsM ? jsM[1].trim().replace(/^["']|["']$/g, '') : '';
+      const adapterPath = (jsName && /^[A-Za-z0-9_.-]+\.js$/.test(jsName) && fs.existsSync(path.join(dir, 'resources', folder, jsName)))
+        ? (folder + '/' + jsName)
+        : '';
       const isUndergrad = cat === 'BACHELOR_AND_ASSOCIATE' || (!cat && !/研究生/.test(an));
       const isVpn = /vpn/i.test(url) || /webvpn|vpn/i.test(an);
-      const score = (isUndergrad ? 10 : 0) + (isVpn ? -3 : 3) + (/^https:/.test(url) ? 1 : 0);
-      candidates.push({ url, hint: an + ' ' + desc, score });
+      const score = (isUndergrad ? 10 : 0) + (isVpn ? -3 : 3) + (/^https:/.test(url) ? 1 : 0) + (adapterPath ? 2 : 0);
+      candidates.push({ url, hint: an + ' ' + desc, adapter: adapterPath, score });
     }
     if (!candidates.length) continue;
     candidates.sort((a, b) => b.score - a.score);
@@ -150,6 +155,7 @@ function parseShiguang(dir) {
       name,
       initial,
       url: best.url,
+      adapter: best.adapter || '',
       protocol: guessProtocol(best.url, best.hint, '')
     });
   }
@@ -245,10 +251,12 @@ async function main() {
       const idx = byNorm.get(k);
       const cur = list[idx];
       if (cur.edu && cur.edu.url) {
+        if (item.adapter && !cur.edu.adapter) cur.edu.adapter = item.adapter;
         keptVerified++;
         continue;
       }
       cur.edu = { protocol: item.protocol, url: item.url };
+      if (item.adapter) cur.edu.adapter = item.adapter;
       updatedExisting++;
     } else {
       /* 只补录规范高校名称（排除极短或非校名条目） */
@@ -260,6 +268,8 @@ async function main() {
       usedIds.add(id);
       const prov = inferProvince(item.name);
       const py = item.code || item.initial || id;
+      const eduObj = { protocol: item.protocol, url: item.url };
+      if (item.adapter) eduObj.adapter = item.adapter;
       list.push({
         id,
         name: item.name,
@@ -267,7 +277,7 @@ async function main() {
         city: prov === '其他' ? '' : prov,
         website: '',
         py,
-        edu: { protocol: item.protocol, url: item.url }
+        edu: eduObj
       });
       byNorm.set(k, list.length - 1);
       addedNew++;
@@ -297,7 +307,7 @@ async function main() {
   const escStr = v => "'" + String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
   const lines = list.map(s => {
     const eduStr = s.edu
-      ? '{ protocol: ' + escStr(s.edu.protocol) + ', url: ' + escStr(s.edu.url) + ' }'
+      ? '{ protocol: ' + escStr(s.edu.protocol) + ', url: ' + escStr(s.edu.url) + (s.edu.adapter ? ', adapter: ' + escStr(s.edu.adapter) : '') + ' }'
       : 'null';
     return '    { id: ' + escStr(s.id) +
       ', name: ' + escStr(s.name) +
@@ -313,14 +323,11 @@ async function main() {
   /* 同步生成云端热更新规则 rules/schools.json（收录全部带教务地址的学校） */
   const remoteSchools = list
     .filter(s => s.edu && s.edu.url)
-    .map(s => ({
-      id: s.id,
-      name: s.name,
-      province: s.province,
-      city: s.city,
-      py: s.py,
-      edu: { protocol: s.edu.protocol, url: s.edu.url }
-    }));
+    .map(s => {
+      const edu = { protocol: s.edu.protocol, url: s.edu.url };
+      if (s.edu.adapter) edu.adapter = s.edu.adapter;
+      return { id: s.id, name: s.name, province: s.province, city: s.city, py: s.py, edu };
+    });
   const rulesObj = {
     version: PKG.version,
     updatedAt: new Date().toISOString().slice(0, 10),

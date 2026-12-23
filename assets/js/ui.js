@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.53.0';
+  const APP_VERSION = '1.54.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.54.0',
+      date: '2026-12-23',
+      title: '教务导入接入 287 所高校开源专属抓取脚本 + 通用引擎自动兜底',
+      items: [
+        '开源高校专属抓取引擎：按 MIT 协议兼容 shiguang_warehouse 287 所高校专属抓取脚本（云端按需拉取、不增 APK 体积），可自动选学期并同步抓回课表、逐节作息与开学日期',
+        '双保险自动兜底：无专属脚本、脚本拉取失败或执行异常时，自动无缝回落至内置通用教务解析引擎（强智/新正方/URP/青果/树维/金智/视觉坐标/手动点选）'
+      ]
+    },
     {
       version: '1.53.0',
       date: '2026-12-23',
@@ -2047,9 +2056,25 @@
       t.edu = { protocol: protocol, step: 'login', message: '' };
       this.render(true);
       const isHall = protocol !== 'qz' && protocol !== 'zf_new';
+      /* 按规则优先匹配开源社区专属脚本（云端按需拉取，拉不到或执行失败自动走内置通用引擎兜底） */
+      let adapterPath = t.eduAdapter || '';
+      if (!adapterPath && global.SakuraSchools) {
+        try {
+          const host = new URL(norm.loginUrl).hostname.toLowerCase();
+          const hit = global.SakuraSchools.hot().find(s => {
+            if (!s.edu || !s.edu.adapter || !s.edu.url) return false;
+            try { return new URL(s.edu.url).hostname.toLowerCase() === host; } catch (e) { return false; }
+          });
+          if (hit) adapterPath = hit.edu.adapter;
+        } catch (e) { /* 忽略 URL 解析异常 */ }
+      }
+      let adapterScript = '';
+      if (adapterPath && Edu.fetchShiguangAdapterScript) {
+        try { adapterScript = (await Edu.fetchShiguangAdapterScript(adapterPath)) || ''; } catch (e) { adapterScript = ''; }
+      }
       let loginRes = null;
-      /* 所有协议都开启页面与接口抓取：强智/新正方遇到定制路径或 CAS 域名跳转时可回退解析已打开的课表页 */
-      try { loginRes = await nat.eduLogin(norm.loginUrl, { capture: true }); } catch (e) { loginRes = null; }
+      /* 所有协议都开启页面与接口抓取：专属脚本失败或未命中时自动回退通用引擎解析 */
+      try { loginRes = await nat.eduLogin(norm.loginUrl, { capture: true, adapterScript: adapterScript }); } catch (e) { loginRes = null; }
       if (!loginRes || !loginRes.ok) {
         t.edu = { protocol: protocol, step: 'error', message: '已取消教务登录' };
         this.render(true);
@@ -2058,11 +2083,20 @@
       const captured = (loginRes && loginRes.captured) || [];
       const html = (loginRes && loginRes.html) || '';
       const visualGrid = (loginRes && loginRes.visualGrid) || [];
+      const shiguangData = (loginRes && loginRes.shiguang) || null;
       t.edu = { protocol: protocol, step: 'fetching', message: '', captured: captured, html: html };
       this.render(true);
       try {
         let result = null;
-        if (isHall) {
+        if (shiguangData && Edu.parseShiguangResult) {
+          try {
+            const sgRes = Edu.parseShiguangResult(shiguangData, S.activeSchedule().totalWeeks || 20);
+            if (sgRes && sgRes.courses && sgRes.courses.length) result = sgRes;
+          } catch (e) { /* 专属脚本结果异常，静默回落通用引擎 */ }
+        }
+        if (result) {
+          /* 已由开源专属脚本成功解析，跳过通用兜底 */
+        } else if (isHall) {
           result = await Edu.fetchServiceHallTimetable({ captured: captured, html: html, visualGrid: visualGrid });
         } else {
           let primaryErr = null;
@@ -8274,6 +8308,7 @@
           if (edu && edu.url) {
             this.state.transfer.eduProtocol = edu.protocol;
             this.state.transfer.eduUrl = edu.url;
+            this.state.transfer.eduAdapter = edu.adapter || '';
             this.state.transfer.edu = { protocol: edu.protocol, step: 'idle', message: '' };
             this.state.modal = null;
             this.renderModal();
