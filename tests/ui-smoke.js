@@ -1173,14 +1173,15 @@
       !!document.querySelector('[data-feature-card="smart"] [data-act="template-csv"]') &&
       !!document.querySelector('[data-feature-card="smart"] .tr-csv-details'));
     U.action('transfer-tab', { dataset: { tab: 'share' } });
-    ok('切到「分享与导出」显示分享码与导出课表卡片',
-      !!document.querySelector('[data-feature-card="share"]') &&
-      !!document.querySelector('[data-feature-card="export"]') &&
-      !document.querySelector('[data-feature-card="edu"]'));
+    ok('切到「分享与导出」整体滑至第 2 页且顶部主题色滑块同步移动',
+      document.getElementById('tr-swipe-track').style.transform === 'translateX(-100%)' &&
+      document.getElementById('tr-tab-pill').style.transform === 'translateX(100%)' &&
+      !!document.querySelector('#tr-tabs button[data-tab="share"].is-active'));
     U.action('transfer-tab', { dataset: { tab: 'backup' } });
-    ok('切到「备份与恢复」显示完整备份与恢复卡片',
-      !!document.querySelector('[data-feature-card="backup"] [data-act="export-json"]') &&
-      !!document.querySelector('[data-feature-card="backup"] [data-act="confirm-restore"]'));
+    ok('切到「备份与恢复」整体滑至第 3 页且顶部主题色滑块同步移动',
+      document.getElementById('tr-swipe-track').style.transform === 'translateX(-200%)' &&
+      document.getElementById('tr-tab-pill').style.transform === 'translateX(200%)' &&
+      !!document.querySelector('[data-feature-card="backup"] [data-act="export-json"]'));
     U.action('transfer-tab', { dataset: { tab: 'import' } });
     U.openImportFeedback('没识别到星期表头', { title: '图片识别未成功' });
     ok('导入报错通过弹窗展示，不藏在页面顶部',

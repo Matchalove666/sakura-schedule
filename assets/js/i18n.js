@@ -1464,7 +1464,11 @@
     /* v1.55.3 */
     '彻底移除底栏毛玻璃，拖动课程块精简为纯虚线落点框': 'Solid tabbar & clean dashed drop-preview dragging',
     '彻底移除底部导航栏毛玻璃背景（backdrop-filter），改为纯色实底': 'Removed frosted glass blur from the bottom navigation bar for a crisp solid background.',
-    '拖动课程块取消跟随的虚化课程块，只保留原位置轻淡提示与目标位置完整跨度虚线框': 'Removed the floating drag ghost block, leaving only the subtle original dim and full-span dashed landing preview.'
+    '拖动课程块取消跟随的虚化课程块，只保留原位置轻淡提示与目标位置完整跨度虚线框': 'Removed the floating drag ghost block, leaving only the subtle original dim and full-span dashed landing preview.',
+    /* v1.56.0 */
+    '导入导出页支持左右滑动切换与主题色滑块标签': 'Swipeable import/export tabs with theme-colored sliding pill',
+    '导入导出三页支持左右滑动无缝切换：顶部「导入课表 / 分享与导出 / 备份与恢复」滑块跟随手指同步移动': 'Swipe horizontally between Import, Share & Export, and Backup & Restore while the top tab indicator follows your finger.',
+    '点击顶部标签改为整体平滑滑动切换，选中态改用主题色实底白字，层次清晰一眼可辨': 'Tapping a top tab smoothly slides the entire view, with a crisp theme-colored active pill and white label.'
   };
 
   const W = {

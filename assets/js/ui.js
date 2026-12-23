@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.55.3';
+  const APP_VERSION = '1.56.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.0',
+      date: '2026-12-23',
+      title: '导入导出页支持左右滑动切换与主题色滑块标签',
+      items: [
+        '导入导出三页支持左右滑动无缝切换：顶部「导入课表 / 分享与导出 / 备份与恢复」滑块跟随手指同步移动',
+        '点击顶部标签改为整体平滑滑动切换，选中态改用主题色实底白字，层次清晰一眼可辨'
+      ]
+    },
     {
       version: '1.55.3',
       date: '2026-12-23',
@@ -3060,20 +3069,25 @@
         '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
       '</section>';
 
+      const tabOrder = ['import', 'share', 'backup'];
+      const tabIdx = Math.max(0, tabOrder.indexOf(tab));
       const tabBtn = (id, label) =>
         '<button type="button" class="' + (tab === id ? 'is-active' : '') + '" data-act="transfer-tab" data-tab="' + id + '" aria-pressed="' + (tab === id ? 'true' : 'false') + '">' + i18nText(label) + '</button>';
-      const tabBar = '<div class="seg tr-tabs">' +
+      const tabBar = '<div class="seg tr-tabs" id="tr-tabs">' +
+        '<i class="tr-tab-pill" id="tr-tab-pill" style="transform:translateX(' + (tabIdx * 100) + '%)"></i>' +
         tabBtn('import', '导入课表') +
         tabBtn('share', '分享与导出') +
         tabBtn('backup', '备份与恢复') +
       '</div>';
 
-      const tabCards = tab === 'share'
-        ? (shareCard + exportCard)
-        : (tab === 'backup' ? backupCard : (eduCard + smartCard));
-
       return tabBar + undoNote + busyNote +
-        '<div class="tool-grid">' + tabCards + '</div>' +
+        '<div class="tr-swipe-viewport" id="tr-swipe-viewport">' +
+          '<div class="tr-swipe-track" id="tr-swipe-track" style="transform:translateX(-' + (tabIdx * 100) + '%)">' +
+            '<div class="tr-pane" data-tab="import">' + eduCard + smartCard + '</div>' +
+            '<div class="tr-pane" data-tab="share">' + shareCard + exportCard + '</div>' +
+            '<div class="tr-pane" data-tab="backup">' + backupCard + '</div>' +
+          '</div>' +
+        '</div>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
         '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,.wakeup_schedule,.json,.ics,text/plain,application/json,image/*" data-file="smart" hidden>' +
@@ -6498,6 +6512,98 @@
         });
       })();
 
+      /* ---- 导入导出页左右滑动切换（顶部三段主题色滑块同步跟随）---- */
+      (function swipeTransfer() {
+        const ORDER = ['import', 'share', 'backup'];
+        const d = { id: null, active: false, x0: 0, y0: 0, dx: 0, lastX: 0, lastT: 0, vel: 0, track: null, pill: null, idx: 0, w: 1 };
+        const clear = () => { d.id = null; d.active = false; d.track = null; d.pill = null; };
+        const applyIdx = (idx, animate) => {
+          const track = $('#tr-swipe-track');
+          const pill = $('#tr-tab-pill');
+          const btns = $$('#tr-tabs button[data-tab]');
+          if (track) {
+            track.style.transition = animate ? '' : 'none';
+            track.style.transform = 'translateX(-' + (idx * 100) + '%)';
+          }
+          if (pill) {
+            pill.style.transition = animate ? '' : 'none';
+            pill.style.transform = 'translateX(' + (idx * 100) + '%)';
+          }
+          const cur = ORDER[idx] || 'import';
+          btns.forEach(b => {
+            const on = b.dataset.tab === cur;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        };
+        self._syncTransferTab = applyIdx;
+
+        document.addEventListener('pointerdown', e => {
+          if (self.state.view !== 'transfer') return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (e.target.closest('textarea, input, select')) return;
+          const vp = e.target.closest('#tr-swipe-viewport');
+          if (!vp) return;
+          const track = $('#tr-swipe-track');
+          if (!track) return;
+          d.id = e.pointerId;
+          d.x0 = e.clientX; d.y0 = e.clientY;
+          d.dx = 0; d.vel = 0; d.active = false;
+          d.lastX = e.clientX; d.lastT = performance.now();
+          d.track = track;
+          d.pill = $('#tr-tab-pill');
+          d.idx = Math.max(0, ORDER.indexOf(self.state.transfer.tab || 'import'));
+          d.w = vp.clientWidth || 1;
+        });
+
+        document.addEventListener('pointermove', e => {
+          if (e.pointerId !== d.id || !d.track) return;
+          const dx = e.clientX - d.x0;
+          const dy = e.clientY - d.y0;
+          if (!d.active) {
+            if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;
+            d.active = true;
+            d.track.style.transition = 'none';
+            if (d.pill) d.pill.style.transition = 'none';
+          }
+          const now = performance.now();
+          const dt = Math.max(1, now - d.lastT);
+          d.vel = d.vel * 0.7 + ((e.clientX - d.lastX) / dt * 1000) * 0.3;
+          d.lastX = e.clientX; d.lastT = now;
+          d.dx = dx;
+          const atEdge = (dx > 0 && d.idx <= 0) || (dx < 0 && d.idx >= ORDER.length - 1);
+          const k = atEdge ? 0.32 : 1;
+          const shiftPct = (-d.idx + (dx * k) / d.w) * 100;
+          d.track.style.transform = 'translateX(' + shiftPct + '%)';
+          if (d.pill) {
+            const pillPct = (d.idx - (dx * k) / d.w) * 100;
+            d.pill.style.transform = 'translateX(' + pillPct + '%)';
+          }
+        });
+
+        const finish = (e, cancelled) => {
+          if (e.pointerId !== d.id) return;
+          const active = d.active, dx = d.dx, vel = d.vel, idx = d.idx, w = d.w;
+          clear();
+          if (!active) return;
+          let next = idx;
+          if (!cancelled) {
+            const th = Math.max(48, w * 0.22);
+            const flick = Math.abs(vel) > 300 && Math.sign(vel) === Math.sign(dx);
+            if ((dx < -th || (flick && dx < 0)) && idx < ORDER.length - 1) next = idx + 1;
+            else if ((dx > th || (flick && dx > 0)) && idx > 0) next = idx - 1;
+          }
+          if (next !== idx) {
+            self.state.transfer.tab = ORDER[next];
+            self.tapFeedback('tick');
+          }
+          applyIdx(next, true);
+          self._swipeJustEnded = Date.now();
+        };
+        document.addEventListener('pointerup', e => finish(e, false));
+        document.addEventListener('pointercancel', e => finish(e, true));
+      })();
+
       /* ---- 长按课程块拖动改上课时间 ---- */
       (function dragBlock() {
         const st = { x0: 0, y0: 0, grabX: 0, grabY: 0, blockW: 0, blockH: 0, timer: null, dragging: false, block: null, courseId: null, sessionId: null, spanCount: 1, ghost: null, preview: null, targetDay: 0, targetSec: 0 };
@@ -7937,8 +8043,14 @@
         }
         case 'transfer-tab': {
           const tb = el.dataset.tab;
-          this.state.transfer.tab = (tb === 'share' || tb === 'backup') ? tb : 'import';
-          this.render(true);
+          const next = (tb === 'share' || tb === 'backup') ? tb : 'import';
+          this.state.transfer.tab = next;
+          const idx = ['import', 'share', 'backup'].indexOf(next);
+          if ($('#tr-swipe-track') && this._syncTransferTab) {
+            this._syncTransferTab(Math.max(0, idx), true);
+          } else {
+            this.render(true);
+          }
           break;
         }
         case 'image-sections': {

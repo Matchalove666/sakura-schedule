@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.0] - 2026-12-23
+
+### Added
+
+- **导入导出页左右滑动切换 + 主题色滑块标签（`ui.js` / `app.css`）**：
+  - 将「导入课表 / 分享与导出 / 备份与恢复」三页改为横向滑动轨道（`#tr-swipe-track`），支持左右滑动无缝切换（自动避开输入框/文本框以免误触），拖动过程中顶部 `.tr-tab-pill` 滑块跟随手指同步滑动。
+  - 点击顶部标签时不再硬切整页，而是与顶部滑块一起平滑整体滑动切换；选中标签改用主题色实底（`var(--accent)`）配白字，层次分明清晰。
+
+### Tests
+
+- 逻辑测试 353 → 354（i18n 43 → 44：1.56.0 公告英文）；UI 冒烟 251 项全通过（更新导入导出三段滑动轨道与滑块同步断言）。
+
 ## [1.55.3] - 2026-12-23
 
 ### Changed
@@ -1527,7 +1539,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.3...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.56.0...HEAD
+[1.56.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.0
 [1.55.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.3
 [1.55.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.2
 [1.55.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.1

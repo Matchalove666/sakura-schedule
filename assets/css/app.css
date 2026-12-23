@@ -4259,15 +4259,59 @@ a.school-item { text-decoration: none; }
 
 /* --------------------- v1.48.0 导入三段 Tab / 预览弹窗 / 2 步向导 --------------------- */
 .tr-tabs {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%;
   margin: 0 0 14px;
+  overflow: hidden;
+}
+.tr-tab-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: 7px;
+  background: var(--accent);
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+  z-index: 0;
 }
 .tr-tabs button {
+  position: relative;
+  z-index: 1;
   padding: 8px 6px;
   font-size: 12.5px;
   white-space: nowrap;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink-2);
+  transition: color .2s ease;
+}
+.tr-tabs button.is-active {
+  color: #fff !important;
+  font-weight: 600;
+}
+.tr-swipe-viewport {
+  overflow: hidden;
+  width: 100%;
+}
+.tr-swipe-track {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1);
+  will-change: transform;
+  touch-action: pan-y;
+}
+.tr-pane {
+  flex: 0 0 100%;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .tr-csv-details {
   margin-top: 10px;
