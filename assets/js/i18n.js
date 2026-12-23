@@ -1508,7 +1508,10 @@
     '修复教务作息反推：默认单节时长改为 45 分钟，无锚点跨越午休/晚饭时不再硬推吃掉休息时间，时段切分优先按大空档判断': 'Fixed inferred school schedules: 45-min default duration, stops guessing across unanchored lunch/dinner breaks, and splits segments by large gaps.',
     /* v1.56.6 */
     '修复导入导出页从「备份与恢复」往回滑动手势易中断问题': 'Fixed interrupted swipe gesture from Backup back to Share & Export',
-    '修复导入导出页横向滑动手势：补齐视口与面板 touch-action: pan-y、方向锁、pointer capture 及手势取消兜底，从「备份与恢复」拖回「分享与导出」更顺滑': 'Hardened Transfer horizontal swipe with touch-action: pan-y on viewport/panes, axis locking, pointer capture, and cancel fallback.'
+    '修复导入导出页横向滑动手势：补齐视口与面板 touch-action: pan-y、方向锁、pointer capture 及手势取消兜底，从「备份与恢复」拖回「分享与导出」更顺滑': 'Hardened Transfer horizontal swipe with touch-action: pan-y on viewport/panes, axis locking, pointer capture, and cancel fallback.',
+    /* v1.56.7 */
+    '修复服务大厅 FullCalendar 课表只抓到每天第一节课的问题': 'Fixed FullCalendar parser only importing the first class of each day',
+    '修复 FullCalendar 事件匹配正则：不再误匹配外层 fc-event-container 容器，完整导入全天上午 / 下午 / 晚上所有课程与作息时间': 'Fixed FullCalendar event selector so it no longer swallows outer fc-event-container wrappers, importing all morning, afternoon & evening courses and period times.'
   };
 
   const W = {

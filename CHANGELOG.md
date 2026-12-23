@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.7] - 2026-12-23
+
+### Fixed
+
+- **修复服务大厅 FullCalendar 课表漏抓课程与作息截断（`edu.js`）**：
+  - 原正则 `\bfc-(?:time-grid-)?event\b` 会把 `-` 当成单词边界，误匹配外层 `<div class="fc-event-container">`，导致整列多门课被吞并成一个节点、只读出每天第一节课（上午 1–4 节），下午和晚上的课全部丢失、作息只剩 4 节。
+  - 改为严格按 `class` 空白/引号边界匹配 `fc-event` / `fc-time-grid-event`，完整解析全天所有课程与作息时间。
+
+### Tests
+
+- 新增 `edu.test.js` 回归测试（`fc-event-container` 不得吞并同列多门课）；逻辑测试 364 → 366（edu 51 → 52 + i18n 50 → 51）；UI 冒烟 258 项全通过。
+
 ## [1.56.6] - 2026-12-23
 
 ### Fixed

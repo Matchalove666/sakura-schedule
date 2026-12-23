@@ -114,10 +114,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.6';
+  const APP_VERSION = '1.56.7';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.7',
+      date: '2026-12-23',
+      title: '修复服务大厅 FullCalendar 课表只抓到每天第一节课的问题',
+      items: [
+        '修复 FullCalendar 事件匹配正则：不再误匹配外层 fc-event-container 容器，完整导入全天上午 / 下午 / 晚上所有课程与作息时间'
+      ]
+    },
     {
       version: '1.56.6',
       date: '2026-12-23',

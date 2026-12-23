@@ -743,6 +743,20 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(r.courses[0].sessions[0].location, '信工楼A201');
   });
 
+  t('服务大厅 FullCalendar：fc-event-container 不得吞并同列多门课', () => {
+    const html = `
+      <div class="fc-content-col"><div class="fc-event-container">
+        <a class="fc-time-grid-event fc-v-event fc-event fc-start fc-end" data-full="08:30 - 10:00" lay-tips="<table class=kb-tips><tr><th>课程</th><td>[C01]数据结构</td></tr><tr><th>星期</th><td>2</td></tr><tr><th>节次</th><td>第01-02节</td></tr><tr><th>上课周次</th><td>1-16周</td></tr><tr><th>教学场地</th><td>教B201</td></tr><tr><th>授课教师</th><td>刘老师</td></tr></table>"><div class="fc-title"><div>数据结构</div></div></a>
+        <a class="fc-time-grid-event fc-v-event fc-event fc-start fc-end" data-full="14:00 - 15:40" lay-tips="<table class=kb-tips><tr><th>课程</th><td>[C02]操作系统</td></tr><tr><th>星期</th><td>2</td></tr><tr><th>节次</th><td>第05-06节</td></tr><tr><th>上课周次</th><td>1-16周</td></tr><tr><th>教学场地</th><td>教C301</td></tr></table>"><div class="fc-title"><div>操作系统</div></div></a>
+      </div></div>`;
+    const r = Edu.parseServiceHallCalendar(html);
+    assert.ok(r && r.courses.length === 2, '应解析出同列两门课，不得只剩第一节');
+    assert.equal(r.courses[0].name, '数据结构');
+    assert.equal(r.courses[0].sessions[0].start, 1);
+    assert.equal(r.courses[1].name, '操作系统');
+    assert.equal(r.courses[1].sessions[0].start, 5);
+  });
+
   t('通用 JSON 嗅探兼容 URP（classSessions+continuingSession）与树维（startUnit/endUnit）字段', () => {
     const urp = [{
       coureName: '线性代数', attendClassTeacher: '王教授', classroomName: '主楼201',

@@ -1549,7 +1549,7 @@
   /** 提取 FullCalendar 事件元素：同时兼容 <a>（v3）与 <div>（v4+），正确匹配嵌套标签 */
   function extractFcEvents(raw) {
     const out = [];
-    const openRe = /<(a|div)\b[^>]*class\s*=\s*["'][^"']*\bfc-(?:time-grid-)?event\b[^"']*["'][^>]*>/gi;
+    const openRe = /<(a|div)\b[^>]*class\s*=\s*["'](?:[^"']*\s)?fc-(?:time-grid-)?event(?:\s[^"']*)?["'][^>]*>/gi;
     let m;
     while ((m = openRe.exec(raw))) {
       const tag = m[1].toLowerCase();
@@ -1573,7 +1573,7 @@
   /** 服务大厅 FullCalendar 周课表解析；页面里没有课程事件时返回 null */
   function parseServiceHallCalendar(html) {
     const raw = String(html == null ? '' : html).replace(/<!--[\s\S]*?-->/g, '');
-    if (!/fc-time-grid-event|fc-event/.test(raw)) return null;
+    if (!/class\s*=\s*["'](?:[^"']*\s)?fc-(?:time-grid-)?event(?:\s[^"']*)?["']/i.test(raw)) return null;
     const events = extractFcEvents(raw);
     if (!events.length) return null;
 

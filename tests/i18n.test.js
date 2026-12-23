@@ -530,5 +530,13 @@ t('1.56.6 导入导出滑动修复公告有英文', () => {
   }
 });
 
+t('1.56.7 FullCalendar 容器匹配修复公告有英文', () => {
+  for (const k of [
+    '修复服务大厅 FullCalendar 课表只抓到每天第一节课的问题',
+    '修复 FullCalendar 事件匹配正则：不再误匹配外层 fc-event-container 容器，完整导入全天上午 / 下午 / 晚上所有课程与作息时间']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
