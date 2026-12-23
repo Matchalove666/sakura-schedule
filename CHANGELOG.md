@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.47.1] - 2026-12-23
+
+### Changed
+
+- **文件识别与图片识别彻底合并**：导入页将「智能识别课程表」与「识别课表图片」合并为单张「智能识别课程表（文件 / 图片）」卡片，统一支持文档、CSV 与图片截图自动分流，并保留「离线识别」按钮与未配 AI 引导提示。
+- **上课通知可靠性与体验全面优化**：
+  - `AlarmScheduler.java`：有精确闹钟权限时，真实上课提醒、全屏提醒与稍后提醒优先走系统级 `setAlarmClock`（穿透 Doze 深度休眠与国产 ROM 后台限制），异常回退 `setExactAndAllowWhileIdle` → `setAndAllowWhileIdle`。
+  - `BootReceiver.java` & `AndroidManifest.xml`：新增监听 `ACTION_TIME_CHANGED`、`ACTION_TIMEZONE_CHANGED` 与 `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`，权限恢复或校时/跨时区后自动重排闹钟。
+  - `ReminderReceiver.java`：按 `date|session` 派生稳定 `notifId`，同节课的提前提醒/常驻横幅/下课提醒平滑更新不堆叠；通知操作新增「5 分钟后再提醒（`ACTION_SNOOZE`）」。
+  - `ReminderActivity.java`：全屏提醒页新增「5 分钟后再提醒」按钮、实时分钟跳动与 60 秒自动释放常亮/关闭全屏页（保留通知栏提醒），防止放包里一直亮屏耗电。
+  - `assets/js/native.js`：修复提前 5 分钟提醒时重复排 `|island` 导致同一秒连弹两条通知（仅开启常驻通知且 `lead !== 5` 时排程）；每日早报改用 `D.mergeAdjacentSessions` 准确合并连堂课计数。
+
+### Tests
+
+- 逻辑测试 329 → 331（i18n 30 → 31、native 20 → 21：防重复 5 分钟提醒与早报连堂合并）；UI 冒烟 234 → 235（合并单卡断言）。
+
 ## [1.47.0] - 2026-12-23
 
 ### Added
@@ -1308,7 +1324,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.47.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.47.1...HEAD
+[1.47.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.1
 [1.47.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.0
 [1.46.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.2
 [1.46.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.1

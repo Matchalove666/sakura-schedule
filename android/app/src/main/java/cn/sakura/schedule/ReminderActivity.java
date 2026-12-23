@@ -29,6 +29,22 @@ import java.util.Locale;
 public class ReminderActivity extends Activity {
     private static WeakReference<ReminderActivity> CURRENT = new WeakReference<>(null);
     private int notifId = 0;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private TextView clockView = null;
+    private final Runnable clockTick = new Runnable() {
+        @Override
+        public void run() {
+            if (clockView != null) {
+                clockView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+            }
+            handler.postDelayed(this, 15000L);
+        }
+    };
+    /* 60 秒无人操作自动释放常亮并关闭全屏页（保留通知栏提醒），防止放包里一直亮屏耗电 */
+    private final Runnable autoTimeout = () -> {
+        try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable ignored) { }
+        if (!isFinishing()) finish();
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,6 +112,11 @@ public class ReminderActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clkLp.topMargin = dp(16);
         col.addView(clock, clkLp);
+        clockView = clock;
+        handler.removeCallbacks(clockTick);
+        handler.removeCallbacks(autoTimeout);
+        handler.postDelayed(clockTick, 15000L);
+        handler.postDelayed(autoTimeout, 60000L);
 
         TextView headView = new TextView(this);
         headView.setText(head);
@@ -150,6 +171,22 @@ public class ReminderActivity extends Activity {
         closeLp.topMargin = dp(18);
         col.addView(close, closeLp);
 
+        TextView snooze = new TextView(this);
+        snooze.setText(Lang.tr(this, "5 分钟后再提醒", "Snooze 5 minutes"));
+        snooze.setTextColor(Color.parseColor("#FFF7FA"));
+        snooze.setTextSize(15);
+        snooze.setGravity(Gravity.CENTER);
+        GradientDrawable snoozeBg = new GradientDrawable();
+        snoozeBg.setColor(Color.parseColor("#33FFFFFF"));
+        snoozeBg.setCornerRadius(dp(24));
+        snooze.setBackground(snoozeBg);
+        snooze.setClickable(true);
+        snooze.setFocusable(true);
+        snooze.setOnClickListener(v -> snoozeFiveMin(it));
+        LinearLayout.LayoutParams snoozeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        snoozeLp.topMargin = dp(10);
+        col.addView(snooze, snoozeLp);
+
         TextView open = new TextView(this);
         open.setText(Lang.tr(this, "打开樱花课程表", "Open Sakura Schedule"));
         open.setTextColor(Color.parseColor("#FFE6EF"));
@@ -184,6 +221,30 @@ public class ReminderActivity extends Activity {
         finish();
     }
 
+    private void snoozeFiveMin(Intent it) {
+        cancelNotification();
+        long trigger = System.currentTimeMillis() + 5 * 60000L;
+        AlarmScheduler.scheduleSnooze(
+                this,
+                it.getStringExtra("id"),
+                trigger,
+                Lang.tr(this, "稍后提醒 · 上课了", "Snoozed · Class time"),
+                it.getStringExtra("course"),
+                it.getStringExtra("body"),
+                it.getBooleanExtra("vibrate", true),
+                it.getBooleanExtra("full", true),
+                it.getStringExtra("date"),
+                it.getStringExtra("session"),
+                it.getStringExtra("courseId")
+        );
+        try {
+            android.widget.Toast.makeText(this,
+                    Lang.tr(this, "已设为 5 分钟后再提醒", "Snoozed for 5 minutes"),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) { }
+        finish();
+    }
+
     private void openApp() {
         cancelNotification();
         try {
@@ -202,6 +263,8 @@ public class ReminderActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(clockTick);
+        handler.removeCallbacks(autoTimeout);
         if (CURRENT.get() == this) CURRENT = new WeakReference<>(null);
         super.onDestroy();
     }

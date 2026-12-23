@@ -76,6 +76,16 @@ public final class AlarmScheduler {
         return am != null && am.canScheduleExactAlarms();
     }
 
+    /** 稍后提醒（5 分钟后再响）：独立排程一条单次闹钟，不覆盖已保存的课表闹钟列表 */
+    static void scheduleSnooze(Context ctx, String id, long trigger, String head, String course,
+                               String body, boolean vibrate, boolean full,
+                               String date, String session, String courseId) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        String sid = (id == null || id.length() == 0 ? "snooze" : id) + "|snooze";
+        schedule(ctx, am, sid, trigger, head, course, body, 0, vibrate, false, 0L, date, session, courseId, full);
+    }
+
     private static int code(String id) {
         return id == null ? 0 : Math.abs(id.hashCode());
     }
@@ -101,12 +111,26 @@ public final class AlarmScheduler {
         i.putExtra("courseId", courseId);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        /* 精确到点：Android 12+ 需要「闹钟和提醒」特殊访问权限（SCHEDULE_EXACT_ALARM）。
-           没有权限时 setExactAndAllowWhileIdle 与 setAlarmClock 都会抛 SecurityException
-           （Android 14 起 setAlarmClock 也要该权限，之前在这里降级成 setAlarmClock 反而
-           导致整批闹钟都排不上），所以这里降级为不需要权限的 setAndAllowWhileIdle：
-           可能晚几分钟，但至少能响。用户在设置里开启精确闹钟后会自动恢复精确到点。 */
+        /* 精确到点：有「闹钟和提醒」权限时，上课/全屏/稍后提醒优先走系统级 setAlarmClock
+           （可穿透 Doze 深度休眠与国产 ROM 后台限制），失败再退回 setExactAndAllowWhileIdle，
+           无权限时降级为 setAndAllowWhileIdle 保证至少能响。 */
+        boolean useAlarmClock = full || (id != null && !id.endsWith("|end") && !id.startsWith("digest|") && !id.endsWith("|island"));
         if (exactAllowed(ctx)) {
+            if (useAlarmClock && Build.VERSION.SDK_INT >= 21) {
+                try {
+                    Intent show = new Intent(ctx, MainActivity.class);
+                    show.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    show.putExtra("sakura_open", "today");
+                    PendingIntent showPi = PendingIntent.getActivity(ctx, code(id) ^ 0x2B2B, show,
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(trigger, showPi), pi);
+                    return;
+                } catch (SecurityException ignored) {
+                    /* 权限刚被撤销：走下方兜底 */
+                } catch (Throwable ignored) {
+                    /* 部分机型异常时回退 setExactAndAllowWhileIdle */
+                }
+            }
             try {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
                 return;

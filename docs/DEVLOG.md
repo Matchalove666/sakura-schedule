@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.47.0，2026-12-23）
+## 5. 当前状态（v1.47.1，2026-12-23）
 
-- 能跑：网页/PWA/Android/Electron 源码；329 项逻辑测试与 234 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI；桌面端也可本机离线识别（Windows WinRT OCR / macOS Apple Vision / Linux Tesseract，支持拖拽与 Ctrl+V 粘贴截图），纯网页版离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；331 项逻辑测试与 235 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI；桌面端也可本机离线识别（Windows WinRT OCR / macOS Apple Vision / Linux Tesseract，支持拖拽与 Ctrl+V 粘贴截图），纯网页版离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -678,3 +678,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
   - `android/app/src/main/java/cn/sakura/schedule/MainActivity.java`：教务 WebView 增加轻量化课表检测轮询，检测到课表或接口响应后右上角按钮变绿并显示「已检测到课表 · 点此导入」。
 - 测试：逻辑 328 → 329（i18n 29 → 30），UI 冒烟 227 → 234，`npm run build`（5589 KB）通过。
 - 版本 v1.47.0（versionCode 149）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.34）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 55. 文件/图片卡片彻底合并与上课通知全面优化（v1.47.1，2026-12-23）
+
+- 合并卡片：`assets/js/ui.js` 将文件识别与图片识别合并为单张「智能识别课程表（文件 / 图片）」卡片，减少导入页冗余。
+- 上课通知：`AlarmScheduler` 有精确权限时优先走系统级 `setAlarmClock` 穿透 Doze 并新增 `scheduleSnooze`；`BootReceiver` 与 `AndroidManifest.xml` 补全时间、时区、精确闹钟权限恢复广播；`ReminderReceiver` 复用 `date|session` 稳定 `notifId` 防堆叠并加「5 分钟后再提醒」；`ReminderActivity` 加「5 分钟后再提醒」、实时时钟与 60 秒自动超时释放常亮；`native.js` 修复 `lead=5` 重复弹两条提醒与早报连堂计数。
+- 测试：逻辑 329 → 331（i18n 30 → 31、native 20 → 21），UI 冒烟 234 → 235，`npm run build`（5590 KB）通过。
+- 版本 v1.47.1（versionCode 150）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.35）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

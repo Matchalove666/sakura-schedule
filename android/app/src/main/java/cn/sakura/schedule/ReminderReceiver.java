@@ -15,9 +15,12 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     /** 通知上的「关闭提醒」按钮：取消这条通知，并把正在显示的全屏提醒页一并关掉 */
     public static final String ACTION_CLOSE = "cn.sakura.schedule.CLOSE_REMINDER";
+    /** 通知上的「5 分钟后再提醒」按钮：取消当前通知并临时排一条 5 分钟后的提醒 */
+    public static final String ACTION_SNOOZE = "cn.sakura.schedule.SNOOZE_REMINDER";
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        if (intent == null) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (ACTION_CLOSE.equals(intent.getAction())) {
             try {
@@ -25,6 +28,33 @@ public class ReminderReceiver extends BroadcastReceiver {
                 if (nm != null && closeId != 0) nm.cancel(closeId);
             } catch (Throwable ignored) { }
             ReminderActivity.dismissIfShowing();
+            return;
+        }
+        if (ACTION_SNOOZE.equals(intent.getAction())) {
+            try {
+                int closeId = intent.getIntExtra("notifId", 0);
+                if (nm != null && closeId != 0) nm.cancel(closeId);
+            } catch (Throwable ignored) { }
+            ReminderActivity.dismissIfShowing();
+            long trigger = System.currentTimeMillis() + 5 * 60000L;
+            AlarmScheduler.scheduleSnooze(
+                    ctx,
+                    safe(intent.getStringExtra("id")),
+                    trigger,
+                    Lang.tr(ctx, "稍后提醒 · 上课了", "Snoozed · Class time"),
+                    safe(intent.getStringExtra("course")),
+                    safe(intent.getStringExtra("body")),
+                    intent.getBooleanExtra("vibrate", true),
+                    intent.getBooleanExtra("full", false),
+                    safe(intent.getStringExtra("date")),
+                    safe(intent.getStringExtra("session")),
+                    safe(intent.getStringExtra("courseId"))
+            );
+            try {
+                android.widget.Toast.makeText(ctx,
+                        Lang.tr(ctx, "已设为 5 分钟后再提醒", "Snoozed for 5 minutes"),
+                        android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) { }
             return;
         }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -50,18 +80,26 @@ public class ReminderReceiver extends BroadcastReceiver {
                 (body == null || body.length() == 0 ? "" : " · " + body);
 
         String alarmId = intent.getStringExtra("id");
-        int notifId = (int) (System.currentTimeMillis() & 0x7fffffff);
+        String date = safe(intent.getStringExtra("date"));
+        String session = safe(intent.getStringExtra("session"));
+        String courseId = safe(intent.getStringExtra("courseId"));
+        /* 同一节课（相同 date + session）复用稳定 notifId：提前提醒 / 上课常驻 / 下课提醒自动平滑更新，不在通知栏堆叠 */
+        String groupKey = (!date.isEmpty() && !session.isEmpty())
+                ? (date + "|" + session)
+                : (alarmId != null && !alarmId.isEmpty() ? alarmId : String.valueOf(System.currentTimeMillis()));
+        int notifId = (groupKey.hashCode() & 0x7fffffff);
+        if (notifId == 0) notifId = 1;
 
         Intent open = new Intent(ctx, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         /* 点通知直达「今日」页，并告诉页面是哪天、哪节课（「详情」按钮共用同一个 PendingIntent） */
         open.putExtra("sakura_open", "today");
-        open.putExtra("sakura_date", safe(intent.getStringExtra("date")));
-        open.putExtra("sakura_session", safe(intent.getStringExtra("session")));
-        open.putExtra("sakura_course", safe(intent.getStringExtra("courseId")));
+        open.putExtra("sakura_date", date);
+        open.putExtra("sakura_session", session);
+        open.putExtra("sakura_course", courseId);
         open.putExtra("sakura_alarm", safe(alarmId));
         /* 每条通知用各自的 requestCode：否则 FLAG_UPDATE_CURRENT 会把旧通知的 extras 覆盖成最新一条 */
-        int reqCode = alarmId == null || alarmId.length() == 0 ? 0 : alarmId.hashCode();
+        int reqCode = alarmId == null || alarmId.length() == 0 ? notifId : alarmId.hashCode();
         PendingIntent pi = PendingIntent.getActivity(ctx, reqCode, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
@@ -73,6 +111,11 @@ public class ReminderReceiver extends BroadcastReceiver {
         fsOpen.putExtra("course", safe(course));
         fsOpen.putExtra("body", safe(body));
         fsOpen.putExtra("lead", lead);
+        fsOpen.putExtra("vibrate", vibrate);
+        fsOpen.putExtra("full", full);
+        fsOpen.putExtra("date", date);
+        fsOpen.putExtra("session", session);
+        fsOpen.putExtra("courseId", courseId);
         fsOpen.putExtra("id", safe(alarmId));
         PendingIntent fullPi = PendingIntent.getActivity(ctx, reqCode ^ 0x3C3C, fsOpen,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -82,6 +125,22 @@ public class ReminderReceiver extends BroadcastReceiver {
         close.setAction(ACTION_CLOSE);
         close.putExtra("notifId", notifId);
         PendingIntent closePi = PendingIntent.getBroadcast(ctx, reqCode ^ 0x5A5A, close,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        /* 「5 分钟后再提醒」按钮：非下课、非早报提醒时提供 */
+        boolean canSnooze = alarmId == null || (!alarmId.endsWith("|end") && !alarmId.startsWith("digest|"));
+        Intent snooze = new Intent(ctx, ReminderReceiver.class);
+        snooze.setAction(ACTION_SNOOZE);
+        snooze.putExtra("notifId", notifId);
+        snooze.putExtra("id", safe(alarmId));
+        snooze.putExtra("course", safe(course));
+        snooze.putExtra("body", safe(body));
+        snooze.putExtra("vibrate", vibrate);
+        snooze.putExtra("full", full);
+        snooze.putExtra("date", date);
+        snooze.putExtra("session", session);
+        snooze.putExtra("courseId", courseId);
+        PendingIntent snoozePi = PendingIntent.getBroadcast(ctx, reqCode ^ 0x6D6D, snooze,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification.Builder b;
@@ -117,10 +176,14 @@ public class ReminderReceiver extends BroadcastReceiver {
          * 原子通知处理而不回落成普通通知，导致「测试通知能弹、上课提醒却看不到」。
          * 这里保持与「发送测试通知」完全一致的标准通知路径，最稳妥。 */
 
-        /* 操作按钮：「关闭提醒」是关闭入口；非全屏提醒再给一个「详情」直达今日页 */
+        /* 操作按钮：「关闭提醒」+「5 分钟后再提醒」（上课提醒）+「详情 / 打开课表」 */
         if (Build.VERSION.SDK_INT >= 23) {
             b.addAction(new Notification.Action.Builder(
                     Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "关闭提醒", "Dismiss"), closePi).build());
+            if (canSnooze) {
+                b.addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "5 分钟后再提醒", "Snooze 5m"), snoozePi).build());
+            }
             if (!full) {
                 b.addAction(new Notification.Action.Builder(
                         Icon.createWithResource(ctx, R.drawable.ic_stat_sakura), Lang.tr(ctx, "详情", "Details"), pi).build());
@@ -130,6 +193,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             }
         } else {
             b.addAction(R.drawable.ic_stat_sakura, "关闭", closePi);
+            if (canSnooze) b.addAction(R.drawable.ic_stat_sakura, "稍后5分", snoozePi);
             b.addAction(R.drawable.ic_stat_sakura, "详情", pi);
         }
 

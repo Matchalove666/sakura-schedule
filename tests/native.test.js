@@ -279,6 +279,50 @@ async function ta(name, fn) {
     assert.deepEqual(events[1].detail, { downloaded: 512, total: 1024, speed: 0, source: '' });
   });
 
+  console.log('\n上课提醒防重复与早报连堂合并');
+
+  await ta('lead=5 或未开常驻通知时不再重复排 |island 5 分钟提醒；早报合并连堂课', async () => {
+    const origCourses = store.coursesOf;
+    const origLead = store.settings.leadMinutes;
+    const origPers = store.settings.notifyPersistent;
+    const origDigest = store.settings.dailyDigest;
+    const origDigestTime = store.settings.dailyDigestTime;
+    const tomorrow = D.addDays(new Date(), 1);
+    const wd = ((tomorrow.getDay() + 6) % 7) + 1;
+    store.coursesOf = () => [{
+      id: 'c-dup', name: '高等数学', teacher: '张明', location: '一教101',
+      sessions: [
+        { id: 's-1', day: wd, start: 1, end: 2, weeks: [1, 2, 3, 4], location: '一教101' },
+        { id: 's-2', day: wd, start: 3, end: 4, weeks: [1, 2, 3, 4], location: '一教101' }
+      ]
+    }];
+    try {
+      store.settings.leadMinutes = 5;
+      store.settings.notifyPersistent = true;
+      store.settings.dailyDigest = true;
+      store.settings.dailyDigestTime = '07:00';
+      const list5 = global.SakuraNative.alarmList();
+      assert.equal(list5.filter(a => String(a.id).endsWith('|island')).length, 0, 'lead=5 不应再额外排 |island');
+      const dig = list5.find(a => String(a.id).indexOf('digest|') === 0);
+      assert.ok(dig && dig.head === '今日 1 节课', '连堂课在早报里应合并成 1 节：' + (dig && dig.head));
+
+      store.settings.leadMinutes = 10;
+      store.settings.notifyPersistent = false;
+      const list10NoPers = global.SakuraNative.alarmList();
+      assert.equal(list10NoPers.filter(a => String(a.id).endsWith('|island')).length, 0, '未开常驻通知不排 |island');
+
+      store.settings.notifyPersistent = true;
+      const list10Pers = global.SakuraNative.alarmList();
+      assert.ok(list10Pers.some(a => String(a.id).endsWith('|island')), '开启常驻通知且 lead!=5 时正常排 |island');
+    } finally {
+      store.coursesOf = origCourses;
+      store.settings.leadMinutes = origLead;
+      store.settings.notifyPersistent = origPers;
+      store.settings.dailyDigest = origDigest;
+      store.settings.dailyDigestTime = origDigestTime;
+    }
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {

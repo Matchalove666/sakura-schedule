@@ -1286,9 +1286,15 @@
     '已对齐到该周周一': 'Aligned to Monday',
     '按文件识别作息': 'From file',
     '选择文件或课表截图（自动分流）': 'Pick a file or screenshot (auto-detects format)',
+    '智能识别课程表（文件 / 图片）': 'Smart timetable import (Files / Images)',
+    '选文件 / 截图': 'Pick file / image',
+    '未配置 AI？选图片会带你一步步配置': 'No AI set up? Pick an image for a step-by-step guide',
     '导入体验全面升级：PDF / Word / Excel / CSV / 图片 / 教务统一可编辑预览，自动标黄置顶时间冲突与待核对课程，支持点开微调星期、节次和周次。': 'Upgraded import experience: unified editable preview for PDF, Word, Excel, CSV, images and edu-system imports, pinning conflicts and items to check at the top with inline weekday/period/week editing.',
     '配置更省步：导入向导支持直接改开学日期（含快捷周一与非周一提醒）和「直接完成」，预览支持「覆盖当前课表」与撤销本次导入。': 'Fewer setup steps: edit term start date directly in the wizard (with Monday shortcuts and alignment hint) or tap "Finish now"; preview now supports replacing the current timetable and one-tap undo.',
-    '教务登录页检测到课表后自动高亮提示一键导入，协议选项收进高级折叠，文件选区支持自动分流图片与文档。': 'The edu login view highlights the import button as soon as a timetable is detected, collapses protocol options into advanced settings, and auto-routes files and screenshots in one dropzone.'
+    '教务登录页检测到课表后自动高亮提示一键导入，协议选项收进高级折叠，文件选区支持自动分流图片与文档。': 'The edu login view highlights the import button as soon as a timetable is detected, collapses protocol options into advanced settings, and auto-routes files and screenshots in one dropzone.',
+    '上课通知更稳更准：有精确闹钟权限时优先走系统级闹钟通道（穿透深度休眠），权限恢复或校时/跨时区后自动重排。': 'More reliable class reminders: uses system alarm-clock scheduling when exact alarms are allowed (cutting through Doze) and automatically reschedules after permission, time or timezone changes.',
+    '通知栏与全屏提醒新增「5 分钟后再提醒」，同节课通知自动合并防堆叠，全屏页 60 秒自动熄屏防耗电；修复提前 5 分钟连弹两条重复通知与早报连堂计数。': 'Added a "Snooze 5 min" button to notifications and full-screen alerts, merged notifications per class to prevent stacking, added a 60s screen timeout, and fixed duplicate 5-min alerts and daily digest counts.',
+    '导入页将文件识别与图片识别彻底合并为单张「智能识别课程表（文件 / 图片）」卡片。': 'Merged file import and image import on the import page into a single "Smart timetable import (Files / Images)" card.'
   };
 
   const W = {

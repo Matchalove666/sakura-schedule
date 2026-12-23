@@ -88,8 +88,8 @@
           location: o.location || '',
           lead, vibrate, persistent, full: fullScreen
         });
-        /* 灵动岛/原子岛式顶部提醒：提前 5 分钟，常驻横幅，下课自动消失（只排未来 14 天） */
-        if (at <= Date.now() + 14 * 86400000) {
+        /* 临近 5 分钟常驻横幅：仅在开启「常驻通知」且主提前量不是 5 分钟时排程，避免 lead=5 时同一秒连弹两条重复通知 */
+        if (persistent && lead !== 5 && at <= Date.now() + 14 * 86400000) {
           list.push({
             id: o.session.id + '|' + o.dateStr + '|island',
             at, end,
@@ -115,13 +115,15 @@
           });
         }
       });
-    /* 每日早报：有课的日子，在设定时间推一条「今日 N 节课 · 第一节 …」 */
+    /* 每日早报：合并连堂课后统计当日真实课程数，推送「今日 N 节课 · 首节 …」 */
     if (S.settings.dailyDigest) {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(S.settings.dailyDigestTime || '07:30'));
       const hh = Math.min(23, Math.max(0, Number(m ? m[1] : 7)));
       const mm = Math.min(59, Math.max(0, Number(m ? m[2] : 30)));
       const byDate = new Map();
-      D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides).forEach(o => {
+      D.mergeAdjacentSessions(
+        D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
+      ).forEach(o => {
         if (!o || !o.dateStr) return;
         if (!byDate.has(o.dateStr)) byDate.set(o.dateStr, []);
         byDate.get(o.dateStr).push(o);

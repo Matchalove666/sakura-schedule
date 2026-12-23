@@ -1326,7 +1326,8 @@
       };
     };
     U.state.view = 'transfer'; U.state.transfer.imagePending = null; U.state.transfer.message = null; U.render();
-    const imgCard = [...document.querySelectorAll('.tool')].find(el => (el.textContent || '').indexOf('识别课表图片') >= 0);
+    const imgCard = document.querySelector('[data-feature-card="smart"]');
+    ok('文件识别与图片识别已合并为单张智能识别卡片', document.querySelectorAll('[data-feature-card="smart"]').length === 1);
     const cardHint = imgCard && imgCard.querySelector('.tool-hint');
     ok('未配置 AI 且支持离线 OCR：图片卡片提示本机离线识别', !!cardHint && cardHint.textContent.indexOf('本机离线识别') >= 0, cardHint && cardHint.textContent);
     const cv = document.createElement('canvas'); cv.width = 40; cv.height = 30;
@@ -1356,7 +1357,7 @@
     if (AI) AI.configured = () => false;
     nat.ocrAvailable = () => false;
     U.state.view = 'transfer'; U.state.transfer.message = null; U.render();
-    const imgCard = [...document.querySelectorAll('.tool')].find(el => (el.textContent || '').indexOf('识别课表图片') >= 0);
+    const imgCard = document.querySelector('[data-feature-card="smart"]');
     const cardHint = imgCard && imgCard.querySelector('.tool-hint');
     ok('无原生 OCR 时图片卡片仍是去配置 AI 的提示', !!cardHint && cardHint.textContent.indexOf('一步步配置') >= 0, cardHint && cardHint.textContent);
     const cv = document.createElement('canvas'); cv.width = 20; cv.height = 20;
@@ -1399,7 +1400,7 @@
     await sleep(300);
     const p = U.state.transfer.imagePending;
     ok('已配置 AI 时优先用 AI 识别，不调用离线 OCR', aiCalled === 1 && ocrCalled === 0 && !!p && p.courses[0].name === 'AI识别课', 'ai=' + aiCalled + ' ocr=' + ocrCalled);
-    const imgCard = [...document.querySelectorAll('.tool')].find(el => (el.textContent || '').indexOf('识别课表图片') >= 0);
+    const imgCard = document.querySelector('[data-feature-card="smart"]');
     const cardHint = imgCard && imgCard.querySelector('.tool-hint');
     ok('已配置 AI 时图片卡片不显示离线提示', !cardHint || cardHint.textContent.indexOf('本机离线识别') < 0, cardHint && cardHint.textContent);
     U.state.transfer.imagePending = null; U.render();
@@ -1441,7 +1442,7 @@
     const cv = document.createElement('canvas'); cv.width = 40; cv.height = 30;
     const cx = cv.getContext('2d'); cx.fillStyle = '#181a20'; cx.fillRect(0, 0, 40, 30);
     const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
-    const dropZone = document.querySelector('.drop[data-target="image"]');
+    const dropZone = document.querySelector('.drop[data-target="smart"]');
     const dt = new DataTransfer(); dt.items.add(new File([blob], 'dark.png', { type: 'image/png' }));
     const dropEv = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt });
     dropZone.dispatchEvent(dropEv);

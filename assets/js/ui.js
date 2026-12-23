@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.47.0';
+  const APP_VERSION = '1.47.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.47.1',
+      date: '2026-12-23',
+      items: [
+        '上课通知更稳更准：有精确闹钟权限时优先走系统级闹钟通道（穿透深度休眠），权限恢复或校时/跨时区后自动重排。',
+        '通知栏与全屏提醒新增「5 分钟后再提醒」，同节课通知自动合并防堆叠，全屏页 60 秒自动熄屏防耗电；修复提前 5 分钟连弹两条重复通知与早报连堂计数。',
+        '导入页将文件识别与图片识别彻底合并为单张「智能识别课程表（文件 / 图片）」卡片。'
+      ]
+    },
     {
       version: '1.47.0',
       date: '2026-12-23',
@@ -2676,24 +2685,17 @@
           eduCard +
 
           '<section class="tool" data-feature-card="smart">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表</h3>' +
-            '<p>上传 PDF / Word / Excel / 文本或课表截图，自动按格式分流并识别课程、时间、周次和教室。</p></div></div>' +
-            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .txt .csv .jpg .png，识别完先预览再写入</div>' +
-            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件识别</button></div>' +
-          '</section>' +
-
-          '<section class="tool" data-feature-card="smart">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>识别课表图片</h3>' +
-            '<p>上传课程表截图或照片，自动认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
-            '<div class="drop" data-act="pick-file" data-target="image"><b>选择课程表图片</b>支持 JPG / PNG，识别完先预览再写入</div>' +
-            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="image">' + ICON.upload + ' 选图片识别</button>' +
+            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片）</h3>' +
+            '<p>上传 PDF / Word / Excel / 文本或课表截图，自动按格式分流，认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
+            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .txt .csv 与 JPG / PNG，识别完先预览再写入</div>' +
+            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件 / 截图</button>' +
             (global.SakuraAI && global.SakuraAI.configured()
               ? (this.offlineOcrAvailable() ? '<button class="btn btn-sm" data-act="pick-image-offline">离线识别</button>' : '')
               : (this.nativeOcrAvailable()
                 ? '<span class="tool-hint">未配置 AI 也能用：安卓版会用本机离线识别（不联网）</span>'
                 : (this.desktopOcrAvailable()
                   ? '<span class="tool-hint">未配置 AI 也能用：桌面版会用本机离线识别（不联网）</span>'
-                  : '<span class="tool-hint">未配置 AI？点上面按钮，会带你一步步配置</span>'))) + '</div>' +
+                  : '<span class="tool-hint">未配置 AI？选图片会带你一步步配置</span>'))) + '</div>' +
           '</section>' +
 
           '<section class="tool" data-feature-card="csv">' +
