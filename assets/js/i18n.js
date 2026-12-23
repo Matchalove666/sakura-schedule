@@ -1519,7 +1519,11 @@
     '备忘或提醒内容…': 'Memo or reminder…',
     '完成计划表：备忘与提醒统一命名，移除个人页回到顶部按钮': 'Unified "Memos & reminders" label & removed back-to-top button on Profile',
     '课程详情卡片里的「作业 / 实验备忘」及「今日」页对应标题统一改为「备忘与提醒」': 'Renamed "Homework / Lab Memos" and the Today tasks section to "Memos & reminders".',
-    '移除「个人」页面里的「回到顶部」悬浮按钮，页面更清爽': 'Removed the floating back-to-top button from the Profile/Settings page.'
+    '移除「个人」页面里的「回到顶部」悬浮按钮，页面更清爽': 'Removed the floating back-to-top button from the Profile/Settings page.',
+    /* v1.56.9 */
+    '单节调时间默认顺延后续节次，并加固 FullCalendar 标题匹配': 'Default ripple-shift for subsequent periods & hardened FullCalendar title selector',
+    '单节时间调整弹窗里的「同步顺延本时段后续节次」改为默认勾选，且只改结束时间也会自动带动本时段后续节次顺延': '"Shift following periods in this block" is now checked by default and also reacts to end-time-only edits.',
+    '加固 FullCalendar fc-title 类名边界匹配，避免被外层包装容器误匹配': 'Hardened FullCalendar fc-title class-boundary matching so outer wrapper divs cannot hijack titles.'
   };
 
   const W = {

@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.9] - 2026-12-23
+
+### Changed
+
+- **单节时间调整默认顺延后续节次（`ui.js`）**：
+  - 「同步顺延本时段后续节次」勾选框改为默认勾选；平移差值改为优先取结束时间变化（若结束时间未变再取开始时间变化），只改结束时间也能顺滑带动后续节次。
+
+### Fixed
+
+- **加固 FullCalendar `fc-title` 类名匹配（`edu.js`）**：
+  - 改为严格按 `class` 空白/引号边界匹配 `fc-title`，避免误命中外层包装容器。
+
+### Tests
+
+- 逻辑测试 367 → 368（i18n 52 → 53：1.56.9 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.8] - 2026-12-23
 
 ### Changed

@@ -1439,7 +1439,7 @@
   /** 事件可见标题 fc-title 的各行（课名 / 教师[周次][学时] / 教室） */
   function fcTitleLines(evHtml) {
     const s = String(evHtml || '');
-    const m = s.match(/<div\b[^>]*class\s*=\s*["'][^"']*\bfc-title\b[^"']*["'][^>]*>/i);
+    const m = s.match(/<div\b[^>]*class\s*=\s*["'](?:[^"']*\s)?fc-title(?:\s[^"']*)?["'][^>]*>/i);
     if (!m) return [];
     let rest = s.slice(m.index + m[0].length);
     const lines = [];

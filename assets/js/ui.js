@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.8';
+  const APP_VERSION = '1.56.9';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.9',
+      date: '2026-12-23',
+      title: '单节调时间默认顺延后续节次，并加固 FullCalendar 标题匹配',
+      items: [
+        '单节时间调整弹窗里的「同步顺延本时段后续节次」改为默认勾选，且只改结束时间也会自动带动本时段后续节次顺延',
+        '加固 FullCalendar fc-title 类名边界匹配，避免被外层包装容器误匹配'
+      ]
+    },
     {
       version: '1.56.8',
       date: '2026-12-23',
@@ -4063,7 +4072,7 @@
         '<div class="wheel-row">' + wheel('sh', hours, sh, '时') + wheel('sm', mins, sm, '分') + '</div></div>' +
         '<div class="term-block"><div class="term-block-label">结束</div>' +
         '<div class="wheel-row">' + wheel('eh', hours, eh, '时') + wheel('em', mins, em, '分') + '</div></div>' +
-        '<label class="sec-shift-opt"><input type="checkbox" id="sec-shift-next"> <span>同步顺延本时段后续节次</span></label>' +
+        '<label class="sec-shift-opt"><input type="checkbox" id="sec-shift-next" checked> <span>同步顺延本时段后续节次</span></label>' +
         '</div>' +
         '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">取消</button>' +
         '<button class="btn btn-primary" data-act="apply-section-time" data-i="' + idx + '">确认</button></div>' +
@@ -8463,7 +8472,9 @@
           const oldSec = d.sections[i] ? { ...d.sections[i] } : null;
           if (d.sections[i]) d.sections[i] = { no: i + 1, start, end };
           if (shiftNext && oldSec) {
-            const delta = toMin(start) - toMin(oldSec.start);
+            const dEnd = toMin(end) - toMin(oldSec.end);
+            const dStart = toMin(start) - toMin(oldSec.start);
+            const delta = dEnd !== 0 ? dEnd : dStart;
             if (delta !== 0) {
               let prevOldEnd = toMin(oldSec.end);
               for (let k = i + 1; k < d.sections.length; k++) {
