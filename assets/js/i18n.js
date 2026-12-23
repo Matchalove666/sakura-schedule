@@ -1455,7 +1455,12 @@
     /* v1.55.1 */
     '优化课程块拖动体验：保持原样虚化 + 完整跨度落点预览': 'Improved drag-and-drop: original styling, translucent ghost & full-span drop preview',
     '拖动课程块保持原样：拖动时课程块不再放大变形、字体与颜色和原块完全一致，并保持半透明虚化便于看清下方格子': 'Consistent drag ghost: keeps exact size, font, and colors with a translucent fade instead of scaling up.',
-    '完整跨度落点预览：拖动连堂课（如 2 节 / 3 节）时，目标位置直接按整块课程的实际节数高亮展示，松手后的落位一目了然': 'Full-span drop preview: highlights the full multi-period height of the dragged course so the landing spot is crystal clear.'
+    '完整跨度落点预览：拖动连堂课（如 2 节 / 3 节）时，目标位置直接按整块课程的实际节数高亮展示，松手后的落位一目了然': 'Full-span drop preview: highlights the full multi-period height of the dragged course so the landing spot is crystal clear.',
+    /* v1.55.2 */
+    '拖动跟手连续化、修复触感动画失效与精简导入卡片': 'Continuous drag offset, fixed touch animations & removed duplicate import card',
+    '拖动课程块保持抓手连续：按住课程块任意位置拖动都不会跳变到顶部或中心，目标落点预览也与课程块本身对齐': 'Continuous drag anchor: grabs the exact spot you touch with zero jump and aligns the drop preview to the block itself.',
+    '修复点击触感动画：新增即时按压态（.is-pressed）解决安卓 WebView 内 :active 延迟/失效，补齐底栏与课程块涟漪并调到轻柔可见的透明度': 'Fixed touch animations: added instant .is-pressed feedback for Android WebView, included tabbar & blocks, and tuned ripple opacity to be softly visible.',
+    '精简导入页：移除重复的「从主流课程表软件导入」独立卡片，统一保留在「智能识别课程表」卡片内自动分流': 'Simplified import view: removed the duplicate app-import card and kept all app formats inside Smart Import.'
   };
 
   const W = {

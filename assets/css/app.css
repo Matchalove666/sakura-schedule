@@ -4741,52 +4741,68 @@ button.mini-card {
 }
 
 /* ------------------- 全局触感微动效与极淡柔光涟漪（v1.52.0） ------------------- */
-.btn, .icon-btn, .set-item, .day-row, .mini-card, .exam-card,
-.ds-quick-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell {
+.btn, .icon-btn, .tab, .set-item, .day-row, .mini-card, .exam-card,
+.ds-quick-btn, .ds-icon-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell, .chip {
   position: relative;
   overflow: hidden;
 }
+.week-page .board .block {
+  overflow: hidden;
+}
 
-/* 按压弹簧微缩回弹 */
-.btn, .icon-btn, .ds-quick-btn, .ds-icon-btn, .chip, .week-cell, .seg button, .seg-tab {
+/* 按压弹簧微缩回弹（兼容 :active 与 JS 即时 .is-pressed） */
+.btn, .icon-btn, .tab, .ds-quick-btn, .ds-icon-btn, .chip, .week-cell, .seg button, .seg-tab {
   transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease, box-shadow .18s ease, opacity .16s ease;
 }
 .set-item, .day-row, .mini-card, .exam-card, .palette-btn, .sheet-main, .tt-row {
   transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease;
 }
-.btn:active:not(:disabled), .ds-quick-btn:active, .seg button:active, .seg-tab:active {
-  transform: scale(.962);
+.btn:active:not(:disabled), .btn.is-pressed:not(:disabled),
+.ds-quick-btn:active, .ds-quick-btn.is-pressed,
+.seg button:active, .seg button.is-pressed,
+.seg-tab:active, .seg-tab.is-pressed {
+  transform: scale(.948);
 }
-.icon-btn:active:not(:disabled), .ds-icon-btn:active, .chip:active, .week-cell:active, .tt-check:active {
-  transform: scale(.92);
+.icon-btn:active:not(:disabled), .icon-btn.is-pressed:not(:disabled),
+.ds-icon-btn:active, .ds-icon-btn.is-pressed,
+.chip:active, .chip.is-pressed,
+.week-cell:active, .week-cell.is-pressed,
+.tt-check:active, .tab:active, .tab.is-pressed {
+  transform: scale(.9);
 }
-.set-item:active, .day-row:active, .mini-card:active, .exam-card:active, .palette-btn:active, .sheet-main:active {
-  transform: scale(.985);
+.set-item:active, .set-item.is-pressed,
+.day-row:active, .day-row.is-pressed,
+.mini-card:active, .mini-card.is-pressed,
+.exam-card:active, .exam-card.is-pressed,
+.palette-btn:active, .palette-btn.is-pressed,
+.sheet-main:active, .sheet-main.is-pressed {
+  transform: scale(.975);
 }
 .week-page .board .block {
   transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s ease, opacity .18s ease;
 }
-.week-page .board .block:active:not(.is-dragging) {
-  transform: scale(.968);
+.week-page .board .block:active:not(.is-dragging),
+.week-page .board .block.is-pressed:not(.is-dragging) {
+  transform: scale(.958);
 }
 
-/* 极淡落指柔光涟漪：克制到刚好能察觉落点，绝不抢视觉 */
+/* 柔和落指涟漪：轻柔不抢眼，但在正常亮度下清晰可见 */
 .sakura-ripple {
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 52%, var(--ink)) 0%, transparent 72%);
-  opacity: .065;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 56%, var(--ink)) 0%, transparent 72%);
+  opacity: .13;
   transform: scale(0);
-  animation: sakuraRipple .32s cubic-bezier(.22, .61, .36, 1) forwards;
+  animation: sakuraRipple .38s cubic-bezier(.22, .61, .36, 1) forwards;
 }
 html[data-theme="night"] .sakura-ripple {
-  background: radial-gradient(circle, rgba(255, 255, 255, .9) 0%, transparent 72%);
-  opacity: .085;
+  background: radial-gradient(circle, rgba(255, 255, 255, .92) 0%, transparent 72%);
+  opacity: .16;
 }
 @keyframes sakuraRipple {
-  0% { transform: scale(.08); opacity: .07; }
-  65% { opacity: .05; }
+  0% { transform: scale(.12); opacity: .15; }
+  60% { opacity: .09; }
   100% { transform: scale(1); opacity: 0; }
 }
 

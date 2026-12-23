@@ -114,10 +114,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.55.1';
+  const APP_VERSION = '1.55.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.55.2',
+      date: '2026-12-23',
+      title: '拖动跟手连续化、修复触感动画失效与精简导入卡片',
+      items: [
+        '拖动课程块保持抓手连续：按住课程块任意位置拖动都不会跳变到顶部或中心，目标落点预览也与课程块本身对齐',
+        '修复点击触感动画：新增即时按压态（.is-pressed）解决安卓 WebView 内 :active 延迟/失效，补齐底栏与课程块涟漪并调到轻柔可见的透明度',
+        '精简导入页：移除重复的「从主流课程表软件导入」独立卡片，统一保留在「智能识别课程表」卡片内自动分流'
+      ]
+    },
     {
       version: '1.55.1',
       date: '2026-12-23',
@@ -3011,13 +3021,6 @@
         '</details>' +
       '</section>';
 
-      const appsCard = '<section class="tool" data-feature-card="apps">' +
-        '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>从主流课程表软件导入</h3>' +
-        '<p>直接适配 WakeUp（.wakeup_schedule）、拾光课程表、小爱课程表、超级 / 纯纯 / 嘎嘎课程表（.json）与通用日历（.ics），自动还原课程、单双周与作息时间。</p></div></div>' +
-        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择其他课表软件导出的文件</b>支持 .wakeup_schedule / .json / .ics，导入前可弹窗核对修改</div>' +
-        '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选择课表文件</button></div>' +
-      '</section>';
-
       const shareCard = '<section class="tool" data-feature-card="share">' +
         '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>分享码</h3>' +
         '<p>把整张课表（含节次时间、开学日期、外观）压成一段文字或二维码，发给同学即可，不经过服务器。</p></div></div>' +
@@ -3058,7 +3061,7 @@
 
       const tabCards = tab === 'share'
         ? (shareCard + exportCard)
-        : (tab === 'backup' ? backupCard : (eduCard + appsCard + smartCard));
+        : (tab === 'backup' ? backupCard : (eduCard + smartCard));
 
       return tabBar + undoNote + busyNote +
         '<div class="tool-grid">' + tabCards + '</div>' +
@@ -6488,7 +6491,7 @@
 
       /* ---- 长按课程块拖动改上课时间 ---- */
       (function dragBlock() {
-        const st = { x0: 0, y0: 0, timer: null, dragging: false, block: null, courseId: null, sessionId: null, spanCount: 1, ghost: null, preview: null, targetDay: 0, targetSec: 0 };
+        const st = { x0: 0, y0: 0, grabX: 0, grabY: 0, blockW: 0, blockH: 0, timer: null, dragging: false, block: null, courseId: null, sessionId: null, spanCount: 1, ghost: null, preview: null, targetDay: 0, targetSec: 0 };
         const clear = () => {
           if (st.timer) { clearTimeout(st.timer); st.timer = null; }
           if (st.ghost) { st.ghost.remove(); st.ghost = null; }
@@ -6557,8 +6560,13 @@
           const cObj = S.course(st.courseId);
           const sObj = cObj && cObj.sessions.find(s => s.id === st.sessionId);
           st.spanCount = sObj ? Math.max(1, (Number(sObj.end) || Number(sObj.start)) - Number(sObj.start) + 1) : 1;
+          const grabRect = block.getBoundingClientRect();
           st.x0 = e.clientX;
           st.y0 = e.clientY;
+          st.grabX = e.clientX - grabRect.left;
+          st.grabY = e.clientY - grabRect.top;
+          st.blockW = grabRect.width;
+          st.blockH = grabRect.height;
           st.dragging = false;
           st.timer = setTimeout(() => {
             st.timer = null;
@@ -6566,6 +6574,11 @@
             st.dragging = true;
             self._draggingBlock = true;
             const rect = block.getBoundingClientRect();
+            /* 重新校准抓手偏移，防止长按期间轻微滚动造成跳动 */
+            st.grabX = st.x0 - rect.left;
+            st.grabY = st.y0 - rect.top;
+            st.blockW = rect.width;
+            st.blockH = rect.height;
             const ghost = block.cloneNode(true);
             ghost.classList.add('block-ghost');
             ghost.style.position = 'fixed';
@@ -6587,12 +6600,18 @@
           const move = ev => {
             if (st.dragging) {
               ev.preventDefault();
+              const gLeft = ev.clientX - st.grabX;
+              const gTop = ev.clientY - st.grabY;
               const ghost = st.ghost;
               if (ghost) {
-                ghost.style.left = (ev.clientX - ghost.offsetWidth / 2) + 'px';
-                ghost.style.top = (ev.clientY - ghost.offsetHeight / 2) + 'px';
+                ghost.style.left = gLeft + 'px';
+                ghost.style.top = gTop + 'px';
               }
-              const el = document.elementFromPoint(ev.clientX, ev.clientY);
+              /* 用被拖动课程块自身的「中心 X + 首节高度中点 Y」匹配落点，保持手指抓取位置连续不跳变 */
+              const unitH = st.blockH / Math.max(1, st.spanCount);
+              const probeX = gLeft + st.blockW / 2;
+              const probeY = gTop + Math.min(unitH * 0.5, st.blockH * 0.5);
+              const el = document.elementFromPoint(probeX, probeY);
               let slot = el && el.closest('.slot');
               if (!slot && el) {
                 const col = el.closest('.day-col');
@@ -6600,7 +6619,7 @@
                   const slots = col.querySelectorAll('.slot');
                   for (let i = 0; i < slots.length; i++) {
                     const r = slots[i].getBoundingClientRect();
-                    if (ev.clientY >= r.top && ev.clientY <= r.bottom) { slot = slots[i]; break; }
+                    if (probeY >= r.top && probeY <= r.bottom) { slot = slots[i]; break; }
                   }
                 }
               }
@@ -6627,12 +6646,25 @@
         });
       })();
 
-      /* 全局落指极淡柔光涟漪（弱到刚好可感知落点，提升按下瞬间响应感） */
+      /* 全局落指按压态（.is-pressed）+ 柔和涟漪：规避 Android WebView 滚动容器内 :active 延迟/失效 */
+      let pressedEl = null;
+      const clearPressed = () => {
+        if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; }
+      };
       document.addEventListener('pointerdown', e => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        const hit = e.target.closest('.btn, .icon-btn, .set-item, .day-row, .block, .mini-card, .exam-card, .ds-quick-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell');
-        if (hit && !hit.closest('#hue-disc')) self.spawnRipple(hit, e);
+        const hit = e.target.closest('.btn, .icon-btn, .tab, .set-item, .day-row, .block, .mini-card, .exam-card, .ds-quick-btn, .ds-icon-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell, .chip');
+        if (!hit || hit.closest('#hue-disc')) return;
+        clearPressed();
+        if (self.motionOn() && !hit.disabled) {
+          pressedEl = hit;
+          hit.classList.add('is-pressed');
+        }
+        self.spawnRipple(hit, e);
       }, { passive: true });
+      document.addEventListener('pointerup', clearPressed, { passive: true });
+      document.addEventListener('pointercancel', clearPressed, { passive: true });
+      document.addEventListener('pointerleave', clearPressed, { passive: true });
 
       document.addEventListener('click', e => {
         /* 刚完成长按拖动或左右滑周时忽略这次 click，避免误开课程详情 */

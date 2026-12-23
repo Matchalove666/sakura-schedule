@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.55.2] - 2026-12-23
+
+### Fixed
+
+- **课程块拖动抓手连续化（`ui.js`）**：按住课程块任意位置开始拖动时，记录精确抓取偏移（`grabX`/`grabY`），拖动全程手指与课程块相对位置不变、不再跳变；落点预览探测改用课程块自身的中心与首节高度中点，预览框与拖动块严格对齐。
+- **点击触感动画修复（`ui.js` / `app.css`）**：新增即时 `.is-pressed` 类绕开 Android WebView 滚动容器内 `:active` 延迟或失效问题，补齐底部导航 `.tab` 与课程块 `.block` 的涟漪与 `overflow: hidden` 裁剪，并将 `.sakura-ripple` 透明度从几乎不可见的 `0.065` 微调至轻柔可见的 `0.13`（深色 `0.16`）。
+
+### Changed
+
+- **精简导入页（`ui.js`）**：移除重复的「从主流课程表软件导入」独立卡片，WakeUp / 拾光 / 小爱 / 超级 / 纯纯 / 嘎嘎课程表与 `.ics` 统一保留在「智能识别课程表」卡片内自动分流。
+
+### Tests
+
+- 逻辑测试 351 → 352（i18n 41 → 42：1.55.2 公告英文）；UI 冒烟 251 项全通过。
+
 ## [1.55.1] - 2026-12-23
 
 ### Changed
@@ -1501,7 +1516,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.2...HEAD
+[1.55.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.2
 [1.55.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.1
 [1.55.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.0
 [1.54.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.54.0

@@ -1707,7 +1707,8 @@
     S.updateSettings({ haptics: origHaptics });
     if (origBridge === undefined) delete window.AndroidSakura; else window.AndroidSakura = origBridge;
     U.state.view = 'transfer'; U.state.transfer.tab = 'import'; U.render();
-    ok('导入页包含「从主流课程表软件导入」卡片', !!document.querySelector('[data-feature-card="apps"]'));
+    ok('导入页已移除重复的独立主流课表卡片，仅保留智能识别卡片',
+      !document.querySelector('[data-feature-card="apps"]') && !!document.querySelector('[data-feature-card="smart"]'));
     U.state.view = 'week'; U.state.settingsPage = null; U.render();
   }
 
