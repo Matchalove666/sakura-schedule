@@ -284,6 +284,12 @@
         bridge.downloadUpdate(url, filename);
       }
     },
+    isWifi() {
+      try { return !!(bridge && bridge.isWifi && bridge.isWifi()); } catch (e) { return false; }
+    },
+    checkCachedApk(filename) {
+      try { return (bridge && bridge.checkCachedApk) ? String(bridge.checkCachedApk(filename) || '') : ''; } catch (e) { return ''; }
+    },
     cancelUpdateDownload() {
       if (bridge && bridge.cancelUpdateDownload) bridge.cancelUpdateDownload();
     },
@@ -430,7 +436,7 @@
     onEduLoginDone(ok, payloadJson) {
       const r = eduLoginResolve;
       eduLoginResolve = null;
-      let captured = [], html = '';
+      let captured = [], html = '', visualGrid = [];
       try {
         if (payloadJson != null) {
           const p = typeof payloadJson === 'string' ? JSON.parse(payloadJson) : payloadJson;
@@ -439,10 +445,11 @@
           } else if (p && typeof p === 'object') {
             captured = Array.isArray(p.capture) ? p.capture : [];
             html = typeof p.html === 'string' ? p.html : '';
+            visualGrid = Array.isArray(p.visualGrid) ? p.visualGrid : [];
           }
         }
-      } catch (e) { captured = []; html = ''; }
-      const data = { ok: !!ok, captured: captured, html: html };
+      } catch (e) { captured = []; html = ''; visualGrid = []; }
+      const data = { ok: !!ok, captured: captured, html: html, visualGrid: visualGrid };
       if (r) r(data);
       global.dispatchEvent(new CustomEvent('sakura:edu-login', { detail: data }));
     },

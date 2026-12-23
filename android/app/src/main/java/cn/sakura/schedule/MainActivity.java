@@ -60,8 +60,8 @@ public class MainActivity extends Activity {
         "if(!s)return;var t=s.trim();" +
         "if(t.charAt(0)!=='{'&&t.charAt(0)!=='[')return;" +
         "if(t.length>300000)return;" +
-        "for(var i=0;i<top.__sakuraCapture.length;i++){if(top.__sakuraCapture[i].url===u&&top.__sakuraCapture[i].body===t)return;}" +
-        "top.__sakuraCapture.push({url:u,body:t});" +
+        "for(var i=0;i<top.__sakuraCapture.length;i++){if(top.__sakuraCapture[i].url===u){top.__sakuraCapture.splice(i,1);break;}}" +
+        "top.__sakuraCapture.push({url:u,body:t,ts:Date.now()});" +
         "if(top.__sakuraCapture.length>150)top.__sakuraCapture.shift();" +
         "}catch(e){}}" +
         "function hook(w){" +
@@ -344,10 +344,94 @@ public class MainActivity extends Activity {
             openExt.setTextSize(13);
             openExt.setPadding(dp(12), dp(8), dp(12), dp(8));
             openExt.setOnClickListener(v -> openExternalUrl(curUrl[0]));
+            TextView clearCache = new TextView(this);
+            clearCache.setText(Lang.tr(this, "清缓存重登", "Reset"));
+            clearCache.setTextColor(Color.parseColor("#FF7B5563"));
+            clearCache.setTextSize(13);
+            clearCache.setPadding(dp(10), dp(8), dp(10), dp(8));
+            clearCache.setOnClickListener(v -> {
+                try {
+                    CookieManager.getInstance().removeAllCookies(null);
+                    CookieManager.getInstance().flush();
+                    ew.clearCache(true);
+                    ew.clearHistory();
+                    ew.evaluateJavascript("try{(window.top||window).__sakuraCapture=[];}catch(e){}", null);
+                } catch (Throwable ignored) { }
+                curUrl[0] = url;
+                retryLoad.run();
+            });
+            TextView manualPick = new TextView(this);
+            manualPick.setText(Lang.tr(this, "手动点选", "Pick area"));
+            manualPick.setTextColor(Color.parseColor("#FFE15A95"));
+            manualPick.setTextSize(13);
+            manualPick.setPadding(dp(10), dp(8), dp(10), dp(8));
+            manualPick.setOnClickListener(v -> {
+                String pickerJs =
+                    "(function(){var top=window.top||window;top.__sakuraPicking=true;" +
+                    "function bind(w){try{if(!w||!w.document||w.__sakuraPickBound)return;w.__sakuraPickBound=true;" +
+                    "w.document.addEventListener('click',function(ev){if(!top.__sakuraPicking)return;" +
+                    "ev.preventDefault();ev.stopPropagation();" +
+                    "var el=ev.target;while(el&&el.parentElement&&el.tagName!=='TABLE'&&el.innerText&&el.innerText.length<40){el=el.parentElement;}" +
+                    "if(el){el.style.outline='3px solid #E15A95';top.__sakuraManualHtml=el.outerHTML||'';top.__sakuraPicking=false;}" +
+                    "},true);for(var i=0;i<w.frames.length;i++)bind(w.frames[i]);}catch(e){}}" +
+                    "bind(window);})();";
+                try { ew.evaluateJavascript(pickerJs, null); } catch (Throwable ignored) { }
+                try {
+                    android.widget.Toast.makeText(MainActivity.this,
+                            Lang.tr(MainActivity.this, "请点一下页面中的课表区域，再点右上角导入", "Tap the timetable area on the page, then tap Import"),
+                            android.widget.Toast.LENGTH_LONG).show();
+                } catch (Throwable ignored) { }
+            });
             tools.addView(desktop);
+            tools.addView(clearCache);
+            tools.addView(manualPick);
             tools.addView(openExt);
             box.addView(tools, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            /* 顶部实时加载进度条 */
+            final android.widget.ProgressBar progressBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            progressBar.setMax(100);
+            progressBar.setProgress(0);
+            progressBar.setVisibility(View.GONE);
+            box.addView(progressBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
+
+            /* 慢加载提示条（超过 11 秒仍在低进度时提示检查校园网/VPN + 切 HTTP/HTTPS） */
+            final LinearLayout slowBar = new LinearLayout(this);
+            slowBar.setOrientation(LinearLayout.HORIZONTAL);
+            slowBar.setGravity(Gravity.CENTER_VERTICAL);
+            slowBar.setBackgroundColor(Color.parseColor("#FFFFF3CD"));
+            slowBar.setPadding(pad, dp(6), pad, dp(6));
+            TextView slowTxt = new TextView(this);
+            slowTxt.setText(Lang.tr(this, "加载较慢，请确认已连校园网/VPN", "Slow loading — check campus Wi-Fi/VPN"));
+            slowTxt.setTextColor(Color.parseColor("#FF7A5200"));
+            slowTxt.setTextSize(12);
+            slowBar.addView(slowTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView flipProto = new TextView(this);
+            flipProto.setText(Lang.tr(this, "切 HTTP/HTTPS", "Flip HTTP(S)"));
+            flipProto.setTextColor(Color.parseColor("#FFB45309"));
+            flipProto.setTextSize(12);
+            flipProto.setPadding(dp(8), dp(4), dp(8), dp(4));
+            flipProto.setOnClickListener(v -> {
+                String u = curUrl[0] == null ? url : curUrl[0];
+                if (u.startsWith("https://")) u = "http://" + u.substring(8);
+                else if (u.startsWith("http://")) u = "https://" + u.substring(7);
+                curUrl[0] = u;
+                slowBar.setVisibility(View.GONE);
+                ew.loadUrl(u);
+            });
+            slowBar.addView(flipProto);
+            slowBar.setVisibility(View.GONE);
+            box.addView(slowBar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            final java.util.HashSet<String> allowedSslHosts = new java.util.HashSet<>();
+            final int[] lastProgress = { 0 };
+            final Runnable slowTimer = () -> {
+                if (eduWeb == ew && lastProgress[0] < 65 && err.getVisibility() != View.VISIBLE) {
+                    slowBar.setVisibility(View.VISIBLE);
+                }
+            };
 
             ew.setWebViewClient(new WebViewClient() {
                 @Override
@@ -359,6 +443,10 @@ public class MainActivity extends Activity {
                         curUrl[0] = uri.toString();
                         return false;
                     }
+                    if ("weixin".equals(scheme) || "wxwork".equals(scheme) || "dingtalk".equals(scheme) || "alipays".equals(scheme)) {
+                        openExternalUrl(uri.toString());
+                        return true;
+                    }
                     return true;
                 }
 
@@ -369,6 +457,10 @@ public class MainActivity extends Activity {
                         curUrl[0] = link;
                         return false;
                     }
+                    if (link != null && (link.startsWith("weixin://") || link.startsWith("wxwork://") || link.startsWith("dingtalk://") || link.startsWith("alipays://"))) {
+                        openExternalUrl(link);
+                        return true;
+                    }
                     return true;
                 }
 
@@ -377,6 +469,12 @@ public class MainActivity extends Activity {
                     super.onPageStarted(view, url, favicon);
                     curUrl[0] = url;
                     showWeb.run();
+                    slowBar.setVisibility(View.GONE);
+                    lastProgress[0] = 5;
+                    progressBar.setProgress(5);
+                    progressBar.setVisibility(View.VISIBLE);
+                    probeHandler.removeCallbacks(slowTimer);
+                    probeHandler.postDelayed(slowTimer, 11000);
                     /* 尽量早注入钩子：课表数据可能在页面加载早期就请求，晚注入会漏掉 */
                     if (eduCapture) {
                         try { view.evaluateJavascript(CAPTURE_JS, null); } catch (Throwable ignored) { }
@@ -388,6 +486,10 @@ public class MainActivity extends Activity {
                     super.onPageFinished(view, url);
                     curUrl[0] = url;
                     showWeb.run();
+                    lastProgress[0] = 100;
+                    progressBar.setVisibility(View.GONE);
+                    slowBar.setVisibility(View.GONE);
+                    probeHandler.removeCallbacks(slowTimer);
                     if (eduCapture) {
                         view.evaluateJavascript(CAPTURE_JS, null);
                     }
@@ -413,14 +515,28 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                    if (request.isForMainFrame() && response != null && response.getStatusCode() >= 400) {
-                        errText.setText(Lang.tr(MainActivity.this, "网站返回错误（HTTP ", "The site returned an error (HTTP ") + response.getStatusCode() + "）。");
-                        showErr.run();
+                    if (request.isForMainFrame() && response != null) {
+                        int st = response.getStatusCode();
+                        /* 401/403 常由统一身份认证页面触发 JS 重定向，不强行覆盖错误页 */
+                        if (st >= 400 && st != 401 && st != 403) {
+                            errText.setText(Lang.tr(MainActivity.this, "网站返回错误（HTTP ", "The site returned an error (HTTP ") + st + "）。");
+                            showErr.run();
+                        }
                     }
                 }
 
                 @Override
                 public void onReceivedSslError(WebView view, final SslErrorHandler handler, android.net.http.SslError error) {
+                    String host = "";
+                    try {
+                        String u = error != null ? error.getUrl() : curUrl[0];
+                        if (u != null) host = Uri.parse(u).getHost();
+                    } catch (Throwable ignored) { }
+                    if (host != null && !host.isEmpty() && allowedSslHosts.contains(host)) {
+                        handler.proceed();
+                        return;
+                    }
+                    final String fHost = host == null ? "" : host;
                     final boolean[] handled = { false };
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle(Lang.tr(MainActivity.this, "网站证书可能有问题", "Certificate warning"))
@@ -432,6 +548,7 @@ public class MainActivity extends Activity {
                                 showErr.run();
                             })
                             .setPositiveButton(Lang.tr(MainActivity.this, "继续访问", "Continue"), (d, w) -> {
+                                if (!fHost.isEmpty()) allowedSslHosts.add(fHost);
                                 if (!handled[0]) { handled[0] = true; handler.proceed(); }
                                 showWeb.run();
                             })
@@ -444,11 +561,40 @@ public class MainActivity extends Activity {
 
             ew.setWebChromeClient(new WebChromeClient() {
                 @Override
+                public void onProgressChanged(WebView view, int newProgress) {
+                    lastProgress[0] = newProgress;
+                    progressBar.setProgress(newProgress);
+                    progressBar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+                    if (newProgress >= 65) slowBar.setVisibility(View.GONE);
+                }
+
+                @Override
                 public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
-                    /* 教务系统老页面常用 window.open 开新窗口：直接在当前 WebView 里打开，避免被拦导致卡住 */
+                    /* 用临时隐藏 WebView 接住 window.open 目标地址再交主 WebView 加载，防止把新窗口绑回自身卡白屏 */
                     if (resultMsg != null && resultMsg.obj instanceof WebView.WebViewTransport) {
+                        final WebView tmp = new WebView(MainActivity.this);
+                        tmp.setWebViewClient(new WebViewClient() {
+                            @Override
+                            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                                Uri u = req != null ? req.getUrl() : null;
+                                if (u != null && ("http".equals(u.getScheme()) || "https".equals(u.getScheme()))) {
+                                    ew.loadUrl(u.toString());
+                                }
+                                try { v.destroy(); } catch (Throwable ignored) { }
+                                return true;
+                            }
+                            @Override
+                            @SuppressWarnings("deprecation")
+                            public boolean shouldOverrideUrlLoading(WebView v, String link) {
+                                if (link != null && (link.startsWith("http://") || link.startsWith("https://"))) {
+                                    ew.loadUrl(link);
+                                }
+                                try { v.destroy(); } catch (Throwable ignored) { }
+                                return true;
+                            }
+                        });
                         WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
-                        transport.setWebView(ew);
+                        transport.setWebView(tmp);
                         resultMsg.sendToTarget();
                     }
                     return true;
@@ -522,10 +668,33 @@ public class MainActivity extends Activity {
                         "try{for(var i=0;i<w.frames.length;i++){try{var f=w.frames[i];pushDoc(f.document);grab(f,d+1);" +
                         "}catch(e){}}}catch(e){}}" +
                         "try{grab(window,0);}catch(e){}" +
+                        "var man=(window.top&&window.top.__sakuraManualHtml)||window.__sakuraManualHtml||'';" +
+                        "if(man)hi.unshift(slim(man));" +
                         "var h=hi.concat(lo).join('\\n<!--sakura-iframe-->\\n');" +
                         "if(h.length>600000)h=h.slice(0,600000);" +
+                        "var vg=[];" +
+                        "function grabVisual(doc){try{if(!doc||!doc.querySelectorAll)return;" +
+                        "var dRe=/^(?:星期|周|禮拜|礼拜)?([一二三四五六日天])$/;" +
+                        "var dMap={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'日':7,'天':7};" +
+                        "var cols=[],rows=[];" +
+                        "var all=doc.querySelectorAll('th,td,div,span,li');" +
+                        "for(var i=0;i<all.length&&i<1200;i++){var el=all[i];if(el.children.length>2)continue;" +
+                        "var tx=(el.innerText||'').trim();if(!tx||tx.length>12)continue;" +
+                        "var r=el.getBoundingClientRect();if(r.width<18||r.height<12)continue;" +
+                        "var dm=tx.match(dRe);if(dm&&cols.length<7){cols.push({day:dMap[dm[1]],cx:r.left+r.width/2,x1:r.left,x2:r.right,y:r.bottom});continue;}" +
+                        "var pm=tx.match(/^第?(\\d{1,2})节?$/);if(pm&&Number(pm[1])<=16&&r.left<140){rows.push({sec:Number(pm[1]),y1:r.top,y2:r.bottom,cy:r.top+r.height/2});}}" +
+                        "if(cols.length>=5&&rows.length>=4){" +
+                        "var cards=doc.querySelectorAll('[class*=\"course\"],[class*=\"kb\"],[class*=\"event\"],[class*=\"schedule\"]');" +
+                        "for(var j=0;j<cards.length&&j<200;j++){var ce=cards[j];var ct=(ce.innerText||'').trim();" +
+                        "if(!ct||ct.length<3||ct.length>300)continue;var cr=ce.getBoundingClientRect();" +
+                        "if(cr.width<20||cr.height<18)continue;" +
+                        "var bestC=null,bd=1e9;for(var k=0;k<cols.length;k++){var dd=Math.abs((cr.left+cr.width/2)-cols[k].cx);if(dd<bd){bd=dd;bestC=cols[k];}}" +
+                        "if(!bestC||bd>120)continue;" +
+                        "var sMin=99,eMax=0;for(var k=0;k<rows.length;k++){if(rows[k].cy>=cr.top-8&&rows[k].cy<=cr.bottom+8){if(rows[k].sec<sMin)sMin=rows[k].sec;if(rows[k].sec>eMax)eMax=rows[k].sec;}}" +
+                        "if(sMin<=eMax)vg.push({day:bestC.day,start:sMin,end:eMax,text:ct});}}}catch(e){}}" +
+                        "grabVisual(document);try{for(var fi=0;fi<window.frames.length;fi++)grabVisual(window.frames[fi].document);}catch(e){}" +
                         "var c=(window.top&&window.top.__sakuraCapture)?window.top.__sakuraCapture:(window.__sakuraCapture||[]);" +
-                        "return {capture:c,html:h};})()",
+                        "return {capture:c,html:h,visualGrid:vg};})()",
                         value -> finishEduLogin(ok, value));
                     return;
                 } catch (Throwable ignored) { }

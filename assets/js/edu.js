@@ -989,12 +989,12 @@
   }
 
   const HALL_FIELDS = {
-    name: ['kcmc', 'courseName', 'course_name', 'coursename', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name', 'kcm', 'kcname'],
-    teacher: ['xm', 'jsxm', 'jsmc', 'teacher', 'teacherName', 'teacher_name', 'teachername', 'instructor', 'renyuan', 'skjs', 'zjs', 'ls', 'jsh', 'zjjs', 'skjsxm', 'teacherNames'],
-    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc', 'roomno', 'jxlh', 'jwdm', 'classroomno', 'skddmc'],
-    day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh', 'skxq', 'weekNo'],
-    section: ['jcs', 'jc', 'section', 'sections', 'jcdm', 'kcsj', 'jcStart', 'jcEnd', 'startSection', 'endSection', 'ksjc', 'jsjc', 'jcsStart', 'jcsEnd', 'startJc', 'endJc', 'jcRange', 'skjc', 'jcdm2'],
-    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc', 'weekNums', 'weekNumbers']
+    name: ['kcmc', 'courseName', 'course_name', 'coursename', 'coureName', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name', 'kcm', 'kcname'],
+    teacher: ['xm', 'jsxm', 'jsmc', 'teacher', 'teachers', 'teacherName', 'teacher_name', 'teachername', 'instructor', 'renyuan', 'skjs', 'zjs', 'ls', 'jsh', 'zjjs', 'skjsxm', 'teacherNames', 'rkjs', 'attendClassTeacher'],
+    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc', 'roomno', 'jxlh', 'jwdm', 'classroomno', 'skddmc', 'teachingBuildingName'],
+    day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh', 'skxq', 'weekNo', 'classDay'],
+    section: ['jcs', 'jc', 'section', 'sections', 'jcdm', 'kcsj', 'jcStart', 'jcEnd', 'startSection', 'endSection', 'ksjc', 'jsjc', 'jcsStart', 'jcsEnd', 'startJc', 'endJc', 'jcRange', 'skjc', 'jcdm2', 'startUnit', 'endUnit', 'classSessions'],
+    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc', 'weekNums', 'weekNumbers', 'classWeek', 'vaildWeeks', 'validWeeks']
   };
   /* 「时间地点」可能写成一整句的字段名候选（顺序不固定，走通用 parseScheduleText） */
   const HALL_SCHEDULE_FIELDS = ['ypsjdd', 'sksj', 'sjdd', 'sjkcdd', 'skdd', 'timePlace', 'timeplace', 'scheduleText', 'schedule', 'kcsjdd', 'rksjdd', 'jxbdd', 'timeAndPlace', 'sjxx'];
@@ -1017,15 +1017,21 @@
       }
       return parseSectionSpec(combo);
     }
-    /* 2) 起止分开写 */
+    /* 2) 起止分开写（含树维 startUnit/endUnit） */
     const pairs = [
       ['startSection', 'endSection'], ['jcStart', 'jcEnd'], ['ksjc', 'jsjc'],
-      ['jcsStart', 'jcsEnd'], ['startJc', 'endJc'], ['ks', 'js'], ['start', 'end']
+      ['jcsStart', 'jcsEnd'], ['startJc', 'endJc'], ['startUnit', 'endUnit'], ['ks', 'js'], ['start', 'end']
     ];
     for (let i = 0; i < pairs.length; i++) {
       const st = numOf(pickField(item, [pairs[i][0]]));
       const en = numOf(pickField(item, [pairs[i][1]]));
       if (st >= 1 && en >= st && en <= 30) return [{ start: st, end: en }];
+    }
+    /* 3) URP 写法：起始节次 classSessions + 持续节数 continuingSession */
+    const urpStart = numOf(pickField(item, ['classSessions', 'startNode']));
+    const urpSpan = numOf(pickField(item, ['continuingSession', 'step']));
+    if (urpStart >= 1 && urpSpan >= 1 && urpStart + urpSpan - 1 <= 30) {
+      return [{ start: urpStart, end: urpStart + urpSpan - 1 }];
     }
     return [];
   }
@@ -1763,9 +1769,124 @@
   }
 
   /** 从抓取桥捕获到的 JSON 响应或网页表格里找出课表（先 JSON 接口，再网页表格） */
+  /**
+   * 坐标定位法解析（getBoundingClientRect 抓到的视觉课表块）：
+   * 专治 Vue / React / div 绝对定位画出的非 <table> 现代前端教务课表。
+   */
+  function parseVisualGrid(visualGrid, totalWeeks) {
+    if (!Array.isArray(visualGrid) || !visualGrid.length) return { courses: [], sections: null, term: null, warnings: [] };
+    const maxW = Math.max(1, Number(totalWeeks) || 18);
+    const map = new Map();
+    visualGrid.forEach(item => {
+      if (!item || !item.text) return;
+      const day = Math.max(1, Math.min(7, Number(item.day) || 0));
+      const start = Math.max(1, Number(item.start) || 0);
+      const end = Math.max(start, Number(item.end) || start);
+      if (!day || !start) return;
+      const lines = String(item.text).replace(/\r\n?/g, '\n').split('\n').map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return;
+      const name = lines[0].replace(/^\[[^\]]+\]/, '').trim();
+      if (!name || name.length < 2) return;
+      const rest = lines.slice(1).join(' ');
+      const wks = extractWeeks(rest, maxW);
+      const weeks = wks && wks.length ? wks : Array.from({ length: maxW }, (_, i) => i + 1);
+      let room = '', teacher = '';
+      for (let i = 1; i < lines.length; i++) {
+        const ln = lines[i];
+        if (/周|节|\d+\s*[-~]\s*\d+/.test(ln)) continue;
+        if (!room && /(楼|教|室|馆|场|中心|[A-Za-z]\d{2,4}|\d{3,4})/.test(ln)) { room = ln; continue; }
+        if (!teacher && /^[\u4e00-\u9fa5]{2,4}$/.test(ln)) { teacher = ln; }
+      }
+      if (!map.has(name)) map.set(name, { name, teacher, location: room, note: '', sessions: [] });
+      const c = map.get(name);
+      if (!c.location && room) c.location = room;
+      if (!c.teacher && teacher) c.teacher = teacher;
+      const dup = c.sessions.some(s => s.day === day && s.start === start && s.end === end && s.weeks.join(',') === weeks.join(','));
+      if (!dup) c.sessions.push({ day, start, end, weeks, location: room, teacher });
+    });
+    return { courses: [...map.values()].filter(c => c.sessions.length), sections: null, term: null, warnings: [] };
+  }
+
+  /** JSON + DOM 交叉补全：当 JSON 缺教室或老师时，从同页 HTML 表格按 (星期, 起始节次, 课名) 补齐 */
+  function enrichCoursesFromDom(courses, html) {
+    if (!Array.isArray(courses) || !courses.length || !html || String(html).length < 50) return courses;
+    const needFix = courses.some(c => !c.location || !c.teacher || (c.sessions || []).some(s => !s.location));
+    if (!needFix) return courses;
+    try {
+      const dom = parseServiceHallHtml(html);
+      if (!dom || !dom.courses || !dom.courses.length) return courses;
+      const byKey = new Map();
+      dom.courses.forEach(dc => {
+        const nm = String(dc.name || '').replace(/\s+/g, '').toLowerCase();
+        (dc.sessions || []).forEach(ds => {
+          byKey.set(nm + '|' + ds.day + '|' + ds.start, { location: ds.location || dc.location || '', teacher: ds.teacher || dc.teacher || '' });
+        });
+      });
+      courses.forEach(c => {
+        const nm = String(c.name || '').replace(/\s+/g, '').toLowerCase();
+        (c.sessions || []).forEach(s => {
+          const hit = byKey.get(nm + '|' + s.day + '|' + s.start);
+          if (!hit) return;
+          if (!s.location && hit.location) s.location = hit.location;
+          if (!s.teacher && hit.teacher) s.teacher = hit.teacher;
+          if (!c.location && hit.location) c.location = hit.location;
+          if (!c.teacher && hit.teacher) c.teacher = hit.teacher;
+        });
+      });
+    } catch (e) { /* 补全失败不影响主结果 */ }
+    return courses;
+  }
+
+  /** 小爱课程表（AISchedule）标准输出兼容层：{ name, teacher, position, day, weeks, sections } → 本应用格式 */
+  function parseAiScheduleResult(list, totalWeeks) {
+    const arr = Array.isArray(list) ? list : (list && Array.isArray(list.courseInfos) ? list.courseInfos : []);
+    if (!arr.length) return { courses: [], warnings: ['AISchedule 数据为空'] };
+    const maxW = Math.max(1, Number(totalWeeks) || 20);
+    const map = new Map();
+    arr.forEach(it => {
+      if (!it || !it.name) return;
+      const name = String(it.name).trim();
+      const day = Math.max(1, Math.min(7, Number(it.day) || 1));
+      const secs = (Array.isArray(it.sections) ? it.sections : [])
+        .map(x => Number(typeof x === 'object' ? (x.section != null ? x.section : x.node) : x))
+        .filter(n => n >= 1 && n <= 30)
+        .sort((a, b) => a - b);
+      if (!secs.length) return;
+      const weeks = (Array.isArray(it.weeks) ? it.weeks : [])
+        .map(Number).filter(w => w >= 1 && w <= Math.max(30, maxW))
+        .sort((a, b) => a - b);
+      if (!weeks.length) return;
+      const room = String(it.position || it.location || '').trim();
+      const teacher = String(it.teacher || '').trim();
+      if (!map.has(name)) map.set(name, { name, teacher, location: room, note: '', sessions: [] });
+      const c = map.get(name);
+      if (!c.location && room) c.location = room;
+      if (!c.teacher && teacher) c.teacher = teacher;
+      c.sessions.push({ day, start: secs[0], end: secs[secs.length - 1], weeks: [...new Set(weeks)], location: room, teacher });
+    });
+    return { courses: [...map.values()].filter(c => c.sessions.length), sections: null, term: null, warnings: [] };
+  }
+
+  /** 一键本地脱敏样本：抹除学号(8-15位数字)、手机号、身份证、Cookie/Token，只保留课表结构用于反馈适配 */
+  function sanitizeEduDebugSample(payload) {
+    const scrub = s => String(s || '')
+      .replace(/(cookie|authorization|token|jsessionid|ticket|password|passwd|pwd)\s*[:=]\s*["']?[^"'\s;,&}]+/gi, '$1=[REDACTED]')
+      .replace(/\b\d{17}[\dXx]\b/g, '[ID_CARD]')
+      .replace(/\b1[3-9]\d{9}\b/g, '[PHONE]')
+      .replace(/\b\d{8,15}\b/g, '[STU_ID]');
+    const cap = Array.isArray(payload && payload.captured) ? payload.captured : [];
+    const html = scrub(String((payload && payload.html) || '').slice(0, 60000));
+    const capSafe = cap.slice(-15).map(c => ({
+      url: scrub(c && c.url ? c.url : ''),
+      body: scrub(typeof (c && c.body) === 'string' ? c.body.slice(0, 12000) : '')
+    }));
+    return JSON.stringify({ sanitized: true, capturedCount: cap.length, captured: capSafe, htmlPreview: html }, null, 2);
+  }
+
   async function fetchServiceHallTimetable(opts) {
     const captured = opts && opts.captured;
     const html = opts && opts.html;
+    const visualGrid = opts && opts.visualGrid;
     let term = null;
     if (Array.isArray(captured) && captured.length) {
       let best = null;
@@ -1782,14 +1903,15 @@
         }
         const parsed = parseServiceHallData(body);
         if (parsed && parsed.courses && parsed.courses.length) {
-          /* 同一接口可能被分页多次调用：取课程最多的那次（完整数据） */
-          if (!best || parsed.courses.length > best.courses.length) {
+          /* 同等或更多课程时优先采用最新的响应（切学期后不再被旧学期缓存覆盖） */
+          if (!best || parsed.courses.length >= best.courses.length) {
             best = parsed;
             best.meta = Object.assign({ protocol: 'servicehall', sourceUrl: c.url || '' }, parsed.meta || {});
           }
         }
       }
       if (best) {
+        enrichCoursesFromDom(best.courses, html);
         if (term && !best.term) best.term = term;
         return best;
       }
@@ -1801,6 +1923,15 @@
         if (term && !parsed.term) parsed.term = term;
         parsed.meta = Object.assign({ protocol: 'servicehall', source: 'html' }, parsed.meta || {});
         return parsed;
+      }
+    }
+    /* HTML 表格也没命中：退到 getBoundingClientRect 坐标视觉网格（Vue/React/div 课表） */
+    if (Array.isArray(visualGrid) && visualGrid.length) {
+      const vg = parseVisualGrid(visualGrid, 18);
+      if (vg && vg.courses && vg.courses.length) {
+        if (term && !vg.term) vg.term = term;
+        vg.meta = { protocol: 'servicehall', source: 'visual-grid' };
+        return vg;
       }
     }
     /* 完全没有任何数据 */
@@ -1844,6 +1975,10 @@
     findTerm,
     fetchServiceHallTimetable,
     fetchTimetable,
+    parseVisualGrid,
+    enrichCoursesFromDom,
+    parseAiScheduleResult,
+    sanitizeEduDebugSample,
     stripTags,
     htmlText
   };

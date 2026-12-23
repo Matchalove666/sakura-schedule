@@ -791,5 +791,31 @@ t('WakeUp 课程表（.wakeup_schedule）检测与 5 行 JSON 迁移解析（含
   assert.deepEqual(exp.sessions[0].weeks, [1, 3, 5, 7], 'type=1 应仅保留单周');
 });
 
+t('ICS 日历文件（.ics）检测与解析（支持 RRULE COUNT / INTERVAL 单双周）', () => {
+  assert.equal(T.detectType({ name: '课表.ics' }), 'ics');
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'SUMMARY:人工智能导论',
+    'LOCATION:计科楼202',
+    'DESCRIPTION:教师：刘明',
+    'DTSTART:20260907T080000',
+    'DTEND:20260907T094000',
+    'RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+  const out = T.parseIcsSchedule(ics, 18);
+  assert.equal(out.courses.length, 1);
+  assert.equal(out.courses[0].name, '人工智能导论');
+  assert.equal(out.courses[0].location, '计科楼202');
+  assert.equal(out.courses[0].teacher, '刘明');
+  assert.equal(out.courses[0].sessions[0].day, 1);
+  assert.equal(out.courses[0].sessions[0].start, 1);
+  assert.equal(out.courses[0].sessions[0].end, 2);
+  assert.deepEqual(out.courses[0].sessions[0].weeks, [1, 3, 5, 7]);
+  assert.equal(out.term && out.term.start, '2026-09-07');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

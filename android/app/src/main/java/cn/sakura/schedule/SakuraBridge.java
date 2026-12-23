@@ -845,11 +845,46 @@ public class SakuraBridge {
         });
     }
 
+    /** 当前是否处于 Wi-Fi 网络（用于 Wi-Fi 下自动静默预下载更新） */
+    @JavascriptInterface
+    public boolean isWifi() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= 23) {
+                android.net.Network nw = cm.getActiveNetwork();
+                if (nw == null) return false;
+                android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(nw);
+                return caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+            }
+            @SuppressWarnings("deprecation")
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            @SuppressWarnings("deprecation")
+            boolean ok = ni != null && ni.isConnected() && ni.getType() == android.net.ConnectivityManager.TYPE_WIFI;
+            return ok;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** 检查同版本完整 APK 是否已缓存，命中则返回绝对路径直接秒装 */
+    @JavascriptInterface
+    public String checkCachedApk(String filename) {
+        try {
+            String safeName = sanitizeFilename(filename);
+            if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) safeName = safeName + ".apk";
+            File f = new File(new File(activity.getCacheDir(), "apk"), safeName);
+            if (f.exists() && f.length() > 102400 && isZipFile(f)) return f.getAbsolutePath();
+        } catch (Throwable ignored) { }
+        return "";
+    }
+
     /** 取消当前进行中的更新下载 */
     @JavascriptInterface
     public void cancelUpdateDownload() {
         updateCancelled = true;
         updateDownloadSeq++;
+        cancelUpdateNotification();
     }
 
     /** 兼容旧单源调用：委托给多源断点续传下载器 */
@@ -881,8 +916,27 @@ public class SakuraBridge {
                 if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) safeName = safeName + ".apk";
                 File dir = new File(activity.getCacheDir(), "apk");
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建缓存目录", "Cannot create cache folder"));
+                /* 清理其他旧版本 APK / .part 缓存，避免长期占用空间 */
+                File[] oldFiles = dir.listFiles();
+                if (oldFiles != null) {
+                    for (File of : oldFiles) {
+                        String n = of.getName();
+                        if (!n.equals(safeName) && !n.equals(safeName + ".part")) {
+                            //noinspection ResultOfMethodCallIgnored
+                            of.delete();
+                        }
+                    }
+                }
                 File partFile = new File(dir, safeName + ".part");
                 File finalFile = new File(dir, safeName);
+                /* 若本版本完整 APK 已在本地缓存，直接复用秒装 */
+                if (finalFile.exists() && finalFile.length() > 102400 && isZipFile(finalFile)) {
+                    final String cachedPath = finalFile.getAbsolutePath();
+                    notifyUpdateDone(finalFile, safeName);
+                    web.post(() -> web.evaluateJavascript(
+                            "window.sakuraNative&&sakuraNative.onUpdateDownloaded(" + JSONObject.quote(cachedPath) + ")", null));
+                    return;
+                }
 
                 JSONArray sources = new JSONArray(sourcesJson == null ? "[]" : sourcesJson);
                 if (sources.length() == 0) throw new Exception(Lang.tr(activity, "没有可用的下载源", "No download sources available"));
@@ -1024,6 +1078,7 @@ public class SakuraBridge {
                             }
                             if (updateCancelled || seq != updateDownloadSeq) return;
                             final String path = finalFile.getAbsolutePath();
+                            notifyUpdateDone(finalFile, safeName);
                             web.post(() -> web.evaluateJavascript(
                                     "window.sakuraNative&&sakuraNative.onUpdateDownloaded(" + JSONObject.quote(path) + ")", null));
                             return;
@@ -1041,14 +1096,90 @@ public class SakuraBridge {
                 lastErr = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }
             if (updateCancelled || seq != updateDownloadSeq) return;
+            cancelUpdateNotification();
             final String msg = lastErr;
             web.post(() -> web.evaluateJavascript(
                     "window.sakuraNative&&sakuraNative.onUpdateDownloadFailed(" + JSONObject.quote(msg) + ")", null));
         }).start();
     }
 
+    private static final int UPDATE_NOTIF_ID = 94872;
+    private static final String UPDATE_CHANNEL = "sakura_update";
+    private long lastUpdateNotifMs = 0L;
+
+    private void ensureUpdateChannel(android.app.NotificationManager nm) {
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+            android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                    UPDATE_CHANNEL, Lang.tr(activity, "应用更新下载", "App Update Download"),
+                    android.app.NotificationManager.IMPORTANCE_LOW);
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    private void cancelUpdateNotification() {
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(UPDATE_NOTIF_ID);
+        } catch (Throwable ignored) { }
+    }
+
+    private void notifyUpdateProgress(long done, long total, long speedBps) {
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateNotifMs < 900L) return;
+        lastUpdateNotifMs = now;
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                    activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+            android.app.NotificationManager nm = (android.app.NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            ensureUpdateChannel(nm);
+            int pct = (total > 0) ? (int) Math.min(100, (done * 100L) / total) : 0;
+            String txt = (total > 0 ? (pct + "%") : ((done / 1024) + " KB"))
+                    + (speedBps > 0 ? (" · " + (speedBps >= 1048576 ? String.format(java.util.Locale.US, "%.1f MB/s", speedBps / 1048576.0) : ((speedBps / 1024) + " KB/s"))) : "");
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new android.app.Notification.Builder(activity, UPDATE_CHANNEL)
+                    : new android.app.Notification.Builder(activity);
+            b.setSmallIcon(R.drawable.ic_stat_sakura)
+                    .setContentTitle(Lang.tr(activity, "正在下载樱花课程表更新", "Downloading Sakura update"))
+                    .setContentText(txt)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setProgress(100, pct, total <= 0);
+            nm.notify(UPDATE_NOTIF_ID, b.build());
+        } catch (Throwable ignored) { }
+    }
+
+    private void notifyUpdateDone(File apkFile, String safeName) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                    activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+            android.app.NotificationManager nm = (android.app.NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            ensureUpdateChannel(nm);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(ApkProvider.uriFor(activity, apkFile), "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(
+                    activity, UPDATE_NOTIF_ID, install,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new android.app.Notification.Builder(activity, UPDATE_CHANNEL)
+                    : new android.app.Notification.Builder(activity);
+            b.setSmallIcon(R.drawable.ic_stat_sakura)
+                    .setContentTitle(Lang.tr(activity, "新版本已下载完成", "Update ready to install"))
+                    .setContentText(Lang.tr(activity, "点击立即安装 ", "Tap to install ") + safeName)
+                    .setAutoCancel(true)
+                    .setOngoing(false)
+                    .setContentIntent(pi);
+            nm.notify(UPDATE_NOTIF_ID, b.build());
+        } catch (Throwable ignored) { }
+    }
+
     private void postUpdateProgress(int seq, long done, long total, long speedBps, String sourceName) {
         if (updateCancelled || seq != updateDownloadSeq) return;
+        notifyUpdateProgress(done, total, speedBps);
         web.post(() -> web.evaluateJavascript(
                 "window.sakuraNative&&sakuraNative.onUpdateProgress(" + done + "," + total + "," + speedBps + "," + JSONObject.quote(sourceName == null ? "" : sourceName) + ")",
                 null));

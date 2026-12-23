@@ -1357,7 +1357,15 @@
     '系统默认字体': 'System default',
     '界面与原生手感全面精修：顶栏按页面做减法、周视图今日列头胶囊与正在上课柔和边框、周末无课自动 5 列铺满、底部导航轻毛玻璃与 4 图标弹性点击动画、课程详情抽屉支持跟手下拉关闭。': 'Major UI & tactile polish: decluttered per-page topbar, today pill header & soft border for live classes, auto 5-day weekday view, frosted tabbar with springy icon animations, and swipe-down course detail sheet.',
     '设置页大幅瘦身：合并「外观与显示」「提醒与权限」，精简冗余功能开关与设置搜索框，移除周视图底部统计胶囊与残留时钟页，新增提醒权限状态徽标。': 'Streamlined Settings: merged Appearance & Display and Reminders & Permissions, trimmed redundant toggles & search box, removed week stats bar and legacy clock view, and added permission status badges.',
-    '支持从 WakeUp 课程表一键迁移（.wakeup_schedule），课表图升级为锁屏壁纸导出（自动避开顶部锁屏时间区），外观页新增莫兰迪等 4 套预设色盘与本地自定义字体（.ttf/.otf）。': 'Added one-tap WakeUp (.wakeup_schedule) migration, upgraded image export with lockscreen wallpaper layout (reserving top clock area), and added 4 color palettes plus local custom font (.ttf/.otf) support.'
+    '支持从 WakeUp 课程表一键迁移（.wakeup_schedule），课表图升级为锁屏壁纸导出（自动避开顶部锁屏时间区），外观页新增莫兰迪等 4 套预设色盘与本地自定义字体（.ttf/.otf）。': 'Added one-tap WakeUp (.wakeup_schedule) migration, upgraded image export with lockscreen wallpaper layout (reserving top clock area), and added 4 color palettes plus local custom font (.ttf/.otf) support.',
+    '后台下载': 'Background download',
+    '今': 'Now',
+    '导出课表图': 'Export Timetable',
+    '已转入后台下载，可在通知栏查看进度': 'Moved to background download — check the notification bar for progress',
+    'Wi-Fi 下自动下载更新': 'Auto-download updates on Wi-Fi',
+    '教务浏览器防卡死与手动辅助：新增顶部实时加载进度条、11 秒慢加载校园网/VPN 提示与 HTTP/HTTPS 一键切换、修复 window.open 新窗口白屏、放行微信/企微/钉钉认证跳转、同域 SSL 记忆、清缓存重登，并支持「手动点选」页面课表区。': 'Hardened edu WebView: added top progress bar, 11s slow-load campus/VPN hint & HTTP/HTTPS flip, fixed window.open blank screen, allowed WeChat/WeCom/DingTalk SSO redirects, per-host SSL memory, cache reset, and manual area picking.',
+    '教务识别与生态全面强化：支持 URP / 树维 / 青果 / 金智协议字段、视觉坐标定位法（Vue/React 现代课表）、JSON+DOM 交叉补全、AISchedule 兼容层、.ics 日历导入、一键本地脱敏样本与学校规则云端热更新。': 'Upgraded edu recognition & ecosystem: added URP/Shuwei/Qingguo/Jinzhi field aliases, visual bounding-rect grid parser, JSON+DOM cross-enrichment, AISchedule compatibility, .ics calendar import, local sample sanitizer, and remote school rules hot-update.',
+    '应用内更新支持后台下载与自动预下载：下载中可点「后台下载」退回课表并在通知栏查看进度/下完一键安装；Wi-Fi 下可自动静默预下载并复用同版本缓存安装包（设置可开关）。': 'Added background APK downloads with notification progress & one-tap install, Wi-Fi silent pre-downloading (toggleable in Settings), and automatic reuse of cached APKs.'
   };
 
   const W = {

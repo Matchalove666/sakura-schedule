@@ -743,6 +743,54 @@ console.log('\n请求编排（模拟 request）');
     assert.equal(r.courses[0].sessions[0].location, '信工楼A201');
   });
 
+  t('通用 JSON 嗅探兼容 URP（classSessions+continuingSession）与树维（startUnit/endUnit）字段', () => {
+    const urp = [{
+      coureName: '线性代数', attendClassTeacher: '王教授', classroomName: '主楼201',
+      classDay: 2, classSessions: 3, continuingSession: 2, classWeek: '1111111100000000'
+    }];
+    const r1 = Edu.parseServiceHallData(urp);
+    assert.equal(r1.courses.length, 1);
+    assert.equal(r1.courses[0].name, '线性代数');
+    assert.equal(r1.courses[0].sessions[0].start, 3);
+    assert.equal(r1.courses[0].sessions[0].end, 4);
+    assert.equal(r1.courses[0].sessions[0].weeks.length, 8);
+
+    const shuwei = [{
+      courseName: '概率论', teachers: '李老师', roomName: '教B305',
+      weekday: 4, startUnit: 5, endUnit: 6, vaildWeeks: '01010101'
+    }];
+    const r2 = Edu.parseServiceHallData(shuwei);
+    assert.equal(r2.courses.length, 1);
+    assert.equal(r2.courses[0].sessions[0].start, 5);
+    assert.equal(r2.courses[0].sessions[0].end, 6);
+    assert.deepEqual(r2.courses[0].sessions[0].weeks, [2, 4, 6, 8]);
+  });
+
+  t('视觉坐标定位法（parseVisualGrid）、AISchedule 兼容层与本地脱敏样本（sanitizeEduDebugSample）', () => {
+    const vg = Edu.parseVisualGrid([
+      { day: 1, start: 1, end: 2, text: '计算机网络\n1-12周\n信息楼305\n陈明' }
+    ], 16);
+    assert.equal(vg.courses.length, 1);
+    assert.equal(vg.courses[0].name, '计算机网络');
+    assert.equal(vg.courses[0].location, '信息楼305');
+    assert.equal(vg.courses[0].sessions[0].weeks.length, 12);
+
+    const ai = Edu.parseAiScheduleResult([
+      { name: '操作系统', teacher: '周涛', position: '东教102', day: 5, weeks: [1, 2, 3, 4], sections: [{ section: 3 }, { section: 4 }] }
+    ], 16);
+    assert.equal(ai.courses.length, 1);
+    assert.equal(ai.courses[0].sessions[0].start, 3);
+    assert.equal(ai.courses[0].sessions[0].end, 4);
+
+    const scrubbed = Edu.sanitizeEduDebugSample({
+      captured: [{ url: 'https://jw.edu/kb?token=secret123', body: '{"xh":"2024010203","phone":"13812345678"}' }],
+      html: '<div>学号：2024010203 cookie=abc123</div>'
+    });
+    assert.ok(scrubbed.indexOf('2024010203') < 0, '学号必须被脱敏');
+    assert.ok(scrubbed.indexOf('13812345678') < 0, '手机号必须被脱敏');
+    assert.ok(scrubbed.indexOf('secret123') < 0, 'token 必须被脱敏');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

@@ -68,5 +68,15 @@ t('协议显示名', () => {
   assert.equal(Schools.protocolName('servicehall'), '服务大厅 / CAS');
 });
 
+t('applyRemoteRules 支持云端规则热更新（合并覆盖与新增学校）', () => {
+  const before = Schools.count();
+  const n = Schools.applyRemoteRules([
+    { id: 'test-hot-school', name: '测试热更新大学', province: '北京', city: '北京', py: 'csrgxdx', edu: { protocol: 'qz', url: 'https://jw.test.edu.cn' } }
+  ]);
+  assert.equal(n, 1);
+  assert.equal(Schools.count(), before + 1);
+  assert.equal(Schools.byId('test-hot-school').edu.url, 'https://jw.test.edu.cn');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

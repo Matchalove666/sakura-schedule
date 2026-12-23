@@ -1,0 +1,14 @@
+{
+  "version": "1.50.0",
+  "updatedAt": "2026-12-23",
+  "schools": [
+    {
+      "id": "jnu",
+      "name": "暨南大学",
+      "province": "广东",
+      "city": "广州",
+      "py": "jndx",
+      "edu": { "protocol": "servicehall", "url": "https://jw.jnu.edu.cn" }
+    }
+  ]
+}

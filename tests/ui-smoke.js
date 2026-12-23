@@ -1611,6 +1611,26 @@
     U.closeModal();
   }
 
+  // 56. v1.50.0：应用内更新「后台下载」按钮与「Wi-Fi 下自动下载更新」开关
+  {
+    U.state.update = {
+      version: '9.9.9',
+      notes: [{ version: '9.9.9', items: ['测试更新'] }],
+      apkUrl: 'https://example.com/a.apk',
+      phase: 'downloading',
+      progress: { downloaded: 1024 * 512, total: 1024 * 1024, speed: 1024 * 200, source: 'GitCode 国内源' }
+    };
+    U.state.modal = { type: 'update' };
+    U.renderModal();
+    ok('下载中更新弹窗提供「后台下载」按钮', !!document.querySelector('#modal-root [data-act="update-bg"]'));
+    U.action('update-bg', {});
+    ok('点「后台下载」收起弹窗但不中断下载状态', !U.state.modal && U.state.update.phase === 'downloading');
+    U.state.update = null;
+    U.state.view = 'settings'; U.state.settingsPage = 'features'; U.render();
+    ok('设置页提供「Wi-Fi 下自动下载更新」开关', !!document.querySelector('[data-setting="autoDownloadUpdate"]'));
+    U.state.view = 'week'; U.state.settingsPage = null; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.49.0';
+  const APP_VERSION = '1.50.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.50.0',
+      date: '2026-12-23',
+      items: [
+        '教务浏览器防卡死与手动辅助：新增顶部实时加载进度条、11 秒慢加载校园网/VPN 提示与 HTTP/HTTPS 一键切换、修复 window.open 新窗口白屏、放行微信/企微/钉钉认证跳转、同域 SSL 记忆、清缓存重登，并支持「手动点选」页面课表区。',
+        '教务识别与生态全面强化：支持 URP / 树维 / 青果 / 金智协议字段、视觉坐标定位法（Vue/React 现代课表）、JSON+DOM 交叉补全、AISchedule 兼容层、.ics 日历导入、一键本地脱敏样本与学校规则云端热更新。',
+        '应用内更新支持后台下载与自动预下载：下载中可点「后台下载」退回课表并在通知栏查看进度/下完一键安装；Wi-Fi 下可自动静默预下载并复用同版本缓存安装包（设置可开关）。'
+      ]
+    },
     {
       version: '1.49.0',
       date: '2026-12-23',
@@ -1052,8 +1061,11 @@
       this.tick();
       this.showPermissions();
       this.loadWeather();
-      /* 启动时自动检测更新（异步，不会打断权限引导） */
+      /* 启动时自动检测更新与异步热更新学校规则 */
       this.checkVersion(true);
+      if (global.SakuraSchools && typeof global.SakuraSchools.syncRemoteRules === 'function') {
+        global.SakuraSchools.syncRemoteRules().catch(() => {});
+      }
     },
 
     /* 外观跟随系统：系统是深色时用「深色」主题（设置里选的主题当作浅色时的选择） */
@@ -1960,12 +1972,13 @@
       }
       const captured = (loginRes && loginRes.captured) || [];
       const html = (loginRes && loginRes.html) || '';
+      const visualGrid = (loginRes && loginRes.visualGrid) || [];
       t.edu = { protocol: protocol, step: 'fetching', message: '', captured: captured, html: html };
       this.render(true);
       try {
         let result = null;
         if (isHall) {
-          result = await Edu.fetchServiceHallTimetable({ captured: captured, html: html });
+          result = await Edu.fetchServiceHallTimetable({ captured: captured, html: html, visualGrid: visualGrid });
         } else {
           let primaryErr = null;
           try {
@@ -1984,7 +1997,7 @@
             }
             if (!rescued) {
               try {
-                const hp = await Edu.fetchServiceHallTimetable({ captured: captured, html: html });
+                const hp = await Edu.fetchServiceHallTimetable({ captured: captured, html: html, visualGrid: visualGrid });
                 if (hp && hp.courses && hp.courses.length) rescued = hp;
               } catch (e2) { /* 忽略兜底失败，保留主错误 */ }
             }
@@ -2795,9 +2808,9 @@
         '</section>';
 
       const smartCard = '<section class="tool" data-feature-card="smart">' +
-        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV / WakeUp）</h3>' +
-        '<p>上传 PDF / Word / Excel / CSV / WakeUp（.wakeup_schedule）或课表截图，自动按格式分流，认出课程、老师、教室与上课时间。</p></div></div>' +
-        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件、WakeUp 备份或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .txt 与 JPG / PNG，识别完弹窗核对</div>' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV / WakeUp / ICS）</h3>' +
+        '<p>上传 PDF / Word / Excel / CSV / WakeUp / ICS 日历或课表截图，自动按格式分流，认出课程、老师、教室与上课时间。</p></div></div>' +
+        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件、WakeUp / ICS 或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .ics .txt 与 JPG / PNG，识别完弹窗核对</div>' +
         '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件 / 截图</button>' +
         '<button class="btn btn-sm" data-act="template-csv" data-feature-csv="1">' + ICON.download + ' 下 CSV 模板</button>' +
         (global.SakuraAI && global.SakuraAI.configured()
@@ -2859,7 +2872,7 @@
         '<div class="tool-grid">' + tabCards + '</div>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
-        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,.wakeup_schedule,text/plain,image/*" data-file="smart" hidden>' +
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,.wakeup_schedule,.ics,text/plain,image/*" data-file="smart" hidden>' +
         '<input type="file" accept="image/*" data-file="image" hidden>';
     },
 
@@ -3013,7 +3026,7 @@
     completeSmartImport(fileName, result) {
       const courses = (result && result.courses) || [];
       if (!courses.length) { this.toast('没识别出课程，换个文件试试', true); return; }
-      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv|wakeup_schedule)$/i, '').trim() || '导入课表';
+      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv|wakeup_schedule|ics)$/i, '').trim() || '导入课表';
       const recSections = (result && result.sections) || null;
       const term = (result && result.term) || null;
       this.state.transfer.imagePending = {
@@ -3822,6 +3835,8 @@
         row('按键震动', '点按钮时轻轻震一下', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
         row('震动强度', '低 / 中 / 高，开启后按此强度生效', '<select class="select" data-setting="hapticsLevel">' +
           [['1', '低'], ['2', '中'], ['3', '高']].map(([v, t]) => '<option value="' + v + '"' + (Number(st.hapticsLevel) === Number(v) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
+        row('Wi-Fi 下自动下载更新', '检测到新版本且连着 Wi-Fi 时在后台静默下好安装包，下次点开直接安装（流量不偷跑）',
+          '<label class="switch"><input type="checkbox" data-setting="autoDownloadUpdate"' + (st.autoDownloadUpdate !== false ? ' checked' : '') + '><i></i></label>') +
         '</section>' +
         '<section class="panel"><div class="panel-head"><div><h2>界面与辅助开关</h2><p>仅保留常用开关，关掉后入口隐藏、数据不会丢失。</p></div></div>' +
         [
@@ -4383,6 +4398,20 @@
             pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
             phase: 'idle'
           };
+          /* 检查本地是否已缓存同版本完整 APK；未缓存且连着 Wi-Fi 且开关开启时静默后台预下载 */
+          const nat = window.SakuraNative;
+          if (nat && nat.available) {
+            const fname = '樱花课程表-v' + latest + '.apk';
+            const cached = typeof nat.checkCachedApk === 'function' ? nat.checkCachedApk(fname) : '';
+            if (cached) {
+              this.state.update.phase = 'downloaded';
+              this.state.update.apkPath = cached;
+            } else if (S.settings.autoDownloadUpdate !== false && typeof nat.isWifi === 'function' && nat.isWifi()) {
+              this.state.update.phase = 'downloading';
+              this.state.update.progress = { downloaded: 0, total: 0, speed: 0, source: '' };
+              nat.downloadUpdate(apkUrl, fname, this.state.update.apkUrls);
+            }
+          }
         }
         /* 启动时自动弹更新框；用户取消过本次版本就不再打扰（手动检测不受此限） */
         if ((autoPopup || forcePopup) && (forcePopup || (S.settings.dismissedUpdateVersion || '') !== latest)) {
@@ -4528,8 +4557,9 @@
          让用户还能从设置里的「发现新版本 vX」把弹窗重新打开并安装 */
       if (type === 'update') {
         const u = this.state.update;
-        if (u && u.version) S.updateSettings({ dismissedUpdateVersion: u.version });
-        if (!u || u.phase !== 'downloaded' || !u.apkPath) this.state.update = null;
+        const keep = u && (u.phase === 'downloading' || (u.phase === 'downloaded' && u.apkPath));
+        if (u && u.version && u.phase !== 'downloading') S.updateSettings({ dismissedUpdateVersion: u.version });
+        if (!keep) this.state.update = null;
       }
       this.state.modal = null;
       this.state.draft = null;
@@ -5116,7 +5146,7 @@
       let foot;
       if (phase === 'downloading') {
         foot = '<button class="btn btn-ghost" data-act="update-cancel">取消下载</button>' +
-               '<button class="btn btn-primary" disabled>正在下载…</button>';
+               '<button class="btn btn-primary" data-act="update-bg">后台下载</button>';
       } else if (phase === 'downloaded') {
         foot = '<button class="btn btn-ghost" data-act="update-later">暂不更新</button>' +
                '<button class="btn btn-primary" data-act="update-install">安装更新</button>';
@@ -7681,6 +7711,10 @@
           }
           break;
         }
+        case 'update-bg':
+          this.closeModal();
+          this.toast('已转入后台下载，可在通知栏查看进度');
+          break;
         case 'update-cancel': {
           const u = this.state.update;
           const nat = window.SakuraNative;
@@ -7851,16 +7885,12 @@
         }
         case 'edu-debug-export': {
           const edu = this.state.transfer.edu || {};
-          const captured = Array.isArray(edu.captured) ? edu.captured : [];
-          const payload = JSON.stringify({
-            app: APP_VERSION,
-            protocol: edu.protocol || this.state.transfer.eduProtocol || '',
-            capturedAt: new Date().toISOString(),
-            captured: captured.map(c => ({ url: c && c.url, body: c && c.body })),
-            html: edu.html || ''
-          }, null, 2);
-          download('樱花课程表-抓取数据-调试.json', payload, 'application/json;charset=utf-8');
-          this.toast('已导出抓取数据，把文件发我即可（发之前可删掉姓名/学号等个人信息）');
+          const Edu = global.SakuraEdu;
+          const payload = (Edu && Edu.sanitizeEduDebugSample)
+            ? Edu.sanitizeEduDebugSample({ captured: edu.captured, html: edu.html })
+            : JSON.stringify({ app: APP_VERSION, protocol: edu.protocol || '', captured: edu.captured || [], html: edu.html || '' }, null, 2);
+          download('樱花课程表-脱敏样本.json', payload, 'application/json;charset=utf-8');
+          this.toast('已导出本地脱敏样本（学号/Cookie 已自动抹除）');
           break;
         }
         /* ---------------------- 导入后的新课表配置流程 ---------------------- */

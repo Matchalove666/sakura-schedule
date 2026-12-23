@@ -1503,7 +1503,63 @@
     return PROTOCOL_NAME[id] || id || '';
   }
 
-  const API = { SCHOOLS, PROTOCOL_NAME, all, count, provinces, byId, hot, search, protocolName };
+  /* 云端学校规则热更新：合并本地缓存/远端 rules/schools.json（无需重发 APK 即可新增学校或修改教务地址） */
+  const REMOTE_CACHE_KEY = 'sakura.schools.remote.v1';
+  const REMOTE_URLS = [
+    'https://raw.gitcode.com/matcha666b/sakura-schedule/raw/main/rules/schools.json',
+    'https://fastly.jsdelivr.net/gh/Matchalove666/sakura-schedule@main/rules/schools.json',
+    'https://cdn.jsdelivr.net/gh/Matchalove666/sakura-schedule@main/rules/schools.json'
+  ];
+
+  function applyRemoteRules(arr) {
+    if (!Array.isArray(arr) || !arr.length) return 0;
+    let merged = 0;
+    arr.forEach(item => {
+      if (!item || !item.id || !item.name) return;
+      const idx = SCHOOLS.findIndex(s => s.id === item.id);
+      if (idx >= 0) {
+        SCHOOLS[idx] = Object.assign({}, SCHOOLS[idx], item);
+      } else {
+        SCHOOLS.push(item);
+      }
+      merged++;
+    });
+    return merged;
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const cached = JSON.parse(localStorage.getItem(REMOTE_CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.schools)) applyRemoteRules(cached.schools);
+    }
+  } catch (e) { /* 忽略缓存损坏 */ }
+
+  async function syncRemoteRules(fetchFn) {
+    const f = fetchFn || (typeof fetch === 'function' ? fetch : null);
+    if (!f) return { ok: false, count: 0 };
+    for (let i = 0; i < REMOTE_URLS.length; i++) {
+      try {
+        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ac ? setTimeout(() => ac.abort(), 4500) : null;
+        const res = await f(REMOTE_URLS[i], ac ? { signal: ac.signal, cache: 'no-store' } : undefined);
+        if (timer) clearTimeout(timer);
+        if (!res || !res.ok) continue;
+        const data = await res.json();
+        if (data && Array.isArray(data.schools)) {
+          const n = applyRemoteRules(data.schools);
+          try {
+            if (typeof localStorage !== 'undefined') {
+              localStorage.setItem(REMOTE_CACHE_KEY, JSON.stringify({ updatedAt: Date.now(), schools: data.schools }));
+            }
+          } catch (e) { /* 忽略配额 */ }
+          return { ok: true, count: n };
+        }
+      } catch (e) { /* 尝试下一镜像 */ }
+    }
+    return { ok: false, count: 0 };
+  }
+
+  const API = { SCHOOLS, PROTOCOL_NAME, all, count, provinces, byId, hot, search, protocolName, applyRemoteRules, syncRemoteRules };
   global.SakuraSchools = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

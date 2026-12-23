@@ -42,6 +42,7 @@
     notifyVibrate: true,
     haptics: false,
     hapticsLevel: 2,
+    autoDownloadUpdate: true, // Wi-Fi 下自动后台静默预下载新版本 APK
     themeBoost: 50,
     themeFollow: false,
     bgImage: '',            // 周视图背景图（压缩后的 data URL，存本机，随备份导出）
@@ -359,6 +360,7 @@
     baseSettings.notifyVibrate = bool(baseSettings.notifyVibrate, true);
     baseSettings.haptics = bool(baseSettings.haptics, false);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
+    baseSettings.autoDownloadUpdate = bool(baseSettings.autoDownloadUpdate, true);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
     {
       /* 背景图只收压缩后的图片 data URL（防注入 / 防配额被超大字符串撑爆） */

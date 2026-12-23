@@ -724,6 +724,7 @@
     if (n.endsWith('.doc')) return 'doc';   // 老版 Word 二进制，mammoth 不支持，走友好提示
     if (n.endsWith('.xlsx') || n.endsWith('.xls')) return 'xlsx';
     if (n.endsWith('.wakeup_schedule')) return 'wakeup';
+    if (n.endsWith('.ics')) return 'ics';
     if (n.endsWith('.txt') || n.endsWith('.text') || n.endsWith('.md') || n.endsWith('.csv')) return 'text';
     return '';
   }
@@ -2353,16 +2354,133 @@
     return { courses, sections, term, warnings: [] };
   }
 
+  /* ------------------------- .ics 日历文件导入 ------------------------- */
+  function parseIcsSchedule(rawText, totalWeeks) {
+    const unfolded = String(rawText || '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '');
+    const blocks = unfolded.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/gi) || [];
+    if (!blocks.length) throw new Error('ICS 日历里没有找到课程事件（VEVENT）');
+    const maxW = Math.max(1, Math.min(30, Number(totalWeeks) || 20));
+    const unesc = s => String(s || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+    const parseDT = s => {
+      const m = String(s || '').match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+      if (!m) return null;
+      return {
+        date: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])),
+        hm: m[4] ? (m[4] + ':' + m[5]) : null
+      };
+    };
+    const events = [];
+    blocks.forEach(blk => {
+      const get = key => {
+        const re = new RegExp('^' + key + '(?:;[^:]*)?:(.*)$', 'im');
+        const m = blk.match(re);
+        return m ? unesc(m[1]) : '';
+      };
+      const name = get('SUMMARY');
+      const dtStart = parseDT(get('DTSTART'));
+      const dtEnd = parseDT(get('DTEND'));
+      if (!name || !dtStart) return;
+      const location = get('LOCATION');
+      const desc = get('DESCRIPTION');
+      const rrule = get('RRULE');
+      let count = 1, interval = 1, untilDate = null;
+      if (rrule) {
+        const cm = rrule.match(/COUNT=(\d+)/i);
+        const im = rrule.match(/INTERVAL=(\d+)/i);
+        const um = rrule.match(/UNTIL=(\d{8})/i);
+        if (cm) count = Math.max(1, Math.min(30, Number(cm[1])));
+        if (im) interval = Math.max(1, Math.min(4, Number(im[1])));
+        if (um) untilDate = new Date(Number(um[1].slice(0, 4)), Number(um[1].slice(4, 6)) - 1, Number(um[1].slice(6, 8)));
+      }
+      events.push({ name, dtStart, dtEnd, location, desc, count, interval, untilDate });
+    });
+    if (!events.length) throw new Error('ICS 文件里没有有效的课程时间');
+
+    /* 以最早课程所在周的周一作为第 1 周基准 */
+    let minTime = Infinity;
+    events.forEach(e => { if (e.dtStart.date.getTime() < minTime) minTime = e.dtStart.date.getTime(); });
+    const base = new Date(minTime);
+    const wd0 = (base.getDay() + 6) % 7;
+    base.setDate(base.getDate() - wd0);
+    base.setHours(0, 0, 0, 0);
+    const pad2 = n => String(n).padStart(2, '0');
+    const termStart = base.getFullYear() + '-' + pad2(base.getMonth() + 1) + '-' + pad2(base.getDate());
+
+    /* 用默认节次把 HH:MM 映射到最接近的起止节次 */
+    const defSecs = (global.SakuraDomain && global.SakuraDomain.DEFAULT_SECTIONS) || [
+      { no: 1, start: '08:00', end: '08:45' }, { no: 2, start: '08:55', end: '09:40' },
+      { no: 3, start: '10:00', end: '10:45' }, { no: 4, start: '10:55', end: '11:40' },
+      { no: 5, start: '13:30', end: '14:15' }, { no: 6, start: '14:25', end: '15:10' },
+      { no: 7, start: '15:20', end: '16:05' }, { no: 8, start: '16:25', end: '17:10' },
+      { no: 9, start: '17:20', end: '18:05' }, { no: 10, start: '19:00', end: '19:45' },
+      { no: 11, start: '19:55', end: '20:40' }, { no: 12, start: '20:50', end: '21:35' }
+    ];
+    const toMin = hm => { const p = String(hm || '').split(':'); return p.length === 2 ? Number(p[0]) * 60 + Number(p[1]) : null; };
+    const mapHM = (hm, isEnd) => {
+      const m = toMin(hm);
+      if (m == null) return 1;
+      let best = 1, bestD = 1e9;
+      defSecs.forEach((s, idx) => {
+        const ref = toMin(isEnd ? s.end : s.start);
+        const d = Math.abs(m - ref);
+        if (d < bestD) { bestD = d; best = idx + 1; }
+      });
+      return best;
+    };
+
+    const byKey = new Map();
+    events.forEach(ev => {
+      const d0 = ev.dtStart.date;
+      const day = ((d0.getDay() + 6) % 7) + 1;
+      const start = mapHM(ev.dtStart.hm, false);
+      const end = Math.max(start, mapHM(ev.dtEnd && ev.dtEnd.hm ? ev.dtEnd.hm : ev.dtStart.hm, true));
+      const w0 = Math.floor((d0.getTime() - base.getTime()) / (7 * 86400000)) + 1;
+      const wks = [];
+      if (ev.untilDate) {
+        let cur = new Date(d0.getTime());
+        for (let k = 0; k < 30 && cur.getTime() <= ev.untilDate.getTime() + 86400000; k++) {
+          const w = Math.floor((cur.getTime() - base.getTime()) / (7 * 86400000)) + 1;
+          if (w >= 1 && w <= maxW) wks.push(w);
+          cur.setDate(cur.getDate() + 7 * ev.interval);
+        }
+      } else {
+        for (let k = 0; k < ev.count; k++) {
+          const w = w0 + k * ev.interval;
+          if (w >= 1 && w <= maxW) wks.push(w);
+        }
+      }
+      if (!wks.length) return;
+      const tMatch = ev.desc.match(/(?:教师|老师|Teacher)[：:]\s*([^\s,，;；]+)/i);
+      const teacher = tMatch ? tMatch[1] : '';
+      const key = ev.name;
+      if (!byKey.has(key)) byKey.set(key, { name: ev.name, teacher, location: ev.location, note: '', sessions: [] });
+      const c = byKey.get(key);
+      if (!c.location && ev.location) c.location = ev.location;
+      if (!c.teacher && teacher) c.teacher = teacher;
+      const existing = c.sessions.find(s => s.day === day && s.start === start && s.end === end && (s.location || '') === (ev.location || ''));
+      if (existing) {
+        existing.weeks = [...new Set(existing.weeks.concat(wks))].sort((a, b) => a - b);
+      } else {
+        c.sessions.push({ day, start, end, weeks: [...new Set(wks)].sort((a, b) => a - b), location: ev.location, teacher });
+      }
+    });
+    const courses = [...byKey.values()].filter(c => c.sessions.length);
+    if (!courses.length) throw new Error('ICS 日历中没有在学期范围内的课程');
+    return { courses, sections: null, term: { start: termStart, end: null }, warnings: [] };
+  }
+
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
-    if (!type) throw new Error('只支持 PDF / Word / Excel / WakeUp / 文本文件');
+    if (!type) throw new Error('只支持 PDF / Word / Excel / WakeUp / ICS / 文本文件');
     const buf = await file.arrayBuffer();
     let courses = [];
     let text = '';
     let sections = null;
     if (type === 'wakeup') {
       return parseWakeUpSchedule(bufToText(buf), totalWeeks);
+    } else if (type === 'ics') {
+      return parseIcsSchedule(bufToText(buf), totalWeeks);
     } else if (type === 'pdf') {
       const r = await extractPdf(buf);
       text = r.text;
@@ -2425,7 +2543,7 @@
     pdfToColumnText, pdfToGrid, pdfItemsToText, pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns,
     detectPdfSectionTimes, detectPeriodFromCell, detectSectionTimes, detectOcrSectionTimes, detectOcrCells,
     ocrPeriodOf, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable,
-    parseWakeUpSchedule
+    parseWakeUpSchedule, parseIcsSchedule
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

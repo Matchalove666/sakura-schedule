@@ -4,6 +4,26 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.50.0] - 2026-12-23
+
+### Added
+
+- **教务浏览器防卡死与手动辅助（`MainActivity.java`）**：
+  - 顶部新增实时加载进度条与 11 秒慢加载提示条（提醒确认校园网 / VPN，并提供一键切换 HTTP/HTTPS）。
+  - 修复 `onCreateWindow` 新窗口跳转卡白屏（改用临时隐藏 WebView 接住目标地址再交主 WebView 加载）。
+  - 放行微信 / 企业微信 / 钉钉 / 支付宝统一身份认证协议跳转；同域名 SSL 证书会话内记忆避免连弹；不对 `HTTP 401/403` 强行覆盖错误页；工具栏新增「清缓存重登」与「手动点选」页面课表区。
+- **教务识别准确率深度强化与生态融合（`edu.js` / `importer.js` / `schools.js` / `rules/schools.json`）**：
+  - 跨 `iframe` 抓包按同 URL 覆盖保留最新响应（防切学期混入旧缓存）；通用 JSON 嗅探扩展兼容 URP / 树维 / 青果 / 金智字段；新增 `getBoundingClientRect` 视觉坐标定位法（`parseVisualGrid`，专治 Vue/React 非 `<table>` 课表）与 JSON+DOM 交叉补全（`enrichCoursesFromDom`）。
+  - 新增小爱课程表（AISchedule）输出兼容层（`parseAiScheduleResult`）、一键本地脱敏样本导出（`sanitizeEduDebugSample`，自动抹除学号/手机号/身份证/Cookie/Token）。
+  - 新增 `.ics` 日历文件导入（`parseIcsSchedule`，支持 `RRULE` 单双周与重复次数）与学校规则云端热更新（`rules/schools.json` + `syncRemoteRules`，走 GitCode / jsDelivr 多源缓存）。
+- **应用内更新后台下载与 Wi-Fi 自动预下载（`SakuraBridge.java` / `native.js` / `ui.js`）**：
+  - 下载中支持「后台下载」收起弹窗不中断下载，通知栏实时展示静音进度条，下载完成后变为「新版本已下载完成 · 点击立即安装」直达系统安装器。
+  - 新增 `isWifi()`、`checkCachedApk()` 与旧版本缓存自动清理；启动检测到新版本时自动复用同版本完整缓存，未缓存且连着 Wi-Fi 且开启「Wi-Fi 下自动下载更新」（默认开启，流量不偷跑）时自动后台静默预下载。
+
+### Tests
+
+- 逻辑测试 334 → 339（importer 41 → 42：ICS 解析；edu 48 → 50：URP/树维/视觉坐标/AISchedule/本地脱敏；schools 9 → 10：云端规则热更新；i18n 34 → 35：1.50.0 文案与公告英文）；UI 冒烟 237 → 240（后台下载按钮与 Wi-Fi 自动下载更新开关）。
+
 ## [1.49.0] - 2026-12-23
 
 ### Added
@@ -1384,7 +1404,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.49.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.50.0...HEAD
+[1.50.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.50.0
 [1.49.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.49.0
 [1.48.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.48.0
 [1.47.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.2

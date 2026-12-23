@@ -708,3 +708,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - WakeUp 迁移与个性化（`#25`、`#26`）：`importer.js` 新增 `parseWakeUpSchedule`（`.wakeup_schedule`）；升级 `export-image` 锁屏壁纸导出弹窗、4 套预设色盘与本地 `.ttf/.otf` 自定义字体。
 - 测试：逻辑 332 → 334（importer 40 → 41、i18n 33 → 34），UI 冒烟 230 → 237，`npm run build` 通过。
 - 版本 v1.49.0（versionCode 153）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.38）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 59. 教务防卡死与识别强化、ICS/规则热更新及后台更新下载（v1.50.0，2026-12-23）
+
+- 教务浏览器防卡死与手动辅助（`#27`、`#29`）：`MainActivity.java` 增顶部进度条、11 秒慢加载提示与 HTTP/HTTPS 一键切换、临时隐藏 WebView 修 `onCreateWindow` 白屏、放行微信/企微/钉钉认证协议、同域 SSL 记忆、401/403 不盖错误页、清缓存重登与「手动点选」课表区。
+- 教务识别与生态融合（`#28`、`#30`）：`edu.js` 扩展 URP/树维/青果/金智字段、新增 `parseVisualGrid` 坐标定位、`enrichCoursesFromDom` 交叉补全、`parseAiScheduleResult` 兼容层与 `sanitizeEduDebugSample` 本地脱敏；`importer.js` 增 `.ics` 导入；`schools.js` + `rules/schools.json` 增学校规则云端热更新。
+- 后台下载与自动预下载（`#10`）：`SakuraBridge.java` 增 `isWifi`、`checkCachedApk`、旧缓存清理与更新下载通知栏进度/下完直达安装；`ui.js` 增「后台下载」与「Wi-Fi 下自动下载更新」开关。
+- 测试：逻辑 334 → 339（importer 42、edu 50、schools 10、i18n 35），UI 冒烟 237 → 240，`npm run build` 通过。
+- 版本 v1.50.0（versionCode 154）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.39）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
