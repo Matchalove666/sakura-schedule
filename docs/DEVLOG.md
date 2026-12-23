@@ -732,3 +732,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 稳定性审计修复：修复 `AlarmScheduler.cancel()` 漏设 `ACTION_MUTE_START`/`ACTION_MUTE_END` 及静音误走 `setAlarmClock`、`duplicateCourse` 浅拷贝共享考试/作业/考勤、`native.js` 独立自动静音与考试时间本地构造、`compareModal` 课表回落。
 - 测试：逻辑 342 → 345（store 21、native 20、i18n 37），UI 冒烟 247 → 250，`npm run build` 通过。
 - 版本 v1.52.0（versionCode 156）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.41）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 62. 高校教务直连库扩充至 428 所（v1.53.0，2026-12-23）
+
+- 开源社区教务库整合：新增 `tools/sync-schools.mjs`，整合 `ShiGuangSchedule/shiguang_warehouse`（MIT，287 所）与 `ThaiCao/WakeupSchedule_Kotlin`（Apache-2.0，179 所），去重合并后内置支持一键直连教务的高校从 9 所扩充至 **428 所**（总高校目录 1490 所），同步写入 `assets/js/schools.js` 与 `rules/schools.json`。
+- 选校体验优化：`ui.js` 的选校弹窗按省份/搜索浏览时优先排序直连教务高校，并展示当前收录的直连学校总数。
+- 测试：逻辑 345 → 346（i18n 38，schools 校验 ≥ 400 所直连与 URL 全量合法），UI 冒烟 250，`npm run build` 通过。
+- 版本 v1.53.0（versionCode 157）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.42）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

@@ -1429,7 +1429,11 @@
     '线性马达分级震动、按压回弹与极淡柔光反馈，随时可关闭。': 'Linear-motor haptics, spring press-in, and subtle touch ripples — turn off anytime.',
     '操作时的线性马达清脆震动反馈': 'Crisp linear-motor haptic feedback on interactions',
     '动态反馈': 'Motion feedback',
-    '按压弹簧回弹、极淡柔光涟漪与流畅微动效': 'Spring press-in, subtle touch ripples, and smooth micro-interactions'
+    '按压弹簧回弹、极淡柔光涟漪与流畅微动效': 'Spring press-in, subtle touch ripples, and smooth micro-interactions',
+    /* v1.53.0 */
+    '高校教务直连库扩充至 428 所，选校优先展示直连学校': 'Expanded built-in edu URLs to 428 universities with direct-import sorting',
+    '高校教务网址大幅扩充：整合开源社区高校适配库（shiguang_warehouse / WakeupSchedule），内置直连教务高校从 9 所暴增至 428 所（同步更新云端热更新规则 rules/schools.json）': 'Massively expanded university edu URLs from 9 to 428 by integrating open-source community repositories (shiguang_warehouse / WakeupSchedule), synced to rules/schools.json.',
+    '选校体验优化：「选择学校」弹窗按省份或搜索浏览时优先展示支持教务直连的高校，并显示当前已收录的直连学校数量': 'Improved school picker: prioritizes universities with direct edu login URLs when filtering by province or searching, and shows the total direct-import count.'
   };
 
   const W = {
@@ -1703,7 +1707,8 @@
     [/^(\d+) 项$/, (m) => m[1] + (m[1] === '1' ? ' item' : ' items')],
     [/^(\d+) 项待办$/, (m) => m[1] + ' pending'],
     [/^请假 (\d+) · 缺勤 (\d+)\/(\d+)$/, (m) => 'Leave ' + m[1] + ' · Absent ' + m[2] + '/' + m[3]],
-    [/^第 (\d+) 周共同空课$/, (m) => 'Week ' + m[1] + ' mutual free slots']
+    [/^第 (\d+) 周共同空课$/, (m) => 'Week ' + m[1] + ' mutual free slots'],
+    [/^已收录 (\d+) 所高校教务直连地址，选中自动填入；其余可查看官网。$/, (m) => m[1] + ' universities with direct edu URLs auto-fill on tap; others open their official site.']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */

@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.53.0] - 2026-12-23
+
+### Added
+
+- **高校教务直连库扩充至 428 所（`assets/js/schools.js` / `rules/schools.json` / `tools/sync-schools.mjs`）**：
+  - 新增可复用抓取与合并脚本 `tools/sync-schools.mjs`，整合开源社区高校适配仓库 **`ShiGuangSchedule/shiguang_warehouse`（MIT）** 与 **`ThaiCao/WakeupSchedule_Kotlin`（Apache-2.0）**。
+  - 内置支持一键直连教务系统的高校从 **9 所** 大幅扩充至 **428 所**（总高校目录扩充至 1490 所，自动识别并映射新正方 / 强智 / URP / 青果 / 金智 / 超星 / 服务大厅协议），并同步生成云端热更新规则 `rules/schools.json`。
+- **选校弹窗体验优化（`assets/js/ui.js`）**：
+  - 「选择学校」弹窗在按省份筛选或关键词搜索时优先展示带直连教务地址的高校，并在顶部明确展示当前已收录的直连学校数量。
+
+### Tests
+
+- 逻辑测试 345 → 346（schools 校验直连高校数 ≥ 400 与 URL 全量合法性；i18n 37 → 38：1.53.0 选校文案与公告英文）；UI 冒烟 250 项全通过。
+
 ## [1.52.0] - 2026-12-23
 
 ### Added
@@ -1441,7 +1455,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.52.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.53.0...HEAD
+[1.53.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.53.0
 [1.52.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.52.0
 [1.51.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.51.0
 [1.50.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.50.0

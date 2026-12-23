@@ -49,9 +49,10 @@ t('教务信息完整性', () => {
   assert.equal(jnu.edu.protocol, 'servicehall');
   assert.equal(jnu.edu.url, 'https://jw.jnu.edu.cn');
   assert.ok(/^https?:\/\//.test(jnu.website));
-  // 官网收录学校：无教务信息但有官网
+  // 扩充后的直连教务学校规模（>= 400 所）且支持热门直连列表
+  assert.ok(Schools.hot().length >= 400, '直连教务学校应 >= 400，实际 ' + Schools.hot().length);
   const pku = Schools.byId('pku');
-  assert.equal(pku.edu, null);
+  assert.ok(pku && pku.edu && /^https?:\/\//.test(pku.edu.url));
   assert.ok(/^https?:\/\//.test(pku.website));
 });
 

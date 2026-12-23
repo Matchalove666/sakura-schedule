@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.52.0';
+  const APP_VERSION = '1.53.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.53.0',
+      date: '2026-12-23',
+      title: '高校教务直连库扩充至 428 所，选校优先展示直连学校',
+      items: [
+        '高校教务网址大幅扩充：整合开源社区高校适配库（shiguang_warehouse / WakeupSchedule），内置直连教务高校从 9 所暴增至 428 所（同步更新云端热更新规则 rules/schools.json）',
+        '选校体验优化：「选择学校」弹窗按省份或搜索浏览时优先展示支持教务直连的高校，并显示当前已收录的直连学校数量'
+      ]
+    },
     {
       version: '1.52.0',
       date: '2026-12-23',
@@ -5837,9 +5846,10 @@
             '</div></div>';
         }
       }
+      const hotCount = Ss.hot ? Ss.hot().length : 0;
       return this.overlayWrap(
         '<div class="modal is-narrow school-modal">' +
-          '<div class="modal-head"><div><h2>选择学校</h2><p>选中的学校会自动填入教务系统地址；只收录官网的学校可查看官网。</p></div>' +
+          '<div class="modal-head"><div><h2>选择学校</h2><p>已收录 ' + hotCount + ' 所高校教务直连地址，选中自动填入；其余可查看官网。</p></div>' +
           '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
           '<div class="modal-body">' +
             '<div class="search-box">' + ICON.search +
@@ -5856,7 +5866,11 @@
       const Ss = global.SakuraSchools;
       if (!Ss) return '';
       const st = this.state.schools || { q: '', province: '' };
-      const list = Ss.search(st.q, st.province);
+      const list = Ss.search(st.q, st.province).sort((a, b) => {
+        const ha = (a.edu && a.edu.url) ? 1 : 0;
+        const hb = (b.edu && b.edu.url) ? 1 : 0;
+        return hb - ha;
+      });
       const rows = list.slice(0, 80).map(s => {
         const edu = s.edu;
         const sub = '<span class="school-item-sub" data-no-i18n>' + esc(s.province + ' · ' + s.city) + '</span>';
