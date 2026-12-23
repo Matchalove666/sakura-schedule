@@ -1585,6 +1585,45 @@
     U.state.view = 'week'; U.render();
   }
 
+  // 54. 编辑课程不自动聚焦弹键盘 + 课程详情「此后停课」（虚化保留/恢复/直接删掉）与底部胶囊快捷栏
+  {
+    const sid = S.activeSchedule().id;
+    S.addCourses(sid, [{
+      name: '停课测试课', teacher: '张老师', location: '一教101', color: '#3F7DA3', note: '',
+      sessions: [{ day: 3, start: 1, end: 2, weeks: [1, 2, 3, 4, 5, 6, 7, 8], location: '一教101' }]
+    }]);
+    const c = S.coursesOf(sid).find(x => x.name === '停课测试课');
+    U.state.view = 'week'; U.state.week = 5; U.render();
+    // 编辑课程不自动聚焦 #form-name
+    U.action('edit-course', { dataset: { id: c.id } });
+    await sleep(80);
+    ok('打开编辑课程不自动聚焦输入框（不主动弹软键盘）', document.activeElement !== document.getElementById('form-name'));
+    U.closeModal();
+
+    // 课程详情：胶囊快捷栏 + 此后停课（虚化保留 → 恢复 → 直接删掉）
+    U.state.modal = { type: 'detail', id: c.id }; U.renderModal();
+    ok('课程详情底部使用胶囊快捷栏且含「此后停课」',
+      document.querySelectorAll('#modal-root .ds-quick-btn').length === 3 &&
+      !!document.querySelector('#modal-root [data-act="toggle-stop-panel"]'));
+    U.action('toggle-stop-panel', { dataset: { id: c.id } });
+    ok('点「此后停课」展开「虚化保留 / 直接删掉」选择面板',
+      !!document.querySelector('#modal-root [data-act="stop-course"][data-mode="dim"]') &&
+      !!document.querySelector('#modal-root [data-act="stop-course"][data-mode="delete"]'));
+    U.action('stop-course', { dataset: { id: c.id, mode: 'dim' } });
+    const cDim = S.course(c.id);
+    const dimBlock = document.querySelector('.board-pane.is-current .block.is-dim.is-stopped');
+    ok('「虚化保留」标记 stoppedFrom=5 且周视图渲染为虚化删除线块',
+      cDim && cDim.sessions[0].stoppedFrom === 5 && !!dimBlock && !!document.querySelector('#modal-root [data-act="resume-course"]'));
+    U.action('resume-course', { dataset: { id: c.id } });
+    ok('「恢复上课」清除 stoppedFrom', S.course(c.id).sessions[0].stoppedFrom === 0);
+    U.action('stop-course', { dataset: { id: c.id, mode: 'delete' } });
+    const cDel = S.course(c.id);
+    ok('「直接删掉」从第 5 周起移除后续周次（仅保留 1–4 周）',
+      cDel && cDel.sessions[0].weeks.join(',') === '1,2,3,4', cDel && cDel.sessions[0].weeks.join(','));
+    S.deleteCourse(c.id);
+    U.state.week = 11; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

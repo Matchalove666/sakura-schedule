@@ -656,6 +656,8 @@
         const inWeek = weeks.indexOf(week) >= 0;
         const isCancel = ov && ov.kind === 'cancel';
         const isMove = ov && ov.kind === 'move';
+        const stoppedFrom = Number(session.stoppedFrom) || 0;
+        const isStopped = stoppedFrom > 0 && week >= stoppedFrom && inWeek && !isMove;
         /* 调课（move/cancel）显式指定了这一天：按「本周」处理，不淡化，也不因「无未来周」隐藏 */
         if (!inWeek && !isMove && !isCancel) {
           if (!includeAll) return;
@@ -670,10 +672,10 @@
           start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
           location: session.location || course.location || '',
           teacher: session.teacher || course.teacher || '',
-          moved: false, override: null, dim: !inWeek && !isMove
+          moved: false, override: null, dim: (!inWeek && !isMove) || isStopped, stopped: isStopped
         };
-        if (isCancel) {
-          cancelled.push(Object.assign({}, base, { override: ov, posStart: Number(session.start) - 1, posEnd: Number(session.end) }));
+        if (isCancel || (isStopped && !includeAll)) {
+          cancelled.push(Object.assign({}, base, { override: ov || null, posStart: Number(session.start) - 1, posEnd: Number(session.end) }));
           return;
         }
         if (isMove) {

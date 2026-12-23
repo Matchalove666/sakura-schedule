@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.47.1`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.47.2`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -174,7 +174,7 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：331 项
+npm test                                        # 逻辑测试：333 项
                                                 # domain 80 + AI 25 + 节假日 10 + store 18
                                                 # + importer 40 + edu 48 + schools 9 + i18n 31
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21
@@ -184,7 +184,7 @@ npm run build                                   # 单文件 HTML
 真实浏览器交互测试（跨平台，本机有 Edge 或 Chrome 即可；会自动起本地服务与无头浏览器）：
 
 ```bash
-npm run test:ui                                 # 235 项
+npm run test:ui                                 # 241 项
 ```
 
 `tools/cdp.mjs` 支持注入 `tests/mock-bridge.js`，在桌面浏览器中模拟 Android 原生桥：

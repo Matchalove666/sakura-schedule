@@ -685,3 +685,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 上课通知：`AlarmScheduler` 有精确权限时优先走系统级 `setAlarmClock` 穿透 Doze 并新增 `scheduleSnooze`；`BootReceiver` 与 `AndroidManifest.xml` 补全时间、时区、精确闹钟权限恢复广播；`ReminderReceiver` 复用 `date|session` 稳定 `notifId` 防堆叠并加「5 分钟后再提醒」；`ReminderActivity` 加「5 分钟后再提醒」、实时时钟与 60 秒自动超时释放常亮；`native.js` 修复 `lead=5` 重复弹两条提醒与早报连堂计数。
 - 测试：逻辑 329 → 331（i18n 30 → 31、native 20 → 21），UI 冒烟 234 → 235，`npm run build`（5590 KB）通过。
 - 版本 v1.47.1（versionCode 150）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.35）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 56. 编辑课程编排优化与课程详情「此后停课」（v1.47.2，2026-12-23）
+
+- 编辑课程：`assets/js/ui.js` 与 `assets/css/app.css` 移除编辑课程弹窗打开时的自动聚焦（不主动弹软键盘），将预览置顶、教师与地点双列并排（`.is-compact-2`）、时间段上移，减少滚动。
+- 此后停课与快捷栏：`assets/js/domain.js` 与 `assets/js/store.js` 增加 `session.stoppedFrom`（含 `normalize` 持久化与 JSON 往返）；课程详情底部小字行改为三列胶囊快捷栏（`提前一周` / `推后一周` / `此后停课` / `恢复上课`），支持「虚化保留」（周视图虚化+删除线，排除提醒/今日/日历，可一键恢复）与「直接删掉」（移除当前周起后续周次）。
+- 测试：逻辑 331 → 333（domain 80 → 81、i18n 31 → 32），UI 冒烟 235 → 241，`npm run build` 通过。
+- 版本 v1.47.2（versionCode 151）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.36）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

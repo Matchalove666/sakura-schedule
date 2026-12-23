@@ -228,7 +228,8 @@
         end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
         weeks: D.parseWeeks(s.weeks || [], 30),
         location: s.location || '',
-        teacher: s.teacher || ''
+        teacher: s.teacher || '',
+        stoppedFrom: Number(s.stoppedFrom) > 0 ? Math.round(Number(s.stoppedFrom)) : 0
       }))
     };
   }
@@ -416,7 +417,8 @@
           end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
           weeks: D.parseWeeks(s.weeks || [], 30),
           location: s.location || '',
-          teacher: s.teacher || ''
+          teacher: s.teacher || '',
+          stoppedFrom: Number(s.stoppedFrom) > 0 ? Math.round(Number(s.stoppedFrom)) : 0
         }))
       };
     });
@@ -717,7 +719,8 @@
           end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
           weeks: D.parseWeeks(s.weeks || [], Math.max(30, schedule.totalWeeks)),
           location: s.location || '',
-          teacher: s.teacher || ''
+          teacher: s.teacher || '',
+          stoppedFrom: Number(s.stoppedFrom) > 0 ? Math.round(Number(s.stoppedFrom)) : 0
         }))
       };
       const existing = data.id ? api.course(data.id) : null;

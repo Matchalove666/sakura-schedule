@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.47.1';
+  const APP_VERSION = '1.47.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.47.2',
+      date: '2026-12-23',
+      items: [
+        '编辑课程体验优化：打开时不再自动弹键盘遮挡内容，重新编排为顶部预览 + 教师/地点并排 + 时间段前置，编辑更顺手。',
+        '课程详情新增「此后停课」：从当前周起停掉后续课程，支持「虚化保留」（可随时恢复）或「直接删掉」；底部快捷栏升级为整齐胶囊按钮。'
+      ]
+    },
     {
       version: '1.47.1',
       date: '2026-12-23',
@@ -2230,7 +2238,7 @@
       const isConflict = feat('conflict') && conflicts.has(course.id);
       const customInk = !night ? (style.courseTextCompose ? contrastInk(paint) : (style.courseTextColor || '')) : '';
       const stroke = !night ? (style.strokeCompose ? paint : (style.strokeColor || '')) : '';
-      const cls = 'block' + (b.dim ? ' is-dim' : '') + (b.moved ? ' is-temp has-temp' : '') +
+      const cls = 'block' + (b.dim ? ' is-dim' : '') + (b.stopped ? ' is-stopped' : '') + (b.moved ? ' is-temp has-temp' : '') +
         (style.centerH ? ' is-center-h' : '') + (style.centerV ? ' is-center-v' : '');
       const title = course.name + (loc ? ' · ' + loc : '') + (teacher ? ' · ' + teacher : '') +
         (b.moved ? '（临时调整 ' + b.start + '–' + b.end + '）' : '');
@@ -4260,10 +4268,7 @@
         const input = $('#ai-text');
         if (input && !sameModal) setTimeout(() => input.focus(), 40);
       }
-      if (modal.type === 'course') {
-        const input = $('#form-name');
-        if (input && !sameModal) setTimeout(() => input.focus(), 40);
-      }
+      /* 编辑/新建课程不自动聚焦输入框，避免手机端一打开就弹软键盘遮住表单 */
       if (modal.type === 'search') {
         const input = $('#search-input');
         if (input && !sameModal) setTimeout(() => input.focus(), 40);
@@ -5075,26 +5080,24 @@
       const sessions = d.sessions.map((s, i) => this.sessionCard(s, i, sem)).join('');
 
       return this.overlayWrap(
-        '<form class="modal" data-form="course" novalidate>' +
+        '<form class="modal course-modal" data-form="course" novalidate>' +
           '<div class="modal-head"><div><h2>' + (isEdit ? '编辑课程' : '新建课程') + '</h2>' +
-          '<p>同一门课可以有多个时间段，比如周一上午和周三下午。</p></div>' +
+          '<p>同一门课可添加多个时间段</p></div>' +
           '<button type="button" class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
           '<div class="modal-body"><div class="form">' +
-            '<div class="form-row">' +
-              '<div class="field"><label for="form-name">课程名</label>' +
-              '<input class="input" id="form-name" data-f="name" value="' + esc(d.name) + '" placeholder="例如：数据结构" maxlength="40"></div>' +
-              '<div class="field"><label>教师</label><input class="input" data-f="teacher" value="' + esc(d.teacher) + '" placeholder="选填" maxlength="20"></div>' +
-            '</div>' +
-            '<div class="form-row">' +
+            '<div class="preview-card" id="course-preview" data-no-i18n style="--c:' + safeColor(d.color) + '">' + this.previewInner(d) + '</div>' +
+            '<div class="field"><label for="form-name">课程名</label>' +
+            '<input class="input" id="form-name" data-f="name" value="' + esc(d.name) + '" placeholder="例如：数据结构" maxlength="40"></div>' +
+            '<div class="form-row is-compact-2">' +
+              '<div class="field"><label>教师</label><input class="input" data-f="teacher" value="' + esc(d.teacher) + '" placeholder="选填" maxlength="40"></div>' +
               '<div class="field"><label>常用地点</label><input class="input" data-f="location" value="' + esc(d.location) + '" placeholder="例如：教 A-302" maxlength="30"></div>' +
-              '<div class="field"><label>备注</label><input class="input" data-f="note" value="' + esc(d.note) + '" placeholder="选填" maxlength="60"></div>' +
             '</div>' +
+            '<div class="sessions-list" style="display:flex;flex-direction:column;gap:10px">' + sessions + '</div>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-act="add-session" style="align-self:flex-start">' + ICON.plus + ' 再加一个时间段</button>' +
             '<div class="field"><label>颜色</label><div class="swatches">' +
               D.PALETTE.map(c => '<button type="button" class="swatch' + (safeColor(d.color).toLowerCase() === c.toLowerCase() ? ' is-active' : '') + '" style="--c:' + c + '" data-act="pick-color" data-color="' + c + '" aria-label="颜色 ' + c + '"></button>').join('') +
             '</div></div>' +
-            '<div class="preview-card" id="course-preview" data-no-i18n style="--c:' + safeColor(d.color) + '">' + this.previewInner(d) + '</div>' +
-            '<div class="sessions-list" style="display:flex;flex-direction:column;gap:10px">' + sessions + '</div>' +
-            '<button type="button" class="btn btn-ghost" data-act="add-session" style="align-self:flex-start">' + ICON.plus + ' 再加一个时间段</button>' +
+            '<div class="field"><label>备注</label><input class="input" data-f="note" value="' + esc(d.note) + '" placeholder="选填" maxlength="60"></div>' +
           '</div></div>' +
           '<div class="modal-foot"><span class="left" id="form-summary" style="font-size:11px;color:var(--ink-3)">' + this.draftSummary(d, sem) + '</span>' +
           '<button type="button" class="btn btn-ghost" data-act="close">取消</button>' +
@@ -5203,17 +5206,39 @@
           (ovRows || '<p class="ovr-empty">停课、换教室、临时改时间，都可以只影响某一天。</p>') + '</div>'
         : '';
 
-      /* 底部操作区：大「编辑」+ 复制 / 删除图标按钮（保留原有功能与文案，收紧为参考布局） */
+      const stoppedWeeks = sessions.map(s => Number(s.stoppedFrom) || 0).filter(w => w > 0);
+      const stoppedFrom = stoppedWeeks.length ? Math.min.apply(null, stoppedWeeks) : 0;
+      const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, Number(this.state.week) || currentWeek(sem)));
+      const stopOpen = !!(this.state.modal && this.state.modal.stopOpen);
+      const stopNotice = stoppedFrom > 0
+        ? '<div class="ds-stop-banner"><span>' + i18nText('第 ' + stoppedFrom + ' 周起已停课（虚化保留）') + '</span>' +
+          '<button class="btn btn-sm" data-act="resume-course" data-id="' + course.id + '">' + i18nText('恢复上课') + '</button></div>'
+        : '';
+      const stopPanel = stopOpen
+        ? '<div class="ds-stop-panel">' +
+            '<div class="ds-stop-title">' + i18nText('从第 ' + curWeek + ' 周起停掉往后这节课') + '</div>' +
+            '<div class="ds-stop-opts">' +
+              '<button class="btn btn-sm" data-act="stop-course" data-id="' + course.id + '" data-mode="dim">' + i18nText('虚化保留') + '</button>' +
+              '<button class="btn btn-sm btn-danger" data-act="stop-course" data-id="' + course.id + '" data-mode="delete">' + i18nText('直接删掉') + '</button>' +
+            '</div>' +
+          '</div>'
+        : '';
+
+      /* 底部操作区：大「编辑」+ 复制 / 删除图标按钮 + 整齐胶囊快捷栏（提前一周 / 推后一周 / 此后停课） */
       const actions = this.feat('editCourse')
         ? '<div class="ds-foot">' +
+            stopPanel +
             '<div class="ds-foot-row">' +
               '<button class="btn ds-edit" data-act="edit-course" data-id="' + course.id + '">' + ICON.edit + ' 编辑</button>' +
               '<button class="ds-icon-btn" data-act="dup-course" data-id="' + course.id + '" aria-label="复制一门" title="复制一门">' + ICON.copy + '</button>' +
               '<button class="ds-icon-btn is-danger" data-act="del-course" data-id="' + course.id + '" aria-label="删除这门课" title="删除这门课">' + ICON.trash + '</button>' +
             '</div>' +
-            '<div class="ds-foot-row is-shift">' +
-              '<button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">整体提前一周</button>' +
-              '<button class="btn btn-sm btn-ghost" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
+            '<div class="ds-quick-bar">' +
+              '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">提前一周</button>' +
+              '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
+              (stoppedFrom > 0
+                ? '<button class="ds-quick-btn is-accent" data-act="resume-course" data-id="' + course.id + '">恢复上课</button>'
+                : '<button class="ds-quick-btn' + (stopOpen ? ' is-on' : '') + '" data-act="toggle-stop-panel" data-id="' + course.id + '">此后停课</button>') +
             '</div>' +
           '</div>'
         : '';
@@ -5228,6 +5253,7 @@
               '<div class="ds-meta">' + sessRows + '</div>' +
               (!hasInfo ? '<p class="ds-muted">没有填写教师与地点</p>' : '') +
               (course.note ? '<div class="detail-note" data-no-i18n>' + esc(course.note) + '</div>' : '') +
+              stopNotice +
               (this.feat('conflict') && conflicts.length ? '<div class="result-note is-warn">与 ' + esc(conflicts.join('、')) + ' 时间重叠。</div>' : '') +
               ovBlock +
             '</div>' +
@@ -6862,6 +6888,56 @@
           this.closeModal();
           this.render(true);
           this.toast(c ? '周次整体' + (Number(el.dataset.delta) > 0 ? '推后' : '提前') + '了一周' : '移出学期范围，课程已移除', !c);
+          break;
+        }
+        case 'toggle-stop-panel': {
+          if (this.state.modal && this.state.modal.type === 'detail') {
+            this.state.modal.stopOpen = !this.state.modal.stopOpen;
+            this.renderModal();
+          }
+          break;
+        }
+        case 'stop-course': {
+          const id = el.dataset.id;
+          const mode = el.dataset.mode === 'delete' ? 'delete' : 'dim';
+          const c = S.course(id);
+          if (!c) break;
+          const sem = S.schedule(c.scheduleId) || S.activeSchedule();
+          const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, Number(this.state.week) || currentWeek(sem)));
+          if (mode === 'dim') {
+            const nextSessions = c.sessions.map(s => ({ ...s, weeks: s.weeks.slice(), stoppedFrom: curWeek }));
+            S.upsertCourse({ ...c, sessions: nextSessions });
+            if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.stopOpen = false;
+            this.render(true);
+            this.renderModal();
+            this.toast('已从第 ' + curWeek + ' 周起停课（虚化保留）');
+          } else {
+            const nextSessions = c.sessions
+              .map(s => ({ ...s, weeks: (s.weeks || []).filter(w => w < curWeek), stoppedFrom: 0 }))
+              .filter(s => s.weeks.length > 0);
+            if (!nextSessions.length) {
+              S.deleteCourse(id);
+              this.closeModal();
+              this.render(true);
+              this.toast('已删掉「' + c.name + '」');
+            } else {
+              S.upsertCourse({ ...c, sessions: nextSessions });
+              this.closeModal();
+              this.render(true);
+              this.toast('已删掉第 ' + curWeek + ' 周及之后的课');
+            }
+          }
+          break;
+        }
+        case 'resume-course': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const nextSessions = c.sessions.map(s => ({ ...s, weeks: s.weeks.slice(), stoppedFrom: 0 }));
+          S.upsertCourse({ ...c, sessions: nextSessions });
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.stopOpen = false;
+          this.render(true);
+          this.renderModal();
+          this.toast('已恢复上课');
           break;
         }
         case 'add-section': {

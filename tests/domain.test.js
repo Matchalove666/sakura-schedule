@@ -553,5 +553,26 @@ t('节数不足 3 节时不推断大课间', () => {
   assert.deepEqual(r.bigBreaks, []);
 });
 
+t('stoppedFrom：从指定周起停课（周视图虚化保留，提醒/今日视图不再触发）', () => {
+  const sem = { startDate: '2026-09-07', totalWeeks: 18, sections: D.DEFAULT_SECTIONS };
+  const courses = [{
+    id: 'c-stop', name: '概论',
+    sessions: [{ id: 's-stop', day: 1, start: 1, end: 2, weeks: [1, 2, 3, 4, 5, 6], stoppedFrom: 4 }]
+  }];
+  const w3 = D.weekOccurrences(sem, courses, 3, []);
+  assert.equal(w3.list.length, 1);
+  assert.equal(w3.list[0].dim, false);
+  assert.equal(w3.list[0].stopped, false);
+
+  const w4Grid = D.weekOccurrences(sem, courses, 4, [], { includeAll: true });
+  assert.equal(w4Grid.list.length, 1);
+  assert.equal(w4Grid.list[0].dim, true);
+  assert.equal(w4Grid.list[0].stopped, true);
+
+  const w4Actual = D.weekOccurrences(sem, courses, 4, [], { includeAll: false });
+  assert.equal(w4Actual.list.length, 0, '实际待上/提醒列表不应再包含已停课课程');
+  assert.equal(w4Actual.cancelled.length, 1);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
 process.exit(fail ? 1 : 0);

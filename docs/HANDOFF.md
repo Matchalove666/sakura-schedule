@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.47.1，2026-12-23**。这是一个 WIP，不是完整版。
+> 快照：**v1.47.2，2026-12-23**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **331 项**（13 个套件：domain 80 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 31 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21）；`npm run test:ui` 235 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test` **333 项**（13 个套件：domain 81 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 32 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21）；`npm run test:ui` 241 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
 - 当前最大缺口：纯网页版的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7；桌面端已接入系统 OCR：Windows WinRT / macOS Vision / Linux Tesseract，见批次 A）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App、桌面小组件临时禁用。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）。
 
 ## 1. 先读什么
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets + 
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（331 项：domain 80 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 31 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21）
+# 逻辑（333 项：domain 81 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 32 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21）
 npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 235
+npm run test:ui               # 241
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -141,7 +141,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
 5. 桌面小组件：代码保留，Manifest 中 `android:enabled="false"` 临时禁用。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.47.1、331 项逻辑测试与 235 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.47.2、333 项逻辑测试与 241 项 UI 冒烟。
 7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR；桌面端（Electron）通过 `assets/js/node-ocr.js` + `window.electronOcr` 调用系统 OCR（Windows `Windows.Media.Ocr` / macOS Apple Vision / Linux Tesseract），同样不联网、不需要 Key；已配置 AI 仍优先走 `SakuraAI.recognizeImage()`，纯文本模型识别失败会自动回退离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
@@ -184,6 +184,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 - 教务直连与文件智能导入全面加固（v1.46.2）：修复 `MainActivity.onReceivedSslError` 提前 cancel 导致点「继续访问」无效、抓取 HTML 先剥离 script/style/svg 并优先保留课表 iframe、强智/新正方接口异常时自动回退页面解析；`edu.js` 新增 `parseTableGrid` 展开 `rowspan`/`colspan`、`parseCellCourses` 防止「实验」课名被误判成教室、`parseServiceHallCalendar` 兼容 `<div class="fc-event">`；`importer.js` 支持 `.docx` 表格课表（`mammoth.convertToHtml` + `htmlTablesToRows`）、Excel 合并单元格与多工作表、`parseCellAll` 一格多课/单双周/单教师、`parseGrid` 合并去重比对周次、PDF 全角括号与单双周、`bufToText` GB18030 回退。逻辑 319 → 328（importer 40、edu 48、i18n 29），UI 冒烟 227 不变。版本 v1.46.2（versionCode 148）。
 - 导入全流程交互体验升级（v1.47.0）：PDF/Word/Excel/CSV/图片/教务统一可编辑预览（`renderPreviewListHtml`）+ 冲突/缺教室/周次待核对标黄置顶（`analyzePreviewCourses`）+ 点击展开微调星期/节次/周次；预览支持「覆盖当前课表」与「撤销本次导入」；向导第 1 步支持直改开学日期、快捷周一、非周一对齐与「直接完成」；教务卡片突出「选择学校」并折叠协议高级区，文件选区自动分流图片与 CSV；Android 教务 WebView 检测到课表后右上角按钮自动变绿提示。逻辑 328 → 329（i18n 30），UI 冒烟 227 → 234。版本 v1.47.0（versionCode 149）。
 - 文件/图片卡片彻底合并 + 上课通知全面优化（v1.47.1）：导入页合并为单张「智能识别课程表（文件 / 图片）」卡片；`AlarmScheduler` 有精确权限时优先走系统级 `setAlarmClock` 穿透 Doze，`BootReceiver` 补全时间/时区/精确权限广播监听；`ReminderReceiver` 稳定 `notifId` 防通知栏堆叠并新增「5 分钟后再提醒」；`ReminderActivity` 新增「5 分钟后再提醒」、实时时钟跳动与 60 秒自动超时防亮屏耗电；`native.js` 修复 `lead=5` 连弹重复通知与早报连堂计数。逻辑 329 → 331（i18n 31、native 21），UI 冒烟 234 → 235。版本 v1.47.1（versionCode 150）。
+- 编辑课程编排与不自动弹键盘 + 课程详情「此后停课」与胶囊快捷栏（v1.47.2）：打开编辑课程弹窗不再自动聚焦 `#form-name`；预览置顶、教师与地点双列并排（`.is-compact-2`）、时间段上移、颜色与备注下置；`domain.js` 与 `store.js` 增 `session.stoppedFrom` 支持，课程详情新增「此后停课」（`虚化保留` 带删除线且排除提醒/今日/日历、支持一键 `恢复上课`，或 `直接删掉` 移除当前周起后续周次），并将底部小字行重做为三列胶囊快捷栏（`提前一周` / `推后一周` / `此后停课`）。逻辑 331 → 333（domain 81、i18n 32），UI 冒烟 235 → 241。版本 v1.47.2（versionCode 151）。
 
 ## 7. 不要提交 / 不要做
 
@@ -205,8 +206,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **331 通过**（domain 80 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 31 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21）。
-- `npm run test:ui` → 235 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
+- `npm test` → **333 通过**（domain 81 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 32 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 21）。
+- `npm run test:ui` → 241 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
 - 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
 

@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.47.2] - 2026-12-23
+
+### Added
+
+- **课程详情新增「此后停课」**：点击底部「此后停课」可展开选择从当前周起停掉往后这节课的处理方式：
+  - **虚化保留**：在周视图从本周起以虚化 + 删除线形式保留该课，同时从今日视图、上课提醒与日历导出中排除；随时可在课程详情一键「恢复上课」。
+  - **直接删掉**：从本周起直接移除后续周次（若全部周次清空则删掉该课程）。
+
+### Changed
+
+- **编辑课程编排优化且不再自动弹出键盘**：打开编辑课程弹窗时不再自动聚焦课程名输入框（避免手机端一进来就被软键盘挡住半屏）；将实时预览移至顶部，教师与常用地点改为两列并排（`.is-compact-2`），时间段上移到主视野内，颜色与备注放在下方减少滚动。
+- **课程详情底部快捷栏美化**：将原来悬浮在底部的纯文字「整体提前一周 / 推后一周」重排为三列胶囊快捷栏（`提前一周` / `推后一周` / `此后停课` 或 `恢复上课`），视觉层次更整洁、触控更顺手。
+
+### Tests
+
+- 逻辑测试 331 → 333（domain 80 → 81：`stoppedFrom` 停课虚化与提醒排除；i18n 31 → 32：1.47.2 文案与公告英文）；UI 冒烟 235 → 241（编辑课程不自动聚焦、胶囊快捷栏、此后停课虚化/恢复/删除）。
+
 ## [1.47.1] - 2026-12-23
 
 ### Changed
@@ -1324,7 +1341,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.47.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.47.2...HEAD
+[1.47.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.2
 [1.47.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.1
 [1.47.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.0
 [1.46.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.2

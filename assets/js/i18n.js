@@ -1294,7 +1294,16 @@
     '教务登录页检测到课表后自动高亮提示一键导入，协议选项收进高级折叠，文件选区支持自动分流图片与文档。': 'The edu login view highlights the import button as soon as a timetable is detected, collapses protocol options into advanced settings, and auto-routes files and screenshots in one dropzone.',
     '上课通知更稳更准：有精确闹钟权限时优先走系统级闹钟通道（穿透深度休眠），权限恢复或校时/跨时区后自动重排。': 'More reliable class reminders: uses system alarm-clock scheduling when exact alarms are allowed (cutting through Doze) and automatically reschedules after permission, time or timezone changes.',
     '通知栏与全屏提醒新增「5 分钟后再提醒」，同节课通知自动合并防堆叠，全屏页 60 秒自动熄屏防耗电；修复提前 5 分钟连弹两条重复通知与早报连堂计数。': 'Added a "Snooze 5 min" button to notifications and full-screen alerts, merged notifications per class to prevent stacking, added a 60s screen timeout, and fixed duplicate 5-min alerts and daily digest counts.',
-    '导入页将文件识别与图片识别彻底合并为单张「智能识别课程表（文件 / 图片）」卡片。': 'Merged file import and image import on the import page into a single "Smart timetable import (Files / Images)" card.'
+    '导入页将文件识别与图片识别彻底合并为单张「智能识别课程表（文件 / 图片）」卡片。': 'Merged file import and image import on the import page into a single "Smart timetable import (Files / Images)" card.',
+    '同一门课可添加多个时间段': 'A course can have multiple time slots',
+    '提前一周': 'Shift -1w',
+    '此后停课': 'Stop ahead',
+    '恢复上课': 'Resume class',
+    '虚化保留': 'Keep dimmed',
+    '直接删掉': 'Delete',
+    '已恢复上课': 'Class resumed',
+    '编辑课程体验优化：打开时不再自动弹键盘遮挡内容，重新编排为顶部预览 + 教师/地点并排 + 时间段前置，编辑更顺手。': 'Improved course editor: no longer auto-opens the keyboard on entry, with top preview, side-by-side teacher/room fields, and time slots moved up.',
+    '课程详情新增「此后停课」：从当前周起停掉后续课程，支持「虚化保留」（可随时恢复）或「直接删掉」；底部快捷栏升级为整齐胶囊按钮。': 'Course details gained "Stop ahead" to drop classes from the current week onward (either dimmed and restorable or deleted), plus a cleaner bottom quick-action bar.'
   };
 
   const W = {
@@ -1558,7 +1567,11 @@
     [/^抓到 (\d+) 个接口响应$/, (m) => m[1] + ' API response' + (m[1] === '1' ? '' : 's') + ' captured'],
     [/^页面 HTML 已捕获（约 (\d+) KB）$/, (m) => 'page HTML captured (~' + m[1] + ' KB)'],
     [/^有 (\d+) 个课程块没认出周次\/课名，已跳过。$/, (m) => m[1] + ' course block' + (m[1] === '1' ? '' : 's') + ' had no recognisable weeks/name and ' + (m[1] === '1' ? 'was' : 'were') + ' skipped.'],
-    [/^有 (\d+) 门课没写周次，已默认全学期，导入后请核对。$/, (m) => m[1] + ' course' + (m[1] === '1' ? ' has' : 's have') + ' no weeks listed; defaulted to the whole term — please check after import.']
+    [/^有 (\d+) 门课没写周次，已默认全学期，导入后请核对。$/, (m) => m[1] + ' course' + (m[1] === '1' ? ' has' : 's have') + ' no weeks listed; defaulted to the whole term — please check after import.'],
+    [/^第 (\d+) 周起已停课（虚化保留）$/, (m) => 'Stopped from week ' + m[1] + ' (kept dimmed)'],
+    [/^从第 (\d+) 周起停掉往后这节课$/, (m) => 'Stop this class from week ' + m[1] + ' onward'],
+    [/^已从第 (\d+) 周起停课（虚化保留）$/, (m) => 'Stopped from week ' + m[1] + ' (kept dimmed)'],
+    [/^已删掉第 (\d+) 周及之后的课$/, (m) => 'Removed classes from week ' + m[1] + ' onward']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */
