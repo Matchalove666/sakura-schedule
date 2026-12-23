@@ -4514,3 +4514,245 @@ button.mini-card {
 .palette-btn b { font-size: 12.5px; color: var(--ink); }
 .palette-dots { display: flex; gap: 4px; }
 .palette-dots i { width: 14px; height: 14px; border-radius: 999px; display: inline-block; }
+
+/* 课表块待办小红点 */
+.block .task-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--surface);
+  pointer-events: none;
+}
+
+/* 今日页考试倒计时条 */
+.exam-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+}
+.exam-card {
+  flex: 0 0 auto;
+  min-width: 170px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.exam-card.is-soon {
+  border-color: color-mix(in srgb, var(--danger, #c64545) 45%, var(--line));
+  background: color-mix(in srgb, var(--danger, #c64545) 6%, var(--surface));
+}
+.exam-badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
+  color: var(--ink);
+}
+.exam-card.is-soon .exam-badge {
+  background: color-mix(in srgb, var(--danger, #c64545) 16%, transparent);
+  color: var(--danger, #c64545);
+}
+.exam-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.exam-info b { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exam-info span { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+
+/* 今日页待办作业清单 */
+.today-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.tt-check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink-3);
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+.tt-check.is-done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tt-check.is-done::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+.tt-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.tt-body b { font-size: 13px; color: var(--ink); font-weight: 550; }
+.tt-body span { font-size: 11px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 5px; }
+.tt-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--c, var(--accent)); display: inline-block; }
+
+/* 课程详情折叠扩展区：考试 / 作业 / 考勤 */
+.ds-extra {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.ds-extra summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding: 2px 0;
+}
+.ds-extra summary::-webkit-details-marker { display: none; }
+.ds-extra summary em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.ds-extra summary em.is-warn { color: var(--danger, #c64545); font-weight: 650; }
+.ds-extra-body { padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.ds-ex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ds-ex-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.ds-ex-acts { display: flex; gap: 8px; }
+.ds-task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+.ds-task-row.is-done .ds-task-txt span { text-decoration: line-through; opacity: .55; }
+.ds-task-txt { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12.5px; color: var(--ink); }
+.ds-task-txt em { font-style: normal; font-size: 11px; color: var(--ink-3); flex-shrink: 0; }
+.ds-task-del {
+  background: none;
+  border: 0;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 4px;
+  display: inline-flex;
+}
+.ds-task-del svg { width: 14px; height: 14px; }
+.ds-task-add { display: flex; gap: 6px; align-items: center; }
+.ds-task-add .input { min-width: 0; flex: 1; padding: 6px 8px; font-size: 12px; }
+.ds-task-add .ds-task-due { flex: 0 0 112px; }
+.ds-att-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.ds-att-ctrl { display: inline-flex; align-items: center; gap: 10px; }
+.ds-att-ctrl b { min-width: 22px; text-align: center; font-size: 14px; color: var(--ink); }
+.ds-att-ctrl b.is-warn { color: var(--danger, #c64545); }
+.ds-att-warn { margin: 2px 0 0; font-size: 11.5px; color: var(--danger, #c64545); }
+
+/* 双人空课对比弹窗 */
+.cmp-pickers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cmp-pickers label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.cmp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-bottom: 8px;
+}
+.cmp-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.cmp-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cmp-grid {
+  display: grid;
+  grid-template-columns: 28px repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.cmp-cell {
+  height: 24px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.cmp-cell.is-head, .cmp-cell.is-sec { color: var(--ink-3); font-weight: 500; }
+.cmp-cell.is-free, .cmp-legend i.is-free {
+  background: color-mix(in srgb, #2e9e66 20%, transparent);
+  color: #1f7a4c;
+}
+.cmp-cell.is-a, .cmp-legend i.is-a {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--ink-2);
+}
+.cmp-cell.is-b, .cmp-legend i.is-b {
+  background: color-mix(in srgb, #5c7cfa 18%, transparent);
+  color: var(--ink-2);
+}
+.cmp-cell.is-both, .cmp-legend i.is-both {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}

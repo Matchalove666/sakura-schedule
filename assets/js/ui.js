@@ -114,10 +114,23 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.50.0';
+  const APP_VERSION = '1.51.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.51.0',
+      date: '2026-12-23',
+      title: '桌面小组件、考试倒计时、作业备忘、请假计数与双人空课对比',
+      items: [
+        '桌面小组件：Android 4×2 桌面小组件重新启用，实时展示今日课程与下一节倒计时',
+        '上课自动静音：在「提醒与权限」开启后，上课自动切勿扰静音、下课自动恢复原状（Android）',
+        '考试安排与倒计时：课程详情可记录考试日期、时间、考场与座位号，今日页展示考试倒计时并提前 1 小时提醒',
+        '作业 / 实验备忘：课程详情新增待办清单，有未完成任务时课表块右上角显示小圆点，今日页可直接勾选完成',
+        '请假 / 考勤计数：课程详情记录请假与缺勤次数，接近红线自动高亮提醒',
+        '双人空课对比：拥有两张及以上课表时，在「我的课表」可一键对比两人同周共同空课时间'
+      ]
+    },
     {
       version: '1.50.0',
       date: '2026-12-23',
@@ -2400,6 +2413,7 @@
       const meta = parts.join(' · ');
       const timeText = style.showTime && b.start && b.end ? b.start + '–' + b.end : '';
       const isConflict = feat('conflict') && conflicts.has(course.id);
+      const hasTodo = Array.isArray(course.tasks) && course.tasks.some(t => !t.done);
       const isNowBlock = !!(isTodayW && !b.dim && b.startMin != null && b.endMin != null && minsNow >= b.startMin && minsNow < b.endMin);
       const customInk = !night ? (style.courseTextCompose ? contrastInk(paint) : (style.courseTextColor || '')) : '';
       const stroke = !night ? (style.strokeCompose ? paint : (style.strokeColor || '')) : '';
@@ -2414,6 +2428,7 @@
         'data-act="open-detail" data-id="' + course.id + '" data-session="' + b.session.id + '" ' +
         'title="' + esc(title) + '">' +
         (isConflict ? '<i class="warn-dot" title="冲突"></i>' : '') +
+        (hasTodo ? '<i class="task-dot" title="有待办作业"></i>' : '') +
         (b.moved ? '<i class="temp-tag">临时</i>' : '') +
         '<span class="block-name" data-no-i18n>' + esc(course.name) + '</span>' +
         (timeText ? '<span class="block-sub">' + timeText + '</span>' : '') +
@@ -2520,6 +2535,50 @@
         '<i></i><div><b data-no-i18n>' + esc(item.course.name) + '</b><br><span>' + item.start + ' · <span data-no-i18n>' + esc(item.location || '') + '</span></span></div></button>'
       ).join('');
 
+      /* 即将到来的考试倒计时 */
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const upcomingExams = courses
+        .filter(c => c.exam && c.exam.date && c.exam.date >= todayKey)
+        .map(c => {
+          const dt = D.parseYMD(c.exam.date);
+          const daysLeft = dt ? Math.round((dt - todayMid) / 86400000) : 0;
+          return { course: c, exam: c.exam, daysLeft };
+        })
+        .sort((a, b) => a.daysLeft - b.daysLeft || (a.exam.start || '').localeCompare(b.exam.start || ''));
+      const examHTML = upcomingExams.length
+        ? '<div class="section-head"><h2>考试倒计时</h2><span>' + upcomingExams.length + ' 场</span></div>' +
+          '<div class="exam-strip">' + upcomingExams.map(x => {
+            const badge = x.daysLeft === 0 ? '今天' : ('还有 ' + x.daysLeft + ' 天');
+            const detail = [x.exam.date.slice(5), x.exam.start ? x.exam.start + (x.exam.end ? '–' + x.exam.end : '') : '', x.exam.room, x.exam.seat ? '座 ' + x.exam.seat : ''].filter(Boolean).join(' · ');
+            return '<button type="button" class="exam-card' + (x.daysLeft <= 3 ? ' is-soon' : '') + '" style="--c:' + this.paintColor(x.course.color) + '" data-act="open-detail" data-id="' + x.course.id + '">' +
+              '<span class="exam-badge">' + esc(badge) + '</span>' +
+              '<div class="exam-info"><b data-no-i18n>' + esc(x.course.name) + '</b><span data-no-i18n>' + esc(detail) + '</span></div>' +
+            '</button>';
+          }).join('') + '</div>'
+        : '';
+
+      /* 未完成的作业 / 实验备忘 */
+      const openTasks = [];
+      courses.forEach(c => {
+        (c.tasks || []).forEach(t => {
+          if (!t.done) openTasks.push({ course: c, task: t });
+        });
+      });
+      openTasks.sort((a, b) => (a.task.due || '9999').localeCompare(b.task.due || '9999'));
+      const tasksHTML = openTasks.length
+        ? '<div class="section-head"><h2>待办作业</h2><span>' + openTasks.length + ' 项</span></div>' +
+          '<div class="today-tasks">' + openTasks.slice(0, 8).map(x =>
+            '<div class="tt-row">' +
+              '<button type="button" class="tt-check" data-act="toggle-task" data-id="' + x.course.id + '" data-tid="' + esc(x.task.id) + '" aria-label="完成待办"></button>' +
+              '<button type="button" class="tt-body" data-act="open-detail" data-id="' + x.course.id + '">' +
+                '<b data-no-i18n>' + esc(x.task.text) + '</b>' +
+                '<span><i class="tt-dot" style="--c:' + this.paintColor(x.course.color) + '"></i><span data-no-i18n>' + esc(x.course.name) + '</span>' +
+                  (x.task.due ? ' · ' + esc(x.task.due.slice(5)) : '') + '</span>' +
+              '</button>' +
+            '</div>'
+          ).join('') + '</div>'
+        : '';
+
       return '<div class="hero">' +
         '<div class="hero-left">' +
           '<div class="hero-top">' +
@@ -2540,10 +2599,12 @@
           card +
         '</div>' +
       '</div>' +
+      examHTML +
       '<div class="section-head"><h2>今日课表</h2><span>' + (list.length ? todaySections + ' 节' : (cancelled.length ? '已取消' : '空')) + '</span></div>' +
       (rows ? '<div class="day-list">' + rows + '</div>' :
         '<div class="empty"><b>今天没有课</b><span>空白也是课表的一部分。要不要提前看看这周？</span>' +
         '<button class="btn btn-sm" data-act="nav" data-view="week" style="margin-top:6px">去看周视图</button></div>') +
+      tasksHTML +
       (this.feat('tomorrow') && tomorrowList.length ? '<div class="section-head"><h2>明日预告</h2><span>' + cnWeekday(tomorrow) + '</span></div><div class="mini-strip">' + mini + '</div>' : '');
     },
 
@@ -4033,6 +4094,9 @@
           '</select>') +
         row('通知常驻', '提醒不自动消失，要手动划掉', '<label class="switch"><input type="checkbox" data-setting="notifyPersistent"' + (st.notifyPersistent ? ' checked' : '') + '><i></i></label>') +
         row('振动', '通知到达时振动', '<label class="switch"><input type="checkbox" data-setting="notifyVibrate"' + (st.notifyVibrate ? ' checked' : '') + '><i></i></label>') +
+        row('上课自动静音', nat ? (ps.dnd ? '上课时自动切勿扰静音，下课自动恢复' : '需先授予系统「勿扰权限」才能自动静音') : 'Android 端支持上课时自动勿扰静音、下课自动恢复',
+          '<label class="switch"><input type="checkbox" data-setting="autoMuteInClass"' + (st.autoMuteInClass ? ' checked' : '') + '><i></i></label>' +
+          (nat && !ps.dnd ? '<button class="btn btn-sm" data-act="native-dnd" style="margin-left:6px">去授权</button>' : ''), 'keep-hint') +
         (inWebView && !nat ? '<div class="row is-stack keep-hint"><div class="row-label"><b>原生桥未连接</b>' +
           '<span>检测到在 App 里打开，但原生桥没生效：先完全退出 App 再打开；仍不行就重装最新版 APK</span></div></div>' : '') +
         '</section>';
@@ -4480,6 +4544,7 @@
         case 'import-preview': html = this.importPreviewModal(); break;
         case 'import-feedback': html = this.importFeedbackModal(); break;
         case 'export-image': html = this.exportImageModal(); break;
+        case 'compare': html = this.compareModal(); break;
       }
       root.innerHTML = html;
       root.dataset.modalType = modal.type;
@@ -4640,6 +4705,7 @@
           alarms: Number(st.alarms) || 0,
           batteryFree: st.batteryFree === true,
           calendar: !!st.calendar,
+          dnd: !!st.dnd,
           installUnknown: st.installUnknown !== false,
           sdk: Number(st.sdk) || 0
         };
@@ -5435,6 +5501,83 @@
           (ovRows || '<p class="ovr-empty">停课、换教室、临时改时间，都可以只影响某一天。</p>') + '</div>'
         : '';
 
+      /* 考试安排 / 作业备忘 / 请假考勤 三个轻量折叠区 */
+      const openSec = (this.state.modal && this.state.modal.openSec) || '';
+      const ex = course.exam || null;
+      let examSummary = '未设置';
+      if (ex && ex.date) {
+        const exDt = D.parseYMD(ex.date);
+        const nowMid = new Date(); nowMid.setHours(0, 0, 0, 0);
+        const dl = exDt ? Math.round((exDt - nowMid) / 86400000) : null;
+        examSummary = ex.date.slice(5) + (dl != null && dl >= 0 ? (' · ' + (dl === 0 ? '今天' : '还有 ' + dl + ' 天')) : '');
+      }
+      const examBlock =
+        '<details class="ds-extra"' + (openSec === 'exam' ? ' open' : '') + '>' +
+          '<summary><span>考试安排</span><em>' + esc(examSummary) + '</em></summary>' +
+          '<div class="ds-extra-body">' +
+            '<div class="ds-ex-grid">' +
+              '<label>日期<input class="input" type="date" id="ds-ex-date" value="' + esc((ex && ex.date) || '') + '"></label>' +
+              '<label>开始<input class="input" type="time" id="ds-ex-start" value="' + esc((ex && ex.start) || '09:00') + '"></label>' +
+              '<label>结束<input class="input" type="time" id="ds-ex-end" value="' + esc((ex && ex.end) || '11:00') + '"></label>' +
+              '<label>考场<input class="input" id="ds-ex-room" maxlength="30" placeholder="如 教A-201" value="' + esc((ex && ex.room) || '') + '"></label>' +
+              '<label>座位号<input class="input" id="ds-ex-seat" maxlength="16" placeholder="选填" value="' + esc((ex && ex.seat) || '') + '"></label>' +
+            '</div>' +
+            '<div class="ds-ex-acts">' +
+              '<button type="button" class="btn btn-sm btn-primary" data-act="save-exam" data-id="' + course.id + '">保存考试</button>' +
+              (ex ? '<button type="button" class="btn btn-sm btn-ghost" data-act="clear-exam" data-id="' + course.id + '">清除</button>' : '') +
+            '</div>' +
+          '</div>' +
+        '</details>';
+
+      const tasks = Array.isArray(course.tasks) ? course.tasks : [];
+      const todoCount = tasks.filter(t => !t.done).length;
+      const taskSummary = tasks.length ? (todoCount ? todoCount + ' 项待办' : '已全部完成') : '暂无';
+      const taskRows = tasks.map(t =>
+        '<div class="ds-task-row' + (t.done ? ' is-done' : '') + '">' +
+          '<button type="button" class="tt-check' + (t.done ? ' is-done' : '') + '" data-act="toggle-task" data-id="' + course.id + '" data-tid="' + esc(t.id) + '" aria-label="切换完成"></button>' +
+          '<div class="ds-task-txt"><span data-no-i18n>' + esc(t.text) + '</span>' + (t.due ? '<em>' + esc(t.due.slice(5)) + '</em>' : '') + '</div>' +
+          '<button type="button" class="ds-task-del" data-act="del-task" data-id="' + course.id + '" data-tid="' + esc(t.id) + '" aria-label="删除">' + ICON.x + '</button>' +
+        '</div>'
+      ).join('');
+      const taskBlock =
+        '<details class="ds-extra"' + (openSec === 'tasks' ? ' open' : '') + '>' +
+          '<summary><span>作业 / 实验备忘</span><em>' + esc(taskSummary) + '</em></summary>' +
+          '<div class="ds-extra-body">' +
+            (taskRows || '<p class="ovr-empty">记一条作业或实验截止时间，课表块上会有小圆点提醒。</p>') +
+            '<div class="ds-task-add">' +
+              '<input class="input" id="ds-task-text" maxlength="80" placeholder="作业或实验内容…">' +
+              '<input class="input ds-task-due" type="date" id="ds-task-due">' +
+              '<button type="button" class="btn btn-sm btn-primary" data-act="add-task" data-id="' + course.id + '">添加</button>' +
+            '</div>' +
+          '</div>' +
+        '</details>';
+
+      const att = course.attendance || { leave: 0, absent: 0, limit: 3 };
+      const attWarn = att.limit > 0 && att.absent >= Math.max(1, att.limit - 1);
+      const attSummary = '请假 ' + att.leave + ' · 缺勤 ' + att.absent + '/' + att.limit;
+      const attBlock =
+        '<details class="ds-extra"' + (openSec === 'att' ? ' open' : '') + '>' +
+          '<summary><span>请假 / 考勤计数</span><em class="' + (attWarn ? 'is-warn' : '') + '">' + esc(attSummary) + '</em></summary>' +
+          '<div class="ds-extra-body">' +
+            '<div class="ds-att-row"><span>请假次数</span><div class="ds-att-ctrl">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="leave" data-delta="-1">−</button>' +
+              '<b>' + att.leave + '</b>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="leave" data-delta="1">+</button>' +
+            '</div></div>' +
+            '<div class="ds-att-row"><span>缺勤次数</span><div class="ds-att-ctrl">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="absent" data-delta="-1">−</button>' +
+              '<b class="' + (attWarn ? 'is-warn' : '') + '">' + att.absent + '</b>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="absent" data-delta="1">+</button>' +
+            '</div></div>' +
+            '<div class="ds-att-row"><span>缺勤红线</span><div class="ds-att-ctrl">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="limit" data-delta="-1">−</button>' +
+              '<b>' + att.limit + '</b>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="limit" data-delta="1">+</button>' +
+            '</div></div>' +
+            (attWarn ? '<p class="ds-att-warn">' + (att.absent >= att.limit ? '已达到缺勤红线，注意不要再缺课。' : '距离缺勤红线只剩 1 次，注意出勤。') + '</p>' : '') +
+          '</div>' +
+        '</details>';
+
       const stoppedWeeks = sessions.map(s => Number(s.stoppedFrom) || 0).filter(w => w > 0);
       const stoppedFrom = stoppedWeeks.length ? Math.min.apply(null, stoppedWeeks) : 0;
       const rawWeek = this.state.view === 'today' ? currentWeek(sem) : (Number(this.state.week) || currentWeek(sem));
@@ -5486,6 +5629,9 @@
               stopNotice +
               (this.feat('conflict') && conflicts.length ? '<div class="result-note is-warn">与 ' + esc(conflicts.join('、')) + ' 时间重叠。</div>' : '') +
               ovBlock +
+              examBlock +
+              taskBlock +
+              attBlock +
             '</div>' +
           '</div>' +
           actions +
@@ -5784,7 +5930,77 @@
           '<div class="modal-head"><div><h2>我的课表</h2><p>各自独立，互不影响。</p></div>' +
           '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
           '<div class="modal-body"><div class="sheet-list">' + rows + '</div>' +
-          '<button class="btn btn-block" data-act="open-schedule-new" style="margin-top:12px">' + ICON.plus + ' 新建一张课表</button></div>' +
+          '<button class="btn btn-block" data-act="open-schedule-new" style="margin-top:12px">' + ICON.plus + ' 新建一张课表</button>' +
+          (S.schedules.length >= 2 ? '<button class="btn btn-block btn-soft" data-act="open-compare" style="margin-top:8px">双人空课对比</button>' : '') +
+          '</div>' +
+        '</div>'
+      );
+    },
+
+    /* 双人空课对比：选两张课表与周次，高亮共同空课时间段 */
+    compareModal() {
+      const list = S.schedules || [];
+      if (list.length < 2) return '';
+      const active = S.activeSchedule();
+      const cmp = this.state.compare || (this.state.compare = {
+        a: active.id,
+        b: (list.find(x => x.id !== active.id) || list[0]).id,
+        week: currentWeek(active)
+      });
+      const semA = S.schedule(cmp.a) || list[0];
+      const semB = S.schedule(cmp.b) || list.find(x => x.id !== semA.id) || list[0];
+      const maxW = Math.max(semA.totalWeeks || 18, semB.totalWeeks || 18);
+      const week = Math.max(1, Math.min(maxW, Number(cmp.week) || 1));
+      const maxSec = Math.max((semA.sections || []).length || 10, (semB.sections || []).length || 10, 8);
+      const occA = D.weekOccurrences(semA, S.coursesOf(semA.id), week, S.overridesOf(semA.id), { includeAll: false }).list || [];
+      const occB = D.weekOccurrences(semB, S.coursesOf(semB.id), week, S.overridesOf(semB.id), { includeAll: false }).list || [];
+      const busyA = new Set();
+      const busyB = new Set();
+      occA.forEach(b => {
+        if (b.dim || b.stopped) return;
+        for (let s = b.session.start; s <= b.session.end; s++) busyA.add(b.day + ':' + s);
+      });
+      occB.forEach(b => {
+        if (b.dim || b.stopped) return;
+        for (let s = b.session.start; s <= b.session.end; s++) busyB.add(b.day + ':' + s);
+      });
+      let freeCount = 0;
+      const head = '<div class="cmp-cell is-head"></div>' +
+        ['一', '二', '三', '四', '五', '六', '日'].map(d => '<div class="cmp-cell is-head">' + d + '</div>').join('');
+      let grid = head;
+      for (let sec = 1; sec <= maxSec; sec++) {
+        grid += '<div class="cmp-cell is-sec">' + sec + '</div>';
+        for (let day = 1; day <= 7; day++) {
+          const k = day + ':' + sec;
+          const a = busyA.has(k), b = busyB.has(k);
+          if (!a && !b) freeCount++;
+          const cls = (!a && !b) ? 'is-free' : (a && b ? 'is-both' : (a ? 'is-a' : 'is-b'));
+          const label = (!a && !b) ? '空' : (a && b ? '满' : (a ? 'A' : 'B'));
+          grid += '<div class="cmp-cell ' + cls + '">' + label + '</div>';
+        }
+      }
+      const opts = (selId) => list.map(s => '<option value="' + esc(s.id) + '"' + (s.id === selId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+      const weekOpts = Array.from({ length: maxW }, (_, i) => i + 1)
+        .map(w => '<option value="' + w + '"' + (w === week ? ' selected' : '') + '>第 ' + w + ' 周</option>').join('');
+      return this.overlayWrap(
+        '<div class="modal compare-modal">' +
+          '<div class="modal-head"><div><h2>双人空课对比</h2><p>第 ' + week + ' 周共同空课 <b>' + freeCount + '</b> 节</p></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' +
+            '<div class="cmp-pickers">' +
+              '<label>课表 A<select class="select" data-cmp="a">' + opts(semA.id) + '</select></label>' +
+              '<label>课表 B<select class="select" data-cmp="b">' + opts(semB.id) + '</select></label>' +
+              '<label>周次<select class="select" data-cmp="week">' + weekOpts + '</select></label>' +
+            '</div>' +
+            '<div class="cmp-legend">' +
+              '<span><i class="is-free"></i>共同空课</span>' +
+              '<span><i class="is-a"></i>A 有课</span>' +
+              '<span><i class="is-b"></i>B 有课</span>' +
+              '<span><i class="is-both"></i>都有课</span>' +
+            '</div>' +
+            '<div class="cmp-grid">' + grid + '</div>' +
+          '</div>' +
+          '<div class="modal-foot"><button class="btn btn-primary" data-act="close">完成</button></div>' +
         '</div>'
       );
     },
@@ -6488,6 +6704,12 @@
             self.state.week = Math.max(nf, Math.min(nt, self.state.week));
           }
           self.render(true);
+          return;
+        }
+        if (t.dataset.cmp) {
+          const cmp = self.state.compare || (self.state.compare = {});
+          cmp[t.dataset.cmp] = t.dataset.cmp === 'week' ? Number(t.value) : t.value;
+          self.renderModal();
           return;
         }
         if (t.dataset.sec !== undefined) {
@@ -7270,6 +7492,98 @@
           this.toast('已恢复上课');
           break;
         }
+        case 'save-exam': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const date = (($('#ds-ex-date') || {}).value || '').trim();
+          if (!date) { this.toast('请先选择考试日期', true); break; }
+          const exam = {
+            date,
+            start: (($('#ds-ex-start') || {}).value || '').trim(),
+            end: (($('#ds-ex-end') || {}).value || '').trim(),
+            room: (($('#ds-ex-room') || {}).value || '').trim(),
+            seat: (($('#ds-ex-seat') || {}).value || '').trim()
+          };
+          S.upsertCourse({ ...c, exam });
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'exam';
+          this.render(true);
+          this.renderModal();
+          this.toast('已保存考试安排');
+          break;
+        }
+        case 'clear-exam': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          S.upsertCourse({ ...c, exam: null });
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'exam';
+          this.render(true);
+          this.renderModal();
+          this.toast('已清除考试安排');
+          break;
+        }
+        case 'add-task': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const text = (($('#ds-task-text') || {}).value || '').trim();
+          if (!text) { this.toast('先写一点作业内容吧', true); break; }
+          const due = (($('#ds-task-due') || {}).value || '').trim();
+          const tasks = (c.tasks || []).concat([{ id: 't_' + Date.now().toString(36), text, due, done: false }]);
+          S.upsertCourse({ ...c, tasks });
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'tasks';
+          this.render(true);
+          this.renderModal();
+          this.toast('已添加待办');
+          break;
+        }
+        case 'toggle-task': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const tid = el.dataset.tid;
+          const tasks = (c.tasks || []).map(t => t.id === tid ? { ...t, done: !t.done } : t);
+          S.upsertCourse({ ...c, tasks });
+          if (this.state.modal && this.state.modal.type === 'detail') {
+            this.state.modal.openSec = 'tasks';
+            this.render(true);
+            this.renderModal();
+          } else {
+            this.render(true);
+          }
+          break;
+        }
+        case 'del-task': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const tid = el.dataset.tid;
+          const tasks = (c.tasks || []).filter(t => t.id !== tid);
+          S.upsertCourse({ ...c, tasks });
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'tasks';
+          this.render(true);
+          this.renderModal();
+          break;
+        }
+        case 'att-step': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const field = el.dataset.field;
+          const delta = Number(el.dataset.delta) || 0;
+          const cur = c.attendance || { leave: 0, absent: 0, limit: 3 };
+          const next = { leave: cur.leave || 0, absent: cur.absent || 0, limit: cur.limit || 3 };
+          if (field === 'limit') next.limit = Math.max(1, Math.min(99, next.limit + delta));
+          else if (field === 'leave' || field === 'absent') next[field] = Math.max(0, Math.min(99, next[field] + delta));
+          S.upsertCourse({ ...c, attendance: next });
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'att';
+          this.renderModal();
+          break;
+        }
+        case 'open-compare': {
+          if (S.schedules.length < 2) { this.toast('至少需要两张课表才能对比', true); break; }
+          const active = S.activeSchedule();
+          const other = S.schedules.find(x => x.id !== active.id) || S.schedules[0];
+          this.state.compare = { a: active.id, b: other.id, week: currentWeek(active) };
+          this.state.modal = { type: 'compare' };
+          this.renderModal();
+          break;
+        }
         case 'add-section': {
           const sem = S.activeSchedule();
           const last = sem.sections[sem.sections.length - 1] || { end: '17:40' };
@@ -7657,6 +7971,7 @@
         case 'native-app-details': if (window.SakuraNative && window.SakuraNative.openAppSettings) window.SakuraNative.openAppSettings(); break;
         case 'native-test-notify': if (window.SakuraNative && window.SakuraNative.testNotification) window.SakuraNative.testNotification(); break;
         case 'native-exact': if (window.SakuraNative && window.SakuraNative.openExactAlarmSettings) window.SakuraNative.openExactAlarmSettings(); break;
+        case 'native-dnd': if (window.SakuraNative && window.SakuraNative.openDndSettings) window.SakuraNative.openDndSettings(); break;
         /* 测试上课提醒：临时生成一门 5 秒后开始的「测试课程」并弹出上课提醒，不写进课表 */
         case 'test-class-reminder': {
           const nat = global.SakuraNative;

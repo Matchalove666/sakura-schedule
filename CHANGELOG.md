@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.51.0] - 2026-12-23
+
+### Added
+
+- **Android 4×2 桌面小组件重新启用（`AndroidManifest.xml`）**：重新启用 `WidgetProvider`（`android:enabled="true"`），桌面可添加 4×2 樱花课表小组件实时查看今日课程与下一节倒计时。
+- **上课自动静音 / 下课自动恢复（`AndroidManifest.xml` / `SakuraBridge.java` / `AlarmScheduler.java` / `ReminderReceiver.java` / `store.js` / `native.js` / `ui.js`）**：申请 `ACCESS_NOTIFICATION_POLICY` 勿扰权限，在「提醒与权限」新增「上课自动静音」开关与「去授权」入口；开启后为未来 14 天课程自动排程 `|mute_on` / `|mute_off` 闹钟，到点切勿扰静音、下课自动恢复原状。
+- **考试安排与考试倒计时（`store.js` / `native.js` / `ui.js`）**：课程详情新增「考试安排」折叠区（日期、起止时间、考场、座位号），今日页顶部展示即将到来的考试倒计时条（3 天内红标高亮），并在 Android 原生侧自动排程考前 60 分钟提醒闹钟。
+- **课程轻量作业 / 实验备忘（`store.js` / `ui.js`）**：课程详情新增「作业 / 实验备忘」待办清单（支持截止日期、勾选完成与删除）；有未完成任务的课程在周视图课程块右上角显示 `.task-dot` 小圆点，今日页展示待办列表并支持直接勾选完成。
+- **请假 / 考勤计数（`store.js` / `ui.js`）**：课程详情新增「请假 / 考勤计数」折叠区，支持一键增减请假次数、缺勤次数与缺勤红线，距离红线只剩 1 次或达到红线时自动高亮预警。
+- **双人空课对比（`ui.js`）**：拥有两张及以上课表时，在「我的课表」底部新增「双人空课对比」入口，支持选择课表 A、课表 B 与周次，以周×节网格直观高亮双方共同空课时间段并统计共同空课总节数。
+
+### Tests
+
+- 逻辑测试 339 → 342（store 19 → 20：exam/tasks/attendance/autoMuteInClass 往返归一化；native 18 → 19：上课自动静音 `|mute_on`/`|mute_off` 与考前 60 分钟闹钟；i18n 35 → 36：1.51.0 文案与公告英文）；UI 冒烟 240 → 247（考试安排与倒计时、待办作业与 `.task-dot`、请假考勤红线预警、上课自动静音开关与双人空课对比弹窗）。
+
 ## [1.50.0] - 2026-12-23
 
 ### Added
@@ -1404,7 +1419,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.50.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.51.0...HEAD
+[1.51.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.51.0
 [1.50.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.50.0
 [1.49.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.49.0
 [1.48.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.48.0

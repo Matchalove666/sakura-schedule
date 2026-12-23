@@ -295,6 +295,30 @@ async function ta(name, fn) {
     }
   });
 
+  await t('上课自动静音排 |mute_on 与 |mute_off，考试排提前 60 分钟闹钟', () => {
+    const origCourses = store.coursesOf;
+    const origMute = store.settings.autoMuteInClass;
+    const tomorrow = D.addDays(new Date(), 1);
+    const wd = ((tomorrow.getDay() + 6) % 7) + 1;
+    const examDate = D.ymd(D.addDays(new Date(), 3));
+    store.coursesOf = () => [{
+      id: 'c-ex', name: '线性代数', teacher: '王老师', location: '一教202',
+      exam: { date: examDate, start: '09:00', end: '11:00', room: '教A-101', seat: '12' },
+      sessions: [{ id: 's-m', day: wd, start: 1, end: 2, weeks: [1, 2, 3, 4], location: '一教202' }]
+    }];
+    try {
+      store.settings.autoMuteInClass = true;
+      const list = global.SakuraNative.alarmList();
+      assert.ok(list.some(a => String(a.id).endsWith('|mute_on')), '应排上课静音 |mute_on');
+      assert.ok(list.some(a => String(a.id).endsWith('|mute_off')), '应排下课恢复 |mute_off');
+      const exAlarm = list.find(a => String(a.id).indexOf('exam|c-ex|') === 0);
+      assert.ok(exAlarm && exAlarm.lead === 60 && exAlarm.title.indexOf('考试') >= 0, '应排考试前 60 分钟提醒');
+    } finally {
+      store.coursesOf = origCourses;
+      store.settings.autoMuteInClass = origMute;
+    }
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {

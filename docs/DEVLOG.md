@@ -716,3 +716,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 后台下载与自动预下载（`#10`）：`SakuraBridge.java` 增 `isWifi`、`checkCachedApk`、旧缓存清理与更新下载通知栏进度/下完直达安装；`ui.js` 增「后台下载」与「Wi-Fi 下自动下载更新」开关。
 - 测试：逻辑 334 → 339（importer 42、edu 50、schools 10、i18n 35），UI 冒烟 237 → 240，`npm run build` 通过。
 - 版本 v1.50.0（versionCode 154）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.39）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 60. 桌面小组件、上课自动静音、考试倒计时、作业备忘、请假计数与双人空课对比（v1.51.0，2026-12-23）
+
+- 桌面小组件与上课自动静音（`#5`、`#19`）：`AndroidManifest.xml` 重新启用 4×2 `WidgetProvider` 并申请 `ACCESS_NOTIFICATION_POLICY`；`SakuraBridge.java` 新增 `status().dnd` 与 `openDndSettings()`；`AlarmScheduler.java` / `ReminderReceiver.java` 新增 `ACTION_MUTE_START` / `ACTION_MUTE_END` 上课自动静音与下课恢复；`native.js` 为未来 14 天课程自动排程 `|mute_on` / `|mute_off`。
+- 考试倒计时、作业备忘与请假计数（`#16`、`#18`、`#20`）：`store.js` 新增课程 `exam` / `tasks` / `attendance` 字段归一化（保证 JSON 往返一致）；`native.js` 新增考前 60 分钟提醒闹钟；`ui.js` 在课程详情新增三个轻量折叠区，今日页展示考试倒计时条与待办作业勾选列表，周视图课程块在有未完成任务时显示 `.task-dot`。
+- 双人空课对比（`#17`）：「我的课表」拥有两张及以上课表时提供「双人空课对比」入口，支持选择课表 A / B 与周次并高亮共同空课时间段。
+- 测试：逻辑 339 → 342（store 20、native 19、i18n 36），UI 冒烟 240 → 247，`npm run build` 通过。
+- 版本 v1.51.0（versionCode 155）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.40）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

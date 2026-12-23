@@ -1631,6 +1631,60 @@
     U.state.view = 'week'; U.state.settingsPage = null; U.render();
   }
 
+  // 57. v1.51.0：考试倒计时、作业备忘与课表红点、请假考勤计数、双人空课对比、上课自动静音开关
+  {
+    const sem = S.activeSchedule();
+    const c = S.upsertCourse({
+      scheduleId: sem.id, name: '编译原理', teacher: '赵老师', location: '教C-202',
+      sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }]
+    });
+    U.state.week = 11;
+    U.state.modal = { type: 'detail', id: c.id };
+    U.renderModal();
+    // 考试安排
+    const exDate = document.getElementById('ds-ex-date');
+    const futureDate = D.ymd(D.addDays(new Date(), 5));
+    exDate.value = futureDate;
+    document.getElementById('ds-ex-room').value = '教A-401';
+    document.getElementById('ds-ex-seat').value = '09';
+    U.action('save-exam', { dataset: { id: c.id } });
+    ok('课程详情保存考试安排成功', S.course(c.id).exam && S.course(c.id).exam.room === '教A-401');
+    // 作业备忘
+    document.getElementById('ds-task-text').value = '完成词法分析实验';
+    U.action('add-task', { dataset: { id: c.id } });
+    const cWithTask = S.course(c.id);
+    ok('课程详情添加待办作业成功，周视图课程块显示 .task-dot',
+      cWithTask.tasks.length === 1 && !!document.querySelector('.block[data-id="' + c.id + '"] .task-dot'));
+    // 请假 / 考勤计数
+    U.action('att-step', { dataset: { id: c.id, field: 'absent', delta: '1' } });
+    U.action('att-step', { dataset: { id: c.id, field: 'absent', delta: '1' } });
+    ok('考勤缺勤 +2 后触发红线预警提示',
+      S.course(c.id).attendance.absent === 2 && !!document.querySelector('#modal-root .ds-att-warn'));
+    U.closeModal();
+
+    // 今日页展示考试倒计时与待办作业，并可直接勾选完成
+    U.state.view = 'today'; U.render();
+    ok('今日页展示考试倒计时条与待办作业列表',
+      !!document.querySelector('.exam-strip .exam-card') && !!document.querySelector('.today-tasks .tt-row'));
+    U.action('toggle-task', { dataset: { id: c.id, tid: cWithTask.tasks[0].id } });
+    ok('今日页勾选待办后任务标记为已完成', S.course(c.id).tasks[0].done === true);
+
+    // 提醒页提供「上课自动静音」开关
+    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.render();
+    ok('提醒与权限页提供「上课自动静音」开关', !!document.querySelector('[data-setting="autoMuteInClass"]'));
+
+    // 双人空课对比
+    const s2 = S.createSchedule('室友课表', { copySections: true });
+    U.action('open-compare', {});
+    ok('拥有两张课表时可打开双人空课对比弹窗并渲染网格',
+      U.state.modal && U.state.modal.type === 'compare' && document.querySelectorAll('#modal-root .cmp-cell.is-free').length > 0);
+    U.closeModal();
+    S.setActive(sem.id);
+    S.deleteSchedule(s2.id);
+    S.deleteCourse(c.id);
+    U.state.view = 'week'; U.state.settingsPage = null; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

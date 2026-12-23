@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="cn.sakura.schedule"
-    android:versionCode="154"
-    android:versionName="1.50.0">
+    android:versionCode="155"
+    android:versionName="1.51.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:label="@string/app_name"
@@ -79,8 +80,8 @@
             </intent-filter>
         </receiver>
 
-        <!-- 桌面小组件临时禁用（保留代码）：恢复时把 enabled 改成 true 或删掉该属性即可 -->
-        <receiver android:name=".WidgetProvider" android:exported="false" android:enabled="false">
+        <!-- 桌面小组件（4x2 今日课表 / 下一节课） -->
+        <receiver android:name=".WidgetProvider" android:exported="true" android:enabled="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

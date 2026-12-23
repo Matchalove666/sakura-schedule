@@ -43,6 +43,7 @@
     haptics: false,
     hapticsLevel: 2,
     autoDownloadUpdate: true, // Wi-Fi 下自动后台静默预下载新版本 APK
+    autoMuteInClass: false,   // 上课自动静音 / 下课自动恢复（Android 勿扰权限）
     themeBoost: 50,
     themeFollow: false,
     bgImage: '',            // 周视图背景图（压缩后的 data URL，存本机，随备份导出）
@@ -212,6 +213,36 @@
     };
   }
 
+  function cleanExam(raw) {
+    const e = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || '')) ? String(e.date) : '',
+      start: /^\d{2}:\d{2}$/.test(String(e.start || '')) ? String(e.start) : '',
+      end: /^\d{2}:\d{2}$/.test(String(e.end || '')) ? String(e.end) : '',
+      room: String(e.room || '').trim().slice(0, 40),
+      seat: String(e.seat || '').trim().slice(0, 20)
+    };
+  }
+
+  function cleanTasks(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(t => t && String(t.text || '').trim()).slice(0, 30).map(t => ({
+      id: String(t.id || uid('tsk')),
+      text: String(t.text || '').trim().slice(0, 80),
+      due: /^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '',
+      done: !!t.done
+    }));
+  }
+
+  function cleanAttendance(raw) {
+    const a = (raw && typeof raw === 'object') ? raw : {};
+    return {
+      leave: num(a.leave, 0, 0, 99),
+      absent: num(a.absent, 0, 0, 99),
+      limit: num(a.limit, 3, 1, 30)
+    };
+  }
+
   function makeCourse(scheduleId, data) {
     const schedule = db ? db.schedules.find(x => x.id === scheduleId) : null;
     const maxSec = Math.max(1, schedule ? (schedule.sections || []).length : 20);
@@ -223,6 +254,9 @@
       location: data.location || '',
       color: data.color || D.PALETTE[0],
       note: data.note || '',
+      exam: cleanExam(data.exam),
+      tasks: cleanTasks(data.tasks),
+      attendance: cleanAttendance(data.attendance),
       sessions: (data.sessions || []).map(s => ({
         id: s.id || uid('ses'),
         day: Number(s.day) || 1,
@@ -361,6 +395,7 @@
     baseSettings.haptics = bool(baseSettings.haptics, false);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
     baseSettings.autoDownloadUpdate = bool(baseSettings.autoDownloadUpdate, true);
+    baseSettings.autoMuteInClass = bool(baseSettings.autoMuteInClass, false);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
     {
       /* 背景图只收压缩后的图片 data URL（防注入 / 防配额被超大字符串撑爆） */
@@ -412,6 +447,9 @@
       return {
         ...c,
         color: c.color || D.PALETTE[0],
+        exam: cleanExam(c.exam),
+        tasks: cleanTasks(c.tasks),
+        attendance: cleanAttendance(c.attendance),
         sessions: (c.sessions || []).map(s => ({
           id: s.id || uid('ses'),
           day: Math.min(7, Math.max(1, Number(s.day) || 1)),
@@ -708,12 +746,16 @@
       const schedule = api.schedule(data.scheduleId || db.activeScheduleId);
       if (!schedule) return null;
       const maxSec = Math.max(1, (schedule.sections || []).length);
+      const existing = data.id ? api.course(data.id) : null;
       const clean = {
         name: String(data.name || '').trim() || '未命名课程',
         teacher: String(data.teacher || '').trim(),
         location: String(data.location || '').trim(),
         color: data.color || D.PALETTE[0],
         note: String(data.note || '').trim(),
+        exam: cleanExam(data.exam !== undefined ? data.exam : (existing && existing.exam)),
+        tasks: cleanTasks(data.tasks !== undefined ? data.tasks : (existing && existing.tasks)),
+        attendance: cleanAttendance(data.attendance !== undefined ? data.attendance : (existing && existing.attendance)),
         sessions: (data.sessions || []).map(s => ({
           id: s.id || uid('ses'),
           day: Math.min(7, Math.max(1, Number(s.day) || 1)),
@@ -725,7 +767,6 @@
           stoppedFrom: Number(s.stoppedFrom) > 0 ? Math.round(Number(s.stoppedFrom)) : 0
         }))
       };
-      const existing = data.id ? api.course(data.id) : null;
       if (existing) {
         Object.assign(existing, clean);
         const sessionIds = new Set(existing.sessions.map(s => s.id));

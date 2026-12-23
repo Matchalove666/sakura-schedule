@@ -94,6 +94,8 @@ public final class AlarmScheduler {
                                  boolean vibrate, boolean persistent, long end,
                                  String date, String session, String courseId) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
+        if (id != null && id.endsWith("|mute_on")) i.setAction(ReminderReceiver.ACTION_MUTE_START);
+        else if (id != null && id.endsWith("|mute_off")) i.setAction(ReminderReceiver.ACTION_MUTE_END);
         i.putExtra("id", id);
         i.putExtra("head", head);
         i.putExtra("course", course);

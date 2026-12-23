@@ -286,6 +286,25 @@ await t('shiftCourse 整体平移周次时同步平移 stoppedFrom', () => {
   Store.shiftCourse(c.id, -1);
   assert.equal(Store.course(c.id).sessions[0].stoppedFrom, 5);
 });
+await t('课程 exam / tasks / attendance 与 autoMuteInClass 往返归一化保持一致', () => {
+  const sid = Store.activeSchedule().id;
+  const c = Store.upsertCourse({
+    scheduleId: sid, name: '期末测试课',
+    sessions: [{ day: 2, start: 1, end: 2, weeks: [1, 2] }],
+    exam: { date: '2027-01-15', start: '09:00', end: '11:00', room: '教A-301', seat: '18' },
+    tasks: [{ id: 't1', text: '实验报告一', due: '2027-01-10', done: false }],
+    attendance: { leave: 1, absent: 2, limit: 3 }
+  });
+  Store.updateSettings({ autoMuteInClass: true });
+  const snap = JSON.stringify(Store.db);
+  Store.importJSON(Store.exportJSON());
+  assert.equal(JSON.stringify(Store.db), snap);
+  const c2 = Store.course(c.id);
+  assert.equal(c2.exam.room, '教A-301');
+  assert.equal(c2.tasks.length, 1);
+  assert.equal(c2.attendance.absent, 2);
+  assert.equal(Store.settings.autoMuteInClass, true);
+});
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);

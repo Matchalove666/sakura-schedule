@@ -17,11 +17,37 @@ public class ReminderReceiver extends BroadcastReceiver {
     public static final String ACTION_CLOSE = "cn.sakura.schedule.CLOSE_REMINDER";
     /** 通知上的「5 分钟后再提醒」按钮：取消当前通知并临时排一条 5 分钟后的提醒 */
     public static final String ACTION_SNOOZE = "cn.sakura.schedule.SNOOZE_REMINDER";
+    /** 上课自动静音 / 下课自动恢复（需系统勿扰权限） */
+    public static final String ACTION_MUTE_START = "cn.sakura.schedule.MUTE_START";
+    public static final String ACTION_MUTE_END = "cn.sakura.schedule.MUTE_END";
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
         if (intent == null) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (ACTION_MUTE_START.equals(intent.getAction())) {
+            try {
+                if (nm != null && nm.isNotificationPolicyAccessGranted()) {
+                    android.content.SharedPreferences sp = ctx.getSharedPreferences("sakura", Context.MODE_PRIVATE);
+                    if (!sp.contains("prev_dnd_filter")) {
+                        sp.edit().putInt("prev_dnd_filter", nm.getCurrentInterruptionFilter()).apply();
+                    }
+                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS);
+                }
+            } catch (Throwable ignored) { }
+            return;
+        }
+        if (ACTION_MUTE_END.equals(intent.getAction())) {
+            try {
+                if (nm != null && nm.isNotificationPolicyAccessGranted()) {
+                    android.content.SharedPreferences sp = ctx.getSharedPreferences("sakura", Context.MODE_PRIVATE);
+                    int prev = sp.getInt("prev_dnd_filter", NotificationManager.INTERRUPTION_FILTER_ALL);
+                    sp.edit().remove("prev_dnd_filter").apply();
+                    nm.setInterruptionFilter(prev);
+                }
+            } catch (Throwable ignored) { }
+            return;
+        }
         if (ACTION_CLOSE.equals(intent.getAction())) {
             try {
                 int closeId = intent.getIntExtra("notifId", 0);

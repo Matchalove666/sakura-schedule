@@ -112,7 +112,40 @@
             lead: 0, vibrate, persistent
           });
         }
+        /* 上课自动静音 / 下课自动恢复（未来 14 天内，需 Android 勿扰权限） */
+        if (S.settings.autoMuteInClass && at <= Date.now() + 14 * 86400000) {
+          list.push({
+            id: o.session.id + '|' + o.dateStr + '|mute_on',
+            at, end: 0, date: o.dateStr, session: o.session.id, course: o.course.id,
+            head: '', title: o.course.name, body: '', location: '', lead: 0, vibrate: false, persistent: false
+          });
+          if (end > at) {
+            list.push({
+              id: o.session.id + '|' + o.dateStr + '|mute_off',
+              at: end, end: 0, date: o.dateStr, session: o.session.id, course: o.course.id,
+              head: '', title: o.course.name, body: '', location: '', lead: 0, vibrate: false, persistent: false
+            });
+          }
+        }
       });
+    /* 考试考前 60 分钟提醒闹钟 */
+    (ctx.courses || []).forEach(c => {
+      const ex = c && c.exam;
+      if (!ex || !ex.date) return;
+      const hm = ex.start || '09:00';
+      const at = new Date(ex.date + 'T' + hm).getTime();
+      if (!isFinite(at) || at <= Date.now() || at > Date.now() + 60 * 86400000) return;
+      const where = [ex.room, ex.seat ? (tr('座位 ') + ex.seat) : ''].filter(Boolean).join(' · ');
+      list.push({
+        id: 'exam|' + c.id + '|' + ex.date,
+        at, end: 0, date: ex.date, session: '', course: c.id,
+        head: tr('考试提醒 · 还有 60 分钟开考'),
+        title: c.name + ' · ' + tr('考试'),
+        body: hm + (where ? ' · ' + where : ''),
+        location: ex.room || '',
+        lead: 60, vibrate, persistent: false
+      });
+    });
     /* 每日早报：合并连堂课后统计当日真实课程数，推送「今日 N 节课 · 首节 …」 */
     if (S.settings.dailyDigest) {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(S.settings.dailyDigestTime || '07:30'));
@@ -276,6 +309,7 @@
     /* 后台运行引导：系统「忽略电池优化」确认框 / 应用信息页（自启动、耗电管理都在里面） */
     requestIgnoreBattery() { if (bridge && bridge.requestIgnoreBattery) bridge.requestIgnoreBattery(); },
     openAppSettings() { if (bridge && bridge.openAppSettings) bridge.openAppSettings(); },
+    openDndSettings() { if (bridge && bridge.openDndSettings) bridge.openDndSettings(); },
     downloadUpdate(url, filename, mirrors) {
       if (!bridge) return;
       if (bridge.downloadUpdateMulti && Array.isArray(mirrors) && mirrors.length) {

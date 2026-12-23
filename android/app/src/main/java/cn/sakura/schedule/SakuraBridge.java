@@ -116,6 +116,9 @@ public class SakuraBridge {
                 batteryFree = pm != null && pm.isIgnoringBatteryOptimizations(activity.getPackageName());
             } catch (Exception ignored) { }
             o.put("batteryFree", batteryFree);
+            boolean dnd = false;
+            try { dnd = nm != null && nm.isNotificationPolicyAccessGranted(); } catch (Exception ignored) { }
+            o.put("dnd", dnd);
             o.put("calendar", calendar);
             o.put("installUnknown", installUnknown);
             o.put("sdk", Build.VERSION.SDK_INT);
@@ -226,6 +229,19 @@ public class SakuraBridge {
             } catch (Exception e) {
                 toast(Lang.tr(activity, "找不到系统设置，手动在「应用信息 → 闹钟和提醒」里打开",
                         "Settings screen not found — enable \"Alarms & reminders\" in App info manually"));
+            }
+        });
+    }
+
+    /** 跳转到系统「勿扰权限」设置页（上课自动静音 / 下课恢复用） */
+    @JavascriptInterface
+    public void openDndSettings() {
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                activity.startActivity(i);
+            } catch (Exception e) {
+                openAppDetails();
             }
         });
     }
