@@ -1039,17 +1039,19 @@
       sheet.textContent.indexOf('实C202') >= 0 && sheet.textContent.indexOf('周建国') >= 0 &&
       sheet.textContent.indexOf('实验报告第三周前交') >= 0,
       sheet ? sheet.textContent.replace(/\s+/g, ' ').slice(0, 160) : '');
-    ok('详情保留全部操作按钮（编辑 / 复制 / 删除 / 提前推后 / 临时调整）',
-      !!sheet && !!sheet.querySelector('[data-act="edit-course"]') &&
+    ok('详情保留全部操作按钮（编辑 / 复制 / 删除 / 临时调整），且已去掉右上角关闭按钮',
+      !!sheet && !sheet.querySelector('.ds-close') &&
+      !!sheet.querySelector('[data-act="edit-course"]') &&
       !!sheet.querySelector('[data-act="dup-course"]') &&
       !!sheet.querySelector('[data-act="del-course"]') &&
-      sheet.querySelectorAll('[data-act="shift-course"]').length === 2 &&
       !!sheet.querySelector('[data-act="open-override"]'));
     ok('复制与删除是图标按钮并有可读标签',
       !!sheet && sheet.querySelector('[data-act="dup-course"]').getAttribute('aria-label') === '复制一门' &&
       sheet.querySelector('[data-act="del-course"]').getAttribute('aria-label') === '删除这门课');
-    click('.ds-close');
-    ok('详情底部卡片可关闭', !U.state.modal);
+    U.closeModal();
+    ok('详情底部卡片可关闭（触发下拉动画并清空状态）', !U.state.modal && !!document.querySelector('.overlay.is-sheet.is-closing'));
+    await sleep(280);
+    ok('下拉动画结束后彻底移除详情抽屉', !document.querySelector('.detail-sheet'));
   }
 
   // 40. 闹钟排程诊断与后台运行引导（提醒与通知页）
@@ -1560,9 +1562,9 @@
     ok('打开编辑课程不自动聚焦输入框（不主动弹软键盘）', document.activeElement !== document.getElementById('form-name'));
     U.closeModal();
 
-    // 课程详情：胶囊快捷栏 + 此后停课（虚化保留 → 恢复 → 直接删掉）
-    U.state.modal = { type: 'detail', id: c.id }; U.renderModal();
-    ok('课程详情底部使用胶囊快捷栏且含「此后停课」',
+    // 只改这一次弹层：整门课快捷栏 + 此后停课（虚化保留 → 恢复 → 直接删掉）
+    U.openOverride(c.id);
+    ok('「只改这一次」弹层包含整门课快捷栏且含「此后停课」',
       document.querySelectorAll('#modal-root .ds-quick-btn').length === 3 &&
       !!document.querySelector('#modal-root [data-act="toggle-stop-panel"]'));
     U.action('toggle-stop-panel', { dataset: { id: c.id } });
@@ -1664,11 +1666,19 @@
       !!document.querySelector('#modal-root .ds-title .ds-att-badge') && !!absBtn);
     U.action('toggle-absent', { dataset: { id: c.id, mark: absBtn.dataset.mark } });
     ok('点击缺勤按钮标记本节缺勤，再点取消', S.course(c.id).attendance.absent === 1);
+    U.action('toggle-att-limit', { dataset: { id: c.id } });
+    ok('点击缺勤计数展开提醒上限调节栏', !!document.querySelector('#modal-root .ds-att-limit-bar'));
+    U.action('att-step', { dataset: { id: c.id, field: 'limit', delta: '2' } });
+    ok('调整缺勤上限生效且保留已标记的缺勤记录',
+      S.course(c.id).attendance.limit === 5 && Array.isArray(S.course(c.id).attendance.marks) && S.course(c.id).attendance.marks.length === 1);
     U.action('toggle-absent', { dataset: { id: c.id, mark: absBtn.dataset.mark } });
     ok('再次点击缺勤按钮取消本节缺勤标记', S.course(c.id).attendance.absent === 0);
-    // 快捷栏已并入临时调整区
-    ok('提前一周 / 推后一周 / 此后停课已并入临时调整区',
-      !!document.querySelector('#modal-root .ovr-block .ovr-quick-bar'));
+    // 提前一周 / 推后一周 / 此后停课已移入「只改这一次」弹层
+    ok('课程详情主界面不再直接堆叠快捷调整栏',
+      !document.querySelector('#modal-root .ovr-block .ovr-quick-bar'));
+    U.openOverride(c.id);
+    ok('提前一周 / 推后一周 / 此后停课已移入「只改这一次」弹层',
+      !!document.querySelector('#modal-root .ovr-quick-wrap .ovr-quick-bar'));
     U.closeModal();
 
     // 今日页展示考试倒计时与待办作业，并可直接勾选完成

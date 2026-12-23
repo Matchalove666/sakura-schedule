@@ -114,10 +114,21 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.2';
+  const APP_VERSION = '1.56.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.3',
+      date: '2026-12-23',
+      title: '细节打磨：课程抽屉顺滑下拉、缺勤上限可调与忽略周六日开关',
+      items: [
+        '课程详情更清爽：去掉右上角关闭叉号；缺勤计数紧跟课程名且去掉外圈，点击即可调整缺勤提醒上限',
+        '快捷调整归位：「提前一周 / 推后一周 / 此后停课」移入「只改这一次」弹层，课程已过往周次也可使用',
+        '顺滑抽屉动画与顶栏居中：课程详情新增跟手下拉与关闭动画；导入导出页顶栏选项文字微调垂直居中',
+        '新增「忽略周六日」设置开关（默认关闭），可在「个人 → 外观与显示 → 显示星期」按需开启'
+      ]
+    },
     {
       version: '1.56.2',
       date: '2026-12-23',
@@ -1655,7 +1666,7 @@
       const rows = secTo - offset;
       const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
       let dayTo = opts.showWeekend === true ? 7 : (opts.showWeekend === false ? 5 : Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7)));
-      if (opts.showWeekend == null && style.autoHideWeekend !== false && dayFrom === 1 && dayTo === 7 && courses.length > 0) {
+      if (opts.showWeekend == null && !!style.autoHideWeekend && dayFrom === 1 && dayTo === 7 && courses.length > 0) {
         const hasWeekend = courses.some(c => (c.sessions || []).some(s => Number(s.day) >= 6));
         if (!hasWeekend) dayTo = 5;
       }
@@ -2346,7 +2357,7 @@
       }
       const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
       let dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
-      if (style.autoHideWeekend !== false && dayFrom === 1 && dayTo === 7 && courses.length > 0) {
+      if (style.autoHideWeekend && dayFrom === 1 && dayTo === 7 && courses.length > 0) {
         const hasWeekend = courses.some(c => (c.sessions || []).some(s => Number(s.day) >= 6));
         if (!hasWeekend) dayTo = 5;
       }
@@ -4211,9 +4222,9 @@
         row('到第几节结束', '包含这一节', selectRange('sectionTo', style.sectionTo, 1, sem.sections.length, ' 节')) +
         '</section>' +
         '<section class="panel"><div class="panel-head"><div><h2>显示星期</h2><p>只留工作日，或者把周日也带上。</p></div>' +
-        styleSwitch('周末无课自动隐藏周六日', '周末没课时自动 5 列铺满，周一至周五更宽敞', 'autoHideWeekend', style.autoHideWeekend !== false) +
         '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="weekdays">工作日</button>' +
         '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="all-days">全周</button></div>' +
+        styleSwitch('忽略周六日', '默认关闭；开启后周末没课时自动隐藏周六日，5 列铺满更宽敞', 'autoHideWeekend', !!style.autoHideWeekend) +
         row('从周几开始', '显示范围从这一天开始', selectRange('dayFrom', style.dayFrom, 1, 7, '', D.WEEKDAYS)) +
         row('到周几结束', '包含这一天', selectRange('dayTo', style.dayTo, 1, 7, '', D.WEEKDAYS)) +
         row('周起始日', '第一列排哪一天，之后按顺序循环', selectRange('weekStart', style.weekStart, 1, 7, '', D.WEEKDAYS)) +
@@ -4696,6 +4707,7 @@
     renderModal() {
       const root = $('#modal-root');
       const modal = this.state.modal;
+      if (this._sheetCloseTimer) { clearTimeout(this._sheetCloseTimer); this._sheetCloseTimer = null; }
       if (!modal) { root.innerHTML = ''; delete root.dataset.modalType; delete root.dataset.flowKey; document.body.style.overflow = ''; return; }
       /* 记住打开前的焦点，关闭时还原，方便键盘/读屏用户 */
       if (!this._lastFocus) this._lastFocus = document.activeElement;
@@ -4820,18 +4832,36 @@
       }
       this.state.modal = null;
       this.state.draft = null;
-      this.renderModal();
-      if (this._lastFocus && this._lastFocus.focus) {
-        try { this._lastFocus.focus(); } catch (e) { /* 忽略 */ }
+      /* 底部抽屉关闭：先播放顺滑下拉动画与遮罩淡出，结束后再移除节点 */
+      const root = $('#modal-root');
+      const sheetOv = root ? root.querySelector('.overlay.is-sheet') : null;
+      const sheetEl = sheetOv ? sheetOv.querySelector('.detail-sheet') : null;
+      const finishClose = () => {
+        if (this._sheetCloseTimer) { clearTimeout(this._sheetCloseTimer); this._sheetCloseTimer = null; }
+        this.renderModal();
+        if (this._lastFocus && this._lastFocus.focus) {
+          try { this._lastFocus.focus(); } catch (e) { /* 忽略 */ }
+        }
+        this._lastFocus = null;
+        /* 权限引导 / 公告关闭后，按顺序继续启动流程（公告 → 待弹更新 → 权限检查）；
+           启动时被延迟的更新弹窗关掉后，再接着做更新后的权限检查 */
+        if (type === 'permissions' || type === 'changelog') this.continueStartupFlow();
+        if (type === 'update' && this._auditAfterUpdate) {
+          this._auditAfterUpdate = false;
+          this.maybeAuditPermissions();
+        }
+      };
+      if (sheetOv && sheetEl && !sheetOv.classList.contains('is-closing')) {
+        if (this._sheetCloseTimer) clearTimeout(this._sheetCloseTimer);
+        sheetEl.style.transition = '';
+        sheetEl.style.transform = '';
+        sheetOv.style.transition = '';
+        sheetOv.style.opacity = '';
+        sheetOv.classList.add('is-closing');
+        this._sheetCloseTimer = setTimeout(finishClose, 240);
+        return;
       }
-      this._lastFocus = null;
-      /* 权限引导 / 公告关闭后，按顺序继续启动流程（公告 → 待弹更新 → 权限检查）；
-         启动时被延迟的更新弹窗关掉后，再接着做更新后的权限检查 */
-      if (type === 'permissions' || type === 'changelog') this.continueStartupFlow();
-      if (type === 'update' && this._auditAfterUpdate) {
-        this._auditAfterUpdate = false;
-        this.maybeAuditPermissions();
-      }
+      finishClose();
     },
 
     /* 版本更新公告：新版本首次进入时弹出；隔多个版本时，把每个版本的更新内容都列出 */
@@ -5696,6 +5726,7 @@
       const att = course.attendance || { leave: 0, absent: 0, limit: 3, marks: [] };
       const attMarks = Array.isArray(att.marks) ? att.marks : [];
       const attWarn = att.limit > 0 && att.absent >= Math.max(1, att.limit - 1);
+      const attLimitOpen = !!(this.state.modal && this.state.modal.attLimitOpen);
       const firstSess = sessions[0] || { id: 'default' };
       const markKey = 'w' + curWeek + ':' + firstSess.id;
       const isMarkedAbsent = attMarks.indexOf(markKey) >= 0;
@@ -5713,23 +5744,12 @@
         examRow = '<div class="ds-row ds-exam-row"><span class="ds-ico">' + ICON.star + '</span><b class="ds-val" data-no-i18n>' + esc(i18nText('考试') + ' · ' + exParts) + '</b></div>';
       }
 
-      const quickBar = this.feat('editCourse')
-        ? '<div class="ds-quick-bar ovr-quick-bar">' +
-            '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">提前一周</button>' +
-            '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
-            (stoppedFrom > 0
-              ? '<button class="ds-quick-btn is-accent" data-act="resume-course" data-id="' + course.id + '">恢复上课</button>'
-              : '<button class="ds-quick-btn' + (stopOpen ? ' is-on' : '') + '" data-act="toggle-stop-panel" data-id="' + course.id + '">此后停课</button>') +
-          '</div>'
-        : '';
-
       const ovBlock = this.feat('tempOverride')
         ? '<div class="ovr-block"><div class="ovr-head"><span>临时调整</span>' +
           '<button class="btn btn-sm btn-soft" data-act="open-override" data-id="' + course.id + '">只改这一次</button></div>' +
           ovRows +
-          quickBar +
           '</div>'
-        : (quickBar ? '<div class="ovr-block">' + quickBar + '</div>' : '');
+        : '';
 
       const openSec = (this.state.modal && this.state.modal.openSec) || '';
       const tasks = Array.isArray(course.tasks) ? course.tasks : [];
@@ -5759,20 +5779,22 @@
         ? '<div class="ds-stop-banner"><span>' + i18nText('第 ' + stoppedFrom + ' 周起已停课（虚化保留）') + '</span>' +
           '<button class="btn btn-sm" data-act="resume-course" data-id="' + course.id + '">' + i18nText('恢复上课') + '</button></div>'
         : '';
-      const stopPanel = stopOpen
-        ? '<div class="ds-stop-panel">' +
-            '<div class="ds-stop-title">' + i18nText('从第 ' + curWeek + ' 周起停掉往后这节课') + '</div>' +
-            '<div class="ds-stop-opts">' +
-              '<button class="btn btn-sm" data-act="stop-course" data-id="' + course.id + '" data-mode="dim">' + i18nText('虚化保留') + '</button>' +
-              '<button class="btn btn-sm btn-danger" data-act="stop-course" data-id="' + course.id + '" data-mode="delete">' + i18nText('直接删掉') + '</button>' +
+
+      const attLimitBar = attLimitOpen
+        ? '<div class="ds-att-limit-bar">' +
+            '<span>' + i18nText('缺勤提醒上限') + '</span>' +
+            '<div class="ds-att-ctrl">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="limit" data-delta="-1" aria-label="减少上限">−</button>' +
+              '<b>' + (Number(att.limit) || 3) + '</b>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="limit" data-delta="1" aria-label="增加上限">+</button>' +
             '</div>' +
+            '<button type="button" class="btn btn-sm btn-soft" data-act="toggle-att-limit" data-id="' + course.id + '">' + i18nText('完成') + '</button>' +
           '</div>'
         : '';
 
       /* 底部操作区仅保留：编辑 + 复制 / 删除图标按钮 */
       const actions = this.feat('editCourse')
         ? '<div class="ds-foot">' +
-            stopPanel +
             '<div class="ds-foot-row">' +
               '<button class="btn ds-edit" data-act="edit-course" data-id="' + course.id + '">' + ICON.edit + ' 编辑</button>' +
               '<button class="ds-icon-btn" data-act="dup-course" data-id="' + course.id + '" aria-label="复制一门" title="复制一门">' + ICON.copy + '</button>' +
@@ -5784,12 +5806,12 @@
       return this.overlayWrap(
         '<aside class="detail-sheet" style="--c:' + color + '">' +
           '<div class="ds-handle" aria-hidden="true"></div>' +
-          '<button class="close ds-close" data-act="close" aria-label="关闭">' + ICON.x + '</button>' +
           '<div class="ds-scroll">' +
             '<div class="ds-card">' +
               '<div class="ds-title"><span class="ds-bar"></span><h2 data-no-i18n>' + esc(course.name) + '</h2>' +
-                '<span class="ds-att-badge' + (attWarn ? ' is-warn' : '') + '">' + esc(i18nText('缺勤 ' + att.absent + '/' + att.limit)) + '</span>' +
+                '<button type="button" class="ds-att-badge' + (attWarn ? ' is-warn' : '') + '" data-act="toggle-att-limit" data-id="' + course.id + '" title="点击调整缺勤提醒上限" aria-label="调整缺勤提醒上限">' + esc(i18nText('缺勤 ' + att.absent + '/' + att.limit)) + '</button>' +
               '</div>' +
+              attLimitBar +
               '<div class="ds-meta-wrap">' +
                 '<div class="ds-meta">' + sessRows + examRow + '</div>' +
                 '<button type="button" class="ds-absent-btn' + (isMarkedAbsent ? ' is-on' : '') + '" data-act="toggle-absent" data-id="' + course.id + '" data-mark="' + esc(markKey) + '">' +
@@ -5848,37 +5870,74 @@
       if (!course) return;
       const sem = S.schedule(course.scheduleId) || S.activeSchedule();
       const occs = this.upcomingForCourse(course, sem, 8);
-      if (!occs.length) {
-        this.toast('这门课剩下的周次都已经过去了', true);
-        return;
-      }
       this.state.overrideOccurrences = occs;
-      this.state.overrideDraft = this.buildOverrideDraft(course, occs[0], sem);
+      this.state.overrideCourseId = course.id;
+      this.state.overrideDraft = occs.length ? this.buildOverrideDraft(course, occs[0], sem) : null;
       this.state.modal = { type: 'override' };
       this.renderModal();
     },
 
     overrideModal() {
       const d = this.state.overrideDraft;
-      if (!d) return '';
-      const course = S.course(d.courseId);
+      const cid = (d && d.courseId) || this.state.overrideCourseId;
+      const course = cid ? S.course(cid) : null;
       const sem = S.activeSchedule();
       if (!course) return '';
       const occs = this.state.overrideOccurrences || [];
-      const existing = S.overrideFor(d.sessionId, d.date);
+      const existing = d ? S.overrideFor(d.sessionId, d.date) : null;
       const options = occs.map(o => {
         const dt = o.date;
         const t = D.sessionSpan(sem.sections, o.session);
         const label = (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + D.WEEKDAYS[D.weekdayOf(dt) - 1] +
           ' · 原定 ' + (t.start || '') + '–' + (t.end || '');
         return '<option value="' + o.session.id + '|' + o.dateStr + '"' +
-          (o.session.id === d.sessionId && o.dateStr === d.date ? ' selected' : '') + '>' + label + '</option>';
+          (d && o.session.id === d.sessionId && o.dateStr === d.date ? ' selected' : '') + '>' + label + '</option>';
       }).join('');
 
-      const moveFields = d.kind === 'move'
+      const moveFields = d && d.kind === 'move'
         ? '<div class="form-row"><div class="field"><label>开始</label><input class="input" type="time" data-of="start" value="' + esc(d.start) + '"></div>' +
           '<div class="field"><label>结束</label><input class="input" type="time" data-of="end" value="' + esc(d.end) + '"></div></div>' +
           '<div class="field"><label>临时地点</label><input class="input" data-of="location" value="' + esc(d.location) + '" placeholder="换教室就写这里" maxlength="30"></div>'
+        : '';
+
+      const singleFormBody = d
+        ? '<div class="field"><label>哪一次</label><select class="select" data-of="occurrence">' + options + '</select></div>' +
+          '<div class="field"><label>怎么处理</label><div class="seg">' +
+            '<button type="button" class="' + (d.kind === 'normal' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="normal">照常</button>' +
+            '<button type="button" class="' + (d.kind === 'move' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="move">改时间地点</button>' +
+            '<button type="button" class="' + (d.kind === 'cancel' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="cancel">取消本次</button>' +
+          '</div></div>' +
+          moveFields +
+          '<div class="field"><label>一句话说明</label><input class="input" data-of="note" value="' + esc(d.note) + '" placeholder="例如：调课、实验室占用、老师请假" maxlength="40"></div>'
+        : '<p class="ovr-empty">' + i18nText('这门课剩下的周次都已经过去了，仍可在下方整门课快捷调整。') + '</p>';
+
+      const sessions = course.sessions || [];
+      const stoppedWeeks = sessions.map(s => Number(s.stoppedFrom) || 0).filter(w => w > 0);
+      const stoppedFrom = stoppedWeeks.length ? Math.min.apply(null, stoppedWeeks) : 0;
+      const rawWeek = this.state.view === 'today' ? currentWeek(sem) : (Number(this.state.week) || currentWeek(sem));
+      const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, rawWeek));
+      const stopOpen = !!(this.state.modal && this.state.modal.stopOpen);
+      const stopPanel = stopOpen
+        ? '<div class="ds-stop-panel">' +
+            '<div class="ds-stop-title">' + i18nText('从第 ' + curWeek + ' 周起停掉往后这节课') + '</div>' +
+            '<div class="ds-stop-opts">' +
+              '<button type="button" class="btn btn-sm" data-act="stop-course" data-id="' + course.id + '" data-mode="dim">' + i18nText('虚化保留') + '</button>' +
+              '<button type="button" class="btn btn-sm btn-danger" data-act="stop-course" data-id="' + course.id + '" data-mode="delete">' + i18nText('直接删掉') + '</button>' +
+            '</div>' +
+          '</div>'
+        : '';
+      const quickWrap = this.feat('editCourse')
+        ? '<div class="ovr-quick-wrap">' +
+            '<div class="ovr-quick-label">' + i18nText('整门课快捷调整') + '</div>' +
+            '<div class="ds-quick-bar ovr-quick-bar">' +
+              '<button type="button" class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">提前一周</button>' +
+              '<button type="button" class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
+              (stoppedFrom > 0
+                ? '<button type="button" class="ds-quick-btn is-accent" data-act="resume-course" data-id="' + course.id + '">恢复上课</button>'
+                : '<button type="button" class="ds-quick-btn' + (stopOpen ? ' is-on' : '') + '" data-act="toggle-stop-panel" data-id="' + course.id + '">此后停课</button>') +
+            '</div>' +
+            stopPanel +
+          '</div>'
         : '';
 
       return this.overlayWrap(
@@ -5886,19 +5945,13 @@
           '<div class="modal-head"><div><h2>只改这一次</h2><p>' + esc(course.name) + ' · 不影响其他周次</p></div>' +
           '<button type="button" class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
           '<div class="modal-body"><div class="form">' +
-            '<div class="field"><label>哪一次</label><select class="select" data-of="occurrence">' + options + '</select></div>' +
-            '<div class="field"><label>怎么处理</label><div class="seg">' +
-              '<button type="button" class="' + (d.kind === 'normal' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="normal">照常</button>' +
-              '<button type="button" class="' + (d.kind === 'move' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="move">改时间地点</button>' +
-              '<button type="button" class="' + (d.kind === 'cancel' ? 'is-active' : '') + '" data-act="ovr-kind" data-kind="cancel">取消本次</button>' +
-            '</div></div>' +
-            moveFields +
-            '<div class="field"><label>一句话说明</label><input class="input" data-of="note" value="' + esc(d.note) + '" placeholder="例如：调课、实验室占用、老师请假" maxlength="40"></div>' +
+            singleFormBody +
+            quickWrap +
           '</div></div>' +
           '<div class="modal-foot">' +
             (existing ? '<button type="button" class="btn btn-sm btn-danger" data-act="del-override" data-id="' + existing.id + '">删除这次调整</button>' : '') +
-            '<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-act="close">取消</button>' +
-            '<button type="submit" class="btn btn-primary">保存</button></div>' +
+            '<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-act="close">' + (d ? '取消' : '关闭') + '</button>' +
+            (d ? '<button type="submit" class="btn btn-primary">保存</button>' : '') + '</div>' +
         '</form>'
       );
     },
@@ -6605,6 +6658,64 @@
         };
         document.addEventListener('pointerup', e => finish(e, false));
         document.addEventListener('pointercancel', e => finish(e, true));
+      })();
+
+      /* ---- 底部抽屉（课程详情）下拉跟手与顺滑关闭 ---- */
+      (function sheetDrag() {
+        const s = { id: null, y0: 0, dy: 0, lastY: 0, lastT: 0, vel: 0, active: false, ov: null, sheet: null };
+        const clear = () => { s.id = null; s.active = false; s.ov = null; s.sheet = null; };
+        document.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const ov = e.target.closest('.overlay.is-sheet');
+          const sheet = ov ? ov.querySelector('.detail-sheet') : null;
+          if (!ov || !sheet || ov.classList.contains('is-closing')) return;
+          /* 仅在抽屉把手 / 标题区 / 或内容滚到顶部往下拉时触发 */
+          if (e.target.closest('button, input, textarea, select, a, summary')) return;
+          const scroll = sheet.querySelector('.ds-scroll');
+          const onHandle = !!e.target.closest('.ds-handle, .ds-title');
+          if (!onHandle && scroll && scroll.scrollTop > 0) return;
+          s.id = e.pointerId;
+          s.y0 = e.clientY; s.dy = 0; s.vel = 0; s.active = false;
+          s.lastY = e.clientY; s.lastT = performance.now();
+          s.ov = ov; s.sheet = sheet;
+        });
+        document.addEventListener('pointermove', e => {
+          if (e.pointerId !== s.id || !s.sheet) return;
+          const dy = e.clientY - s.y0;
+          if (!s.active) {
+            if (dy < 8) return;
+            s.active = true;
+            s.sheet.style.animation = 'none';
+            s.sheet.style.transition = 'none';
+            s.ov.style.animation = 'none';
+            s.ov.style.transition = 'none';
+          }
+          const now = performance.now();
+          const dt = Math.max(1, now - s.lastT);
+          s.vel = s.vel * 0.65 + ((e.clientY - s.lastY) / dt * 1000) * 0.35;
+          s.lastY = e.clientY; s.lastT = now;
+          const clamped = Math.max(0, dy);
+          s.dy = clamped;
+          s.sheet.style.transform = 'translateY(' + clamped + 'px)';
+          const fade = Math.max(0.25, 1 - clamped / 360);
+          s.ov.style.opacity = String(fade);
+        });
+        const end = (e, cancelled) => {
+          if (e.pointerId !== s.id) return;
+          const active = s.active, dy = s.dy, vel = s.vel, ov = s.ov, sheet = s.sheet;
+          clear();
+          if (!active || !sheet || !ov) return;
+          if (!cancelled && (dy > 76 || vel > 420)) {
+            self.closeModal();
+          } else {
+            sheet.style.transition = 'transform .26s cubic-bezier(.22, 1, .36, 1)';
+            sheet.style.transform = 'translateY(0)';
+            ov.style.transition = 'opacity .22s ease';
+            ov.style.opacity = '1';
+          }
+        };
+        document.addEventListener('pointerup', e => end(e, false));
+        document.addEventListener('pointercancel', e => end(e, true));
       })();
 
       /* ---- 长按课程块拖动改上课时间 ---- */
@@ -7784,7 +7895,7 @@
           break;
         }
         case 'toggle-stop-panel': {
-          if (this.state.modal && this.state.modal.type === 'detail') {
+          if (this.state.modal && (this.state.modal.type === 'detail' || this.state.modal.type === 'override')) {
             this.state.modal.stopOpen = !this.state.modal.stopOpen;
             this.renderModal();
           }
@@ -7801,7 +7912,7 @@
           if (mode === 'dim') {
             const nextSessions = c.sessions.map(s => ({ ...s, weeks: s.weeks.slice(), stoppedFrom: curWeek }));
             S.upsertCourse({ ...c, sessions: nextSessions });
-            if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.stopOpen = false;
+            if (this.state.modal && (this.state.modal.type === 'detail' || this.state.modal.type === 'override')) this.state.modal.stopOpen = false;
             this.render(true);
             this.renderModal();
             this.toast('已从第 ' + curWeek + ' 周起停课（虚化保留）');
@@ -7828,7 +7939,7 @@
           if (!c) break;
           const nextSessions = c.sessions.map(s => ({ ...s, weeks: s.weeks.slice(), stoppedFrom: 0 }));
           S.upsertCourse({ ...c, sessions: nextSessions });
-          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.stopOpen = false;
+          if (this.state.modal && (this.state.modal.type === 'detail' || this.state.modal.type === 'override')) this.state.modal.stopOpen = false;
           this.render(true);
           this.renderModal();
           this.toast('已恢复上课');
@@ -7939,18 +8050,31 @@
           this.renderModal();
           break;
         }
+        case 'toggle-att-limit': {
+          if (this.state.modal && this.state.modal.type === 'detail') {
+            this.state.modal.attLimitOpen = !this.state.modal.attLimitOpen;
+            this.tapFeedback('tick');
+            this.renderModal();
+          }
+          break;
+        }
         case 'att-step': {
           const c = S.course(el.dataset.id);
           if (!c) break;
           const field = el.dataset.field;
           const delta = Number(el.dataset.delta) || 0;
-          const cur = c.attendance || { leave: 0, absent: 0, limit: 3 };
-          const next = { leave: cur.leave || 0, absent: cur.absent || 0, limit: cur.limit || 3 };
+          const cur = c.attendance || { leave: 0, absent: 0, limit: 3, marks: [] };
+          const next = {
+            leave: cur.leave || 0,
+            absent: cur.absent || 0,
+            limit: cur.limit || 3,
+            marks: Array.isArray(cur.marks) ? cur.marks.slice() : []
+          };
           if (field === 'limit') next.limit = Math.max(1, Math.min(99, next.limit + delta));
           else if (field === 'leave' || field === 'absent') next[field] = Math.max(0, Math.min(99, next[field] + delta));
           S.upsertCourse({ ...c, attendance: next });
           if (field === 'absent' && delta > 0 && next.absent >= Math.max(1, next.limit - 1)) this.tapFeedback('error');
-          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'att';
+          if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.attLimitOpen = true;
           this.renderModal();
           break;
         }

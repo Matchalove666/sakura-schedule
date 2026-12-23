@@ -1477,11 +1477,25 @@
     '缺勤': 'Absent',
     '已缺勤': 'Marked absent',
     '已取消缺勤标记': 'Absence mark removed',
+    '缺勤提醒上限': 'Absence alert limit',
+    '调整缺勤提醒上限': 'Adjust absence alert limit',
+    '点击调整缺勤提醒上限': 'Tap to adjust absence alert limit',
+    '整门课快捷调整': 'Quick course adjustments',
+    '完成': 'Done',
+    '忽略周六日': 'Hide weekends',
+    '默认关闭；开启后周末没课时自动隐藏周六日，5 列铺满更宽敞': 'Off by default; hides Sat & Sun when empty so weekdays fill 5 columns',
+    '这门课剩下的周次都已经过去了，仍可在下方整门课快捷调整。': 'No upcoming weeks left — you can still use quick course adjustments below.',
     '考试': 'Exam',
     /* v1.56.2 */
     '修复版本检测被过期镜像截断导致检查不出更新': 'Fixed update check returning stale cached versions',
     '修复版本检测竞速漏洞：过期 CDN 镜像（@main/package.json）不再提前中断 GitHub / npmmirror / jsDelivr 数据接口，新增轻量 /releases/latest 优先源': 'Fixed update-check race: stale CDN mirrors (@main/package.json) can no longer short-circuit GitHub / npmmirror / jsDelivr data APIs; added lightweight /releases/latest source.',
-    '防止旧版本污染缓存：本地版本缓存只在新版本号不低于已缓存版本时才更新': 'Prevented cache downgrades: local version cache only updates when the fetched version is newer or equal.'
+    '防止旧版本污染缓存：本地版本缓存只在新版本号不低于已缓存版本时才更新': 'Prevented cache downgrades: local version cache only updates when the fetched version is newer or equal.',
+    /* v1.56.3 */
+    '细节打磨：课程抽屉顺滑下拉、缺勤上限可调与忽略周六日开关': 'UI polish: smooth sheet swipe-down, editable absence limit & hide-weekends toggle',
+    '课程详情更清爽：去掉右上角关闭叉号；缺勤计数紧跟课程名且去掉外圈，点击即可调整缺勤提醒上限': 'Cleaner course details: removed top-right close button; borderless absence count sits beside the title and opens limit adjustment on tap.',
+    '快捷调整归位：「提前一周 / 推后一周 / 此后停课」移入「只改这一次」弹层，课程已过往周次也可使用': 'Moved Shift/Stop buttons into the single-occurrence modal; available even when no upcoming weeks remain.',
+    '顺滑抽屉动画与顶栏居中：课程详情新增跟手下拉与关闭动画；导入导出页顶栏选项文字微调垂直居中': 'Added smooth drag-down and slide-out animation for the detail sheet, and optically centered Transfer tab labels.',
+    '新增「忽略周六日」设置开关（默认关闭），可在「个人 → 外观与显示 → 显示星期」按需开启': 'Added "Hide weekends" toggle in Settings (off by default) under Appearance & Display → Visible days.'
   };
 
   const W = {

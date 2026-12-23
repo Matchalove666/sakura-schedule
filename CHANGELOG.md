@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.3] - 2026-12-23
+
+### Changed
+
+- **课程详情与抽屉交互精修（`ui.js` / `app.css`）**：
+  - 将「提前一周 / 推后一周 / 此后停课」三个快捷按钮移入点击「只改这一次」进入的 `overrideModal` 弹窗；课程已无后续周次时也可进入使用整门课快捷调整。
+  - 将缺勤计数紧跟课程名右侧并去掉外圈边框，改为可点击按钮；点击展开行内调节栏调整缺勤提醒上限（并修复调节上限时丢失 `marks` 的隐患）。
+  - 去掉课程详情右上角关闭叉号按钮，新增遮罩淡出与抽屉顺滑下拉关闭动画（支持拖动把手/标题区跟手下拉关闭）。
+  - 微调导入导出页顶部三段切换栏按钮内边距与行高，使文字视觉垂直居中。
+- **忽略周六日开关（`store.js` / `ui.js`）**：
+  - 将 `autoHideWeekend`（「忽略周六日」）默认改为 **关闭**，并移至「个人 → 外观与显示 → 显示星期」独立设置行，方便按需开启。
+
+### Tests
+
+- 逻辑测试 356 → 357（i18n 46 → 47：1.56.3 文案与公告英文）；UI 冒烟 254 → 258 项全通过。
+
 ## [1.56.2] - 2026-12-23
 
 ### Fixed

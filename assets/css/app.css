@@ -1771,6 +1771,19 @@ body.is-block-drag .block { cursor: grabbing; }
   from { opacity: 0; transform: translateY(28px); }
   to { opacity: 1; transform: none; }
 }
+.overlay.is-sheet.is-closing {
+  pointer-events: none;
+  animation: fadeOutSheet .24s cubic-bezier(.32, .72, 0, 1) forwards;
+}
+.overlay.is-sheet.is-closing .detail-sheet {
+  animation: sheetDown .24s cubic-bezier(.32, .72, 0, 1) forwards;
+}
+@keyframes fadeOutSheet {
+  to { opacity: 0; }
+}
+@keyframes sheetDown {
+  to { transform: translateY(100%); opacity: .92; }
+}
 .ds-handle {
   flex: none;
   width: 38px;
@@ -4282,7 +4295,11 @@ a.school-item { text-decoration: none; }
 .tr-tabs button {
   position: relative;
   z-index: 1;
-  padding: 8px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 7px 6px 10px;
   font-size: 12.5px;
   white-space: nowrap;
   background: transparent !important;
@@ -4727,24 +4744,51 @@ button.mini-card {
 .ds-att-ctrl b.is-warn { color: var(--danger, #c64545); }
 .ds-att-warn { margin: 2px 0 0; font-size: 11.5px; color: var(--danger, #c64545); }
 
-/* v1.56.1 课程详情：标题右侧缺勤计数 + 信息卡右下角一键缺勤 + 临时调整融入快捷栏 */
-.ds-title { display: flex; align-items: center; gap: 10px; padding-right: 28px; }
-.ds-title h2 { flex: 1; min-width: 0; }
+/* v1.56.1 / v1.56.3 课程详情：标题紧跟无框缺勤计数 + 点击调上限 + 信息卡右下角一键缺勤 */
+.ds-title { display: flex; align-items: center; gap: 8px; padding-right: 0; flex-wrap: wrap; }
+.ds-title h2 { flex: 0 1 auto; min-width: 0; }
 .ds-att-badge {
   flex: 0 0 auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 550;
+  padding: 2px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink-3);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  cursor: pointer;
   font-variant-numeric: tabular-nums;
+  transition: color .16s ease, opacity .16s ease, transform .18s cubic-bezier(.34, 1.56, .64, 1);
 }
+.ds-att-badge:hover { color: var(--ink-2); }
+.ds-att-badge:active { transform: scale(.94); opacity: .75; }
 .ds-att-badge.is-warn {
   color: var(--danger, #c64545);
-  border-color: color-mix(in srgb, var(--danger, #c64545) 40%, transparent);
-  background: color-mix(in srgb, var(--danger, #c64545) 10%, transparent);
+  font-weight: 600;
+}
+.ds-att-limit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ovr-quick-wrap {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ovr-quick-label {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-bottom: 6px;
 }
 .ds-meta-wrap {
   position: relative;
