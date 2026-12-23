@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.9';
+  const APP_VERSION = '1.56.10';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.10',
+      date: '2026-12-23',
+      title: '「支持作者」新增爱发电入口',
+      items: [
+        '「支持作者」卡片中新增「去爱发电支持（图穷匕见）」按钮，位于「反馈问题」上方',
+        'GitHub README 挂上爱发电主页与商品链接'
+      ]
+    },
     {
       version: '1.56.9',
       date: '2026-12-23',
@@ -4473,6 +4482,8 @@
         '</div>' +
         '<a class="btn btn-primary support-btn" href="https://github.com/Matchalove666/sakura-schedule" target="_blank" rel="noopener">' +
         ICON.github + '<span>去 GitHub 点 Star</span></a>' +
+        '<a class="btn support-btn support-afdian-btn" href="https://afdian.com/item/aaa2e41afee411f1ba9152540083324c" target="_blank" rel="noopener">' +
+        ICON.star + '<span>去爱发电支持<small class="support-sub">（图穷匕见）</small></span></a>' +
         '<button class="btn support-btn" data-act="feedback">' +
         ICON.feedback + '<span>反馈问题</span></button>' +
         '</section>' +

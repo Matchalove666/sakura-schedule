@@ -1523,7 +1523,13 @@
     /* v1.56.9 */
     '单节调时间默认顺延后续节次，并加固 FullCalendar 标题匹配': 'Default ripple-shift for subsequent periods & hardened FullCalendar title selector',
     '单节时间调整弹窗里的「同步顺延本时段后续节次」改为默认勾选，且只改结束时间也会自动带动本时段后续节次顺延': '"Shift following periods in this block" is now checked by default and also reacts to end-time-only edits.',
-    '加固 FullCalendar fc-title 类名边界匹配，避免被外层包装容器误匹配': 'Hardened FullCalendar fc-title class-boundary matching so outer wrapper divs cannot hijack titles.'
+    '加固 FullCalendar fc-title 类名边界匹配，避免被外层包装容器误匹配': 'Hardened FullCalendar fc-title class-boundary matching so outer wrapper divs cannot hijack titles.',
+    /* v1.56.10 */
+    '去爱发电支持': 'Support on Afdian',
+    '（图穷匕见）': '(shameless plug)',
+    '「支持作者」新增爱发电入口': 'Added Afdian support link in Support section',
+    '「支持作者」卡片中新增「去爱发电支持（图穷匕见）」按钮，位于「反馈问题」上方': 'Added an Afdian support button right above Feedback in the Support card.',
+    'GitHub README 挂上爱发电主页与商品链接': 'Linked Afdian creator homepage and support item in the GitHub README.'
   };
 
   const W = {

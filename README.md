@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.56.9`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.56.10`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -24,7 +24,7 @@
 - 历史版本与桌面版（Windows / macOS / Linux）见 [Releases](https://github.com/Matchalove666/sakura-schedule/releases)。
 - 安装步骤：① 用手机浏览器打开上面的链接下载；② 打开下载的 APK，按系统提示允许「来自此来源的应用」；③ 桌面出现「樱花课程表」图标即完成。
 
-> 本项目已入驻 **爱发电**，欢迎关注与支持后续迭代（持续免费、无广告、本地优先）。
+> 本项目已入驻 [**爱发电**](https://afdian.com/a/matcha666love)（[支持入口](https://afdian.com/item/aaa2e41afee411f1ba9152540083324c)），欢迎关注与支持后续迭代（持续免费、无广告、本地优先）。
 
 ---
 
@@ -176,9 +176,9 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ## 测试
 
 ```bash
-npm test                                        # 逻辑测试：368 项
+npm test                                        # 逻辑测试：369 项
                                                 # domain 81 + AI 25 + 节假日 10 + store 21
-                                                # + importer 43 + edu 51 + schools 10 + i18n 53
+                                                # + importer 43 + edu 51 + schools 10 + i18n 54
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20
 npm run build                                   # 单文件 HTML
 ```

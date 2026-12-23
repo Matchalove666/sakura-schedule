@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.56.9`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.56.10`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -35,7 +35,7 @@
   APK and allow installs from this source when asked; ③ the "Sakura Schedule"
   icon appears on your home screen.
 
-> This project is now on **Afdian (爱发电)** — feel free to follow and support ongoing development (free, ad-free, and local-first).
+> This project is now on [**Afdian (爱发电)**](https://afdian.com/a/matcha666love) ([support page](https://afdian.com/item/aaa2e41afee411f1ba9152540083324c)) — feel free to follow and support ongoing development (free, ad-free, and local-first).
 
 ---
 
@@ -312,7 +312,7 @@ unusual formats may not parse completely.
 ```bash
 npm test                                        # logic tests: 356 items
                                                 # domain 81 + AI 25 + holidays 10 + store 21
-                                                # + importer 43 + edu 51 + schools 10 + i18n 53
+                                                # + importer 43 + edu 51 + schools 10 + i18n 54
                                                 # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20
 npm run build                                   # single-file HTML
 ```

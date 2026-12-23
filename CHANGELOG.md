@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.10] - 2026-12-23
+
+### Added
+
+- **爱发电支持入口（`ui.js` / `app.css` / `README`）**：
+  - 在「个人 → 支持作者」卡片里、「反馈问题」按钮上方新增 **「去爱发电支持（图穷匕见）」** 链接按钮。
+  - 中英文 README 挂上爱发电主页与商品链接。
+
+### Tests
+
+- 逻辑测试 368 → 369（i18n 53 → 54：1.56.10 文案与公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.9] - 2026-12-23
 
 ### Changed
