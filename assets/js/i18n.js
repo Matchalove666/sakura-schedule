@@ -1511,7 +1511,15 @@
     '修复导入导出页横向滑动手势：补齐视口与面板 touch-action: pan-y、方向锁、pointer capture 及手势取消兜底，从「备份与恢复」拖回「分享与导出」更顺滑': 'Hardened Transfer horizontal swipe with touch-action: pan-y on viewport/panes, axis locking, pointer capture, and cancel fallback.',
     /* v1.56.7 */
     '修复服务大厅 FullCalendar 课表只抓到每天第一节课的问题': 'Fixed FullCalendar parser only importing the first class of each day',
-    '修复 FullCalendar 事件匹配正则：不再误匹配外层 fc-event-container 容器，完整导入全天上午 / 下午 / 晚上所有课程与作息时间': 'Fixed FullCalendar event selector so it no longer swallows outer fc-event-container wrappers, importing all morning, afternoon & evening courses and period times.'
+    '修复 FullCalendar 事件匹配正则：不再误匹配外层 fc-event-container 容器，完整导入全天上午 / 下午 / 晚上所有课程与作息时间': 'Fixed FullCalendar event selector so it no longer swallows outer fc-event-container wrappers, importing all morning, afternoon & evening courses and period times.',
+    /* v1.56.8 */
+    '备忘与提醒': 'Memos & reminders',
+    '有备忘与提醒': 'Has memos & reminders',
+    '记一条备忘或截止时间，课表块上会有小圆点并在「今日」里提醒。': 'Add a memo or deadline — shown as a dot on the course block and in Today.',
+    '备忘或提醒内容…': 'Memo or reminder…',
+    '完成计划表：备忘与提醒统一命名，移除个人页回到顶部按钮': 'Unified "Memos & reminders" label & removed back-to-top button on Profile',
+    '课程详情卡片里的「作业 / 实验备忘」及「今日」页对应标题统一改为「备忘与提醒」': 'Renamed "Homework / Lab Memos" and the Today tasks section to "Memos & reminders".',
+    '移除「个人」页面里的「回到顶部」悬浮按钮，页面更清爽': 'Removed the floating back-to-top button from the Profile/Settings page.'
   };
 
   const W = {

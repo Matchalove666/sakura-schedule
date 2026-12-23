@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.7';
+  const APP_VERSION = '1.56.8';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.8',
+      date: '2026-12-23',
+      title: '完成计划表：备忘与提醒统一命名，移除个人页回到顶部按钮',
+      items: [
+        '课程详情卡片里的「作业 / 实验备忘」及「今日」页对应标题统一改为「备忘与提醒」',
+        '移除「个人」页面里的「回到顶部」悬浮按钮，页面更清爽'
+      ]
+    },
     {
       version: '1.56.7',
       date: '2026-12-23',
@@ -1502,7 +1511,9 @@
       const aiFab = (this.state.view === 'week' && this.feat('ai') && global.SakuraAI && global.SakuraAI.configured())
         ? '<button class="ai-fab" data-act="open-ai" aria-label="AI 助手">' + ICON.ai + '</button>'
         : '';
-      const backtop = '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
+      const backtop = this.state.view === 'settings'
+        ? ''
+        : '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
       /* 视图切换（课表/今日/时钟等）给主容器加轻量淡入，缓解整页重建的闪烁感 */
       const viewChanged = this._lastView !== undefined && this._lastView !== this.state.view;
       this._lastView = this.state.view;
@@ -2645,7 +2656,7 @@
         'data-act="open-detail" data-id="' + course.id + '" data-session="' + b.session.id + '" ' +
         'title="' + esc(title) + '">' +
         (isConflict ? '<i class="warn-dot" title="冲突"></i>' : '') +
-        (hasTodo ? '<i class="task-dot" title="有待办作业"></i>' : '') +
+        (hasTodo ? '<i class="task-dot" title="有备忘与提醒"></i>' : '') +
         (b.moved ? '<i class="temp-tag">临时</i>' : '') +
         '<span class="block-name" data-no-i18n>' + esc(course.name) + '</span>' +
         (timeText ? '<span class="block-sub">' + timeText + '</span>' : '') +
@@ -2774,7 +2785,7 @@
           }).join('') + '</div>'
         : '';
 
-      /* 未完成的作业 / 实验备忘 */
+      /* 未完成的备忘与提醒 */
       const openTasks = [];
       courses.forEach(c => {
         (c.tasks || []).forEach(t => {
@@ -2783,7 +2794,7 @@
       });
       openTasks.sort((a, b) => (a.task.due || '9999').localeCompare(b.task.due || '9999'));
       const tasksHTML = openTasks.length
-        ? '<div class="section-head"><h2>待办作业</h2><span>' + openTasks.length + ' 项</span></div>' +
+        ? '<div class="section-head"><h2>备忘与提醒</h2><span>' + openTasks.length + ' 项</span></div>' +
           '<div class="today-tasks">' + openTasks.slice(0, 8).map(x =>
             '<div class="tt-row">' +
               '<button type="button" class="tt-check" data-act="toggle-task" data-id="' + x.course.id + '" data-tid="' + esc(x.task.id) + '" aria-label="完成待办"></button>' +
@@ -5810,11 +5821,11 @@
       ).join('');
       const taskBlock =
         '<details class="ds-extra"' + (openSec === 'tasks' ? ' open' : '') + '>' +
-          '<summary><span>作业 / 实验备忘</span><em>' + esc(taskSummary) + '</em></summary>' +
+          '<summary><span>备忘与提醒</span><em>' + esc(taskSummary) + '</em></summary>' +
           '<div class="ds-extra-body">' +
-            (taskRows || '<p class="ovr-empty">记一条作业或实验截止时间，课表块上会有小圆点提醒。</p>') +
+            (taskRows || '<p class="ovr-empty">记一条备忘或截止时间，课表块上会有小圆点并在「今日」里提醒。</p>') +
             '<div class="ds-task-add">' +
-              '<input class="input" id="ds-task-text" maxlength="80" placeholder="作业或实验内容…">' +
+              '<input class="input" id="ds-task-text" maxlength="80" placeholder="备忘或提醒内容…">' +
               '<input class="input ds-task-due" type="date" id="ds-task-due">' +
               '<button type="button" class="btn btn-sm btn-primary" data-act="add-task" data-id="' + course.id + '">添加</button>' +
             '</div>' +

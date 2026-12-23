@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.8] - 2026-12-23
+
+### Changed
+
+- **统一「备忘与提醒」命名（`ui.js` / `i18n.js`）**：
+  - 将课程详情卡片里的「作业 / 实验备忘」、「今日」页对应标题「待办作业」以及课表块小圆点提示统一改为「备忘与提醒」。
+- **移除「个人」页「回到顶部」按钮（`ui.js`）**：
+  - 在 `settings` 视图下不再渲染 `.backtop` 悬浮按钮。
+
+### Tests
+
+- 逻辑测试 366 → 367（i18n 51 → 52：1.56.8 文案与公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.7] - 2026-12-23
 
 ### Fixed
