@@ -433,6 +433,45 @@
     return { name: name, teacher: teacher || '', room: room || '', weeks: t.weeks, start: start, end: end, ownSec: ownSec };
   }
 
+  /** 解析 HTML <table> 为展开 rowspan / colspan 的二维网格，防止合并单元格导致星期列整体错位 */
+  function parseTableGrid(tableHtml) {
+    const grid = [];
+    const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+    let tr, rIdx = 0;
+    while ((tr = trRe.exec(String(tableHtml || '')))) {
+      if (!grid[rIdx]) grid[rIdx] = [];
+      const row = grid[rIdx];
+      let cIdx = 0;
+      const cellRe = /<(t[dh])\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+      let c, found = false;
+      while ((c = cellRe.exec(tr[1]))) {
+        found = true;
+        while (row[cIdx]) cIdx++;
+        const tag = c[1].toLowerCase();
+        const attrs = c[2] || '';
+        const html = c[3] || '';
+        const rsM = attrs.match(/\browspan\s*=\s*["']?(\d+)/i);
+        const csM = attrs.match(/\bcolspan\s*=\s*["']?(\d+)/i);
+        const rowspan = Math.max(1, Math.min(20, rsM ? parseInt(rsM[1], 10) : 1));
+        const colspan = Math.max(1, Math.min(20, csM ? parseInt(csM[1], 10) : 1));
+        const text = stripTags(html);
+        row[cIdx] = { tag: tag, text: text, html: html, rowspan: rowspan, colspan: colspan, isSpanned: false };
+        for (let dr = 0; dr < rowspan; dr++) {
+          for (let dc = 0; dc < colspan; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            if (!grid[rIdx + dr]) grid[rIdx + dr] = [];
+            if (!grid[rIdx + dr][cIdx + dc]) {
+              grid[rIdx + dr][cIdx + dc] = { tag: tag, text: '', html: '', rowspan: 1, colspan: 1, isSpanned: true };
+            }
+          }
+        }
+        cIdx += colspan;
+      }
+      if (found) rIdx++;
+    }
+    return grid.filter(r => Array.isArray(r) && r.length);
+  }
+
   function parseQiangzhiTimetable(html, opts) {
     opts = opts || {};
     const out = { courses: [], sections: null, term: null, warnings: [], meta: { protocol: 'qz' } };
@@ -455,16 +494,7 @@
     }
     tableHtml = removeHiddenBlocks(tableHtml, { keepKb: true });
 
-    const rows = [];
-    const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-    let tr;
-    while ((tr = trRe.exec(tableHtml))) {
-      const cells = [];
-      const cellRe = /<(t[dh])\b[^>]*>([\s\S]*?)<\/\1>/gi;
-      let c;
-      while ((c = cellRe.exec(tr[1]))) cells.push({ tag: c[1].toLowerCase(), html: c[2] });
-      if (cells.length) rows.push(cells);
-    }
+    const rows = parseTableGrid(tableHtml);
     if (!rows.length) { out.error = 'NO_TABLE'; return out; }
 
     const dayDigit = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
@@ -498,41 +528,70 @@
       course.sessions.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: room || '', teacher: teacher || '' });
     };
 
-    rows.forEach(cells => {
-      const texts = cells.map(c => htmlText(c.html));
-      const joined = texts.join(' ');
-      const bodyHtml = cells.map(c => c.html).join('');
-      if (!dataRowIdx && /星期一|周一/.test(joined) && /节次|星期|周次/.test(texts[0] || '')) {
-        const found = [];
-        texts.forEach((t, i) => {
-          const dm = t.match(/(?:星期|周)([一二三四五六日天])/);
-          if (dm) found.push({ day: dayDigit[dm[1]], idx: i });
-        });
-        if (found.length >= 5) cols = found;
-        return;
+    /* 预提取每行的节次范围，供跨行合并课程（rowspan > 1）推断结束节次 */
+    const labelOfRow = cells => {
+      const firstDayIdx = Math.min.apply(null, cols.map(c => c.idx));
+      const limit = Math.max(1, isFinite(firstDayIdx) ? firstDayIdx : 1);
+      for (let i = limit - 1; i >= 0; i--) {
+        const txt = cells[i] ? htmlText(cells[i].html) : '';
+        if (!txt) continue;
+        const noTime = txt.replace(/\d{1,2}\s*:\s*\d{2}\s*-\s*\d{1,2}\s*:\s*\d{2}/g, ' ');
+        const sp = parseSectionSpec(noTime)[0];
+        if (sp) return { text: txt, sec: sp };
       }
-      if (!/kbcontent/i.test(bodyHtml) && !texts.slice(1).some(t => t && t !== ' ')) return;
-      const labelText = texts[0] || '';
-      const labelNoTime = labelText.replace(/\d{1,2}\s*:\s*\d{2}\s*-\s*\d{1,2}\s*:\s*\d{2}/g, ' ');
-      let rowSec = parseSectionSpec(labelNoTime)[0] || null;
+      const fallback = cells[0] ? htmlText(cells[0].html) : '';
+      return { text: fallback, sec: null };
+    };
+
+    const rowInfos = rows.map(cells => ({ cells: cells, texts: cells.map(c => c ? htmlText(c.html) : ''), header: false, labelText: '', rowSec: null }));
+    rowInfos.forEach((info, rIdx) => {
+      if (!dataRowIdx && rIdx < 4) {
+        const found = [];
+        info.texts.forEach((t, i) => {
+          const dm = t.match(/(?:星期|周|礼拜)([一二三四五六日天])/);
+          if (dm) { found.push({ day: dayDigit[dm[1]], idx: i }); return; }
+          if (/^[一二三四五六日天]$/.test(t)) found.push({ day: dayDigit[t], idx: i });
+        });
+        if (found.length >= 5) { cols = found; info.header = true; return; }
+      }
+      const bodyHtml = info.cells.map(c => c ? c.html : '').join('');
+      if (!/kbcontent/i.test(bodyHtml) && !info.texts.slice(1).some(t => t && t !== ' ')) return;
+      const lb = labelOfRow(info.cells);
+      info.labelText = lb.text;
+      let rowSec = lb.sec;
       /* 表头/说明行不能计入 fallback 行号，否则后续课程会整体下移 */
-      if (!rowSec && /^(节次|星期|周次|时间|课程|课表|备注|说明)/.test(labelText.trim())) return;
+      if (!rowSec && /^(节次|星期|周次|时间|课程|课表|备注|说明)/.test(info.labelText.trim())) { info.header = true; return; }
       dataRowIdx++;
       if (!rowSec) {
         const node = dataRowIdx * 2 - 1;
         rowSec = { start: node, end: node + 1 };
       }
-      const tm = labelText.match(/(\d{1,2}):(\d{2})\s*[-–—~]\s*(\d{1,2}):(\d{2})/);
+      info.rowSec = rowSec;
+    });
+
+    rowInfos.forEach((info, rIdx) => {
+      if (info.header || !info.rowSec) return;
+      const rowSec = info.rowSec;
+      const tm = info.labelText.match(/(\d{1,2}):(\d{2})\s*[-–—~]\s*(\d{1,2}):(\d{2})/);
       if (tm && rowSec.start === rowSec.end) {
         secTimes[rowSec.start] = { start: pad2(tm[1]) + ':' + tm[2], end: pad2(tm[3]) + ':' + tm[4] };
       }
       cols.forEach(col => {
-        const cell = cells[col.idx];
-        if (!cell) return;
+        const cell = info.cells[col.idx];
+        if (!cell || cell.isSpanned) return;
+        let cellSec = rowSec;
+        if (cell.rowspan > 1) {
+          let endSec = rowSec.end;
+          for (let k = 1; k < cell.rowspan && rIdx + k < rowInfos.length; k++) {
+            const nr = rowInfos[rIdx + k];
+            if (nr && nr.rowSec && nr.rowSec.end > endSec) endSec = nr.rowSec.end;
+          }
+          cellSec = { start: rowSec.start, end: endSec };
+        }
         const blocks = qzCellBlocks(cell.html);
         const parsedList = [];
         blocks.forEach(block => {
-          const parsed = qzBlockCourse(block.html, rowSec);
+          const parsed = qzBlockCourse(block.html, cellSec);
           if (!parsed) { if (!block.hidden && htmlText(block.html)) skipped++; return; }
           parsedList.push(parsed);
         });
@@ -1273,19 +1332,9 @@
 
   /* ------------------------------ 服务大厅：网页表格解析（课表可能是网页直接渲染的表格，不是 JSON 接口） ------------------------------ */
 
-  /** 把 <table> 内部拆成 rows[][{text,html}]（text 保留换行） */
+  /** 把 <table> 内部拆成展开 rowspan/colspan 后的 rows[][{text,html,rowspan,colspan,isSpanned}] */
   function gridRowsOf(tableHtml) {
-    const rows = [];
-    const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-    let tr;
-    while ((tr = trRe.exec(tableHtml))) {
-      const cells = [];
-      const cellRe = /<(td|th)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-      let c;
-      while ((c = cellRe.exec(tr[1]))) cells.push({ text: stripTags(c[2]), html: c[2] });
-      if (cells.length) rows.push(cells);
-    }
-    return rows;
+    return parseTableGrid(tableHtml);
   }
 
   function cellLines(cellText) {
@@ -1305,6 +1354,7 @@
       /[一二三四五六七八九十]+(?:\s*[-–—~至]\s*[一二三四五六七八九十]+)?\s*节/.test(ln);
     const isTeacher = ln => /(老师|教师|任课|主讲)[:：]/.test(ln) || /[、,，]/.test(ln);
 
+    const isExplicitRoom = ln => /^(上课地点|地点|教室|场地)[:：]/i.test(ln);
     const out = [];
     const resolve = idxs => {
       let name = '', teacher = '', room = '', weeks = [];
@@ -1314,9 +1364,11 @@
         if (isWeeks(ln)) { const w = parseWeeksText(ln, 30); if (w.length && !weeks.length) weeks = w; return; }
         if (isPeriod(ln)) { const p = parseSectionSpec(ln); if (p[0]) { start = p[0].start; end = p[0].end; } return; }
         if (isNum(ln)) return;
-        if (isRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
+        if (isExplicitRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
         if (isTeacher(ln)) { if (!teacher) teacher = ln.replace(/^(老师|教师|任课教师|主讲)[:：]?/i, '').trim(); return; }
+        /* 尚未拿到课程名时优先当课程名，避免《大学物理实验》《电路实验》被 isRoom 误判成教室导致丢课 */
         if (!name) { name = ln.replace(/[\[〔].*?[\]〕]\s*$/, '').trim(); return; }
+        if (isRoom(ln)) { if (!room) room = ln.replace(/^(上课地点|地点|教室|场地)[:：]?/i, '').trim(); return; }
         if (!teacher && !/周|节/.test(ln)) { teacher = ln; return; }
         if (!room) room = ln;
       });
@@ -1329,11 +1381,13 @@
     lines.forEach((ln, i) => { if (isWeeks(ln)) wkIdx.push(i); });
     if (!wkIdx.length) { resolve(lines.map((_, i) => i)); return out; }
 
-    wkIdx.forEach(wk => {
+    wkIdx.forEach((wk, wi) => {
       const idx = [wk];
-      for (let i = wk - 1; i >= 0; i--) {
+      const prevWk = wi > 0 ? wkIdx[wi - 1] : -1;
+      for (let i = wk - 1; i > prevWk; i--) {
         const ln = lines[i];
-        if (isWeeks(ln) || isPeriod(ln) || isRoom(ln)) break;
+        if (isWeeks(ln) || isPeriod(ln) || isExplicitRoom(ln)) break;
+        if (isRoom(ln) && prevWk >= 0 && i === prevWk + 1) break;
         if (isNum(ln)) continue;
         idx.unshift(i);
       }
@@ -1481,11 +1535,35 @@
     return out;
   }
 
+  /** 提取 FullCalendar 事件元素：同时兼容 <a>（v3）与 <div>（v4+），正确匹配嵌套标签 */
+  function extractFcEvents(raw) {
+    const out = [];
+    const openRe = /<(a|div)\b[^>]*class\s*=\s*["'][^"']*\bfc-(?:time-grid-)?event\b[^"']*["'][^>]*>/gi;
+    let m;
+    while ((m = openRe.exec(raw))) {
+      const tag = m[1].toLowerCase();
+      const start = m.index;
+      const tagRe = new RegExp('<(\\/?)' + tag + '\\b[^>]*>', 'gi');
+      tagRe.lastIndex = openRe.lastIndex;
+      let depth = 1, end = -1, t;
+      while ((t = tagRe.exec(raw))) {
+        if (t[1] === '/') depth--;
+        else if (!/\/>$/.test(t[0])) depth++;
+        if (depth === 0) { end = tagRe.lastIndex; break; }
+      }
+      if (end > start) {
+        out.push(raw.slice(start, end));
+        openRe.lastIndex = end;
+      }
+    }
+    return out;
+  }
+
   /** 服务大厅 FullCalendar 周课表解析；页面里没有课程事件时返回 null */
   function parseServiceHallCalendar(html) {
     const raw = String(html == null ? '' : html).replace(/<!--[\s\S]*?-->/g, '');
     if (!/fc-time-grid-event|fc-event/.test(raw)) return null;
-    const events = raw.match(/<a\b[^>]*class\s*=\s*["'][^"']*\bfc-(?:time-grid-)?event\b[^"']*["'][\s\S]*?<\/a>/gi) || [];
+    const events = extractFcEvents(raw);
     if (!events.length) return null;
 
     const warnings = [];
@@ -1629,24 +1707,43 @@
       course.sessions.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: room || '', teacher: teacher || '' });
     };
 
-    rows.forEach(cells => {
-      const first = cells[0] ? cells[0].text : '';
-      if (!first) return;
-      /* 表头/说明行：没有数字节次，跳过 */
-      if (/星期|节次|课程|时间/.test(first) && !/\d/.test(first)) return;
-      let rowSec = parseSectionSpec(first)[0] || null;
-      if (!rowSec) {
-        const nm = first.match(/第?\s*(\d+)\s*(?:[-–—~]\s*(\d+))?\s*节/);
-        if (nm) rowSec = { start: Number(nm[1]), end: nm[2] ? Number(nm[2]) : Number(nm[1]) };
+    const firstDayIdx = Math.min.apply(null, dayCols.map(c => c.idx));
+    const labelLimit = Math.max(1, isFinite(firstDayIdx) ? firstDayIdx : 1);
+    const parsedRows = rows.map(cells => {
+      let labelText = '', rowSec = null;
+      for (let i = labelLimit - 1; i >= 0; i--) {
+        const txt = cells[i] ? cells[i].text : '';
+        if (!txt) continue;
+        if (/星期|节次|课程|时间/.test(txt) && !/\d/.test(txt)) continue;
+        let rs = parseSectionSpec(txt)[0] || null;
+        if (!rs) {
+          const nm = txt.match(/第?\s*(\d+)\s*(?:[-–—~]\s*(\d+))?\s*节/);
+          if (nm) rs = { start: Number(nm[1]), end: nm[2] ? Number(nm[2]) : Number(nm[1]) };
+        }
+        if (rs) { labelText = txt; rowSec = rs; break; }
       }
+      return { cells: cells, labelText: labelText, rowSec: rowSec };
+    });
+
+    parsedRows.forEach((pr, rIdx) => {
+      const rowSec = pr.rowSec;
       if (!rowSec) return;
-      const tm = first.match(/(\d{1,2}):(\d{2})\s*[-–—~]\s*(\d{1,2}):(\d{2})/);
+      const tm = pr.labelText.match(/(\d{1,2}):(\d{2})\s*[-–—~]\s*(\d{1,2}):(\d{2})/);
       if (tm && rowSec.start === rowSec.end) secTimes[rowSec.start] = { start: pad2(tm[1]) + ':' + tm[2], end: pad2(tm[3]) + ':' + tm[4] };
 
       dayCols.forEach(col => {
-        const cell = cells[col.idx];
-        if (!cell || !cell.text) return;
-        parseCellCourses(cell.text, col.day, rowSec).forEach(c => addSession(c.name, c.teacher, c.room, col.day, c.start, c.end, c.weeks));
+        const cell = pr.cells[col.idx];
+        if (!cell || cell.isSpanned || !cell.text) return;
+        let cellSec = rowSec;
+        if (cell.rowspan > 1) {
+          let endSec = rowSec.end;
+          for (let k = 1; k < cell.rowspan && rIdx + k < parsedRows.length; k++) {
+            const nr = parsedRows[rIdx + k];
+            if (nr && nr.rowSec && nr.rowSec.end > endSec) endSec = nr.rowSec.end;
+          }
+          cellSec = { start: rowSec.start, end: endSec };
+        }
+        parseCellCourses(cell.text, col.day, cellSec).forEach(c => addSession(c.name, c.teacher, c.room, col.day, c.start, c.end, c.weeks));
       });
     });
 

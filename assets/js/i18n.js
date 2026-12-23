@@ -1264,7 +1264,9 @@
     'GitHub 直连': 'GitHub direct',
     '线路：': 'Source: ',
     '应用内更新新增多源加速（GitCode 国内源 + 多条镜像 + GitHub 兜底）与断点续传，慢速或断连自动切换线路，下载更稳更快。': 'In-app updates now use multi-source acceleration (GitCode mirror + GitHub mirrors + direct fallback) with resumable downloads, switching mirrors automatically on slow or dropped connections.',
-    '更新弹窗支持查看下载速度与当前线路、随时取消下载，失败时可一键改用浏览器下载。': 'The update dialog now shows download speed and active source, supports cancelling anytime, and offers one-tap browser download if a download fails.'
+    '更新弹窗支持查看下载速度与当前线路、随时取消下载，失败时可一键改用浏览器下载。': 'The update dialog now shows download speed and active source, supports cancelling anytime, and offers one-tap browser download if a download fails.',
+    '教务直连更稳：修复学校证书警告点「继续访问」无效、合并单元格导致星期错位、「实验」课程被误判成教室等问题，接口异常时自动回退解析页面。': 'More reliable edu-system import: fixed certificate warnings ignoring "Continue", merged cells shifting weekdays, and lab courses being mistaken for rooms; falls back to parsing the loaded page if API paths differ.',
+    '文件导入升级：支持 Word（.docx）表格课表、Excel 合并单元格与一格多课、单双周与单教师识别，以及 GBK 编码文本/CSV 自动解码。': 'Upgraded file import: now supports Word (.docx) table timetables, Excel merged cells and multi-course cells, odd/even weeks and single-teacher parsing, plus automatic GBK decoding for text/CSV.'
   };
 
   const W = {

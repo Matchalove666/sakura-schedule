@@ -414,18 +414,22 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onReceivedSslError(WebView view, final SslErrorHandler handler, android.net.http.SslError error) {
-                    handler.cancel();
+                    final boolean[] handled = { false };
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle(Lang.tr(MainActivity.this, "网站证书可能有问题", "Certificate warning"))
                             .setMessage(Lang.tr(MainActivity.this, "这个网站的证书可能未受信任（学校网站常见）。继续访问存在信息泄露风险，是否继续？", "This site's certificate may be untrusted (common for school sites). Continuing may expose your data. Continue?"))
                             .setCancelable(false)
                             .setNegativeButton(Lang.tr(MainActivity.this, "取消", "Cancel"), (d, w) -> {
+                                if (!handled[0]) { handled[0] = true; handler.cancel(); }
                                 errText.setText(Lang.tr(MainActivity.this, "网站证书校验失败，已停止加载。", "The certificate check failed; loading was stopped."));
                                 showErr.run();
                             })
                             .setPositiveButton(Lang.tr(MainActivity.this, "继续访问", "Continue"), (d, w) -> {
-                                handler.proceed();
+                                if (!handled[0]) { handled[0] = true; handler.proceed(); }
                                 showWeb.run();
+                            })
+                            .setOnCancelListener(d -> {
+                                if (!handled[0]) { handled[0] = true; handler.cancel(); }
                             })
                             .show();
                 }
@@ -471,16 +475,20 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) { }
             if (needCapture && ew != null) {
                 try {
-                    /* 抓取 JSON 接口响应 + 渲染后的页面 HTML（服务大厅课表常在 iframe 里，需递归取所有同源 iframe 的 HTML） */
+                    /* 抓取 JSON 接口响应 + 渲染后的页面 HTML（服务大厅课表常在 iframe 里，需递归取所有同源 iframe 的 HTML；
+                       拼接前剥离 script/style/svg 并把含课表特征的 frame 排前面，避免超过 600KB 时被截断） */
                     ew.evaluateJavascript(
-                        "(function(){var parts=[];" +
-                        "try{if(document.documentElement&&document.documentElement.outerHTML)parts.push(document.documentElement.outerHTML);}catch(e){}" +
+                        "(function(){var hi=[],lo=[];" +
+                        "function slim(s){return String(s||'').replace(/<(script|style|svg)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi,'');}" +
+                        "function pushDoc(dd){try{if(!dd||!dd.documentElement||!dd.documentElement.outerHTML)return;" +
+                        "var s=slim(dd.documentElement.outerHTML);" +
+                        "if(/kbtable|kbcontent|fc-event|fc-time-grid-event|星期一|周一/i.test(s))hi.push(s);else lo.push(s);}catch(e){}}" +
+                        "pushDoc(document);" +
                         "function grab(w,d){if(d>8)return;" +
-                        "try{for(var i=0;i<w.frames.length;i++){try{var f=w.frames[i];var dd=f.document;" +
-                        "if(dd&&dd.documentElement&&dd.documentElement.outerHTML){parts.push(dd.documentElement.outerHTML);grab(f,d+1);}" +
+                        "try{for(var i=0;i<w.frames.length;i++){try{var f=w.frames[i];pushDoc(f.document);grab(f,d+1);" +
                         "}catch(e){}}}catch(e){}}" +
                         "try{grab(window,0);}catch(e){}" +
-                        "var h=parts.join('\\n<!--sakura-iframe-->\\n');" +
+                        "var h=hi.concat(lo).join('\\n<!--sakura-iframe-->\\n');" +
                         "if(h.length>600000)h=h.slice(0,600000);" +
                         "var c=(window.top&&window.top.__sakuraCapture)?window.top.__sakuraCapture:(window.__sakuraCapture||[]);" +
                         "return {capture:c,html:h};})()",

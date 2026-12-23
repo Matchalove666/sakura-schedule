@@ -700,5 +700,64 @@ t('桌面离线 OCR 驱动词距拼接 joinOcrElements 与 dataUrl 解码', () =
   assert.ok(dec && dec.ext === '.png' && dec.buf.length === 32);
 });
 
+t('PDF 教务列解析：支持全角括号与单双周标注', () => {
+  const txt = '高等数学（1-2节）1-16周(单)/场地:一教101/教师:张明/学分:4物理实验(3-4节)2-16周(双)/场地:实验楼202/教师:李华/学分:2';
+  const list = T.parseEduPdfColumn(txt, 1, 18);
+  assert.equal(list.length, 2);
+  assert.deepEqual(list[0].weeks, [1, 3, 5, 7, 9, 11, 13, 15]);
+  assert.deepEqual(list[1].weeks, [2, 4, 6, 8, 10, 12, 14, 16]);
+});
+
+t('网格解析：一格多课、单双周、单教师与同节次不同周次不去重丢失', () => {
+  const rows = [
+    ['', '', '', '', '', '', '', ''],
+    ['某大学课程表'],
+    ['学号：2026001'],
+    ['班级：计科1班'],
+    ['学期：2026-2027-1'],
+    ['说明：测试'],
+    ['备注：表头在第8行'],
+    ['时段', '节次', '星期一', '星期二', '星期三', '星期四', '星期五', '星期天'],
+    ['上午', '第一二节', '高等数学\n张明\n1-8周(单)\n一教101\n线性代数\n李华\n2-8周(双)\n二教202', '', '', '', '', '体育\n王刚\n1-16周\n操场'],
+    ['上午', '第三四节', '高等数学\n张明\n9-16周\n一教101', '', '', '', '', '']
+  ];
+  const out = T.parseGrid(rows, 18);
+  assert.equal(out.length, 3);
+  const math = out.find(c => c.name === '高等数学');
+  const alg = out.find(c => c.name === '线性代数');
+  const pe = out.find(c => c.name === '体育');
+  assert.ok(math && alg && pe);
+  assert.equal(math.teacher, '张明', '单教师无逗号也能提取');
+  assert.equal(math.sessions.length, 2, '相邻节次不同周次不应错误合并');
+  assert.deepEqual(math.sessions[0].weeks, [1, 3, 5, 7]);
+  assert.deepEqual(alg.sessions[0].weeks, [2, 4, 6, 8]);
+  assert.equal(pe.sessions[0].day, 7, '星期天应识别为周日');
+});
+
+t('Word(.docx) HTML 表格转二维网格（含 rowspan 展开）可被 parseGrid 识别', () => {
+  const html = `
+    <table>
+      <tr><td>节次</td><td>周一</td><td>周二</td><td>周三</td><td>周四</td><td>周五</td></tr>
+      <tr><td>1</td><td rowspan="2"><p>离散数学</p><p>刘洋</p><p>1-16周</p><p>教A102</p></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>2</td><td></td><td></td><td></td><td></td></tr>
+    </table>`;
+  const tables = T.htmlTablesToRows(html);
+  assert.equal(tables.length, 1);
+  const out = T.parseGrid(tables[0], 18);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].name, '离散数学');
+  assert.equal(out[0].teacher, '刘洋');
+  assert.equal(out[0].sessions[0].start, 1);
+  assert.equal(out[0].sessions[0].end, 2, 'rowspan=2 应自动合并成 1–2 节');
+});
+
+t('bufToText 自动识别 UTF-8 并对 GBK/GB18030 字节流回退解码', () => {
+  const utf8 = Buffer.from('高等数学', 'utf8');
+  assert.equal(T.bufToText(utf8), '高等数学');
+  /* GBK 编码的 "课表" = 0xBF 0xCE 0xB1 0xED */
+  const gbk = Uint8Array.from([0xBF, 0xCE, 0xB1, 0xED]);
+  assert.equal(T.bufToText(gbk.buffer), '课表');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

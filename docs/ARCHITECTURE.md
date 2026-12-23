@@ -266,16 +266,16 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **319 项**，分 13 个套件：
+`npm test` 共 **328 项**，分 13 个套件：
 
 - `tests/domain.test.js`：80 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**、**调课/停课后的今日状态与 ICS 导出**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：10 项，节假日与调休识别。
 - `tests/store.test.js`：18 项，IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）、**主题设置（night 保持、非法主题回落）**。
-- `tests/importer.test.js`：36 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析、**跨端离线 OCR 版面与视觉卡片解析（`parseOcrTimetable` / `detectOcrCells`：星期表头 / 单字·繁体·英文表头 / 缺列等距拟合 / 彩色课程卡片连通域防腰斩 / 跨列同行粘连 `els` 拆分 / 左侧竖排作息时间 / 中文连节 / 同行混排地点·教师 / 桌面端词距拼接）**。
-- `tests/edu.test.js`：44 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**、**服务大厅 FullCalendar 课表页解析（lay-tips 明细 / 轮换场地 / 逐节作息反推）**。
+- `tests/importer.test.js`：40 项，自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析、**跨端离线 OCR 版面与视觉卡片解析（`parseOcrTimetable` / `detectOcrCells`：星期表头 / 单字·繁体·英文表头 / 缺列等距拟合 / 彩色课程卡片连通域防腰斩 / 跨列同行粘连 `els` 拆分 / 左侧竖排作息时间 / 中文连节 / 同行混排地点·教师 / 桌面端词距拼接）**、**PDF 全角括号与单双周、Word HTML 表格展开、Excel 一格多课/单教师/单双周、GB18030 解码回退**。
+- `tests/edu.test.js`：48 项，强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**、**服务大厅 FullCalendar 课表页解析（lay-tips 明细 / 轮换场地 / 逐节作息反推 / `<div class="fc-event">`）**、**表格 `rowspan`/`colspan` 展开与「实验」课程名防误判**。
 - `tests/schools.test.js`：9 项，学校目录按校名/省份/拼音首字母查询与教务地址回填。
-- `tests/i18n.test.js`：28 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**、**1.46.0 公告英文**、**1.46.1 更新下载与公告英文**。
+- `tests/i18n.test.js`：29 项，简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**、**1.46.0 公告英文**、**1.46.1 更新下载与公告英文**、**1.46.2 教务与文件导入公告英文**。
 - `tests/sync.test.js`：14 项，密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：20 项，在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：8 项，Web(sessionStorage)/Android(Keystore) 后端路由。
@@ -498,9 +498,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.46.1）
+### 10.6 当前测试（v1.46.2）
 
-- `npm test`：319 通过（domain 80 + AI 25 + 节假日 10 + store 18 + importer 36 + edu 44 + schools 9 + i18n 28 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20）。
+- `npm test`：328 通过（domain 80 + AI 25 + 节假日 10 + store 18 + importer 40 + edu 48 + schools 9 + i18n 29 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20）。
 - `npm run test:ui`：227 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；真机不在 CI。
 
@@ -803,3 +803,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **安卓原生下载器（`SakuraBridge.java`）**：重写为 `.part` 临时文件 + HTTP `Range` 断点续传，每源最多 2 次尝试，建连 10 秒 / 读超时 15 秒，连续 10 秒均速 `< 16 KB/s` 自动保留进度切源；手写最多 6 跳重定向（支持跨协议）；校验 `Content-Type`（拒 `text/html`）、长度与 ZIP 魔数 `PK\x03\x04` 后重命名；`openExternalUrl` 校验 `http/https`。
 - **CI 同步**：新增 `tools/sync-gitcode.mjs` 并在 `ci.yml` 的 `build-android` 接入 `Publish APK to GitCode Release`（未配置 `GITCODE_TOKEN` 时自动跳过，`continue-on-error: true`）。
 - 版本 v1.46.1（versionCode 147）；逻辑 315 → 319（i18n 27 → 28、native 17 → 20），UI 冒烟 224 → 227。
+
+### 10.33 教务直连与文件智能导入全面加固（v1.46.2）
+
+- **教务直连（`MainActivity.java` / `edu.js` / `ui.js`）**：修复 `onReceivedSslError` 提前 cancel 导致点「继续访问」无效；抓取 HTML 先剥离 `<script>`/`<style>`/`<svg>` 并优先排列含课表特征的 iframe；所有教务协议均开启抓取，强智/新正方接口异常时回退解析已打开页面或抓到的 JSON；`parseTableGrid` 展开 `rowspan`/`colspan` 解决左侧合并列与跨节合并单元格错位；`parseCellCourses` 防止「实验」课程名被误判为教室；`parseServiceHallCalendar` 兼容 `<div class="fc-event">`。
+- **文件智能导入（`importer.js`）**：`.docx` 接入 `mammoth.convertToHtml` + `htmlTablesToRows` 识别表格课表；Excel 展开 `ws['!merges']` 并遍历全部工作表；`parseGrid` 扫描前 12 行、支持 `星期天`/单字表头/中文节次，合并去重比对周次；`parseCellAll` 支持一格多课、单双周与单教师；PDF 教务列兼容全角括号与单双周；`bufToText` UTF-8 失败自动回退 GB18030。
+- 版本 v1.46.2（versionCode 148）；逻辑 319 → 328（importer 36 → 40、edu 44 → 48、i18n 28 → 29），UI 冒烟 227 不变。

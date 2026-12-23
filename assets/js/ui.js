@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.46.1';
+  const APP_VERSION = '1.46.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.46.2',
+      date: '2026-12-23',
+      items: [
+        '教务直连更稳：修复学校证书警告点「继续访问」无效、合并单元格导致星期错位、「实验」课程被误判成教室等问题，接口异常时自动回退解析页面。',
+        '文件导入升级：支持 Word（.docx）表格课表、Excel 合并单元格与一格多课、单双周与单教师识别，以及 GBK 编码文本/CSV 自动解码。'
+      ]
+    },
     {
       version: '1.46.1',
       date: '2026-12-23',
@@ -1768,7 +1776,8 @@
       this.render(true);
       const isHall = protocol !== 'qz' && protocol !== 'zf_new';
       let loginRes = null;
-      try { loginRes = await nat.eduLogin(norm.loginUrl, { capture: isHall }); } catch (e) { loginRes = null; }
+      /* 所有协议都开启页面与接口抓取：强智/新正方遇到定制路径或 CAS 域名跳转时可回退解析已打开的课表页 */
+      try { loginRes = await nat.eduLogin(norm.loginUrl, { capture: true }); } catch (e) { loginRes = null; }
       if (!loginRes || !loginRes.ok) {
         t.edu = { protocol: protocol, step: 'error', message: '已取消教务登录' };
         this.render(true);
@@ -1779,9 +1788,37 @@
       t.edu = { protocol: protocol, step: 'fetching', message: '', captured: captured, html: html };
       this.render(true);
       try {
-        const result = isHall
-          ? await Edu.fetchServiceHallTimetable({ captured: captured, html: html })
-          : await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
+        let result = null;
+        if (isHall) {
+          result = await Edu.fetchServiceHallTimetable({ captured: captured, html: html });
+        } else {
+          let primaryErr = null;
+          try {
+            result = await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
+          } catch (e) {
+            primaryErr = e;
+          }
+          if ((!result || !result.courses || !result.courses.length) && (captured.length || html.length > 50)) {
+            let rescued = null;
+            if (protocol === 'qz' && html.length > 50) {
+              const qp = Edu.parseQiangzhiTimetable(html);
+              if (qp && qp.courses && qp.courses.length) {
+                qp.meta = Object.assign({ protocol: 'qz', source: 'html' }, qp.meta || {});
+                rescued = qp;
+              }
+            }
+            if (!rescued) {
+              try {
+                const hp = await Edu.fetchServiceHallTimetable({ captured: captured, html: html });
+                if (hp && hp.courses && hp.courses.length) rescued = hp;
+              } catch (e2) { /* 忽略兜底失败，保留主错误 */ }
+            }
+            if (rescued) result = rescued;
+            else if (primaryErr) throw primaryErr;
+          } else if (primaryErr) {
+            throw primaryErr;
+          }
+        }
         if (!result || !result.courses || !result.courses.length) {
           const warn = (result && result.warnings && result.warnings[0]) || '没读到课程，可能这学期没有课或教务系统页面改版了';
           t.edu = { protocol: protocol, step: 'error', message: warn, captured: captured, html: html };

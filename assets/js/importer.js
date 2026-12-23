@@ -220,7 +220,7 @@
 
   /* 单个星期列文本 → 课程条目。块头形如「(1-2节)1-6周」或「(9-11节)第11周」，
      元数据以 /校区:…/场地:…/教师:…/学分:… 形式跟在后面；同一格可有多块。 */
-  const EDU_BLOCK_HEAD_RE = /\(第?\s*(\d+)\s*(?:[-–—~至]\s*(\d+))?\s*节\)\s*((?:第\s*)?\d+(?:\s*[-–—~至]\s*\d+)?(?:\s*[,，、]\s*(?:第\s*)?\d+(?:\s*[-–—~至]\s*\d+)?)*\s*周)/g;
+  const EDU_BLOCK_HEAD_RE = /[（(]第?\s*(\d+)\s*(?:[-–—~至]\s*(\d+))?\s*节[)）]\s*((?:第\s*)?\d+(?:\s*[-–—~至]\s*\d+)?(?:\s*[（(]\s*[单双]\s*周?\s*[)）]|\s*[单双])?(?:\s*[,，、]\s*(?:第\s*)?\d+(?:\s*[-–—~至]\s*\d+)?(?:\s*[（(]\s*[单双]\s*周?\s*[)）]|\s*[单双])?)*\s*周?(?:\s*[（(]\s*[单双]\s*周?\s*[)）]|\s*[单双]周?)?)/g;
   const EDU_TAIL_END_RE = /\/\s*学分\s*[:：]\s*\d+(?:\.\d+)?/g;
 
   function parseEduPdfColumn(text, day, maxWeeks) {
@@ -364,46 +364,71 @@
     return allRows;
   }
 
-  /* ------------------------- Excel 网格 → 课程 ------------------------- */
+  /* ------------------------- Excel / Word 网格 → 课程 ------------------------- */
   function parseGrid(rows, totalWeeks) {
     const maxWeeks = Math.max(30, Number(totalWeeks) || 18);
-    const WD = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-    // 找表头行（含星期）
+    const WD_MAP = {
+      '星期一': 0, '周一': 0, '礼拜一': 0, 'mon': 0, 'monday': 0,
+      '星期二': 1, '周二': 1, '礼拜二': 1, 'tue': 1, 'tues': 1, 'tuesday': 1,
+      '星期三': 2, '周三': 2, '礼拜三': 2, 'wed': 2, 'wednesday': 2,
+      '星期四': 3, '周四': 3, '礼拜四': 3, 'thu': 3, 'thur': 3, 'thurs': 3, 'thursday': 3,
+      '星期五': 4, '周五': 4, '礼拜五': 4, 'fri': 4, 'friday': 4,
+      '星期六': 5, '周六': 5, '礼拜六': 5, 'sat': 5, 'saturday': 5,
+      '星期日': 6, '星期天': 6, '周日': 6, '周天': 6, '礼拜日': 6, '礼拜天': 6, 'sun': 6, 'sunday': 6
+    };
+    const SINGLE_WD = { '一': 0, '二': 1, '三': 2, '四': 3, '五': 4, '六': 5, '日': 6, '天': 6 };
+
+    /* 找表头行（扫描前 12 行，兼容 星期一/周一/星期天/Mon..Sun 及单字 一..日） */
     let headerRow = -1, dayCols = {};
-    for (let r = 0; r < rows.length && r < 6; r++) {
+    for (let r = 0; r < rows.length && r < 12; r++) {
       const row = rows[r] || [];
       const found = {};
+      const singleFound = {};
       row.forEach((cell, c) => {
         const s = String(cell == null ? '' : cell).replace(/\s+/g, '');
-        const i = WD.findIndex(w => s === w || s === w.replace('星期', '周'));
-        if (i >= 0) found[i] = c;
+        const low = s.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(WD_MAP, low)) {
+          if (found[WD_MAP[low]] == null) found[WD_MAP[low]] = c;
+          return;
+        }
+        if (Object.prototype.hasOwnProperty.call(SINGLE_WD, s)) {
+          if (singleFound[SINGLE_WD[s]] == null) singleFound[SINGLE_WD[s]] = c;
+        }
       });
       if (Object.keys(found).length >= 3) { headerRow = r; dayCols = found; break; }
+      if (Object.keys(singleFound).length >= 5) { headerRow = r; dayCols = singleFound; break; }
     }
     if (headerRow < 0) return [];
-    const dayIdx = {}; for (const d in dayCols) dayIdx[d] = dayCols[d];
 
-    /* 找节次列：支持「N-M节」「第N节」「N」（单节）、以及带时间的「N 08:00」形式 */
-    let periodCol = -1;
-    for (let c = 0; c < 3; c++) {
-      for (let r = headerRow + 1; r < rows.length; r++) {
-        const v = String((rows[r] || [])[c] == null ? '' : (rows[r] || [])[c]).replace(/\s+/g, '');
-        if (/^\d+[-–—~]+\d+节$/.test(v) || /^第\d+[-–—~]+\d+节$/.test(v) || /^\d+[-–—~]+\d+$/.test(v) ||
-            /^第?\d+节?$/.test(v)) { periodCol = c; break; }
-      }
-      if (periodCol >= 0) break;
-    }
-    if (periodCol < 0) return [];
-
-    /* 从节次单元格文本提取 (start, end)：单节则 start=end */
+    /* 从节次单元格文本提取 (start, end)：支持「N-M节」「第N节」「N」及中文「第一二节」「第九十节」 */
     const periodRange = cell => {
-      let v = String(cell == null ? '' : cell).replace(/\s+/g, '').replace(/^第/, '').replace(/节$/, '');
+      const raw = String(cell == null ? '' : cell).replace(/\d{1,2}\s*[:：]\s*\d{2}\s*[-–—~～至]\s*\d{1,2}\s*[:：]\s*\d{2}/g, ' ').replace(/\s+/g, '');
+      if (!raw) return null;
+      const cn = ocrPeriodOf(raw, false);
+      if (cn) return cn;
+      const v = raw.replace(/^第/, '').replace(/节$/, '');
       const mm = v.match(/^(\d+)[-–—~]+(\d+)$/);
       if (mm) return { start: Number(mm[1]), end: Number(mm[2]) };
-      const sm = v.match(/^(\d+)/);
-      if (sm) return { start: Number(sm[1]), end: Number(sm[1]) };
+      const sm = v.match(/^(\d+)$/);
+      if (sm) {
+        const n = Number(sm[1]);
+        if (n >= 1 && n <= 20) return { start: n, end: n };
+      }
       return null;
     };
+
+    /* 找节次列：在第一个星期列之前搜索（兼容左侧带「上午/下午」双列） */
+    const firstDayCol = Math.min(...Object.values(dayCols));
+    const maxPeriodCol = Math.max(3, isFinite(firstDayCol) ? firstDayCol : 3);
+    let periodCol = -1;
+    for (let c = maxPeriodCol - 1; c >= 0; c--) {
+      let hits = 0;
+      for (let r = headerRow + 1; r < rows.length; r++) {
+        if (periodRange((rows[r] || [])[c])) hits++;
+      }
+      if (hits >= 1) { periodCol = c; break; }
+    }
+    if (periodCol < 0) return [];
 
     const courses = [];
     for (let r = headerRow + 1; r < rows.length; r++) {
@@ -413,22 +438,22 @@
       for (const d in dayCols) {
         const cell = row[dayCols[d]];
         if (!cell || !String(cell).trim()) continue;
-        const info = parseCell(String(cell), Number(d) + 1, pr.start, pr.end, maxWeeks);
-        if (info) courses.push(info);
+        const list = parseCellAll(String(cell), Number(d) + 1, pr.start, pr.end, maxWeeks);
+        list.forEach(info => courses.push(info));
       }
     }
-    /* 相邻同课程同星期、节次连续则合并时段（网格里跨节的课程常被拆到多行） */
+    /* 相邻同课程同星期同周次、节次连续则合并时段（网格里跨节或合并单元格常被拆到多行） */
     const mergeSame = list => {
       const byKey = new Map();
       for (const c of list) {
         const s = c.sessions[0];
-        const key = c.name + '|' + s.day + '|' + (c.location || '');
+        const key = c.name + '|' + s.day + '|' + (c.location || '') + '|' + s.weeks.join(',');
         if (!byKey.has(key)) { byKey.set(key, c); continue; }
         const prev = byKey.get(key);
         const ps = prev.sessions;
         const last = ps[ps.length - 1];
-        if (s.start === last.end + 1 || s.start === last.end) {
-          last.end = s.end;
+        if (s.start === last.end + 1 || (s.start >= last.start && s.start <= last.end)) {
+          last.end = Math.max(last.end, s.end);
         } else {
           ps.push({ ...s });
         }
@@ -437,7 +462,7 @@
     };
     const mergedCourses = mergeSame(courses);
 
-    // 归并（跨星期同课程）
+    // 归并（跨星期同课程，保留各时段独立地点/教师与周次）
     const map = new Map();
     for (const c of mergedCourses) {
       const key = c.name;
@@ -446,8 +471,18 @@
       if (c.teacher && !m.teacher) m.teacher = c.teacher;
       if (c.location && !m.location) m.location = c.location;
       c.sessions.forEach(s => {
-        if (!m.sessions.some(x => x.day === s.day && x.start === s.start && x.end === s.end))
-          m.sessions.push(s);
+        const wkKey = s.weeks.join(',');
+        const exist = m.sessions.find(x => x.day === s.day && x.start === s.start && x.end === s.end && x.weeks.join(',') === wkKey);
+        if (!exist) {
+          m.sessions.push({
+            day: s.day, start: s.start, end: s.end, weeks: s.weeks.slice(),
+            location: s.location || c.location || '',
+            teacher: s.teacher || c.teacher || ''
+          });
+        } else {
+          if (!exist.location && (s.location || c.location)) exist.location = s.location || c.location;
+          if (!exist.teacher && (s.teacher || c.teacher)) exist.teacher = s.teacher || c.teacher;
+        }
       });
     }
     return [...map.values()];
@@ -470,6 +505,8 @@
     return null;
   }
 
+  const CELL_WEEK_RE = /\d+(?:[-–—~]\d+)?周(?:\s*[（(]\s*[单双]\s*周?\s*[)）]|\s*[单双]周?)?(?:[,，、]\s*\d+(?:[-–—~]\d+)?周(?:\s*[（(]\s*[单双]\s*周?\s*[)）]|\s*[单双]周?)?)*/;
+
   function parseCell(text, day, start, end, maxWeeks) {
     /* 单元格典型内容（换行分隔），两种常见格式：
        A. 课程号-课程名[班号] / 教师 / 周次,星期X,N-M节 / 教室
@@ -482,31 +519,46 @@
     const own = detectPeriodFromCell(text);
     if (own) { start = own.start; end = own.end; }
 
-    /* 周次行：含「N周」或「N-M周」的行（可能逗号分隔多段） */
+    /* 周次行：含「N周」或「N-M周」的行（支持多段与单双周） */
     let weeksStr = null, weeksLineIdx = -1;
     for (let i = 0; i < lines.length; i++) {
-      const m = lines[i].match(/\d+(?:-\d+)?周(?:[,，]\s*\d+(?:-\d+)?周)*/);
+      const m = lines[i].match(CELL_WEEK_RE);
       if (m) { weeksStr = m[0]; weeksLineIdx = i; break; }
     }
     const wk = weeksStr ? D.parseWeeks(weeksStr, maxWeeks) : [];
     if (!wk.length) return null;
 
     /* 课程名：周次行之前的内容里，找含课程号或纯课程名的行 */
-    let name = '';
+    let name = '', nameLineIdx = -1;
     for (let i = 0; i < weeksLineIdx; i++) {
       const ln = lines[i];
       /* 去掉课程号前缀（8位数字-）和 [班号] */
       let cand = ln.replace(/^\s*\d{8}-/, '').replace(/\[\s*\d{1,3}\s*\]/g, '');
       cand = cand.replace(/[，,、].*$/, '').trim();
-      if (cand && !/^\d+[-–—~]+\d+节?$/.test(cand)) { name = cand; break; }
+      if (cand && !/^\d+[-–—~]+\d+节?$/.test(cand)) { name = cand; nameLineIdx = i; break; }
     }
     if (!name) return null;
 
-    /* 教师：周次行之前的、含逗号分隔人名的行；或周次行之前的非课程名行 */
+    /* 教师：优先显式前缀或逗号人名；其次课程名行与周次行之间的独立人名行（支持单教师） */
     let teacher = '';
-    for (let i = 0; i < weeksLineIdx; i++) {
-      const ln = lines[i];
-      if (/[，,]/.test(ln) && !/\d{8}-/.test(ln)) { teacher = ln.replace(/\s+/g, ''); break; }
+    for (let i = 0; i < lines.length; i++) {
+      const tm = lines[i].match(/^(?:教师|老师|任课教师|主讲)\s*[:：]\s*(.+)$/);
+      if (tm) { teacher = tm[1].trim(); break; }
+    }
+    if (!teacher) {
+      for (let i = 0; i < weeksLineIdx; i++) {
+        const ln = lines[i];
+        if (/[，,]/.test(ln) && !/\d{8}-/.test(ln)) { teacher = ln.replace(/\s+/g, ''); break; }
+      }
+    }
+    if (!teacher && nameLineIdx >= 0) {
+      for (let i = nameLineIdx + 1; i < weeksLineIdx; i++) {
+        const ln = lines[i].trim();
+        if (ln && !/^\d+[-–—~]+\d+节?$/.test(ln) && !/\d{8}-/.test(ln) && !/^(?:地点|教室|场地)\s*[:：]/.test(ln)) {
+          teacher = ln;
+          break;
+        }
+      }
     }
 
     /* 教室：周次行之后的行；若周次行本身含「N-M节,教室」则取节后内容 */
@@ -518,8 +570,11 @@
         const cand = lm[1].trim();
         if (cand && cand !== '无' && cand !== '无教室' && cand !== '待定') { location = cand; break; }
       } else {
-        const cand = ln.replace(/\s+/g, '');
-        if (cand && !/\d+周/.test(cand) && !/星期/.test(cand) && !/\d+-\d+节/.test(cand) && cand !== '无') { location = cand; break; }
+        const cand = ln.replace(/^(?:上课地点|地点|教室|场地)\s*[:：]\s*/, '').replace(/\s+/g, '');
+        if (cand && !/\d+周/.test(cand) && !/星期/.test(cand) && !/\d+-\d+节/.test(cand) && !/^(?:教师|老师|任课教师|主讲)\s*[:：]/.test(ln) && cand !== '无' && cand !== '待定') {
+          location = cand;
+          break;
+        }
       }
     }
     if (!location) {
@@ -530,7 +585,42 @@
       }
     }
 
-    return { name, teacher, location, sessions: [{ day, start, end, weeks: wk }] };
+    return { name, teacher, location, sessions: [{ day, start, end, weeks: wk, location, teacher }] };
+  }
+
+  /* 一格多课拆分：当单元格内有多个周次行（如单双周两门课堆在同一格）时逐门解析 */
+  function parseCellAll(text, day, start, end, maxWeeks) {
+    const raw = String(text || '');
+    const sepBlocks = raw.split(/\n\s*-{4,}\s*\n|\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    if (sepBlocks.length > 1) {
+      const multi = sepBlocks.map(b => parseCell(b, day, start, end, maxWeeks)).filter(Boolean);
+      if (multi.length > 1) return multi;
+    }
+    const lines = raw.split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const wkIdx = [];
+    lines.forEach((ln, i) => { if (CELL_WEEK_RE.test(ln)) wkIdx.push(i); });
+    if (wkIdx.length <= 1) {
+      const one = parseCell(raw, day, start, end, maxWeeks);
+      return one ? [one] : [];
+    }
+    const isRoomish = ln => /^(?:上课地点|地点|教室|场地)\s*[:：]/.test(ln) || /(教|楼|室|馆|场|栋|机房|实验)/.test(ln) || /^[A-Za-z]{1,3}[-–—]?\d{3,}$/.test(ln);
+    const chunks = [];
+    let cur = [];
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      const curHasWk = cur.some(x => CELL_WEEK_RE.test(x));
+      const restHasWk = lines.slice(i).some(x => CELL_WEEK_RE.test(x));
+      if (curHasWk && restHasWk && !isRoomish(ln) && !CELL_WEEK_RE.test(ln)) {
+        if (cur.length) chunks.push(cur.join('\n'));
+        cur = [];
+      }
+      cur.push(ln);
+    }
+    if (cur.length) chunks.push(cur.join('\n'));
+    const out = chunks.map(ch => parseCell(ch, day, start, end, maxWeeks)).filter(Boolean);
+    if (out.length) return out;
+    const fallback = parseCell(raw, day, start, end, maxWeeks);
+    return fallback ? [fallback] : [];
   }
 
   /* --------------------- 横向周课表（教务导出 .xls） --------------------- */
@@ -638,7 +728,12 @@
   }
 
   function bufToText(arrayBuffer) {
-    return new TextDecoder('utf-8').decode(arrayBuffer);
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(arrayBuffer);
+    } catch (e) {
+      try { return new TextDecoder('gb18030').decode(arrayBuffer); }
+      catch (e2) { return new TextDecoder('utf-8').decode(arrayBuffer); }
+    }
   }
 
   /* pdf.js 处理中文 PDF 时，如果字体是未内嵌的 STSong-Light + UniGB-UCS2-H 这类
@@ -765,18 +860,107 @@
     return w;
   }
 
+  /* 把 Word(.docx) 转出的 HTML 里的 <table> 解析成二维数组（展开 rowspan / colspan，单元格内保留换行） */
+  function htmlTablesToRows(html) {
+    const tables = String(html || '').match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
+    const stripCell = s => String(s || '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\r/g, '')
+      .split('\n').map(x => x.trim()).filter(Boolean).join('\n');
+    const out = [];
+    tables.forEach(tb => {
+      const grid = [];
+      const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+      let tr, rIdx = 0;
+      while ((tr = trRe.exec(tb))) {
+        if (!grid[rIdx]) grid[rIdx] = [];
+        const row = grid[rIdx];
+        let cIdx = 0;
+        const cellRe = /<(t[dh])\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+        let c, found = false;
+        while ((c = cellRe.exec(tr[1]))) {
+          found = true;
+          while (row[cIdx] !== undefined) cIdx++;
+          const attrs = c[2] || '';
+          const rsM = attrs.match(/\browspan\s*=\s*["']?(\d+)/i);
+          const csM = attrs.match(/\bcolspan\s*=\s*["']?(\d+)/i);
+          const rs = Math.max(1, Math.min(20, rsM ? parseInt(rsM[1], 10) : 1));
+          const cs = Math.max(1, Math.min(20, csM ? parseInt(csM[1], 10) : 1));
+          const txt = stripCell(c[3]);
+          for (let dr = 0; dr < rs; dr++) {
+            for (let dc = 0; dc < cs; dc++) {
+              if (!grid[rIdx + dr]) grid[rIdx + dr] = [];
+              if (grid[rIdx + dr][cIdx + dc] === undefined) {
+                /* 纵向合并单元格把文字复制到后续行，parseGrid 会自动把相邻同周次课程合并成跨节 */
+                grid[rIdx + dr][cIdx + dc] = dc === 0 ? txt : '';
+              }
+            }
+          }
+          cIdx += cs;
+        }
+        if (found) rIdx++;
+      }
+      const clean = grid.filter(r => Array.isArray(r) && r.length).map(r => r.map(v => v == null ? '' : v));
+      if (clean.length) out.push(clean);
+    });
+    return out;
+  }
+
   async function extractDocx(arrayBuffer) {
     if (!global.mammoth) throw new Error('Word 解析组件没加载');
     const r = await global.mammoth.extractRawText({ arrayBuffer });
-    return r.value || '';
+    const text = r.value || '';
+    let tables = [];
+    if (typeof global.mammoth.convertToHtml === 'function') {
+      try {
+        const hr = await global.mammoth.convertToHtml({ arrayBuffer });
+        if (hr && hr.value) tables = htmlTablesToRows(hr.value);
+      } catch (e) { /* 回退纯文本 */ }
+    }
+    return { text, tables };
+  }
+
+  function sheetToRowsWithMerges(ws) {
+    const rows = global.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+    const merges = ws && Array.isArray(ws['!merges']) ? ws['!merges'] : [];
+    merges.forEach(mg => {
+      if (!mg || !mg.s || !mg.e) return;
+      const topRow = rows[mg.s.r];
+      const val = topRow && topRow[mg.s.c] != null ? String(topRow[mg.s.c]) : '';
+      if (!val.trim()) return;
+      for (let r = mg.s.r; r <= mg.e.r; r++) {
+        if (!rows[r]) rows[r] = [];
+        for (let c = mg.s.c; c <= mg.e.c; c++) {
+          if (r === mg.s.r && c === mg.s.c) continue;
+          if (!rows[r][c] || !String(rows[r][c]).trim()) {
+            /* 纵向合并（如跨 2 节课程）展开值以便 parseGrid 自动合并节次；横向合并只保留首列避免重复课程 */
+            if (c === mg.s.c) rows[r][c] = val;
+          }
+        }
+      }
+    });
+    return rows;
   }
 
   function extractXlsx(arrayBuffer) {
     if (!global.XLSX) throw new Error('Excel 解析组件没加载');
     const wb = global.XLSX.read(arrayBuffer, { type: 'array' });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = global.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
-    return { rows, text: rows.map(r => r.map(c => (c == null ? '' : String(c))).join(' ')).join('\n') };
+    const sheets = (wb.SheetNames || []).map(name => {
+      const ws = wb.Sheets[name];
+      const rows = sheetToRowsWithMerges(ws);
+      const text = rows.map(r => r.map(c => (c == null ? '' : String(c))).join(' ')).join('\n');
+      return { name, rows, text };
+    });
+    const first = sheets[0] || { rows: [], text: '' };
+    return { rows: first.rows, text: first.text, sheets };
   }
 
   /* ------------------------- 节次时间识别 ------------------------- */
@@ -2099,15 +2283,31 @@
     } else if (type === 'doc') {
       throw new Error('老版 .doc 暂不支持，请在 Word / WPS 里另存为 .docx 后重试');
     } else if (type === 'docx') {
-      text = await extractDocx(buf);
+      const dr = await extractDocx(buf);
+      text = dr.text || '';
       courses = parseTimetableText(text, totalWeeks);
+      if (!courses.length && dr.tables && dr.tables.length) {
+        for (const tb of dr.tables) {
+          courses = parseGrid(tb, totalWeeks);
+          if (!courses.length) courses = parseWeekGrid(tb);
+          if (courses.length) break;
+        }
+      }
       sections = detectSectionTimes(text);
     } else if (type === 'xlsx') {
       const r = extractXlsx(buf);
+      const list = (r.sheets && r.sheets.length) ? r.sheets : [{ rows: r.rows, text: r.text }];
       text = r.text;
-      courses = parseTimetableText(text, totalWeeks);
-      if (!courses.length) courses = parseGrid(r.rows, totalWeeks);
-      if (!courses.length) courses = parseWeekGrid(r.rows);
+      for (const sh of list) {
+        let c = parseTimetableText(sh.text, totalWeeks);
+        if (!c.length) c = parseGrid(sh.rows, totalWeeks);
+        if (!c.length) c = parseWeekGrid(sh.rows);
+        if (c.length) {
+          courses = c;
+          text = sh.text;
+          break;
+        }
+      }
       sections = detectSectionTimes(text);
     } else if (type === 'text') {
       text = bufToText(buf);
@@ -2119,10 +2319,10 @@
   }
 
   global.SakuraImport = {
-    importFile, detectType, parseTimetableText, parseGrid, parseWeekGrid, pdfToColumnText, pdfToGrid, pdfItemsToText,
-    pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns, detectPdfSectionTimes, detectPeriodFromCell,
-    detectSectionTimes, detectOcrSectionTimes, detectOcrCells, ocrPeriodOf, detectTermDates,
-    parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable
+    importFile, detectType, bufToText, htmlTablesToRows, parseTimetableText, parseGrid, parseCellAll, parseWeekGrid,
+    pdfToColumnText, pdfToGrid, pdfItemsToText, pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns,
+    detectPdfSectionTimes, detectPeriodFromCell, detectSectionTimes, detectOcrSectionTimes, detectOcrCells,
+    ocrPeriodOf, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

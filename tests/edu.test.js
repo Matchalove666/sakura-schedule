@@ -655,6 +655,94 @@ console.log('\n请求编排（模拟 request）');
     assert.ok(r.courses.some(c => c.name === '体育(3)' && c.sessions.some(s => s.location === '游泳池')));
   });
 
+  t('教务表格 rowspan / colspan 展开：左侧「上午」合并列与跨节合并单元格不导致星期错位', () => {
+    const html = `
+      <table>
+        <tr><th colspan="2">节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th></tr>
+        <tr>
+          <td rowspan="2">上午</td>
+          <td>第1-2节</td>
+          <td rowspan="2">高等数学<br>1-16周<br>一教101</td>
+          <td>大学英语<br>1-16周<br>外语楼202</td>
+          <td></td><td></td><td></td>
+        </tr>
+        <tr>
+          <td>第3-4节</td>
+          <td>线性代数<br>1-12周<br>二教301</td>
+          <td></td><td></td><td></td>
+        </tr>
+      </table>`;
+    const r = Edu.parseServiceHallHtml(html);
+    assert.equal(r.courses.length, 3);
+    const math = r.courses.find(c => c.name === '高等数学');
+    const eng = r.courses.find(c => c.name === '大学英语');
+    const alg = r.courses.find(c => c.name === '线性代数');
+    assert.ok(math && eng && alg);
+    assert.equal(math.sessions[0].day, 1);
+    assert.equal(math.sessions[0].start, 1);
+    assert.equal(math.sessions[0].end, 4, 'rowspan=2 应覆盖第 1–4 节');
+    assert.equal(eng.sessions[0].day, 2);
+    assert.equal(alg.sessions[0].day, 2, '第 2 行周二不应因左侧 rowspan 而左移成周一');
+    assert.equal(alg.sessions[0].start, 3);
+    assert.equal(alg.sessions[0].end, 4);
+  });
+
+  t('强智表格含左侧合并列与自定义表头时列对齐不偏移', () => {
+    const html = `
+      <table id="kbtable">
+        <tr><th colspan="2">上课时间</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th></tr>
+        <tr>
+          <td rowspan="2">上午</td>
+          <td>第一二节</td>
+          <td><div class="kbcontent">数据结构<br/><font title="老师">王强</font><br/><font title="周次(节次)">1-16(周)</font><br/><font title="教室">计科楼201</font></div></td>
+          <td></td><td></td><td></td><td></td>
+        </tr>
+        <tr>
+          <td>第三四节</td>
+          <td></td>
+          <td><div class="kbcontent">操作系统<br/><font title="老师">李敏</font><br/><font title="周次(节次)">1-16(周)</font><br/><font title="教室">计科楼305</font></div></td>
+          <td></td><td></td><td></td>
+        </tr>
+      </table>`;
+    const r = Edu.parseQiangzhiTimetable(html);
+    assert.equal(r.courses.length, 2);
+    const os = r.courses.find(c => c.name === '操作系统');
+    assert.ok(os);
+    assert.equal(os.sessions[0].day, 2, '第 2 行星期二不应左移');
+    assert.equal(os.sessions[0].start, 3);
+    assert.equal(os.sessions[0].end, 4);
+  });
+
+  t('通用表格：「大学物理实验」等带「实验」字样的课程名不被误判成教室', () => {
+    const html = `
+      <table>
+        <tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th></tr>
+        <tr>
+          <td>第5-6节</td>
+          <td>大学物理实验<br>张老师<br>1-8周<br>物理实验中心302</td>
+          <td></td><td></td><td></td><td></td>
+        </tr>
+      </table>`;
+    const r = Edu.parseServiceHallHtml(html);
+    assert.equal(r.courses.length, 1);
+    assert.equal(r.courses[0].name, '大学物理实验');
+    assert.equal(r.courses[0].location, '物理实验中心302');
+  });
+
+  t('服务大厅 FullCalendar 兼容 <div class="fc-event"> 事件容器', () => {
+    const html = `
+      <div class="fc-view">
+        <div class="fc-event fc-v-event" data-full="08:00 - 09:40" lay-tips="<table class=kb-tips><tr><th>课程</th><td>[CS101]编译原理</td></tr><tr><th>星期</th><td>3</td></tr><tr><th>节次</th><td>第1-2节</td></tr><tr><th>上课周次</th><td>1-16周</td></tr><tr><th>教学场地</th><td>信工楼A201</td></tr><tr><th>授课教师</th><td>赵明</td></tr></table>">
+          <div class="fc-title"><div>编译原理</div><div>赵明[1-16周]</div><div>信工楼A201</div></div>
+        </div>
+      </div>`;
+    const r = Edu.parseServiceHallCalendar(html);
+    assert.ok(r && r.courses.length === 1);
+    assert.equal(r.courses[0].name, '编译原理');
+    assert.equal(r.courses[0].sessions[0].day, 3);
+    assert.equal(r.courses[0].sessions[0].location, '信工楼A201');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

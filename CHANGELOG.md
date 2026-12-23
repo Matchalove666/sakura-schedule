@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.46.2] - 2026-12-23
+
+### Fixed
+
+- **教务直连加固**：修复 Android `MainActivity.onReceivedSslError` 提前调用 `handler.cancel()` 导致点「继续访问」无效的问题；抓取 HTML 前先剥离 `<script>`/`<style>`/`<svg>` 并优先排列含课表特征的 iframe 避免 600KB 截断；强智 / 新正方接口失败时自动回退解析已加载页面或抓到的 JSON。
+- **教务网页解析修复**：`edu.js` 的 `parseQiangzhiTimetable` 与 `parseServiceHallHtml` 新增 `parseTableGrid` 展开 `rowspan` / `colspan`，修复左侧「上午」合并列或跨节合并单元格导致的星期错位；`parseCellCourses` 首行不再被 `isRoom` 误判（修复《大学物理实验》等带「实验」字样课程被丢弃）；`parseServiceHallCalendar` 兼容 `<div class="fc-event">`（FullCalendar v4+）。
+- **文件智能导入升级**：`.docx` 改用 `mammoth.convertToHtml` + `htmlTablesToRows` 直接识别 Word 网格表格课表；Excel 展开 `ws['!merges']` 合并单元格并遍历所有工作表；`parseGrid` 扫描前 12 行并支持 `星期天` / 单字表头 / 中文节次，修复 `mergeSame` 与去重漏掉周次的问题；`parseCellAll` 支持一格多课、单双周与单教师识别；PDF 教务网格兼容全角括号与单双周标注；`.txt`/`.csv` 支持 UTF-8 失败自动回退 GB18030/GBK 解码。
+
+### Tests
+
+- 逻辑测试 319 → 328（importer 36 → 40、edu 44 → 48、i18n 28 → 29）；UI 冒烟 227 项不变。
+
 ## [1.46.1] - 2026-12-23
 
 ### Added
@@ -1283,7 +1295,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.46.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.46.2...HEAD
+[1.46.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.2
 [1.46.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.1
 [1.46.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.0
 [1.45.9]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.9
