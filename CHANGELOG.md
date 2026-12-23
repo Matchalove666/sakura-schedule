@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.2] - 2026-12-23
+
+### Fixed
+
+- **修复版本检测检查不出更新（`ui.js`）**：
+  - 将易被 CDN 长期缓存为旧版本（如 `1.46.0`）的 `@main/package.json` 镜像标记为 `staleFallback`，不再提前触发 `grace` 倒计时中断 GitHub / `npmmirror` / `data.jsdelivr.com`；
+  - 新增轻量 `/releases/latest` 优先源，将 `GRACE` 放宽至 3.5 秒、`OVERALL` 放宽至 7.5 秒；
+  - `saveVersionCache()` 增加新旧校验，禁止用低版本覆盖本地已缓存的高版本。
+
+### Tests
+
+- 逻辑测试 355 → 356（i18n 45 → 46：1.56.2 公告英文）；UI 冒烟 254 项全通过。
+
 ## [1.56.1] - 2026-12-23
 
 ### Changed
@@ -1552,7 +1565,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.56.1...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.56.2...HEAD
+[1.56.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.2
 [1.56.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.1
 [1.56.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.0
 [1.55.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.3

@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.1';
+  const APP_VERSION = '1.56.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.2',
+      date: '2026-12-23',
+      title: '修复版本检测被过期镜像截断导致检查不出更新',
+      items: [
+        '修复版本检测竞速漏洞：过期 CDN 镜像（@main/package.json）不再提前中断 GitHub / npmmirror / jsDelivr 数据接口，新增轻量 /releases/latest 优先源',
+        '防止旧版本污染缓存：本地版本缓存只在新版本号不低于已缓存版本时才更新'
+      ]
+    },
     {
       version: '1.56.1',
       date: '2026-12-23',
@@ -4432,13 +4441,16 @@
       const path = 'gh/Matchalove666/sakura-schedule@main/package.json';
       const verArr = v => [{ tag_name: 'v' + v, body: '', assets: [] }];
       const sources = [
-        { name: 'github', ms: 6000, full: true,
-          url: 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=30',
+        { name: 'github-latest', ms: 6500, full: true,
+          url: 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases/latest',
+          parse: j => (j && j.tag_name) ? [j] : null },
+        { name: 'github', ms: 6500, full: true,
+          url: 'https://api.github.com/repos/Matchalove666/sakura-schedule/releases?per_page=10',
           parse: j => (Array.isArray(j) && j.length > 0) ? j : null },
-        { name: 'npmmirror', ms: 4000,
+        { name: 'npmmirror', ms: 5000,
           url: 'https://registry.npmmirror.com/sakura-schedule/latest?t=' + Date.now(),
           parse: j => (j && j.version) ? verArr(j.version) : null },
-        { name: 'jsdelivr-data', ms: 4000,
+        { name: 'jsdelivr-data', ms: 5000,
           url: 'https://data.jsdelivr.com/v1/packages/gh/Matchalove666/sakura-schedule',
           parse: j => {
             const list = (j && Array.isArray(j.versions))
@@ -4447,17 +4459,18 @@
             if (!list.length) return null;
             return verArr(list.reduce((a, b) => this.versionNewer(b, a) ? b : a, list[0]));
           } },
-        { name: 'fastly', ms: 4000, url: 'https://fastly.jsdelivr.net/' + path,
+        /* @main/package.json 镜像可能被 CDN 长期缓存为旧版本：仅作全部权威源失败后的兜底，不提前触发 grace 截断 */
+        { name: 'fastly', ms: 4000, staleFallback: true, url: 'https://fastly.jsdelivr.net/' + path,
           parse: j => (j && j.version) ? verArr(j.version) : null },
-        { name: 'gcore', ms: 4000, url: 'https://gcore.jsdelivr.net/' + path,
+        { name: 'gcore', ms: 4000, staleFallback: true, url: 'https://gcore.jsdelivr.net/' + path,
           parse: j => (j && j.version) ? verArr(j.version) : null },
-        { name: 'testingcf', ms: 4000, url: 'https://testingcf.jsdelivr.net/' + path,
+        { name: 'testingcf', ms: 4000, staleFallback: true, url: 'https://testingcf.jsdelivr.net/' + path,
           parse: j => (j && j.version) ? verArr(j.version) : null },
-        { name: 'cdn', ms: 4000, url: 'https://cdn.jsdelivr.net/' + path,
+        { name: 'cdn', ms: 4000, staleFallback: true, url: 'https://cdn.jsdelivr.net/' + path,
           parse: j => (j && j.version) ? verArr(j.version) : null }
       ];
-      const GRACE = 1000;   /* 只有版本号的源返回后，最多再等这么久看 GitHub / 其他源有没有更好的结果 */
-      const OVERALL = 6000;
+      const GRACE = 3500;   /* 权威版本源返回后，再等最多 3.5 秒看 GitHub / 更高版本源有没有回来 */
+      const OVERALL = 7500;
       const kinds = [];
       const kindErr = (kind, msg) => { const e = new Error(msg || kind); e.kind = kind; return e; };
       const req = (url, ms, ctl) => new Promise((resolve, reject) => {
@@ -4523,7 +4536,7 @@
             const bv = best ? String(best.arr[0].tag_name || '').replace(/^v/i, '') : '';
             if (!best || this.versionNewer(v, bv)) best = { arr: arr };
             if (settled >= sources.length) finishIfSettled();
-            else scheduleGrace();
+            else if (!src.staleFallback) scheduleGrace();
           }, e => {
             if (finished) return;
             kinds.push((e && e.kind) || 'net');
@@ -4550,6 +4563,8 @@
         const rel = arr && arr[0];
         const version = String((rel && rel.tag_name) || '').replace(/^v/i, '');
         if (!/^\d+(\.\d+)*$/.test(version)) return;
+        const prev = this.readVersionCache();
+        if (prev && prev.version && this.versionNewer(prev.version, version)) return;
         localStorage.setItem('sakura.version.cache.v1', JSON.stringify({
           version: version,
           at: Date.now(),

@@ -266,7 +266,7 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 
 ## 7. 测试
 
-`npm test` 共 **355 项**，分 13 个套件：
+`npm test` 共 **356 项**，分 13 个套件：
 
 - `tests/domain.test.js`：81 项，覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**、**调课/停课后的今日状态与 ICS 导出**、**`stoppedFrom` 从指定周起停课（周视图虚化、提醒排除）**。
 - `tests/ai.test.js`：25 项，JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
@@ -498,9 +498,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.56.1）
+### 10.6 当前测试（v1.56.2）
 
-- `npm test`：355 通过（domain 81 + AI 25 + 节假日 10 + store 21 + importer 43 + edu 51 + schools 10 + i18n 45 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20）。
+- `npm test`：356 通过（domain 81 + AI 25 + 节假日 10 + store 21 + importer 43 + edu 51 + schools 10 + i18n 46 + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20）。
 - `npm run test:ui`：254 通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome）。
 - CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；真机不在 CI。
 

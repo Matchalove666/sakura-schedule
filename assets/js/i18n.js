@@ -1477,7 +1477,11 @@
     '缺勤': 'Absent',
     '已缺勤': 'Marked absent',
     '已取消缺勤标记': 'Absence mark removed',
-    '考试': 'Exam'
+    '考试': 'Exam',
+    /* v1.56.2 */
+    '修复版本检测被过期镜像截断导致检查不出更新': 'Fixed update check returning stale cached versions',
+    '修复版本检测竞速漏洞：过期 CDN 镜像（@main/package.json）不再提前中断 GitHub / npmmirror / jsDelivr 数据接口，新增轻量 /releases/latest 优先源': 'Fixed update-check race: stale CDN mirrors (@main/package.json) can no longer short-circuit GitHub / npmmirror / jsDelivr data APIs; added lightweight /releases/latest source.',
+    '防止旧版本污染缓存：本地版本缓存只在新版本号不低于已缓存版本时才更新': 'Prevented cache downgrades: local version cache only updates when the fetched version is newer or equal.'
   };
 
   const W = {

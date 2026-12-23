@@ -479,5 +479,14 @@ t('1.56.1 课程详情精简与一键缺勤文案和公告有英文', () => {
   }
 });
 
+t('1.56.2 版本检测修复公告有英文', () => {
+  for (const k of [
+    '修复版本检测被过期镜像截断导致检查不出更新',
+    '修复版本检测竞速漏洞：过期 CDN 镜像（@main/package.json）不再提前中断 GitHub / npmmirror / jsDelivr 数据接口，新增轻量 /releases/latest 优先源',
+    '防止旧版本污染缓存：本地版本缓存只在新版本号不低于已缓存版本时才更新']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
