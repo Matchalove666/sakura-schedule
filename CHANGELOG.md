@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.11] - 2026-12-23
+
+### Changed
+
+- **爱发电按钮视觉升级（`ui.js` / `app.css`）**：
+  - 将「去爱发电支持」按钮改为爱发电品牌紫色（`#946CE6`、白字与柔和紫阴影），并替换成参考爱发电图标绘制的专属线描图标 `ICON.afdian`。
+
+### Tests
+
+- 逻辑测试 369 → 370（i18n 54 → 55：1.56.11 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.10] - 2026-12-23
 
 ### Added

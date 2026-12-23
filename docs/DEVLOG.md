@@ -786,8 +786,8 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 移除独立考试与考勤折叠行，有考试信息时自动显示在顶部课程信息最后一栏，未设置不占位，保留「作业 / 实验备忘」。
 - 测试：逻辑 354 → 355（i18n 45），UI 冒烟 251 → 254，`npm run build` 通过；版本 v1.56.1（versionCode 164）。
 
-## 70. 修复版本检测被过期 CDN 镜像截断（v1.56.10，2026-12-23）
+## 70. 修复版本检测被过期 CDN 镜像截断（v1.56.11，2026-12-23）
 
 - 过期 `@main/package.json` 镜像（实测被 CDN 缓存在 `1.46.0`）标为 `staleFallback`，不再触发 `grace` 提前中断 GitHub / `npmmirror` / `data.jsdelivr.com`。
 - 新增轻量 `/releases/latest` 优先源，`GRACE` 放宽至 3.5s、`OVERALL` 放宽至 7.5s；`saveVersionCache()` 不再用旧版本覆盖高版本缓存。
-- 测试：逻辑 355 → 356（i18n 54），UI 冒烟 254，`npm run build` 通过；版本 v1.56.10（versionCode 173）。
+- 测试：逻辑 355 → 356（i18n 55），UI 冒烟 254，`npm run build` 通过；版本 v1.56.11（versionCode 174）。
