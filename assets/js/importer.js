@@ -968,7 +968,9 @@
 
   /* ------------------------- 节次时间识别 ------------------------- */
   /* 从导入文本里提取「HH:MM–HH:MM」这类时间区间，识别出课表内部写的节次时间表。
-     至少识别到 5 节才视为有效；否则返回 null（由调用方回退默认节次）。 */
+     - 过滤掉明显不是节次的噪声（时长 < 25 分钟或 > 150 分钟）；
+     - 若整体中位时长 ≥ 80 分钟（常见截图/PDF 把两节连堂合并写成 08:00–09:40），自动按 10 分钟课间拆成两节单节。
+     至少识别到 5 节才视为有效；否则返回 null（由调用方回退默认或让用户确认）。 */
   function detectSectionTimes(text) {
     const t = String(text || '');
     const re = /(\d{1,2}):(\d{2})\s*[-–—~～至]\s*(\d{1,2}):(\d{2})/g;
@@ -977,11 +979,14 @@
     while ((m = re.exec(t))) {
       const s = +m[1] * 60 + +m[2];
       const e = +m[3] * 60 + +m[4];
-      if (e > s && e - s <= 180) {
+      const dur = e - s;
+      if (dur >= 25 && dur <= 150 && s >= 6 * 60 && e <= 23 * 60 + 30) {
         found.push({
           start: String(m[1]).padStart(2, '0') + ':' + m[2],
           end: String(m[3]).padStart(2, '0') + ':' + m[4],
-          startMin: s
+          startMin: s,
+          endMin: e,
+          dur
         });
       }
     }
@@ -991,8 +996,27 @@
       if (seen.has(k)) return false;
       seen.add(k); return true;
     }).sort((a, b) => a.startMin - b.startMin);
-    if (uniq.length < 5) return null;
-    return uniq.map((x, i) => ({ no: i + 1, start: x.start, end: x.end }));
+    if (!uniq.length) return null;
+
+    const toHM = mins => String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+    const durs = uniq.map(x => x.dur).sort((a, b) => a - b);
+    const medDur = durs[Math.floor((durs.length - 1) / 2)];
+    let list = uniq;
+    if (medDur >= 80) {
+      const split = [];
+      for (const x of uniq) {
+        if (x.dur >= 80 && x.dur <= 115) {
+          const half = Math.round((x.dur - 10) / 2);
+          split.push({ start: toHM(x.startMin), end: toHM(x.startMin + half), startMin: x.startMin });
+          split.push({ start: toHM(x.endMin - half), end: toHM(x.endMin), startMin: x.endMin - half });
+        } else {
+          split.push({ start: x.start, end: x.end, startMin: x.startMin });
+        }
+      }
+      list = split.sort((a, b) => a.startMin - b.startMin);
+    }
+    if (list.length < 5) return null;
+    return list.map((x, i) => ({ no: i + 1, start: x.start, end: x.end }));
   }
 
   /* ------------------------- 学期日期识别 ------------------------- */

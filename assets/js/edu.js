@@ -1521,13 +1521,18 @@
       if (starts[i] != null && ends[i] != null && ends[i] > starts[i]) durs.push(ends[i] - starts[i]);
       if (i > 1 && ends[i - 1] != null && starts[i] != null && starts[i] > ends[i - 1]) gaps.push(starts[i] - ends[i - 1]);
     }
-    const dur = median(durs) || 40;
+    const dur = median(durs) || 45;
     const gap = median(gaps) != null ? median(gaps) : 10;
     const out = [];
     for (let i = 1; i <= maxSec; i++) {
       if (starts[i] == null) {
-        if (i > 1 && ends[i - 1] != null) starts[i] = ends[i - 1] + gap;
-        else if (ends[i] != null) starts[i] = ends[i] - dur;
+        if (i > 1 && ends[i - 1] != null) {
+          /* 跨越午休/晚饭时段且本节与下一节都没有课程锚点时，绝不按 10 分钟课间硬推（避免把午休吃掉） */
+          const pe = ends[i - 1];
+          const nextAnchored = (i < maxSec && starts[i + 1] != null) || (ends[i] != null);
+          if (!nextAnchored && ((pe >= 11 * 60 + 15 && pe < 13 * 60) || (pe >= 17 * 60 + 15 && pe < 18 * 60 + 30))) return null;
+          starts[i] = pe + gap;
+        } else if (ends[i] != null) starts[i] = ends[i] - dur;
       }
       if (ends[i] == null && starts[i] != null) {
         const byDur = starts[i] + dur;

@@ -4381,6 +4381,7 @@ a.school-item { text-decoration: none; }
 .flow-gen-details > summary::-webkit-details-marker { display: none; }
 .flow-gen-details > summary::before { content: '▸ '; color: var(--ink-3); }
 .flow-gen-details[open] > summary::before { content: '▾ '; }
+.flow-gen-title { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .flow-gen-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .flow-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .flow-gen-blocks { display: flex; flex-direction: column; gap: 6px; }

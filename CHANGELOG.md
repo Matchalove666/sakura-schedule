@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.5] - 2026-12-23
+
+### Changed
+
+- **导入后作息时间确认改为常驻展开（`ui.js` / `app.css`）**：
+  - 将「按时段快速生成时间表」由默认折叠的 `<details>` 改为直接展开的面板，第一时间显示「上午 / 下午 / 晚上」开始时间、节数与每节时长/小课间/大课间设置。
+  - `deriveFlowGen()` 改为优先按相邻大空档（≥ 35 分钟，即午休/晚饭）切分三段，避免仅靠 `12:00 / 18:00` 硬切。
+
+### Fixed
+
+- **节次时间识别自动拆连堂并过滤噪声（`importer.js`）**：
+  - `detectSectionTimes()` 过滤 `< 25` 或 `> 150` 分钟的异常时间段；若整体中位时长 ≥ 80 分钟（如截图把两节合并写成 `08:00–09:40`），自动按 10 分钟课间拆成两节单节。
+- **教务作息反推防吞午休（`edu.js`）**：
+  - `deriveSectionsFromSpans()` 默认时长由 `40` 改为 `45` 分钟；在午休/晚饭边界且当前节与下一节均无课程锚点时不再按 10 分钟硬推。
+
+### Tests
+
+- 逻辑测试 362 → 363（i18n 48 → 49：1.56.5 文案与公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.4] - 2026-12-23
 
 ### Added

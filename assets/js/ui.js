@@ -114,10 +114,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.4';
+  const APP_VERSION = '1.56.5';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.5',
+      date: '2026-12-23',
+      title: '作息时间确认直接摊开，识别自动拆连堂且不再误吞午休',
+      items: [
+        '导入向导「确认上课时间」直接展开「上午 / 下午 / 晚上」开始时间、节数与时长设置，不再藏在折叠面板里',
+        '改进节次时间识别：过滤异常时长噪声，遇到合并写的连堂时间（如 08:00–09:40）自动按 10 分钟课间拆成两节单节',
+        '修复教务作息反推：默认单节时长改为 45 分钟，无锚点跨越午休/晚饭时不再硬推吃掉休息时间，时段切分优先按大空档判断'
+      ]
+    },
     {
       version: '1.56.4',
       date: '2026-12-23',
@@ -3177,12 +3187,23 @@
       const sp = this.deriveSmartParams(sections);
       const list = (sections && sections.length ? sections : D.DEFAULT_SECTIONS).map(s => ({
         sm: D.hmToMin(s.start), em: D.hmToMin(s.end)
-      })).filter(s => s.sm != null && s.em != null && s.em > s.sm);
+      })).filter(s => s.sm != null && s.em != null && s.em > s.sm).sort((a, b) => a.sm - b.sm);
       const groups = [[], [], []];
-      list.forEach(s => {
-        const h = Math.floor(s.sm / 60);
-        groups[h < 12 ? 0 : (h < 18 ? 1 : 2)].push(s);
-      });
+      /* 优先按大空档（≥ 35 分钟，即午休/晚饭）切分三段，兜底再按小时判断 */
+      let gi = 0;
+      for (let i = 0; i < list.length; i++) {
+        if (i > 0) {
+          const g = list[i].sm - list[i - 1].em;
+          if (g >= 35 && gi < 2) {
+            gi = list[i].sm >= 17 * 60 + 30 ? 2 : gi + 1;
+          } else if (gi === 0 && list[i].sm >= 12 * 60 + 30) {
+            gi = 1;
+          } else if (gi === 1 && list[i].sm >= 18 * 60) {
+            gi = 2;
+          }
+        }
+        groups[gi].push(list[i]);
+      }
       const defaults = [
         { start: '08:00', count: 4 },
         { start: '13:30', count: 4 },
@@ -3491,17 +3512,17 @@
             '<input class="input" type="time" value="' + esc(b.start || '08:00') + '" data-flow="gen-start" data-bi="' + i + '" aria-label="' + esc(names[i] + '开始') + '">' +
             '<label class="flow-gen-cnt"><span>' + i18nText('节数') + '</span><input class="input" type="number" inputmode="numeric" min="0" max="10" value="' + Number(b.count || 0) + '" data-flow="gen-count" data-bi="' + i + '"></label>' +
           '</div>').join('');
-        const genPanel = '<details class="flow-gen-details"' + (f.genOpen ? ' open' : '') + '>' +
-          '<summary>' + i18nText('按时段快速生成时间表（支持大课间）') + '</summary>' +
+        const genPanel = '<div class="flow-gen-details flow-gen-open">' +
+          '<div class="flow-gen-title">' + i18nText('按时段设置上课时间（上午 / 下午 / 晚上分开算）') + '</div>' +
           '<div class="flow-gen-body">' +
+            '<div class="flow-gen-blocks">' + genBlocksHtml + '</div>' +
             '<div class="flow-grid3">' +
               '<label class="flow-field"><span>' + i18nText('每节时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="10" max="180" value="' + Number(gen.duration) + '" data-flow="gen-dur"><i>' + i18nText('分') + '</i></div></label>' +
               '<label class="flow-field"><span>' + i18nText('小课间') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="60" value="' + Number(gen.breakMin) + '" data-flow="gen-brk"><i>' + i18nText('分') + '</i></div></label>' +
               '<label class="flow-field"><span>' + i18nText('大课间(每2节)') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="60" value="' + Number(gen.bigBreakMin) + '" data-flow="gen-big"><i>' + i18nText('分') + '</i></div></label>' +
             '</div>' +
-            '<div class="flow-gen-blocks">' + genBlocksHtml + '</div>' +
             '<button type="button" class="btn btn-sm btn-primary" data-act="flow-gen-apply">' + i18nText('生成时间表') + '</button>' +
-          '</div></details>';
+          '</div></div>';
 
         const tooFewWarn = val.tooFew
           ? '<div class="flow-monday-warn is-err"><span>' + i18nText('你的课表用到了第 ' + val.maxCourseSec + ' 节，目前只有 ' + list.length + ' 节') + '</span>' +

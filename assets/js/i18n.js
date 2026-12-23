@@ -1499,7 +1499,13 @@
     /* v1.56.4 */
     '预埋本地情境感知引擎，回调导入向导下午/晚上默认上课时间': 'Added dormant local context engine & aligned import afternoon/evening defaults',
     '新增纯本地情境感知模块（剪贴板识别分享码/教务网址、通知关键词解析调课/停课/换教室/考试），默认全部关闭且暂不开放开关': 'Added on-device context parser (clipboard share codes / school URLs and schedule-change notice keywords), all disabled by default with no UI switches yet.',
-    '统一导入向导「按时段快速生成」与开课预设的下午/晚上默认开始时间为 13:30 / 19:00，与默认作息保持一致': 'Aligned import wizard quick-generator and presets to default afternoon/evening starts of 13:30 / 19:00.'
+    '统一导入向导「按时段快速生成」与开课预设的下午/晚上默认开始时间为 13:30 / 19:00，与默认作息保持一致': 'Aligned import wizard quick-generator and presets to default afternoon/evening starts of 13:30 / 19:00.',
+    /* v1.56.5 */
+    '按时段设置上课时间（上午 / 下午 / 晚上分开算）': 'Set period times by segment (Morning / Afternoon / Evening)',
+    '作息时间确认直接摊开，识别自动拆连堂且不再误吞午休': 'Expanded period-time setup, auto-split double blocks & fixed lunch-break gap detection',
+    '导入向导「确认上课时间」直接展开「上午 / 下午 / 晚上」开始时间、节数与时长设置，不再藏在折叠面板里': 'Expanded Morning / Afternoon / Evening start times, counts and durations directly in the post-import confirmation step.',
+    '改进节次时间识别：过滤异常时长噪声，遇到合并写的连堂时间（如 08:00–09:40）自动按 10 分钟课间拆成两节单节': 'Improved period detection: filters invalid duration noise and splits merged double-period ranges (e.g. 08:00–09:40) into single periods.',
+    '修复教务作息反推：默认单节时长改为 45 分钟，无锚点跨越午休/晚饭时不再硬推吃掉休息时间，时段切分优先按大空档判断': 'Fixed inferred school schedules: 45-min default duration, stops guessing across unanchored lunch/dinner breaks, and splits segments by large gaps.'
   };
 
   const W = {
