@@ -42,9 +42,13 @@ const notes = (notesFile && existsSync(notesFile))
 const redact = s => String(s || '').split(token).join('***');
 
 async function main() {
-  /* 1. 推送 main 分支与对应 tag 到 GitCode（确保创建 Release 时 tag 可用） */
+  /* 1. 推送 main 分支与对应 tag 到 GitCode（确保创建 Release 时 tag 可用；若是浅克隆先补全历史） */
   const remoteUrl = `https://oauth2:${encodeURIComponent(token)}@gitcode.com/${repo}.git`;
   try {
+    const isShallow = execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim();
+    if (isShallow === 'true') {
+      execFileSync('git', ['fetch', '--unshallow'], { stdio: 'pipe' });
+    }
     execFileSync('git', ['push', remoteUrl, 'HEAD:refs/heads/main'], { stdio: 'pipe' });
     execFileSync('git', ['push', '--force', remoteUrl, `HEAD:refs/tags/${tag}`], { stdio: 'pipe' });
     console.log(`已推送代码与标签 ${tag} 到 GitCode`);
