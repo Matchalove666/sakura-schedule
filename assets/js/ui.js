@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.3';
+  const APP_VERSION = '1.56.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.4',
+      date: '2026-12-23',
+      title: '预埋本地情境感知引擎，回调导入向导下午/晚上默认上课时间',
+      items: [
+        '新增纯本地情境感知模块（剪贴板识别分享码/教务网址、通知关键词解析调课/停课/换教室/考试），默认全部关闭且暂不开放开关',
+        '统一导入向导「按时段快速生成」与开课预设的下午/晚上默认开始时间为 13:30 / 19:00，与默认作息保持一致'
+      ]
+    },
     {
       version: '1.56.3',
       date: '2026-12-23',
@@ -3176,7 +3185,7 @@
       });
       const defaults = [
         { start: '08:00', count: 4 },
-        { start: '14:00', count: 4 },
+        { start: '13:30', count: 4 },
         { start: '19:00', count: 3 }
       ];
       const blocks = groups.map((g, i) => {
@@ -8746,7 +8755,7 @@
             secs = f.ownSections.map(s => ({ ...s }));
           } else if (p === 'p800' || p === 'p820' || p === 'p830') {
             const mStart = p === 'p820' ? '08:20' : (p === 'p830' ? '08:30' : '08:00');
-            const g = { duration: 45, breakMin: 10, bigBreakMin: 20, blocks: [{ start: mStart, count: 4 }, { start: '14:00', count: 4 }, { start: '19:00', count: 3 }] };
+            const g = { duration: 45, breakMin: 10, bigBreakMin: 20, blocks: [{ start: mStart, count: 4 }, { start: '13:30', count: 4 }, { start: '19:00', count: 3 }] };
             const r = this.buildFlowSections(g);
             if (r.ok) { secs = r.sections; f.gen = g; }
           } else if (p === 'default') {

@@ -4,6 +4,24 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.4] - 2026-12-23
+
+### Added
+
+- **本地情境感知引擎（`assets/js/context.js`，默认全关、无 UI 开关）**：
+  - 预埋纯本地剪贴板识别（分享码 / 教务网址 / 调课考试通知）与通知关键词解析（停课 / 调课 / 补课 / 换教室 / 考试，提取日期/时间/教室提示）。
+  - 预留校园场景与上课专注提醒入口；所有开关固定为 `false`，当前不会读取或监听任何用户数据。
+  - 已接入 `index.html`、`sw.js` 预缓存与单文件构建。
+
+### Changed
+
+- **导入向导默认下午 / 晚上上课时间回调（`ui.js`）**：
+  - 将 `deriveFlowGen()` 与 `flow-preset`（8:00 / 8:20 / 8:30 开课预设）的下午默认开始时间从 `14:00` 回调为 `13:30`，晚上默认开始时间保持 `19:00`，与 `D.DEFAULT_SECTIONS` 及 `deriveSmartParams()` 一致。
+
+### Tests
+
+- 新增 `tests/context.test.js`（4 项）；逻辑测试 357 → 362（context 4 + i18n 47 → 48）；UI 冒烟 258 项全通过。
+
 ## [1.56.3] - 2026-12-23
 
 ### Changed

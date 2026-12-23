@@ -1495,7 +1495,11 @@
     '课程详情更清爽：去掉右上角关闭叉号；缺勤计数紧跟课程名且去掉外圈，点击即可调整缺勤提醒上限': 'Cleaner course details: removed top-right close button; borderless absence count sits beside the title and opens limit adjustment on tap.',
     '快捷调整归位：「提前一周 / 推后一周 / 此后停课」移入「只改这一次」弹层，课程已过往周次也可使用': 'Moved Shift/Stop buttons into the single-occurrence modal; available even when no upcoming weeks remain.',
     '顺滑抽屉动画与顶栏居中：课程详情新增跟手下拉与关闭动画；导入导出页顶栏选项文字微调垂直居中': 'Added smooth drag-down and slide-out animation for the detail sheet, and optically centered Transfer tab labels.',
-    '新增「忽略周六日」设置开关（默认关闭），可在「个人 → 外观与显示 → 显示星期」按需开启': 'Added "Hide weekends" toggle in Settings (off by default) under Appearance & Display → Visible days.'
+    '新增「忽略周六日」设置开关（默认关闭），可在「个人 → 外观与显示 → 显示星期」按需开启': 'Added "Hide weekends" toggle in Settings (off by default) under Appearance & Display → Visible days.',
+    /* v1.56.4 */
+    '预埋本地情境感知引擎，回调导入向导下午/晚上默认上课时间': 'Added dormant local context engine & aligned import afternoon/evening defaults',
+    '新增纯本地情境感知模块（剪贴板识别分享码/教务网址、通知关键词解析调课/停课/换教室/考试），默认全部关闭且暂不开放开关': 'Added on-device context parser (clipboard share codes / school URLs and schedule-change notice keywords), all disabled by default with no UI switches yet.',
+    '统一导入向导「按时段快速生成」与开课预设的下午/晚上默认开始时间为 13:30 / 19:00，与默认作息保持一致': 'Aligned import wizard quick-generator and presets to default afternoon/evening starts of 13:30 / 19:00.'
   };
 
   const W = {

@@ -803,7 +803,7 @@
       U.state.secDraft.sections.length === 11 &&
       U.state.secDraft.sections[0].start === '08:00' &&
       U.state.secDraft.sections[2].start === '10:00' &&
-      U.state.secDraft.sections[4].start === '14:00' &&
+      U.state.secDraft.sections[4].start === '13:30' &&
       U.state.secDraft.sections[8].start === '19:00');
 
     /* 逐节调整第 1 节并勾选「同步顺延本时段后续节次」 */
@@ -821,7 +821,7 @@
       U.state.modal.type === 'import-flow' &&
       U.state.secDraft.sections[0].start === '08:30' &&
       U.state.secDraft.sections[1].start === '09:25' &&
-      U.state.secDraft.sections[4].start === '14:00',
+      U.state.secDraft.sections[4].start === '13:30',
       U.state.secDraft.sections.slice(0, 5).map(s => s.start).join(','));
 
     /* 确认并完成 */
@@ -829,7 +829,7 @@
     U.action('flow-finish', {});
     const doneSem = S.schedule(csvSem.id);
     ok('完成配置后新课表应用精确节次', !U.state.modal && !U.state.importFlow && doneSem.sections.length === 11 &&
-      doneSem.sections[0].start === '08:30' && doneSem.sections[4].start === '14:00' && doneSem.sections[8].start === '19:00' &&
+      doneSem.sections[0].start === '08:30' && doneSem.sections[4].start === '13:30' && doneSem.sections[8].start === '19:00' &&
       doneSem.sectionsPreset === 0, JSON.stringify(doneSem.sections.slice(0, 2)));
   }
 
