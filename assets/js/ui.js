@@ -114,10 +114,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.0';
+  const APP_VERSION = '1.56.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.1',
+      date: '2026-12-23',
+      title: '精简课程详情卡片：融合快捷调整、一键标记缺勤与考试信息内置',
+      items: [
+        '课程详情更清爽：「提前一周 / 推后一周 / 此后停课」并入「临时调整」区并移除说明废话；底栏仅保留编辑 / 复制 / 删除',
+        '一键缺勤标记：课程名右侧显示累计缺勤数，课程信息卡片右下角新增「缺勤 / 已缺勤」切换按钮，再点即可取消',
+        '考试信息融入顶部课程栏：有考试安排时自动作为课程信息最后一栏显示，未设置时不再占位，保留「作业 / 实验备忘」'
+      ]
+    },
     {
       version: '1.56.0',
       date: '2026-12-23',
@@ -5662,40 +5672,51 @@
           '<button data-act="del-override" data-id="' + o.id + '" aria-label="删除这次调整">' + ICON.x + '</button></div>';
       }).join('');
 
+      const stoppedWeeks = sessions.map(s => Number(s.stoppedFrom) || 0).filter(w => w > 0);
+      const stoppedFrom = stoppedWeeks.length ? Math.min.apply(null, stoppedWeeks) : 0;
+      const rawWeek = this.state.view === 'today' ? currentWeek(sem) : (Number(this.state.week) || currentWeek(sem));
+      const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, rawWeek));
+      const stopOpen = !!(this.state.modal && this.state.modal.stopOpen);
+
+      const att = course.attendance || { leave: 0, absent: 0, limit: 3, marks: [] };
+      const attMarks = Array.isArray(att.marks) ? att.marks : [];
+      const attWarn = att.limit > 0 && att.absent >= Math.max(1, att.limit - 1);
+      const firstSess = sessions[0] || { id: 'default' };
+      const markKey = 'w' + curWeek + ':' + firstSess.id;
+      const isMarkedAbsent = attMarks.indexOf(markKey) >= 0;
+
+      /* 考试安排：有信息才作为课程信息最后一栏显示，未设置直接隐藏 */
+      const ex = course.exam || null;
+      let examRow = '';
+      if (ex && ex.date) {
+        const exParts = [
+          ex.date.slice(5),
+          ex.start ? ex.start + (ex.end ? '–' + ex.end : '') : '',
+          ex.room || '',
+          ex.seat ? ('座 ' + ex.seat) : ''
+        ].filter(Boolean).join(' · ');
+        examRow = '<div class="ds-row ds-exam-row"><span class="ds-ico">' + ICON.star + '</span><b class="ds-val" data-no-i18n>' + esc(i18nText('考试') + ' · ' + exParts) + '</b></div>';
+      }
+
+      const quickBar = this.feat('editCourse')
+        ? '<div class="ds-quick-bar ovr-quick-bar">' +
+            '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">提前一周</button>' +
+            '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
+            (stoppedFrom > 0
+              ? '<button class="ds-quick-btn is-accent" data-act="resume-course" data-id="' + course.id + '">恢复上课</button>'
+              : '<button class="ds-quick-btn' + (stopOpen ? ' is-on' : '') + '" data-act="toggle-stop-panel" data-id="' + course.id + '">此后停课</button>') +
+          '</div>'
+        : '';
+
       const ovBlock = this.feat('tempOverride')
         ? '<div class="ovr-block"><div class="ovr-head"><span>临时调整</span>' +
           '<button class="btn btn-sm btn-soft" data-act="open-override" data-id="' + course.id + '">只改这一次</button></div>' +
-          (ovRows || '<p class="ovr-empty">停课、换教室、临时改时间，都可以只影响某一天。</p>') + '</div>'
-        : '';
+          ovRows +
+          quickBar +
+          '</div>'
+        : (quickBar ? '<div class="ovr-block">' + quickBar + '</div>' : '');
 
-      /* 考试安排 / 作业备忘 / 请假考勤 三个轻量折叠区 */
       const openSec = (this.state.modal && this.state.modal.openSec) || '';
-      const ex = course.exam || null;
-      let examSummary = '未设置';
-      if (ex && ex.date) {
-        const exDt = D.parseYMD(ex.date);
-        const nowMid = new Date(); nowMid.setHours(0, 0, 0, 0);
-        const dl = exDt ? Math.round((exDt - nowMid) / 86400000) : null;
-        examSummary = ex.date.slice(5) + (dl != null && dl >= 0 ? (' · ' + (dl === 0 ? '今天' : '还有 ' + dl + ' 天')) : '');
-      }
-      const examBlock =
-        '<details class="ds-extra"' + (openSec === 'exam' ? ' open' : '') + '>' +
-          '<summary><span>考试安排</span><em>' + esc(examSummary) + '</em></summary>' +
-          '<div class="ds-extra-body">' +
-            '<div class="ds-ex-grid">' +
-              '<label>日期<input class="input" type="date" id="ds-ex-date" value="' + esc((ex && ex.date) || '') + '"></label>' +
-              '<label>开始<input class="input" type="time" id="ds-ex-start" value="' + esc((ex && ex.start) || '09:00') + '"></label>' +
-              '<label>结束<input class="input" type="time" id="ds-ex-end" value="' + esc((ex && ex.end) || '11:00') + '"></label>' +
-              '<label>考场<input class="input" id="ds-ex-room" maxlength="30" placeholder="如 教A-201" value="' + esc((ex && ex.room) || '') + '"></label>' +
-              '<label>座位号<input class="input" id="ds-ex-seat" maxlength="16" placeholder="选填" value="' + esc((ex && ex.seat) || '') + '"></label>' +
-            '</div>' +
-            '<div class="ds-ex-acts">' +
-              '<button type="button" class="btn btn-sm btn-primary" data-act="save-exam" data-id="' + course.id + '">保存考试</button>' +
-              (ex ? '<button type="button" class="btn btn-sm btn-ghost" data-act="clear-exam" data-id="' + course.id + '">清除</button>' : '') +
-            '</div>' +
-          '</div>' +
-        '</details>';
-
       const tasks = Array.isArray(course.tasks) ? course.tasks : [];
       const todoCount = tasks.filter(t => !t.done).length;
       const taskSummary = tasks.length ? (todoCount ? todoCount + ' 项待办' : '已全部完成') : '暂无';
@@ -5719,37 +5740,6 @@
           '</div>' +
         '</details>';
 
-      const att = course.attendance || { leave: 0, absent: 0, limit: 3 };
-      const attWarn = att.limit > 0 && att.absent >= Math.max(1, att.limit - 1);
-      const attSummary = '请假 ' + att.leave + ' · 缺勤 ' + att.absent + '/' + att.limit;
-      const attBlock =
-        '<details class="ds-extra"' + (openSec === 'att' ? ' open' : '') + '>' +
-          '<summary><span>请假 / 考勤计数</span><em class="' + (attWarn ? 'is-warn' : '') + '">' + esc(attSummary) + '</em></summary>' +
-          '<div class="ds-extra-body">' +
-            '<div class="ds-att-row"><span>请假次数</span><div class="ds-att-ctrl">' +
-              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="leave" data-delta="-1">−</button>' +
-              '<b>' + att.leave + '</b>' +
-              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="leave" data-delta="1">+</button>' +
-            '</div></div>' +
-            '<div class="ds-att-row"><span>缺勤次数</span><div class="ds-att-ctrl">' +
-              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="absent" data-delta="-1">−</button>' +
-              '<b class="' + (attWarn ? 'is-warn' : '') + '">' + att.absent + '</b>' +
-              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="absent" data-delta="1">+</button>' +
-            '</div></div>' +
-            '<div class="ds-att-row"><span>缺勤红线</span><div class="ds-att-ctrl">' +
-              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="limit" data-delta="-1">−</button>' +
-              '<b>' + att.limit + '</b>' +
-              '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + course.id + '" data-field="limit" data-delta="1">+</button>' +
-            '</div></div>' +
-            (attWarn ? '<p class="ds-att-warn">' + (att.absent >= att.limit ? '已达到缺勤红线，注意不要再缺课。' : '距离缺勤红线只剩 1 次，注意出勤。') + '</p>' : '') +
-          '</div>' +
-        '</details>';
-
-      const stoppedWeeks = sessions.map(s => Number(s.stoppedFrom) || 0).filter(w => w > 0);
-      const stoppedFrom = stoppedWeeks.length ? Math.min.apply(null, stoppedWeeks) : 0;
-      const rawWeek = this.state.view === 'today' ? currentWeek(sem) : (Number(this.state.week) || currentWeek(sem));
-      const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, rawWeek));
-      const stopOpen = !!(this.state.modal && this.state.modal.stopOpen);
       const stopNotice = stoppedFrom > 0
         ? '<div class="ds-stop-banner"><span>' + i18nText('第 ' + stoppedFrom + ' 周起已停课（虚化保留）') + '</span>' +
           '<button class="btn btn-sm" data-act="resume-course" data-id="' + course.id + '">' + i18nText('恢复上课') + '</button></div>'
@@ -5764,7 +5754,7 @@
           '</div>'
         : '';
 
-      /* 底部操作区：大「编辑」+ 复制 / 删除图标按钮 + 整齐胶囊快捷栏（提前一周 / 推后一周 / 此后停课） */
+      /* 底部操作区仅保留：编辑 + 复制 / 删除图标按钮 */
       const actions = this.feat('editCourse')
         ? '<div class="ds-foot">' +
             stopPanel +
@@ -5772,13 +5762,6 @@
               '<button class="btn ds-edit" data-act="edit-course" data-id="' + course.id + '">' + ICON.edit + ' 编辑</button>' +
               '<button class="ds-icon-btn" data-act="dup-course" data-id="' + course.id + '" aria-label="复制一门" title="复制一门">' + ICON.copy + '</button>' +
               '<button class="ds-icon-btn is-danger" data-act="del-course" data-id="' + course.id + '" aria-label="删除这门课" title="删除这门课">' + ICON.trash + '</button>' +
-            '</div>' +
-            '<div class="ds-quick-bar">' +
-              '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="-1">提前一周</button>' +
-              '<button class="ds-quick-btn" data-act="shift-course" data-id="' + course.id + '" data-delta="1">推后一周</button>' +
-              (stoppedFrom > 0
-                ? '<button class="ds-quick-btn is-accent" data-act="resume-course" data-id="' + course.id + '">恢复上课</button>'
-                : '<button class="ds-quick-btn' + (stopOpen ? ' is-on' : '') + '" data-act="toggle-stop-panel" data-id="' + course.id + '">此后停课</button>') +
             '</div>' +
           '</div>'
         : '';
@@ -5789,16 +5772,21 @@
           '<button class="close ds-close" data-act="close" aria-label="关闭">' + ICON.x + '</button>' +
           '<div class="ds-scroll">' +
             '<div class="ds-card">' +
-              '<div class="ds-title"><span class="ds-bar"></span><h2 data-no-i18n>' + esc(course.name) + '</h2></div>' +
-              '<div class="ds-meta">' + sessRows + '</div>' +
+              '<div class="ds-title"><span class="ds-bar"></span><h2 data-no-i18n>' + esc(course.name) + '</h2>' +
+                '<span class="ds-att-badge' + (attWarn ? ' is-warn' : '') + '">' + esc(i18nText('缺勤 ' + att.absent + '/' + att.limit)) + '</span>' +
+              '</div>' +
+              '<div class="ds-meta-wrap">' +
+                '<div class="ds-meta">' + sessRows + examRow + '</div>' +
+                '<button type="button" class="ds-absent-btn' + (isMarkedAbsent ? ' is-on' : '') + '" data-act="toggle-absent" data-id="' + course.id + '" data-mark="' + esc(markKey) + '">' +
+                  esc(i18nText(isMarkedAbsent ? '已缺勤' : '缺勤')) +
+                '</button>' +
+              '</div>' +
               (!hasInfo ? '<p class="ds-muted">没有填写教师与地点</p>' : '') +
               (course.note ? '<div class="detail-note" data-no-i18n>' + esc(course.note) + '</div>' : '') +
               stopNotice +
               (this.feat('conflict') && conflicts.length ? '<div class="result-note is-warn">与 ' + esc(conflicts.join('、')) + ' 时间重叠。</div>' : '') +
               ovBlock +
-              examBlock +
               taskBlock +
-              attBlock +
             '</div>' +
           '</div>' +
           actions +
@@ -7907,6 +7895,32 @@
           S.upsertCourse({ ...c, tasks });
           if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'tasks';
           this.render(true);
+          this.renderModal();
+          break;
+        }
+        case 'toggle-absent': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const mark = String(el.dataset.mark || '').trim();
+          const cur = c.attendance || { leave: 0, absent: 0, limit: 3, marks: [] };
+          const marks = Array.isArray(cur.marks) ? cur.marks.slice() : [];
+          const idx = marks.indexOf(mark);
+          let nextAbsent = Number(cur.absent) || 0;
+          if (idx >= 0) {
+            marks.splice(idx, 1);
+            nextAbsent = Math.max(0, nextAbsent - 1);
+            this.tapFeedback('tick');
+            this.toast('已取消缺勤标记');
+          } else {
+            if (mark) marks.push(mark);
+            nextAbsent = Math.min(99, nextAbsent + 1);
+            this.tapFeedback(nextAbsent >= Math.max(1, (cur.limit || 3) - 1) ? 'error' : 'click');
+            this.toast('已标记缺勤（' + nextAbsent + '/' + (cur.limit || 3) + '）', nextAbsent >= (cur.limit || 3));
+          }
+          S.upsertCourse({
+            ...c,
+            attendance: { leave: cur.leave || 0, absent: nextAbsent, limit: cur.limit || 3, marks }
+          });
           this.renderModal();
           break;
         }

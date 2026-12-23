@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.1] - 2026-12-23
+
+### Changed
+
+- **精简课程详情卡片（`ui.js` / `app.css` / `store.js`）**：
+  - 将底栏「提前一周 / 推后一周 / 此后停课」三个胶囊按钮并入「临时调整」区域，并移除其下方冗余说明文字；底栏仅保留编辑 / 复制 / 删除。
+  - 课程名右侧展示累计缺勤徽标（`缺勤 X/Y`），课程信息卡片右下角新增「缺勤 / 已缺勤」一键切换按钮（`toggle-absent`），按周次记录标记，再点即可取消（`store.attendance.marks` 归一化保持往返一致）。
+  - 移除独立「考试安排」与「请假 / 考勤计数」折叠行；若课程已设置考试安排，自动作为顶部课程信息最后一栏显示，未设置时不占位；保留「作业 / 实验备忘」。
+
+### Tests
+
+- 逻辑测试 354 → 355（i18n 44 → 45：1.56.1 公告与缺勤文案英文）；UI 冒烟 251 → 254（课程详情缺勤徽标/一键切换、内嵌考试行与并入临时调整的快捷栏）。
+
 ## [1.56.0] - 2026-12-23
 
 ### Added
@@ -1539,7 +1552,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.56.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.56.1...HEAD
+[1.56.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.1
 [1.56.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.0
 [1.55.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.3
 [1.55.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.2

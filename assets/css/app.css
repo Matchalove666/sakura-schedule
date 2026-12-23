@@ -4727,6 +4727,54 @@ button.mini-card {
 .ds-att-ctrl b.is-warn { color: var(--danger, #c64545); }
 .ds-att-warn { margin: 2px 0 0; font-size: 11.5px; color: var(--danger, #c64545); }
 
+/* v1.56.1 课程详情：标题右侧缺勤计数 + 信息卡右下角一键缺勤 + 临时调整融入快捷栏 */
+.ds-title { display: flex; align-items: center; gap: 10px; padding-right: 28px; }
+.ds-title h2 { flex: 1; min-width: 0; }
+.ds-att-badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.ds-att-badge.is-warn {
+  color: var(--danger, #c64545);
+  border-color: color-mix(in srgb, var(--danger, #c64545) 40%, transparent);
+  background: color-mix(in srgb, var(--danger, #c64545) 10%, transparent);
+}
+.ds-meta-wrap {
+  position: relative;
+  padding-bottom: 6px;
+}
+.ds-absent-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.ds-absent-btn:active { transform: scale(.94); }
+.ds-absent-btn.is-on {
+  border-color: color-mix(in srgb, var(--danger, #c64545) 45%, transparent);
+  background: color-mix(in srgb, var(--danger, #c64545) 13%, transparent);
+  color: var(--danger, #c64545);
+  font-weight: 600;
+}
+.ds-exam-row .ds-ico { color: var(--accent); }
+.ovr-quick-bar { margin-top: 10px; }
+
 /* 双人空课对比弹窗 */
 .cmp-pickers {
   display: grid;

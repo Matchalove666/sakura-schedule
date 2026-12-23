@@ -1642,25 +1642,33 @@
     U.state.week = 11;
     U.state.modal = { type: 'detail', id: c.id };
     U.renderModal();
-    // 考试安排
-    const exDate = document.getElementById('ds-ex-date');
+    // 考试安排（通过课程数据直接保存后作为课程信息最后一栏显示，未设置时不占位）
     const futureDate = D.ymd(D.addDays(new Date(), 5));
-    exDate.value = futureDate;
-    document.getElementById('ds-ex-room').value = '教A-401';
-    document.getElementById('ds-ex-seat').value = '09';
-    U.action('save-exam', { dataset: { id: c.id } });
-    ok('课程详情保存考试安排成功', S.course(c.id).exam && S.course(c.id).exam.room === '教A-401');
-    // 作业备忘
+    S.upsertCourse({
+      ...S.course(c.id),
+      exam: { date: futureDate, start: '09:00', end: '11:00', room: '教A-401', seat: '09' }
+    });
+    U.renderModal();
+    ok('有考试安排时作为顶部课程信息最后一栏显示',
+      S.course(c.id).exam && S.course(c.id).exam.room === '教A-401' &&
+      !!document.querySelector('#modal-root .ds-meta .ds-exam-row'));
+    // 作业备忘（保留）
     document.getElementById('ds-task-text').value = '完成词法分析实验';
     U.action('add-task', { dataset: { id: c.id } });
     const cWithTask = S.course(c.id);
     ok('课程详情添加待办作业成功，周视图课程块显示 .task-dot',
       cWithTask.tasks.length === 1 && !!document.querySelector('.block[data-id="' + c.id + '"] .task-dot'));
-    // 请假 / 考勤计数
-    U.action('att-step', { dataset: { id: c.id, field: 'absent', delta: '1' } });
-    U.action('att-step', { dataset: { id: c.id, field: 'absent', delta: '1' } });
-    ok('考勤缺勤 +2 后触发红线预警提示',
-      S.course(c.id).attendance.absent === 2 && !!document.querySelector('#modal-root .ds-att-warn'));
+    // 标题右侧缺勤计数 + 信息卡右下角一键缺勤切换
+    const absBtn = document.querySelector('#modal-root .ds-absent-btn');
+    ok('课程名右侧显示缺勤计数，信息卡右下角提供缺勤按钮',
+      !!document.querySelector('#modal-root .ds-title .ds-att-badge') && !!absBtn);
+    U.action('toggle-absent', { dataset: { id: c.id, mark: absBtn.dataset.mark } });
+    ok('点击缺勤按钮标记本节缺勤，再点取消', S.course(c.id).attendance.absent === 1);
+    U.action('toggle-absent', { dataset: { id: c.id, mark: absBtn.dataset.mark } });
+    ok('再次点击缺勤按钮取消本节缺勤标记', S.course(c.id).attendance.absent === 0);
+    // 快捷栏已并入临时调整区
+    ok('提前一周 / 推后一周 / 此后停课已并入临时调整区',
+      !!document.querySelector('#modal-root .ovr-block .ovr-quick-bar'));
     U.closeModal();
 
     // 今日页展示考试倒计时与待办作业，并可直接勾选完成

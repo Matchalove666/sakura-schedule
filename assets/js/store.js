@@ -237,10 +237,14 @@
 
   function cleanAttendance(raw) {
     const a = (raw && typeof raw === 'object') ? raw : {};
+    const marks = Array.isArray(a.marks)
+      ? [...new Set(a.marks.map(x => String(x || '').trim()).filter(Boolean))].slice(0, 60)
+      : [];
     return {
       leave: num(a.leave, 0, 0, 99),
       absent: num(a.absent, 0, 0, 99),
-      limit: num(a.limit, 3, 1, 30)
+      limit: num(a.limit, 3, 1, 30),
+      marks
     };
   }
 

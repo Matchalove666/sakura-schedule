@@ -1468,7 +1468,16 @@
     /* v1.56.0 */
     '导入导出页支持左右滑动切换与主题色滑块标签': 'Swipeable import/export tabs with theme-colored sliding pill',
     '导入导出三页支持左右滑动无缝切换：顶部「导入课表 / 分享与导出 / 备份与恢复」滑块跟随手指同步移动': 'Swipe horizontally between Import, Share & Export, and Backup & Restore while the top tab indicator follows your finger.',
-    '点击顶部标签改为整体平滑滑动切换，选中态改用主题色实底白字，层次清晰一眼可辨': 'Tapping a top tab smoothly slides the entire view, with a crisp theme-colored active pill and white label.'
+    '点击顶部标签改为整体平滑滑动切换，选中态改用主题色实底白字，层次清晰一眼可辨': 'Tapping a top tab smoothly slides the entire view, with a crisp theme-colored active pill and white label.',
+    /* v1.56.1 */
+    '精简课程详情卡片：融合快捷调整、一键标记缺勤与考试信息内置': 'Streamlined course details: merged quick actions, one-tap absent toggle & inline exam row',
+    '课程详情更清爽：「提前一周 / 推后一周 / 此后停课」并入「临时调整」区并移除说明废话；底栏仅保留编辑 / 复制 / 删除': 'Cleaner details: moved Shift/Stop pills into Temporary Changes and removed filler text; footer keeps Edit/Copy/Delete.',
+    '一键缺勤标记：课程名右侧显示累计缺勤数，课程信息卡片右下角新增「缺勤 / 已缺勤」切换按钮，再点即可取消': 'One-tap absent toggle: cumulative absence badge next to the title with a toggle pill at the bottom-right of the info card.',
+    '考试信息融入顶部课程栏：有考试安排时自动作为课程信息最后一栏显示，未设置时不再占位，保留「作业 / 实验备忘」': 'Inline exam row: shown as the last line of the info card only when set; keeps Homework & Lab Tasks collapsible.',
+    '缺勤': 'Absent',
+    '已缺勤': 'Marked absent',
+    '已取消缺勤标记': 'Absence mark removed',
+    '考试': 'Exam'
   };
 
   const W = {
@@ -1743,7 +1752,9 @@
     [/^(\d+) 项待办$/, (m) => m[1] + ' pending'],
     [/^请假 (\d+) · 缺勤 (\d+)\/(\d+)$/, (m) => 'Leave ' + m[1] + ' · Absent ' + m[2] + '/' + m[3]],
     [/^第 (\d+) 周共同空课$/, (m) => 'Week ' + m[1] + ' mutual free slots'],
-    [/^已收录 (\d+) 所高校教务直连地址，选中自动填入；其余可查看官网。$/, (m) => m[1] + ' universities with direct edu URLs auto-fill on tap; others open their official site.']
+    [/^已收录 (\d+) 所高校教务直连地址，选中自动填入；其余可查看官网。$/, (m) => m[1] + ' universities with direct edu URLs auto-fill on tap; others open their official site.'],
+    [/^缺勤 (\d+)\/(\d+)$/, (m) => 'Absent ' + m[1] + '/' + m[2]],
+    [/^已标记缺勤（(\d+)\/(\d+)）$/, (m) => 'Marked absent (' + m[1] + '/' + m[2] + ')']
     ];
 
   /* 从系统语言推断：简中→zh、繁中→zh-TW、其余→en */
