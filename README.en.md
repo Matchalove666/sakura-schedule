@@ -35,6 +35,8 @@
   APK and allow installs from this source when asked; ③ the "Sakura Schedule"
   icon appears on your home screen.
 
+> This project is now on **Afdian (爱发电)** — feel free to follow and support ongoing development (free, ad-free, and local-first).
+
 ---
 
 ## Current status

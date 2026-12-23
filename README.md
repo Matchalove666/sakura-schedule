@@ -24,6 +24,8 @@
 - 历史版本与桌面版（Windows / macOS / Linux）见 [Releases](https://github.com/Matchalove666/sakura-schedule/releases)。
 - 安装步骤：① 用手机浏览器打开上面的链接下载；② 打开下载的 APK，按系统提示允许「来自此来源的应用」；③ 桌面出现「樱花课程表」图标即完成。
 
+> 本项目已入驻 **爱发电**，欢迎关注与支持后续迭代（持续免费、无广告、本地优先）。
+
 ---
 
 ## 当前状态
