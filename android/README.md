@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.56.5`（`versionCode=165`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.56.6`（`versionCode=165`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - 内置 ML Kit 中文离线 OCR 模型与原生库（`arm64-v8a` / `armeabi-v7a`），不依赖 Google Play 服务；APK 体积约 13MB（上一版约 2.4MB）；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；

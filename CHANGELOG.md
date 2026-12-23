@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.6] - 2026-12-23
+
+### Fixed
+
+- **导入导出页横向滑动手势修复（`ui.js` / `app.css`）**：
+  - 在 `.tr-swipe-viewport` 与 `.tr-pane` 上补齐 `touch-action: pan-y` 与 `box-sizing: border-box`。
+  - 在 `swipeTransfer()` 中增加横/纵方向锁（`d.locked`）、`setPointerCapture` 捕获指针、横向锁定时阻止 `touchmove` 垂直抖动，并在 WebView 触发 `pointercancel` 时若已拖动超 `35%` 宽则仍顺滑完成切换。
+
+### Tests
+
+- 逻辑测试 363 → 364（i18n 49 → 50：1.56.6 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.5] - 2026-12-23
 
 ### Changed

@@ -114,10 +114,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.5';
+  const APP_VERSION = '1.56.6';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.6',
+      date: '2026-12-23',
+      title: '修复导入导出页从「备份与恢复」往回滑动手势易中断问题',
+      items: [
+        '修复导入导出页横向滑动手势：补齐视口与面板 touch-action: pan-y、方向锁、pointer capture 及手势取消兜底，从「备份与恢复」拖回「分享与导出」更顺滑'
+      ]
+    },
     {
       version: '1.56.5',
       date: '2026-12-23',
@@ -6601,8 +6609,13 @@
       /* ---- 导入导出页左右滑动切换（顶部三段主题色滑块同步跟随）---- */
       (function swipeTransfer() {
         const ORDER = ['import', 'share', 'backup'];
-        const d = { id: null, active: false, x0: 0, y0: 0, dx: 0, lastX: 0, lastT: 0, vel: 0, track: null, pill: null, idx: 0, w: 1 };
-        const clear = () => { d.id = null; d.active = false; d.track = null; d.pill = null; };
+        const d = { id: null, active: false, locked: '', x0: 0, y0: 0, dx: 0, lastX: 0, lastT: 0, vel: 0, vp: null, track: null, pill: null, idx: 0, w: 1 };
+        const clear = () => {
+          if (d.vp && d.id != null) {
+            try { if (d.vp.hasPointerCapture && d.vp.hasPointerCapture(d.id)) d.vp.releasePointerCapture(d.id); } catch (e) { /* 忽略 */ }
+          }
+          d.id = null; d.active = false; d.locked = ''; d.vp = null; d.track = null; d.pill = null;
+        };
         const applyIdx = (idx, animate) => {
           const track = $('#tr-swipe-track');
           const pill = $('#tr-tab-pill');
@@ -6632,10 +6645,12 @@
           if (!vp) return;
           const track = $('#tr-swipe-track');
           if (!track) return;
+          clear();
           d.id = e.pointerId;
           d.x0 = e.clientX; d.y0 = e.clientY;
-          d.dx = 0; d.vel = 0; d.active = false;
+          d.dx = 0; d.vel = 0; d.active = false; d.locked = '';
           d.lastX = e.clientX; d.lastT = performance.now();
+          d.vp = vp;
           d.track = track;
           d.pill = $('#tr-tab-pill');
           d.idx = Math.max(0, ORDER.indexOf(self.state.transfer.tab || 'import'));
@@ -6643,14 +6658,22 @@
         });
 
         document.addEventListener('pointermove', e => {
-          if (e.pointerId !== d.id || !d.track) return;
+          if (e.pointerId !== d.id || !d.track || d.locked === 'y') return;
           const dx = e.clientX - d.x0;
           const dy = e.clientY - d.y0;
           if (!d.active) {
-            if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;
+            if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+              d.locked = 'y';
+              return;
+            }
+            if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 0.9) return;
             d.active = true;
+            d.locked = 'x';
             d.track.style.transition = 'none';
             if (d.pill) d.pill.style.transition = 'none';
+            if (d.vp && d.vp.setPointerCapture) {
+              try { d.vp.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+            }
           }
           const now = performance.now();
           const dt = Math.max(1, now - d.lastT);
@@ -6667,15 +6690,21 @@
           }
         });
 
+        /* 锁定为横向滑动后阻止垂直滚动抢走手势 */
+        document.addEventListener('touchmove', e => {
+          if (d.active && d.locked === 'x' && e.cancelable) e.preventDefault();
+        }, { passive: false });
+
         const finish = (e, cancelled) => {
           if (e.pointerId !== d.id) return;
           const active = d.active, dx = d.dx, vel = d.vel, idx = d.idx, w = d.w;
           clear();
           if (!active) return;
           let next = idx;
-          if (!cancelled) {
-            const th = Math.max(48, w * 0.22);
-            const flick = Math.abs(vel) > 300 && Math.sign(vel) === Math.sign(dx);
+          const th = Math.max(44, w * 0.2);
+          const flick = !cancelled && Math.abs(vel) > 220 && Math.sign(vel) === Math.sign(dx);
+          const strongDrag = Math.abs(dx) > Math.max(64, w * 0.35);
+          if (!cancelled || strongDrag) {
             if ((dx < -th || (flick && dx < 0)) && idx < ORDER.length - 1) next = idx + 1;
             else if ((dx > th || (flick && dx > 0)) && idx > 0) next = idx - 1;
           }

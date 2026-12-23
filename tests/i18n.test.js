@@ -522,5 +522,13 @@ t('1.56.5 作息确认展开与连堂拆分公告有英文', () => {
   }
 });
 
+t('1.56.6 导入导出滑动修复公告有英文', () => {
+  for (const k of [
+    '修复导入导出页从「备份与恢复」往回滑动手势易中断问题',
+    '修复导入导出页横向滑动手势：补齐视口与面板 touch-action: pan-y、方向锁、pointer capture 及手势取消兜底，从「备份与恢复」拖回「分享与导出」更顺滑']) {
+    assert.notEqual(I18n.translate(k), k, k);
+  }
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

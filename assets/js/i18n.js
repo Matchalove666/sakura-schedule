@@ -1505,7 +1505,10 @@
     '作息时间确认直接摊开，识别自动拆连堂且不再误吞午休': 'Expanded period-time setup, auto-split double blocks & fixed lunch-break gap detection',
     '导入向导「确认上课时间」直接展开「上午 / 下午 / 晚上」开始时间、节数与时长设置，不再藏在折叠面板里': 'Expanded Morning / Afternoon / Evening start times, counts and durations directly in the post-import confirmation step.',
     '改进节次时间识别：过滤异常时长噪声，遇到合并写的连堂时间（如 08:00–09:40）自动按 10 分钟课间拆成两节单节': 'Improved period detection: filters invalid duration noise and splits merged double-period ranges (e.g. 08:00–09:40) into single periods.',
-    '修复教务作息反推：默认单节时长改为 45 分钟，无锚点跨越午休/晚饭时不再硬推吃掉休息时间，时段切分优先按大空档判断': 'Fixed inferred school schedules: 45-min default duration, stops guessing across unanchored lunch/dinner breaks, and splits segments by large gaps.'
+    '修复教务作息反推：默认单节时长改为 45 分钟，无锚点跨越午休/晚饭时不再硬推吃掉休息时间，时段切分优先按大空档判断': 'Fixed inferred school schedules: 45-min default duration, stops guessing across unanchored lunch/dinner breaks, and splits segments by large gaps.',
+    /* v1.56.6 */
+    '修复导入导出页从「备份与恢复」往回滑动手势易中断问题': 'Fixed interrupted swipe gesture from Backup back to Share & Export',
+    '修复导入导出页横向滑动手势：补齐视口与面板 touch-action: pan-y、方向锁、pointer capture 及手势取消兜底，从「备份与恢复」拖回「分享与导出」更顺滑': 'Hardened Transfer horizontal swipe with touch-action: pan-y on viewport/panes, axis locking, pointer capture, and cancel fallback.'
   };
 
   const W = {

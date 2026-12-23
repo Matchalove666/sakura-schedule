@@ -4314,6 +4314,7 @@ a.school-item { text-decoration: none; }
 .tr-swipe-viewport {
   overflow: hidden;
   width: 100%;
+  touch-action: pan-y;
 }
 .tr-swipe-track {
   display: flex;
@@ -4326,9 +4327,11 @@ a.school-item { text-decoration: none; }
 .tr-pane {
   flex: 0 0 100%;
   min-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  touch-action: pan-y;
 }
 .tr-csv-details {
   margin-top: 10px;
