@@ -289,7 +289,7 @@
     term: null, warnings: []
   };
   U.state.transfer.message = null; U.state.transfer.warn = false;
-  U.render();
+  U.render(); U.openImportPreview();
   ok('图片导入列出节次时间方案', !!document.querySelector('[data-act="image-sections"][data-choice="p12"]') && !!document.querySelector('[data-act="image-sections"][data-choice="p10"]'));
   const firstOpt = document.querySelector('.sec-choice-opts .btn-primary');
   ok('默认选中「按图片识别」的作息', !!firstOpt && firstOpt.dataset.choice === 'image');
@@ -708,12 +708,12 @@
     ok('周视图无弹层时返回 exit 交给原生退出', U.androidBack() === 'exit');
   }
 
-  // 31. 坏 CSV 解析出 0 门课时，不显示「写入当前课表」按钮
+  // 31. 坏 CSV 解析出 0 门课时，弹窗不显示「写入新课表」按钮
   {
-    U.state.view = 'transfer'; U.state.transfer.pending = { courses: [], warnings: ['缺少必要表头：课程 / 星期 / 开始节次。'] }; U.render();
-    ok('0 门课时不显示写入按钮', !document.querySelector('[data-act="confirm-csv"]'));
-    ok('0 门课时仍可点「算了」清掉预览', !!document.querySelector('[data-act="cancel-csv"]'));
-    U.state.transfer.pending = null; U.state.transfer.message = null; U.state.view = 'week'; U.render();
+    U.state.view = 'transfer'; U.state.transfer.pending = { courses: [], warnings: ['缺少必要表头：课程 / 星期 / 开始节次。'] }; U.render(); U.openImportPreview();
+    ok('0 门课时弹窗不显示写入按钮', !document.querySelector('#modal-root [data-act="confirm-csv"]'));
+    ok('0 门课时仍可点「算了」清掉预览', !!document.querySelector('#modal-root [data-act="cancel-csv"]'));
+    U.action('cancel-csv', {}); U.state.transfer.message = null; U.state.view = 'week'; U.render();
   }
 
   // 32. 课表背景图：入口、压缩保存、套用样式、移除
@@ -748,7 +748,7 @@
     ok('移除背景图后恢复纯色课表板', !S.settings.bgImage && !!board2 && !board2.classList.contains('has-bg'));
   }
 
-  // 33. 导入一律新建课表 + 导入后配置流程（命名 / 周数 / 学期入口 / 智能调整 / 精细调整 / 精确确认）
+  // 33. 导入一律新建课表 + 2 步配置向导（当前第几周反算开学日 / 实时回显 / 一键模板 / 按时段生成 / 顺延修改 / 完成）
   {
     /* 先准备一张已有课表与一门课，确认 CSV 导入不会覆盖它 */
     const oldSem = S.createSchedule('原有课表', { startDate: '2026-09-07', totalWeeks: 18 });
@@ -761,104 +761,79 @@
     U.state.transfer.pending = null;
     U.render();
     U.action('parse-csv', {});
-    ok('CSV 解析出待写入课程', !!(U.state.transfer.pending && U.state.transfer.pending.courses.length === 1));
+    ok('CSV 解析出待写入课程并弹出预览弹窗', !!(U.state.transfer.pending && U.state.transfer.pending.courses.length === 1) &&
+      U.state.modal && U.state.modal.type === 'import-preview');
     U.action('confirm-csv', {});
     const csvSem = S.activeSchedule();
     ok('CSV 导入新建课表，不覆盖原有课表', S.schedules.length === schedBeforeCsv + 1 && csvSem.id !== oldSem.id &&
       S.coursesOf(oldSem.id).length === oldCount && S.coursesOf(csvSem.id).some(c => c.name === '高等数学'),
       'schedules=' + S.schedules.length);
-    ok('CSV 导入后进入配置流程', U.state.modal && U.state.modal.type === 'import-flow' && U.state.importFlow && U.state.importFlow.step === 'basic');
-    ok('配置流程第 1 步有命名 / 周数 / 修改周数与起始开学日入口',
+    ok('CSV 导入后进入 2 步配置向导', U.state.modal && U.state.modal.type === 'import-flow' && U.state.importFlow && U.state.importFlow.step === 'basic');
+    ok('第 1 步含命名 / 现在是第几周 / 开学日期 / 实时回显，且无冗余跳转与误跳直接完成',
       !!document.querySelector('#modal-root [data-flow="name"]') &&
+      !!document.querySelector('#modal-root [data-flow="curWeek"]') &&
       !!document.querySelector('#modal-root [data-flow="weeks"]') &&
-      !!document.querySelector('#modal-root [data-act="flow-open-term"]'));
+      !!document.querySelector('#modal-root .flow-week-live') &&
+      !document.querySelector('#modal-root [data-act="flow-open-term"]') &&
+      !document.querySelector('#modal-root [data-act="flow-quick-finish"]'));
 
-    /* 改名 + 改周数实时写回课表 */
+    /* 改名 + 改周数 + 选「现在是第 5 周」自动反算开学日期 */
     const nameInp = document.querySelector('#modal-root [data-flow="name"]');
     nameInp.value = '大二上学期';
     nameInp.dispatchEvent(new Event('input', { bubbles: true }));
     nameInp.dispatchEvent(new Event('change', { bubbles: true }));
     const weekSel = document.querySelector('#modal-root [data-flow="weeks"]');
     weekSel.value = '16';
-    weekSel.dispatchEvent(new Event('input', { bubbles: true }));
     weekSel.dispatchEvent(new Event('change', { bubbles: true }));
-    ok('配置流程改名与周数写回新课表', S.schedule(csvSem.id).name === '大二上学期' && S.schedule(csvSem.id).totalWeeks === 16,
-      S.schedule(csvSem.id).name + '/' + S.schedule(csvSem.id).totalWeeks);
+    const curSel = document.querySelector('#modal-root [data-flow="curWeek"]');
+    curSel.value = '5';
+    curSel.dispatchEvent(new Event('change', { bubbles: true }));
+    ok('改名、总周数与「现在是第 5 周」反算开学日生效',
+      S.schedule(csvSem.id).name === '大二上学期' && S.schedule(csvSem.id).totalWeeks === 16 &&
+      D.weekOf(S.schedule(csvSem.id), new Date()) === 5 &&
+      (document.querySelector('#modal-root .flow-week-live') || {}).textContent.indexOf('今天是第 5 周') >= 0);
 
-    /* 入口调用已有的「修改周数和起始开学日」（设置 → 学期），返回后回到流程 */
-    U.action('flow-open-term', {});
-    ok('入口打开设置里的学期页（修改周数和起始开学日）', U.state.view === 'settings' && U.state.settingsPage === 'term' && !U.state.modal &&
-      !!document.querySelector('[data-sem="startDate"]') && !!document.querySelector('[data-sem="totalWeeks"]'));
-    U.action('settings-back', {});
-    ok('从学期设置返回后回到配置流程', U.state.modal && U.state.modal.type === 'import-flow' && U.state.importFlow.step === 'basic' && U.state.view === 'week');
-
-    /* 下一步 → 上课时间：默认智能调整 */
+    /* 第 2 步：一键作息模板 + 逐节修改同步顺延 + 确认并完成 */
     U.action('flow-next', {});
-    ok('默认选中智能调整（与精细调整二选一）', U.state.importFlow.step === 'time' && U.state.importFlow.timeMode === 'smart' &&
-      !!document.querySelector('#modal-root [data-act="flow-time-mode"][data-mode="smart"].is-active') &&
-      !!document.querySelector('#modal-root [data-act="flow-time-mode"][data-mode="fine"]'));
-    const dur = document.querySelector('#modal-root [data-flow="duration"]');
-    dur.value = '0'; dur.dispatchEvent(new Event('input', { bubbles: true }));
-    ok('智能调整排不出时给出提示并禁用确认', document.querySelector('#modal-root [data-act="flow-smart-confirm"]').disabled === true &&
-      /排不出来/.test((document.querySelector('#flow-smart-preview') || {}).textContent || ''));
-    dur.value = '45'; dur.dispatchEvent(new Event('input', { bubbles: true }));
-    const brk = document.querySelector('#modal-root [data-flow="break"]');
-    brk.value = '10'; brk.dispatchEvent(new Event('input', { bubbles: true }));
-    const setBlock = (i, s, e) => {
-      const a = document.querySelector('#modal-root [data-flow="block-start"][data-bi="' + i + '"]');
-      const b = document.querySelector('#modal-root [data-flow="block-end"][data-bi="' + i + '"]');
-      a.value = s; a.dispatchEvent(new Event('input', { bubbles: true }));
-      b.value = e; b.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    setBlock(0, '08:00', '11:40'); setBlock(1, '13:30', '18:00'); setBlock(2, '19:00', '22:20');
-    ok('智能调整实时预览三个板块共 12 节', /共 12 节/.test((document.querySelector('#flow-smart-preview') || {}).textContent || '') &&
-      document.querySelectorAll('#flow-smart-preview .flow-chip').length === 12,
-      (document.querySelector('#flow-smart-preview') || {}).textContent);
+    ok('进入第 2 步上课时间核对（含一键模板与分组时间表）', U.state.importFlow.step === 'time' &&
+      !!document.querySelector('#modal-root [data-act="flow-preset"][data-preset="p800"]') &&
+      document.querySelectorAll('#modal-root .flow-sec-group').length >= 2);
+    U.action('flow-preset', { dataset: { preset: 'p800' } });
+    ok('点「8:00 开课」模板生成 11 节（上午 4 + 下午 4 + 晚上 3）',
+      U.state.secDraft.sections.length === 11 &&
+      U.state.secDraft.sections[0].start === '08:00' &&
+      U.state.secDraft.sections[2].start === '10:00' &&
+      U.state.secDraft.sections[4].start === '14:00' &&
+      U.state.secDraft.sections[8].start === '19:00');
 
-    /* 确认智能调整 → 进入精确调整页，逐节确认 */
-    U.action('flow-smart-confirm', {});
-    ok('确认智能调整后进入精确调整页（逐节确认）', U.state.importFlow.step === 'precise' &&
-      document.querySelectorAll('#modal-root .flow-sec-row').length === 12 &&
-      U.state.importFlow.confirmed.length === 12 && U.state.importFlow.confirmed.every(x => !x));
-    ok('未全部确认时「完成」按钮禁用', document.querySelector('#modal-root [data-act="flow-finish"]').disabled === true);
-    ok('精确调整页显示 13:30 下午第一节与 19:00 晚上第一节',
-      (document.querySelector('#modal-root .flow-sec-row:nth-child(5) .flow-sec-time') || {}).textContent.indexOf('13:30') >= 0 &&
-      (document.querySelector('#modal-root .flow-sec-row:nth-child(10) .flow-sec-time') || {}).textContent.indexOf('19:00') >= 0);
-
-    /* 逐节确认：点第 1 节 → 只确认这一节；改过的节次需重新确认 */
-    U.action('flow-confirm-sec', { dataset: { i: '0' } });
-    ok('逐节确认只标记当前节', U.state.importFlow.confirmed[0] === true && U.state.importFlow.confirmed.filter(Boolean).length === 1);
+    /* 逐节调整第 1 节并勾选「同步顺延本时段后续节次」 */
     U.action('open-section-time', { dataset: { i: '0' } });
-    ok('精确调整页可打开滚轮调整某一节', U.state.modal.type === 'section-time' && U.state.modal.fromFlow === true);
-    document.querySelector('#modal-root [data-wheel="sh"]').dataset.value = '7';
-    document.querySelector('#modal-root [data-wheel="sm"]').dataset.value = '50';
-    document.querySelector('#modal-root [data-wheel="eh"]').dataset.value = '8';
-    document.querySelector('#modal-root [data-wheel="em"]').dataset.value = '35';
+    ok('第 2 步可打开滚轮调整单节且含「同步顺延本时段后续节次」开关',
+      U.state.modal.type === 'section-time' && U.state.modal.fromFlow === true &&
+      !!document.querySelector('#modal-root #sec-shift-next'));
+    document.querySelector('#modal-root [data-wheel="sh"]').dataset.value = '8';
+    document.querySelector('#modal-root [data-wheel="sm"]').dataset.value = '30';
+    document.querySelector('#modal-root [data-wheel="eh"]').dataset.value = '9';
+    document.querySelector('#modal-root [data-wheel="em"]').dataset.value = '15';
+    document.querySelector('#modal-root #sec-shift-next').checked = true;
     U.action('apply-section-time', { dataset: { i: '0' } });
-    ok('调整节次后回到精确调整页且该节需重新确认', U.state.modal.type === 'import-flow' && U.state.importFlow.step === 'precise' &&
-      U.state.secDraft.sections[0].start === '07:50' && U.state.importFlow.confirmed[0] === false &&
-      (document.querySelector('#modal-root .flow-sec-row .flow-sec-time') || {}).textContent.indexOf('07:50') >= 0);
+    ok('顺延开关生效：上午第 1–4 节整体推后 30 分钟，下午第 5 节不受影响',
+      U.state.modal.type === 'import-flow' &&
+      U.state.secDraft.sections[0].start === '08:30' &&
+      U.state.secDraft.sections[1].start === '09:25' &&
+      U.state.secDraft.sections[4].start === '14:00',
+      U.state.secDraft.sections.slice(0, 5).map(s => s.start).join(','));
 
-    /* 精细调整与智能调整共用同一份草稿（同步） */
-    U.action('flow-back', {});
-    U.action('flow-time-mode', { dataset: { mode: 'fine' } });
-    ok('精细调整中的数据与智能调整结果同步（12 节，首节 07:50）', U.state.importFlow.timeMode === 'fine' &&
-      document.querySelectorAll('#modal-root .flow-fine .row.sec-row').length === 13 &&
-      document.querySelector('#modal-root .flow-fine').textContent.indexOf('07:50') >= 0);
-    U.action('flow-next', {});
-    ok('精细调整后同样进入精确调整页', U.state.importFlow.step === 'precise' && U.state.importFlow.confirmed.every(x => !x));
-
-    /* 全部准确 → 完成：写回节次并结束流程 */
-    U.action('flow-confirm-all', {});
-    ok('全部准确后「完成」可用', document.querySelector('#modal-root [data-act="flow-finish"]').disabled === false);
+    /* 确认并完成 */
+    ok('无异常时「确认并完成」直接可用', document.querySelector('#modal-root [data-act="flow-finish"]').disabled === false);
     U.action('flow-finish', {});
     const doneSem = S.schedule(csvSem.id);
-    ok('完成配置后新课表应用智能调整的节次', !U.state.modal && !U.state.importFlow && doneSem.sections.length === 12 &&
-      doneSem.sections[0].start === '07:50' && doneSem.sections[4].start === '13:30' && doneSem.sections[9].start === '19:00' &&
+    ok('完成配置后新课表应用精确节次', !U.state.modal && !U.state.importFlow && doneSem.sections.length === 11 &&
+      doneSem.sections[0].start === '08:30' && doneSem.sections[4].start === '14:00' && doneSem.sections[8].start === '19:00' &&
       doneSem.sectionsPreset === 0, JSON.stringify(doneSem.sections.slice(0, 2)));
   }
 
-  // 34. 自带时间的导入跳过智能调整，直接进入精确调整页
+  // 34. 自带时间的导入保留原节次并支持「直接完成」与「已识别作息」模板
   {
     U.state.view = 'transfer'; U.state.modal = null; U.state.importFlow = null; U.state.secDraft = null;
     const imgSections = [{ no: 1, start: '08:10', end: '08:55' }, { no: 2, start: '09:05', end: '09:50' }, { no: 3, start: '10:10', end: '10:55' }, { no: 4, start: '11:05', end: '11:50' }];
@@ -870,13 +845,13 @@
     U.render();
     U.action('confirm-image', {});
     const imgSem = S.activeSchedule();
-    ok('自带时间的导入进入流程且标记为自带时间', U.state.modal && U.state.modal.type === 'import-flow' && U.state.importFlow.hasOwnTime === true &&
+    ok('自带时间的导入进入向导且第 1 步提供「直接完成」', U.state.modal && U.state.modal.type === 'import-flow' &&
+      U.state.importFlow.hasOwnTime === true && !!document.querySelector('#modal-root [data-act="flow-quick-finish"]') &&
       imgSem.sections.length === 4 && imgSem.sections[0].start === '08:10');
     U.action('flow-next', {});
-    ok('自带时间跳过智能调整，直接进入精确调整页', U.state.importFlow.step === 'precise' &&
+    ok('第 2 步保留已识别 4 节且提供「已识别作息」快捷按钮', U.state.importFlow.step === 'time' &&
       document.querySelectorAll('#modal-root .flow-sec-row').length === 4 &&
-      !document.querySelector('#modal-root [data-act="flow-time-mode"]'));
-    U.action('flow-confirm-all', {});
+      !!document.querySelector('#modal-root [data-act="flow-preset"][data-preset="own"]'));
     U.action('flow-finish', {});
     ok('自带时间确认后完成并保留原节次', !U.state.modal && S.schedule(imgSem.id).sections.length === 4 && S.schedule(imgSem.id).sections[0].start === '08:10');
   }
@@ -1124,37 +1099,29 @@
     U.state.view = 'week'; U.render();
   }
 
-  // 41. 智能调整大课间自动推断：按板块起止 + 每节/课间时长自动识别，无需手动开关
+  // 41. 按时段快速生成时间表（含大课间）+ 时间重叠红标校验
   {
     const sem = S.activeSchedule();
     S.updateSchedule(sem.id, { totalWeeks: 18, startDate: '2026-09-07' });
     U.state.view = 'week'; U.render();
     U.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: true });
     U.action('flow-next', {});
-    const setFlow = (k, v) => {
-      const el = document.querySelector('#modal-root [data-flow="' + k + '"]');
-      el.value = v;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
+    U.state.importFlow.gen = {
+      duration: 45, breakMin: 10, bigBreakMin: 20,
+      blocks: [{ start: '08:00', count: 4 }, { start: '14:00', count: 3 }, { start: '19:00', count: 2 }]
     };
-    setFlow('duration', '45'); setFlow('break', '10');
-    const setBlock = (i, s, e) => {
-      const a = document.querySelector('#modal-root [data-flow="block-start"][data-bi="' + i + '"]');
-      const b = document.querySelector('#modal-root [data-flow="block-end"][data-bi="' + i + '"]');
-      a.value = s; a.dispatchEvent(new Event('input', { bubbles: true }));
-      b.value = e; b.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    setBlock(0, '08:00', '11:40'); setBlock(1, '14:00', '16:45'); setBlock(2, '19:00', '21:00');
-    ok('智能调整不再有大课间手动开关', !document.querySelector('#modal-root [data-flow="bigbreak"]'));
-    const previewText = (document.querySelector('#flow-smart-preview') || {}).textContent || '';
-    ok('自动识别大课间并在预览中提示', previewText.indexOf('自动识别大课间') >= 0 && previewText.indexOf('20 分钟') >= 0,
-      previewText.slice(0, 200));
-    U.action('flow-smart-confirm', {});
-    ok('大课间自动推断生效：上午第2节后插入 20 分钟大课间',
-      U.state.importFlow.step === 'precise' &&
+    U.action('flow-gen-apply', {});
+    ok('按时段快速生成生效：上午第 2 节后插入 20 分钟大课间，共 9 节',
+      U.state.secDraft.sections.length === 9 &&
       U.state.secDraft.sections[0].start === '08:00' && U.state.secDraft.sections[1].start === '08:55' &&
       U.state.secDraft.sections[2].start === '10:00' && U.state.secDraft.sections[3].start === '10:55',
       U.state.secDraft.sections.slice(0, 4).map(s => s.start).join(','));
+    /* 制造重叠时间，确认红标并禁用完成 */
+    U.state.secDraft.sections[1] = { no: 2, start: '08:30', end: '09:15' };
+    U.renderModal();
+    ok('时间重叠时红标提示并禁用「确认并完成」',
+      !!document.querySelector('#modal-root .flow-sec-row.is-bad') &&
+      document.querySelector('#modal-root [data-act="flow-finish"]').disabled === true);
     U.state.importFlow = null; U.state.secDraft = null; U.state.modal = null; U.renderModal();
     U.state.view = 'week'; U.render();
   }
@@ -1185,49 +1152,41 @@
     U.closeModal(); U.state.view = 'week'; U.render();
   }
 
-  // 43. 全屏提醒测试（网页端覆盖层 + 关闭入口）
+  // 43. 全屏提醒已移除（保留普通上课提醒测试）
   {
     U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
-    const btn = document.querySelector('[data-act="test-fullscreen-reminder"]');
-    ok('提醒与通知页有「全屏提醒测试」按钮', !!btn && document.getElementById('view').textContent.indexOf('全屏提醒测试') >= 0);
-    let evDetail = null;
-    const on = ev => { evDetail = ev.detail; };
-    window.addEventListener('sakura:fullscreen-test', on);
-    btn.click();
-    window.removeEventListener('sakura:fullscreen-test', on);
-    ok('点击派发 5 秒后全屏提醒事件', !!(evDetail && evDetail.delayMs === 5000), JSON.stringify(evDetail));
-    window.dispatchEvent(new CustomEvent('sakura:fullscreen-test', { detail: { delayMs: 1000 } }));
-    await sleep(1250);
-    const ov = document.getElementById('fullscreen-reminder');
-    ok('弹出全屏提醒覆盖层（含测试课程与关闭按钮）', !!ov && ov.textContent.indexOf('测试课程') >= 0 && !!ov.querySelector('.fsr-close'),
-      ov ? ov.textContent.replace(/\s+/g, ' ').slice(0, 120) : '');
-    ov.querySelector('.fsr-close').click();
-    ok('点「关闭提醒」关闭覆盖层', !document.getElementById('fullscreen-reminder'));
+    ok('提醒与通知页已移除全屏提醒开关与全屏提醒测试',
+      !document.querySelector('[data-act="test-fullscreen-reminder"]') &&
+      !document.querySelector('[data-setting="fullScreenReminder"]') &&
+      !!document.querySelector('[data-act="test-class-reminder"]'));
     U.state.view = 'week'; U.render();
   }
 
-  // 44. 全屏提醒（Android）：测试按钮走原生 + 全屏通知权限状态与去开启入口
+  // 44. 导入导出三段 Tab 分类 + 移除顶部统计胶囊 + CSV 合并进智能识别 + 报错弹窗
   {
-    const fullCalls = []; let fullOpened = 0;
-    window.SakuraNative = {
-      available: true,
-      status() { return { native: true, notifications: true, notificationsEnabled: true, notificationsChannel: true, exact: true, calendar: true, installUnknown: true, sdk: 34, fullScreen: false }; },
-      testFullScreenReminder(ms) { fullCalls.push(ms); return true; },
-      openFullScreenSettings() { fullOpened++; },
-      toast(m) { },
-      testNotification() {}
-    };
-    U.state.view = 'settings'; U.state.settingsPage = 'remind'; U.state.modal = null; U.render();
-    ok('全屏通知未开启时显示未开启与「去开启」入口',
-      !!document.querySelector('[data-act="native-fullscreen-perm"]') && document.getElementById('view').textContent.indexOf('未开启') >= 0);
-    click('[data-act="native-fullscreen-perm"]');
-    ok('点「去开启」调用原生全屏通知设置', fullOpened === 1);
-    click('[data-act="test-fullscreen-reminder"]');
-    ok('原生全屏提醒测试排上 5 秒后提醒并提示全屏通知未开启',
-      fullCalls.length === 1 && fullCalls[0] === 5000 &&
-      document.getElementById('toast-root').textContent.indexOf('全屏通知') >= 0,
-      JSON.stringify({ fullCalls }));
-    delete window.SakuraNative;
+    U.state.view = 'transfer'; U.state.transfer.tab = 'import'; U.state.modal = null; U.render();
+    ok('导入页顶部使用三段胶囊 Tab 且已移除课数/时间段统计胶囊',
+      document.querySelectorAll('.tr-tabs button').length === 3 &&
+      !document.querySelector('#view .stat-row'));
+    ok('独立 CSV 卡片已移除，合并进智能识别卡片（含模板按钮与折叠粘贴区）',
+      !document.querySelector('[data-feature-card="csv"]') &&
+      !!document.querySelector('[data-feature-card="smart"] [data-act="template-csv"]') &&
+      !!document.querySelector('[data-feature-card="smart"] .tr-csv-details'));
+    U.action('transfer-tab', { dataset: { tab: 'share' } });
+    ok('切到「分享与导出」显示分享码与导出课表卡片',
+      !!document.querySelector('[data-feature-card="share"]') &&
+      !!document.querySelector('[data-feature-card="export"]') &&
+      !document.querySelector('[data-feature-card="edu"]'));
+    U.action('transfer-tab', { dataset: { tab: 'backup' } });
+    ok('切到「备份与恢复」显示完整备份与恢复卡片',
+      !!document.querySelector('[data-feature-card="backup"] [data-act="export-json"]') &&
+      !!document.querySelector('[data-feature-card="backup"] [data-act="confirm-restore"]'));
+    U.action('transfer-tab', { dataset: { tab: 'import' } });
+    U.openImportFeedback('没识别到星期表头', { title: '图片识别未成功' });
+    ok('导入报错通过弹窗展示，不藏在页面顶部',
+      U.state.modal && U.state.modal.type === 'import-feedback' &&
+      (document.querySelector('#modal-root .import-fb-modal') || {}).textContent.indexOf('没识别到星期表头') >= 0);
+    U.closeModal();
     U.state.view = 'week'; U.render();
   }
 
@@ -1342,9 +1301,9 @@
     ok('离线 OCR 结果写入 imagePending（课名 / 地点 / 星期 / 节次）', !!p && p.courses.length === 1 && p.courses[0].name === '高等数学A' &&
       p.courses[0].location === '教A-101' && p.courses[0].sessions[0].day === 1 && p.courses[0].sessions[0].start === 1,
       p && JSON.stringify(p.courses[0]));
-    const note = document.querySelector('.transfer-result');
-    ok('预览显示识别结果且不出现 null 学期', !!note && note.textContent.indexOf('图片识别到 1 门课') >= 0 && note.textContent.indexOf('null') < 0, note && note.textContent.slice(0, 140));
-    U.state.transfer.imagePending = null; U.render();
+    const note = document.querySelector('#modal-root .import-prev-modal');
+    ok('预览弹窗显示识别结果且不出现 null 学期', !!note && note.textContent.indexOf('图片识别到 1 门课') >= 0 && note.textContent.indexOf('null') < 0, note && note.textContent.slice(0, 140));
+    U.state.transfer.imagePending = null; U.closeModal(); U.render();
     nat.ocrAvailable = origAvail; nat.ocrImage = origOcr;
     if (natWas === undefined) delete window.SakuraNative; else window.SakuraNative = natWas;
     if (AI) { AI.configured = origConfigured; AI.recognizeImage = origRec; }
@@ -1568,8 +1527,8 @@
     ok('「撤销本次导入」可恢复覆盖前的课表内容',
       S.coursesOf(S.activeSchedule().id).length === beforeCourses && !U.state.lastImportUndo);
 
-    // 向导直接改开学日期 + 非周一对齐 + 直接完成
-    U.startImportFlow({ scheduleId: S.activeSchedule().id, hasOwnTime: false, termMissing: true });
+    // 向导直接改开学日期 + 非周一对齐 + 直接完成（自带作息时显示直接完成）
+    U.startImportFlow({ scheduleId: S.activeSchedule().id, hasOwnTime: true, termMissing: true });
     S.updateSchedule(S.activeSchedule().id, { startDate: '2026-09-02' }); // 周三
     U.renderModal();
     ok('导入向导含直接日期输入、快捷周一、非周一对齐提示与「直接完成」',

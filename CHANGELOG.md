@@ -4,6 +4,28 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.48.0] - 2026-12-23
+
+### Changed
+
+- **导入导出页三段分类与精简**：顶部新增三段胶囊 Tab（`导入课表` / `分享与导出` / `备份与恢复`），移除顶部「N 门课 / M 个时间段」冗余统计胶囊；将独立「从 CSV 导入」大卡片合并进「智能识别课程表（文件 / 图片 / CSV）」卡片（保留「下 CSV 模板」与折叠「手动粘贴 CSV 文本」）。
+- **导入反馈与识别预览统一弹窗化**：识别失败/警告（如未识别星期表头、解析失败）与识别成功后的可编辑课程预览统一改为弹窗展示，避免页面滚到下方卡片操作时漏看。
+- **导入后 2 步配置向导重构**：
+  - 第 1 步新增「现在是第几周」直接反算第 1 周周一（与开学日期双向联动）及大白话实时回显，移除冗余跳转入口；未带作息时间时隐藏「直接完成」防止误跳过。
+  - 第 2 步合并原调整与逐节打勾步骤，提供常见作息一键模板（8:00 / 8:20 / 8:30 / 已识别作息）、按时段快速生成（含每 2 节大课间）、逐节修改「同步顺延本时段后续节次」开关，以及时间重叠/倒序/少于课表最大节次的实时红标校验。
+
+### Removed
+
+- **移除「全屏提醒」功能**：前后端及 Android 侧清理 `ReminderActivity`、`USE_FULL_SCREEN_INTENT`、`fullScreenIntent` 及相关开关/测试/网页覆盖层，保留高优先级通知横幅 +「5 分钟后再提醒」+「关闭提醒」。
+
+### Fixed
+
+- **修复「此后停课」4 处边界问题**：停课（虚化保留）不再混入「今日」页临时取消列表；在「今日」页操作「此后停课」改取今天所在周而非周视图停留周；单双周停课前一周不再残留淡化预告；整体平移周次（`shiftCourse`）同步平移 `stoppedFrom`。
+
+### Tests
+
+- 逻辑测试 333 → 332（store 18 → 19、i18n 32 → 33、native 21 → 18 清理已移除的全屏提醒用例）；UI 冒烟 241 → 230（同步更新导入三段 Tab / 弹窗化 / 2 步向导 / 移除全屏提醒断言）。
+
 ## [1.47.2] - 2026-12-23
 
 ### Added
@@ -1341,7 +1363,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.47.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.48.0...HEAD
+[1.48.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.48.0
 [1.47.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.2
 [1.47.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.1
 [1.47.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.0

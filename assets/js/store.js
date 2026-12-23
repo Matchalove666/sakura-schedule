@@ -40,7 +40,6 @@
     endLeadMinutes: 0,
     notifyPersistent: false,
     notifyVibrate: true,
-    fullScreenReminder: true,  // 真实上课提醒到点拉起全屏提醒页（Android）
     haptics: false,
     hapticsLevel: 2,
     themeBoost: 50,
@@ -356,7 +355,6 @@
     baseSettings.endLeadMinutes = num(baseSettings.endLeadMinutes, 0, 0, 60);
     baseSettings.notifyPersistent = bool(baseSettings.notifyPersistent, false);
     baseSettings.notifyVibrate = bool(baseSettings.notifyVibrate, true);
-    baseSettings.fullScreenReminder = bool(baseSettings.fullScreenReminder, true);
     baseSettings.haptics = bool(baseSettings.haptics, false);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
@@ -767,6 +765,10 @@
       const max = sem ? sem.totalWeeks : 18;
       c.sessions.forEach(s => {
         s.weeks = [...new Set(s.weeks.map(w => w + delta))].filter(w => w >= 1 && w <= max).sort((a, b) => a - b);
+        if (Number(s.stoppedFrom) > 0) {
+          const nextStop = Math.round(Number(s.stoppedFrom)) + delta;
+          s.stoppedFrom = nextStop > max ? 0 : Math.max(1, nextStop);
+        }
       });
       c.sessions = c.sessions.filter(s => s.weeks.length);
       if (!c.sessions.length) {

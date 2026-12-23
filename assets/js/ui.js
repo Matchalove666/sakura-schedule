@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.47.2';
+  const APP_VERSION = '1.48.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.48.0',
+      date: '2026-12-23',
+      items: [
+        '导入导出全面重构：顶部三段标签清晰分类「导入课表 / 分享与导出 / 备份与恢复」，移除顶部冗余统计胶囊，CSV 合并进智能识别卡片。',
+        '识别反馈与预览确认统一弹窗化，无论滚动到哪都不会漏看；导入后设置精简为 2 步，支持「现在是第几周」直接反算开学日、常见作息一键模板、大课间生成、逐节修改顺延后续节次与重叠红标校验。',
+        '移除全屏提醒功能（保留高优先级横幅通知与 5 分钟稍后提醒），并修复「此后停课」在今日页、单双周预告和整体平移中的 4 处边界问题。'
+      ]
+    },
     {
       version: '1.47.2',
       date: '2026-12-23',
@@ -960,7 +969,7 @@
       todayHighlight: null,
       weather: null,
       update: null,
-      transfer: { csv: '', code: '', pending: null, message: null, warn: false, imagePending: null, edu: null, eduUrl: '', eduProtocol: 'qz' },
+      transfer: { tab: 'import', csv: '', code: '', pending: null, message: null, warn: false, imagePending: null, edu: null, eduUrl: '', eduProtocol: 'qz' },
       secDraft: null,
       secCustom: null,
       importFlow: null,
@@ -1280,12 +1289,15 @@
     pruneTransfer() {
       const grid = $('.tool-grid');
       if (!grid) return;
-      ['csv', 'share', 'backup'].forEach(key => {
+      ['share', 'backup'].forEach(key => {
         if (!this.feat(key)) {
           const el = grid.querySelector('[data-feature-card="' + key + '"]');
           if (el) el.remove();
         }
       });
+      if (!this.feat('csv')) {
+        grid.querySelectorAll('[data-feature-csv]').forEach(el => el.remove());
+      }
       const exp = grid.querySelector('[data-feature-card="export"]');
       if (exp) {
         ['csv', 'ics', 'backup'].forEach(key => {
@@ -1849,6 +1861,7 @@
           const warn = (result && result.warnings && result.warnings[0]) || '没读到课程，可能这学期没有课或教务系统页面改版了';
           t.edu = { protocol: protocol, step: 'error', message: warn, captured: captured, html: html };
           this.render(true);
+          this.openImportFeedback(warn, { title: '教务导入未读到课表' });
           return;
         }
         S.updateSettings({ eduLast: { protocol: protocol, url: rawUrl } });
@@ -1864,6 +1877,7 @@
           meta: result.meta || {}
         };
         this.render(true);
+        this.openImportPreview();
         const srcLabel = result.meta && result.meta.source === 'html'
           ? (result.meta.via === 'calendar' ? '课表页面' : '网页表格')
           : (result.meta && result.meta.sourceUrl ? '教务接口' : '');
@@ -1875,6 +1889,7 @@
         const msg = (e && e.message) || '读取课表失败';
         t.edu = { protocol: protocol, step: 'error', message: msg, captured: (t.edu && t.edu.captured) || [], html: (t.edu && t.edu.html) || '' };
         this.render(true);
+        this.openImportFeedback(msg, { title: '教务导入失败' });
       }
     },
 
@@ -2569,34 +2584,49 @@
       return flagNote + (rows ? '<div class="ocr-preview-list">' + rows + '</div>' : '');
     },
 
-    transferView(sem) {
+    openImportPreview() {
       const t = this.state.transfer;
-      const courses = S.coursesOf(sem.id);
-      const pending = t.pending;
-      const undoNote = this.state.lastImportUndo
-        ? '<div class="result-note transfer-undo"><span>' + esc(i18nText('刚刚完成了一次导入，如有误可一键撤销')) + '</span>' +
-          '<button type="button" class="btn btn-sm" data-act="undo-import">' + esc(i18nText('撤销本次导入')) + '</button></div>'
-        : '';
-      const note = t.message
-        ? '<div class="result-note' + (t.warn ? ' is-warn' : '') + '">' + esc(t.message) + '</div>' : '';
-      const pendingNote = pending
-        ? '<div class="result-note transfer-result">' +
-          '<div class="tr-summary">' + '解析到 ' + pending.courses.length + ' 门课、' +
-          pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' + '</div>' +
-          (pending.warnings.length ? '<div class="tr-warn">' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') + '</div>' : '') +
-          (pending.courses.length ? this.renderPreviewListHtml(pending.courses, sem, 'csv') : '') +
-          '<div class="tr-actions">' + (pending.courses.length
-            ? '<button class="btn btn-sm btn-primary" data-act="confirm-csv">写入新课表</button>' +
-              '<button class="btn btn-sm" data-act="confirm-csv-replace">覆盖当前课表</button>'
-            : '') +
-          '<button class="btn btn-sm btn-ghost" data-act="cancel-csv">算了</button></div></div>'
-        : '';
+      if (!t.imagePending && !t.pending) return;
+      this.state.modal = { type: 'import-preview' };
+      this.renderModal();
+    },
+
+    openImportFeedback(message, opts) {
+      opts = opts || {};
+      this.state.modal = {
+        type: 'import-feedback',
+        title: opts.title || '导入提示',
+        message: String(message || '识别失败，换个文件或截图试试'),
+        warn: opts.warn !== false
+      };
+      this.renderModal();
+    },
+
+    importFeedbackModal() {
+      const m = this.state.modal || {};
+      return this.overlayWrap(
+        '<div class="modal is-narrow import-fb-modal">' +
+          '<div class="modal-head"><div><h2>' + esc(i18nText(m.title || '导入提示')) + '</h2></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' +
+            '<div class="result-note' + (m.warn ? ' is-warn' : '') + '" style="margin:0">' + esc(m.message || '') + '</div>' +
+          '</div>' +
+          '<div class="modal-foot">' +
+            '<button class="btn btn-primary" data-act="close">' + i18nText('知道了') + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    },
+
+    importPreviewModal() {
+      const t = this.state.transfer;
+      const sem = S.activeSchedule();
       const img = t.imagePending;
-      let imgNote = '';
+      const pending = t.pending;
       if (img) {
         const isEdu = img.source === 'edu';
         const isFile = img.source === 'file';
-        const curRaw = S.activeSchedule().sections;
+        const curRaw = sem.sections;
         const curSecs = (curRaw && curRaw.length) ? curRaw : D.DEFAULT_SECTIONS;
         const imgChoice = img.sectionsChoice || (img.sections && img.sections.length ? 'image' : 'current');
         const rangeOf = arr => (arr && arr.length ? arr[0].start + '–' + arr[arr.length - 1].end : '');
@@ -2619,18 +2649,58 @@
         if (imgChoice === 'custom') activeSecLabel = customLb;
         const slotCount = img.courses.reduce((n, c) => n + c.sessions.length, 0);
         const summaryHead = isEdu ? '教务系统读取到 ' : (isFile ? '文件识别到 ' : '图片识别到 ');
-        imgNote = '<div class="result-note transfer-result">' +
-          '<div class="tr-summary">' + summaryHead + img.courses.length + ' 门课、' +
-          slotCount + ' 个时间段。' + '</div>' +
-          (img.term && img.term.start ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
-          (img.warnings && img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
-          this.renderPreviewListHtml(img.courses, sem, 'img') +
-          '<details class="sec-choice sec-choice-details"><summary class="sec-choice-title">上课时间：' + esc(activeSecLabel) + '（点此更改）</summary>' +
-          '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></details>' +
-          '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-image"' + (!img.courses.length ? ' disabled' : '') + '>写入新课表</button>' +
-          '<button class="btn btn-sm" data-act="confirm-image-replace"' + (!img.courses.length ? ' disabled' : '') + '>覆盖当前课表</button>' +
-          '<button class="btn btn-sm btn-ghost" data-act="cancel-image">算了</button></div></div>';
+        return this.overlayWrap(
+          '<div class="modal import-prev-modal">' +
+            '<div class="modal-head"><div><h2>' + i18nText('核对识别结果') + '</h2><p>' + summaryHead + img.courses.length + ' 门课、' + slotCount + ' 个时间段</p></div>' +
+            '<button class="close" data-act="cancel-image" aria-label="关闭">' + ICON.x + '</button></div>' +
+            '<div class="modal-body">' +
+              (img.term && img.term.start ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
+              (img.warnings && img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
+              this.renderPreviewListHtml(img.courses, sem, 'img') +
+              '<details class="sec-choice sec-choice-details"><summary class="sec-choice-title">上课时间：' + esc(activeSecLabel) + '（点此更改）</summary>' +
+              '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></details>' +
+            '</div>' +
+            '<div class="modal-foot">' +
+              '<button class="btn btn-ghost" data-act="cancel-image">算了</button>' +
+              '<button class="btn" data-act="confirm-image-replace"' + (!img.courses.length ? ' disabled' : '') + '>覆盖当前课表</button>' +
+              '<button class="btn btn-primary" data-act="confirm-image"' + (!img.courses.length ? ' disabled' : '') + '>写入新课表</button>' +
+            '</div>' +
+          '</div>'
+        );
       }
+      if (pending) {
+        const slotCount = pending.courses.reduce((n, c) => n + c.sessions.length, 0);
+        return this.overlayWrap(
+          '<div class="modal import-prev-modal">' +
+            '<div class="modal-head"><div><h2>' + i18nText('核对 CSV 课表') + '</h2><p>解析到 ' + pending.courses.length + ' 门课、' + slotCount + ' 个时间段</p></div>' +
+            '<button class="close" data-act="cancel-csv" aria-label="关闭">' + ICON.x + '</button></div>' +
+            '<div class="modal-body">' +
+              (pending.warnings.length ? '<div class="tr-warn">' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') + '</div>' : '') +
+              (pending.courses.length ? this.renderPreviewListHtml(pending.courses, sem, 'csv') : '<div class="result-note is-warn">没有解析出课程。</div>') +
+            '</div>' +
+            '<div class="modal-foot">' +
+              '<button class="btn btn-ghost" data-act="cancel-csv">算了</button>' +
+              (pending.courses.length
+                ? '<button class="btn" data-act="confirm-csv-replace">覆盖当前课表</button>' +
+                  '<button class="btn btn-primary" data-act="confirm-csv">写入新课表</button>'
+                : '') +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return '';
+    },
+
+    transferView(sem) {
+      const t = this.state.transfer;
+      const tab = (t.tab === 'share' || t.tab === 'backup') ? t.tab : 'import';
+      const undoNote = this.state.lastImportUndo
+        ? '<div class="result-note transfer-undo"><span>' + esc(i18nText('刚刚完成了一次导入，如有误可一键撤销')) + '</span>' +
+          '<button type="button" class="btn btn-sm" data-act="undo-import">' + esc(i18nText('撤销本次导入')) + '</button></div>'
+        : '';
+      /* 仅在进行中（非错误）时在页面保留轻状态条；识别错误与识别成功预览均通过弹窗展示 */
+      const busyNote = (t.message && !t.warn)
+        ? '<div class="result-note">' + esc(t.message) + '</div>' : '';
 
       const Edu = global.SakuraEdu;
       const natEdu = global.SakuraNative;
@@ -2638,7 +2708,6 @@
       const edu = t.edu || {};
       const eduProto = edu.protocol || t.eduProtocol || (S.settings.eduLast && S.settings.eduLast.protocol) || 'qz';
       const eduUrl = t.eduUrl || (S.settings.eduLast && S.settings.eduLast.url) || '';
-      /* 自动识别：填了网址就按网址判断协议，识别不出再回退到已选/上次的协议 */
       const eduDetected = Edu ? Edu.detectProtocol(eduUrl) : '';
       const eduActiveProto = eduDetected || eduProto;
       const eduBusy = edu.step === 'login' || edu.step === 'fetching';
@@ -2651,13 +2720,11 @@
             return '<div class="tool-hint">' + esc(parts.join(' · ')) + '</div>';
           })()
         : '';
-      const eduMsg = edu.step === 'error' && edu.message
-        ? '<div class="result-note is-warn">' + esc(edu.message) + '</div>' + eduReport
-        : (edu.step === 'login'
-          ? '<div class="result-note">' + (isGeneric
-            ? '已打开教务登录页：登录成功后，请打开课表页面、等它加载出来，再点右上角「完成登录，读取课表」。'
-            : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
-          : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : ''));
+      const eduMsg = edu.step === 'login'
+        ? '<div class="result-note">' + (isGeneric
+          ? '已打开教务登录页：登录成功后，请打开课表页面、等它加载出来，再点右上角「完成登录，读取课表」。'
+          : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
+        : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : eduReport);
       const eduAdvOpen = !!(eduUrl || edu.step === 'error');
       const eduCard = '<section class="tool" data-feature-card="edu">' +
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
@@ -2680,75 +2747,74 @@
             (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' : '') +
           '</div>' +
         '</div>' +
-        (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 文本 / 图片导入，或在安卓 App 里使用。</div>') +
+        (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 图片 / CSV 导入，或在安卓 App 里使用。</div>') +
         eduMsg +
         '<div class="tool-foot"><span class="tool-hint">登录成功后自动读取当前学期的课表和作息，确认后再写入课表。</span></div>' +
         '</section>';
 
-      return '<div class="stat-row" style="margin:0 2px 14px"><span class="stat"><b>' + courses.length + '</b> 门课</span>' +
-        '<span class="stat"><b>' + courses.reduce((n, c) => n + c.sessions.length, 0) + '</b> 个时间段</span></div>' +
-        undoNote + note + pendingNote + imgNote +
+      const smartCard = '<section class="tool" data-feature-card="smart">' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV）</h3>' +
+        '<p>上传 PDF / Word / Excel / CSV / 文本或课表截图，自动按格式分流，认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
+        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .txt 与 JPG / PNG，识别完弹窗核对</div>' +
+        '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件 / 截图</button>' +
+        '<button class="btn btn-sm" data-act="template-csv" data-feature-csv="1">' + ICON.download + ' 下 CSV 模板</button>' +
+        (global.SakuraAI && global.SakuraAI.configured()
+          ? (this.offlineOcrAvailable() ? '<button class="btn btn-sm" data-act="pick-image-offline">离线识别</button>' : '')
+          : (this.nativeOcrAvailable()
+            ? '<span class="tool-hint">未配置 AI 也能用：安卓版会用本机离线识别（不联网）</span>'
+            : (this.desktopOcrAvailable()
+              ? '<span class="tool-hint">未配置 AI 也能用：桌面版会用本机离线识别（不联网）</span>'
+              : '<span class="tool-hint">未配置 AI？选图片会带你一步步配置</span>'))) + '</div>' +
+        '<details class="tr-csv-details" data-feature-csv="1"><summary>手动粘贴 CSV 文本</summary>' +
+          '<textarea class="textarea" data-tr="csv" placeholder="课程,教师,教室,星期,开始节次,结束节次,周次,备注&#10;数据结构,张明,教A302,周一,1,2,1-16,">' + esc(t.csv) + '</textarea>' +
+          '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="parse-csv">解析预览</button></div>' +
+        '</details>' +
+      '</section>';
 
-        '<div class="tool-grid">' +
-          eduCard +
+      const shareCard = '<section class="tool" data-feature-card="share">' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>分享码</h3>' +
+        '<p>把整张课表（含节次时间、开学日期、外观）压成一段文字或二维码，发给同学即可，不经过服务器。</p></div></div>' +
+        '<textarea class="textarea" data-tr="code" placeholder="在这里粘贴同学的分享码，或者点「生成」。">' + esc(t.code) + '</textarea>' +
+        '<div class="tool-foot"><button class="btn btn-sm" data-act="gen-share">' + ICON.refresh + ' 生成我的</button>' +
+        '<button class="btn btn-sm" data-act="gen-qr">' + ICON.qr + ' 二维码</button>' +
+        '<button class="btn btn-sm" data-act="copy-share">复制</button>' +
+        '<button class="btn btn-sm btn-primary" data-act="import-share">导入这段码</button></div>' +
+      '</section>';
 
-          '<section class="tool" data-feature-card="smart">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片）</h3>' +
-            '<p>上传 PDF / Word / Excel / 文本或课表截图，自动按格式分流，认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
-            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .txt .csv 与 JPG / PNG，识别完先预览再写入</div>' +
-            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件 / 截图</button>' +
-            (global.SakuraAI && global.SakuraAI.configured()
-              ? (this.offlineOcrAvailable() ? '<button class="btn btn-sm" data-act="pick-image-offline">离线识别</button>' : '')
-              : (this.nativeOcrAvailable()
-                ? '<span class="tool-hint">未配置 AI 也能用：安卓版会用本机离线识别（不联网）</span>'
-                : (this.desktopOcrAvailable()
-                  ? '<span class="tool-hint">未配置 AI 也能用：桌面版会用本机离线识别（不联网）</span>'
-                  : '<span class="tool-hint">未配置 AI？选图片会带你一步步配置</span>'))) + '</div>' +
-          '</section>' +
+      const exportCard = '<section class="tool" data-feature-card="export">' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.download + '</div><div><h3>导出课表</h3>' +
+        '<p>导出为表格给 Excel / WPS，或导出 ICS 导入系统日历。</p></div></div>' +
+        '<div class="code-hint">CSV · 每行一个时间段，Excel / WPS 直接打开</div>' +
+        '<div class="code-hint">XLS · Excel 表格，中文不乱码，Excel / WPS 打开</div>' +
+        '<div class="code-hint">ICS · 导入系统日历，提醒交给日历也行</div>' +
+        '<div class="tool-foot"><button class="btn btn-sm" data-act="export-csv" data-feature-btn="csv">导出 CSV</button>' +
+        '<button class="btn btn-sm" data-act="export-xls" data-feature-btn="xls">导出 XLS</button>' +
+        '<button class="btn btn-sm" data-act="export-ics" data-feature-btn="ics">导出 ICS</button></div>' +
+      '</section>';
 
-          '<section class="tool" data-feature-card="csv">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>从 CSV 导入</h3>' +
-            '<p>表头：课程, 教师, 教室, 星期, 开始节次, 结束节次, 周次, 备注。周次支持 1-16、单周、1,3,5。</p></div></div>' +
-            '<textarea class="textarea" data-tr="csv" placeholder="课程,教师,教室,星期,开始节次,结束节次,周次,备注&#10;数据结构,张明,教A302,周一,1,2,1-16,">' + esc(t.csv) + '</textarea>' +
-            '<div class="drop" data-act="pick-file" data-target="csv"><b>或者把 CSV 文件拖到这</b>支持 UTF-8 编码的表格</div>' +
-            '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="parse-csv">解析预览</button>' +
-            '<button class="btn btn-sm" data-act="template-csv">' + ICON.download + ' 下模板</button></div>' +
-          '</section>' +
+      const backupCard = '<section class="tool" data-feature-card="backup">' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>完整备份与恢复</h3>' +
+        '<p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
+        '<div class="tool-foot" style="margin-bottom:12px"><button class="btn btn-sm btn-primary" data-act="export-json" data-feature-btn="backup">' + ICON.download + ' 导出完整备份</button></div>' +
+        '<div class="drop" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b>.json，或者拖进来</div>' +
+        '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
+        '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
+      '</section>';
 
-          '<section class="tool" data-feature-card="share">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>分享码</h3>' +
-            '<p>把整张课表（含节次时间、开学日期、外观）压成一段文字或二维码，发给同学即可，不经过服务器。</p></div></div>' +
-            '<textarea class="textarea" data-tr="code" placeholder="在这里粘贴同学的分享码，或者点「生成」。">' + esc(t.code) + '</textarea>' +
-            '<div class="tool-foot"><button class="btn btn-sm" data-act="gen-share">' + ICON.refresh + ' 生成我的</button>' +
-            '<button class="btn btn-sm" data-act="gen-qr">' + ICON.qr + ' 二维码</button>' +
-            '<button class="btn btn-sm" data-act="copy-share">复制</button>' +
-            '<button class="btn btn-sm btn-primary" data-act="import-share">导入这段码</button></div>' +
-          '</section>' +
+      const tabBtn = (id, label) =>
+        '<button type="button" class="' + (tab === id ? 'is-active' : '') + '" data-act="transfer-tab" data-tab="' + id + '" aria-pressed="' + (tab === id ? 'true' : 'false') + '">' + i18nText(label) + '</button>';
+      const tabBar = '<div class="seg tr-tabs">' +
+        tabBtn('import', '导入课表') +
+        tabBtn('share', '分享与导出') +
+        tabBtn('backup', '备份与恢复') +
+      '</div>';
 
-          '<section class="tool" data-feature-card="export">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.download + '</div><div><h3>导出</h3>' +
-            '<p>CSV / XLS 给 Excel，ICS 给系统日历，JSON 用来完整备份。</p></div></div>' +
-            '<div class="code-hint">CSV · 每行一个时间段，Excel / WPS 直接打开</div>' +
-            '<div class="code-hint">XLS · Excel 表格，中文不乱码，Excel / WPS 打开</div>' +
-            '<div class="code-hint">ICS · 导入系统日历，提醒交给日历也行</div>' +
-            '<div class="tool-foot"><button class="btn btn-sm" data-act="export-csv" data-feature-btn="csv">导出 CSV</button>' +
-            '<button class="btn btn-sm" data-act="export-xls" data-feature-btn="xls">导出 XLS</button>' +
-            '<button class="btn btn-sm" data-act="export-ics" data-feature-btn="ics">导出 ICS</button>' +
-            '<button class="btn btn-sm" data-act="export-json" data-feature-btn="backup">完整备份</button></div>' +
-          '</section>' +
+      const tabCards = tab === 'share'
+        ? (shareCard + exportCard)
+        : (tab === 'backup' ? backupCard : (eduCard + smartCard));
 
-          '<section class="tool" data-feature-card="backup">' +
-            '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>恢复备份</h3>' +
-            '<p>JSON 备份包含所有课表与设置。恢复会覆盖本地数据。</p></div></div>' +
-            '<div class="drop" data-act="pick-file" data-target="json"><b>选择备份文件</b>.json，或者拖进来</div>' +
-            '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
-            '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
-          '</section>' +
-        '</div>' +
-
-        '<p style="margin:20px 2px 0;font-size:11px;color:var(--ink-3);line-height:1.7">' +
-        'CSV 里同一门课可以写多行（不同星期 / 节次），会合并成一门课的多时间段。' +
-        '所有解析都在浏览器里完成，没有请求离开这台机器。</p>' +
+      return tabBar + undoNote + busyNote +
+        '<div class="tool-grid">' + tabCards + '</div>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
         '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,text/plain,image/*" data-file="smart" hidden>' +
@@ -2794,7 +2860,92 @@
       return { duration: duration || 45, breakMin, blocks };
     },
 
-    /* 导入完成后进入配置流程：新课表已是 active；自带节次时间的跳过智能调整，直接进入精确调整页 */
+    /* 从当前节次推导「按时段快速生成」初始参数（上午/下午/晚上各自开始时间与节数 + 每节/小课间/大课间） */
+    deriveFlowGen(sections) {
+      const sp = this.deriveSmartParams(sections);
+      const list = (sections && sections.length ? sections : D.DEFAULT_SECTIONS).map(s => ({
+        sm: D.hmToMin(s.start), em: D.hmToMin(s.end)
+      })).filter(s => s.sm != null && s.em != null && s.em > s.sm);
+      const groups = [[], [], []];
+      list.forEach(s => {
+        const h = Math.floor(s.sm / 60);
+        groups[h < 12 ? 0 : (h < 18 ? 1 : 2)].push(s);
+      });
+      const defaults = [
+        { start: '08:00', count: 4 },
+        { start: '14:00', count: 4 },
+        { start: '19:00', count: 3 }
+      ];
+      const blocks = groups.map((g, i) => {
+        if (!g.length) return { start: defaults[i].start, count: 0 };
+        g.sort((a, b) => a.sm - b.sm);
+        return { start: D.minToHM(g[0].sm), count: g.length };
+      });
+      let bigBreakMin = 20;
+      const bigGaps = [];
+      for (let i = 1; i < list.length; i++) {
+        const gap = list[i].sm - list[i - 1].em;
+        if (gap > sp.breakMin && gap <= 45) bigGaps.push(gap);
+      }
+      if (bigGaps.length) bigBreakMin = bigGaps[0];
+      return { duration: sp.duration || 45, breakMin: sp.breakMin, bigBreakMin, blocks };
+    },
+
+    /* 按「每节时长 + 小课间 + 大课间（每 2 节后）+ 上午/下午/晚上开始时间与节数」精确生成节次 */
+    buildFlowSections(gen) {
+      const duration = Math.max(10, Math.min(180, Number(gen && gen.duration) || 45));
+      const breakMin = Math.max(0, Math.min(60, Number(gen && gen.breakMin) || 0));
+      const bigBreakMin = Math.max(0, Math.min(60, Number(gen && gen.bigBreakMin) || 0));
+      const blocks = (gen && Array.isArray(gen.blocks)) ? gen.blocks : [];
+      const out = [];
+      for (let bi = 0; bi < blocks.length; bi++) {
+        const b = blocks[bi];
+        const cnt = Math.max(0, Math.min(10, Math.round(Number(b && b.count) || 0)));
+        if (!cnt) continue;
+        let cur = D.hmToMin(b.start);
+        if (cur == null) return { ok: false, error: '开始时间格式不对', sections: [] };
+        for (let j = 0; j < cnt; j++) {
+          const end = cur + duration;
+          if (end >= 24 * 60) return { ok: false, error: '部分节次超过了 24:00', sections: [] };
+          out.push({ no: out.length + 1, start: D.minToHM(cur), end: D.minToHM(end) });
+          if (j < cnt - 1) {
+            const gap = (bigBreakMin > 0 && j % 2 === 1) ? bigBreakMin : breakMin;
+            cur = end + gap;
+          }
+        }
+      }
+      if (!out.length) return { ok: false, error: '至少保留 1 节课', sections: [] };
+      if (out.length > 20) return { ok: false, error: '总节数不能超过 20 节', sections: [] };
+      return { ok: true, sections: out };
+    },
+
+    /* 校验导入向导第 2 步的节次表：时间重叠 / 倒序 / 少于已导入课程的最大节次 */
+    validateFlowSections(sections, scheduleId) {
+      const list = Array.isArray(sections) ? sections : [];
+      const rowErrors = {};
+      let prevEnd = -1;
+      list.forEach((s, i) => {
+        const sm = D.hmToMin(s.start);
+        const em = D.hmToMin(s.end);
+        if (sm == null || em == null || em <= sm) {
+          rowErrors[i] = '结束早于开始';
+        } else if (prevEnd >= 0 && sm < prevEnd) {
+          rowErrors[i] = '与上一节重叠';
+        }
+        if (em != null) prevEnd = em;
+      });
+      let maxCourseSec = 0;
+      S.coursesOf(scheduleId).forEach(c => {
+        (c.sessions || []).forEach(s => {
+          maxCourseSec = Math.max(maxCourseSec, Number(s.end) || Number(s.start) || 0);
+        });
+      });
+      const tooFew = maxCourseSec > list.length;
+      const ok = list.length > 0 && Object.keys(rowErrors).length === 0 && !tooFew;
+      return { ok, rowErrors, maxCourseSec, tooFew };
+    },
+
+    /* 导入完成后进入 2 步配置向导：第 1 步课表名与开始周数，第 2 步上课时间核对 */
     startImportFlow(opts) {
       opts = opts || {};
       const sem = S.schedule(opts.scheduleId) || S.activeSchedule();
@@ -2803,13 +2954,13 @@
       this.state.importFlow = {
         scheduleId: sem.id,
         hasOwnTime: !!opts.hasOwnTime,
+        ownSections: opts.hasOwnTime ? draft.map(s => ({ ...s })) : null,
         termMissing: !!opts.termMissing,
         step: 'basic',
-        timeMode: 'smart',
         name: sem.name,
         totalWeeks: sem.totalWeeks,
-        smart: this.deriveSmartParams(draft),
-        confirmed: draft.map(() => false),
+        gen: this.deriveFlowGen(draft),
+        genOpen: false,
         returnFromTerm: false
       };
       this.state.modal = { type: 'import-flow' };
@@ -2836,6 +2987,7 @@
       this.state.transfer.message = null;
       this.state.transfer.warn = false;
       this.render(true);
+      this.openImportPreview();
       this.toast('识别到 ' + courses.length + ' 门课，核对后点写入');
     },
 
@@ -2957,27 +3109,35 @@
       if (!f) return '';
       const sem = S.schedule(f.scheduleId) || S.activeSchedule();
       const d = this.ensureSectionDraft();
-      const totalSteps = f.hasOwnTime ? 2 : 3;
-      const stepNo = f.step === 'basic' ? 1 : (f.step === 'time' ? 2 : totalSteps);
+      const totalSteps = 2;
+      const stepNo = f.step === 'basic' ? 1 : 2;
       const sub = f.step === 'basic'
-        ? i18nText('给新课表起个名字，确认周数')
-        : (f.step === 'time' ? i18nText('选择调整方式，设置每节课的时间') : i18nText('逐节确认上课时间是否准确'));
+        ? i18nText('确认课表名称、当前第几周与开学日期')
+        : i18nText('核对每节课的上下课时间，确保提醒准确');
       const head = '<div class="modal-head"><div><b>' + i18nText('新课表设置') + '</b>' +
         '<span>' + sub + ' · ' + stepNo + ' / ' + totalSteps + '</span></div>' +
         '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>';
 
       let body = '';
       if (f.step === 'basic') {
+        const totalW = Math.max(1, Math.min(30, Number(f.totalWeeks) || sem.totalWeeks || 18));
+        const now = new Date();
+        const calcWeek = Math.max(1, Math.min(totalW, D.weekOf(sem, now)));
+        const curWeekOpts = Array.from({ length: totalW }, (_, i) => i + 1).map(n =>
+          '<option value="' + n + '"' + (n === calcWeek ? ' selected' : '') + '>' + i18nText('第 ' + n + ' 周') + '</option>').join('');
         const opts = Array.from({ length: 30 }, (_, i) => i + 1).map(n =>
-          '<option value="' + n + '"' + (n === Number(f.totalWeeks) ? ' selected' : '') + '>' + i18nText(n + ' 周') + '</option>').join('');
+          '<option value="' + n + '"' + (n === totalW ? ' selected' : '') + '>' + i18nText(n + ' 周') + '</option>').join('');
         const sdObj = D.parseYMD(sem.startDate);
         const notMonday = !!(sdObj && sdObj.getDay() !== 1);
+        const todayWd = D.WEEKDAYS[(now.getDay() + 6) % 7];
+        const liveText = i18nText('按当前设置，今天是第 ' + calcWeek + ' 周') + ' · ' + i18nText(todayWd) +
+          '（' + i18nText('第 1 周从 ' + sem.startDate + ' 开始') + '）';
         body = '<div class="modal-body flow-body">' +
           '<label class="flow-field"><span>' + i18nText('课表名称') + '</span>' +
           '<input class="input" data-flow="name" maxlength="30" value="' + esc(f.name) + '" placeholder="' + esc(i18nText('我的课表')) + '"></label>' +
-          '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('学期周数') + '</b>' +
-          '<span>' + i18nText('周次选择器会出现 1 到这一周') + '</span></div>' +
-          '<select class="select" data-flow="weeks" aria-label="' + esc(i18nText('学期周数')) + '">' + opts + '</select></div>' +
+          '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('现在是第几周') + '</b>' +
+          '<span>' + i18nText('选完自动推算第 1 周周一，不用翻日历') + '</span></div>' +
+          '<select class="select" data-flow="curWeek" aria-label="' + esc(i18nText('现在是第几周')) + '">' + curWeekOpts + '</select></div>' +
           '<div class="flow-row flow-date-row"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
           '<span>' + esc(sem.startDate) + (f.termMissing ? ' · ' + i18nText('未识别到开学日期，已默认本周一') : '') + '</span></div>' +
           '<input class="input flow-date-input" type="date" data-flow="startDate" value="' + esc(sem.startDate) + '" aria-label="' + esc(i18nText('开学日期')) + '"></div>' +
@@ -2985,86 +3145,97 @@
             '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="-1">' + i18nText('上周一') + '</button>' +
             '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="0">' + i18nText('本周一') + '</button>' +
             '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="1">' + i18nText('下周一') + '</button>' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-open-term">' + i18nText('修改周数和起始开学日') + '</button>' +
           '</div>' +
           (notMonday
             ? '<div class="flow-monday-warn"><span>' + i18nText('这天不是周一，周次可能偏移') + '</span>' +
               '<button type="button" class="btn btn-sm" data-act="flow-align-monday">' + i18nText('对齐到该周周一') + '</button></div>'
             : '') +
-          '<p class="flow-hint">' + i18nText('开学日期填开始上课那天（第 1 周周一），不是报到日。如作息已正确，可直接点「直接完成」。') + '</p>' +
+          '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('学期总周数') + '</b>' +
+          '<span>' + i18nText('周次选择器会出现 1 到这一周') + '</span></div>' +
+          '<select class="select" data-flow="weeks" aria-label="' + esc(i18nText('学期周数')) + '">' + opts + '</select></div>' +
+          '<div class="flow-week-live">' + esc(liveText) + '</div>' +
           '</div>' +
           '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">' + i18nText('稍后设置') + '</button>' +
-          '<button class="btn" data-act="flow-quick-finish">' + i18nText('直接完成') + '</button>' +
-          '<button class="btn btn-primary" data-act="flow-next">' + i18nText('下一步') + '</button></div>';
-      } else if (f.step === 'time') {
-        const tab = (mode, label) => '<button type="button" class="' + (f.timeMode === mode ? 'is-active' : '') + '" data-act="flow-time-mode" data-mode="' + mode + '" aria-pressed="' + (f.timeMode === mode ? 'true' : 'false') + '">' + i18nText(label) + '</button>';
-        const tabs = '<div class="seg flow-tabs">' + tab('smart', '智能调整') + tab('fine', '精细调整') + '</div>';
-        if (f.timeMode === 'smart') {
-          const res = this.flowSmartResult(f);
-          const names = ['早上', '下午', '晚上'];
-          const blocksHtml = f.smart.blocks.map((b, i) =>
-            '<div class="flow-block">' +
-              '<div class="flow-block-head"><b>' + i18nText(names[i] || ('第 ' + (i + 1) + ' 段')) + '</b><span data-flow-count="' + i + '">' + i18nText((res.counts[i] || 0) + ' 节') + '</span></div>' +
-              '<div class="flow-block-times">' +
-                '<label><span>' + i18nText('开始') + '</span><input class="input" type="time" value="' + esc(b.start) + '" data-flow="block-start" data-bi="' + i + '" aria-label="' + esc(i18nText(names[i] || '') + ' ' + i18nText('开始')) + '"></label>' +
-                '<i class="flow-dash">–</i>' +
-                '<label><span>' + i18nText('结束') + '</span><input class="input" type="time" value="' + esc(b.end) + '" data-flow="block-end" data-bi="' + i + '" aria-label="' + esc(i18nText(names[i] || '') + ' ' + i18nText('结束')) + '"></label>' +
-              '</div>' +
-            '</div>').join('');
-          body = '<div class="modal-body flow-body">' + tabs +
-            '<p class="flow-hint">' + i18nText('先设置每节课时长和课间时长，再分别调整早上、下午、晚上三个板块的开始与结束时间。') + '</p>' +
-            '<div class="flow-grid2">' +
-              '<label class="flow-field"><span>' + i18nText('每节课时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="1" max="180" step="5" value="' + Number(f.smart.duration) + '" data-flow="duration"><i>' + i18nText('分钟') + '</i></div></label>' +
-              '<label class="flow-field"><span>' + i18nText('课间时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="180" step="5" value="' + Number(f.smart.breakMin) + '" data-flow="break"><i>' + i18nText('分钟') + '</i></div></label>' +
-            '</div>' +
-            '<div class="flow-blocks">' + blocksHtml + '</div>' +
-            this.flowSmartPreviewHtml(f) +
-            '</div>' +
-            '<div class="modal-foot"><button class="btn btn-ghost" data-act="flow-back">' + i18nText('上一步') + '</button>' +
-            '<button class="btn btn-primary" data-act="flow-smart-confirm"' + (res.ok ? '' : ' disabled') + '>' + i18nText('确认智能调整') + '</button></div>';
-        } else {
-          const first = d.sections[0] || { start: '08:00', end: '08:45' };
-          const last = d.sections[d.sections.length - 1] || first;
-          const rows = d.sections.map((s, i) =>
-            '<div class="row sec-row"><div class="row-label"><b>' + i18nText('第 ' + (i + 1) + ' 节') + '</b>' +
-            '<em class="sec-time">' + esc(s.start) + ' – ' + esc(s.end) + '</em></div>' +
-            '<div class="row-control"><button class="btn btn-sm" data-act="open-section-time" data-i="' + i + '">' + i18nText('调整') + '</button></div></div>').join('');
-          body = '<div class="modal-body flow-body">' + tabs +
-            '<p class="flow-hint">' + i18nText('逐节修改每一节的开始和结束时间；改完点「下一步」逐节确认。') + '</p>' +
-            '<div class="flow-fine">' +
-              '<div class="row sec-row"><div class="row-label"><b>' + i18nText('一天 ' + d.sections.length + ' 节') + '</b>' +
-              '<em class="sec-time">' + esc(first.start) + ' ' + i18nText('开始') + ' · ' + esc(last.end) + ' ' + i18nText('结束') + '</em></div>' +
-              '<div class="row-control"><button class="btn btn-sm" data-act="open-section-count">' + i18nText('调整节数') + '</button></div></div>' +
-              rows +
-            '</div>' +
-            '<div class="flow-fine-foot"><button class="btn btn-sm btn-ghost" data-act="reset-draft-sections">' + i18nText('恢复默认') + '</button></div>' +
-            '</div>' +
-            '<div class="modal-foot"><button class="btn btn-ghost" data-act="flow-back">' + i18nText('上一步') + '</button>' +
-            '<button class="btn btn-primary" data-act="flow-next">' + i18nText('下一步：确认时间') + '</button></div>';
-        }
+          (f.hasOwnTime ? '<button class="btn" data-act="flow-quick-finish">' + i18nText('直接完成') + '</button>' : '') +
+          '<button class="btn btn-primary" data-act="flow-next">' + i18nText(f.hasOwnTime ? '下一步：核对时间' : '下一步：设置上课时间') + '</button></div>';
       } else {
         const list = d.sections;
-        const done = f.confirmed.filter(Boolean).length;
-        const allOk = list.length > 0 && done === list.length;
-        const pct = list.length ? Math.round(done * 100 / list.length) : 0;
-        const rows = list.map((s, i) => {
-          const ok = !!f.confirmed[i];
-          return '<div class="flow-sec-row' + (ok ? ' is-ok' : '') + '">' +
-            '<span class="flow-sec-no">' + i18nText('第 ' + (i + 1) + ' 节') + '</span>' +
-            '<span class="flow-sec-time">' + esc(s.start) + ' – ' + esc(s.end) + '</span>' +
-            '<button class="btn btn-sm flow-ok-btn' + (ok ? ' is-on' : '') + '" data-act="flow-confirm-sec" data-i="' + i + '" aria-pressed="' + (ok ? 'true' : 'false') + '">' + (ok ? '✓ ' + i18nText('已确认') : i18nText('确认准确')) + '</button>' +
-            '<button class="btn btn-sm btn-ghost" data-act="open-section-time" data-i="' + i + '">' + i18nText('调整') + '</button>' +
+        const val = this.validateFlowSections(list, f.scheduleId);
+        const gen = f.gen || this.deriveFlowGen(list);
+        f.gen = gen;
+        const names = ['上午', '下午', '晚上'];
+        const presetsHtml = '<div class="flow-presets">' +
+          (f.ownSections && f.ownSections.length
+            ? '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="own">' + i18nText('已识别作息') + '</button>'
+            : '') +
+          '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="p800">8:00 开课</button>' +
+          '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="p820">8:20 开课</button>' +
+          '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="p830">8:30 开课</button>' +
+          '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="default">默认 13 节</button>' +
+        '</div>';
+        const genBlocksHtml = (gen.blocks || []).map((b, i) =>
+          '<div class="flow-gen-row">' +
+            '<b>' + i18nText(names[i] || ('第 ' + (i + 1) + ' 段')) + '</b>' +
+            '<input class="input" type="time" value="' + esc(b.start || '08:00') + '" data-flow="gen-start" data-bi="' + i + '" aria-label="' + esc(names[i] + '开始') + '">' +
+            '<label class="flow-gen-cnt"><span>' + i18nText('节数') + '</span><input class="input" type="number" inputmode="numeric" min="0" max="10" value="' + Number(b.count || 0) + '" data-flow="gen-count" data-bi="' + i + '"></label>' +
+          '</div>').join('');
+        const genPanel = '<details class="flow-gen-details"' + (f.genOpen ? ' open' : '') + '>' +
+          '<summary>' + i18nText('按时段快速生成时间表（支持大课间）') + '</summary>' +
+          '<div class="flow-gen-body">' +
+            '<div class="flow-grid3">' +
+              '<label class="flow-field"><span>' + i18nText('每节时长') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="10" max="180" value="' + Number(gen.duration) + '" data-flow="gen-dur"><i>' + i18nText('分') + '</i></div></label>' +
+              '<label class="flow-field"><span>' + i18nText('小课间') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="60" value="' + Number(gen.breakMin) + '" data-flow="gen-brk"><i>' + i18nText('分') + '</i></div></label>' +
+              '<label class="flow-field"><span>' + i18nText('大课间(每2节)') + '</span><div class="flow-unit"><input class="input" type="number" inputmode="numeric" min="0" max="60" value="' + Number(gen.bigBreakMin) + '" data-flow="gen-big"><i>' + i18nText('分') + '</i></div></label>' +
+            '</div>' +
+            '<div class="flow-gen-blocks">' + genBlocksHtml + '</div>' +
+            '<button type="button" class="btn btn-sm btn-primary" data-act="flow-gen-apply">' + i18nText('生成时间表') + '</button>' +
+          '</div></details>';
+
+        const tooFewWarn = val.tooFew
+          ? '<div class="flow-monday-warn is-err"><span>' + i18nText('你的课表用到了第 ' + val.maxCourseSec + ' 节，目前只有 ' + list.length + ' 节') + '</span>' +
+            '<button type="button" class="btn btn-sm" data-act="flow-pad-sections">' + i18nText('补齐到 ' + val.maxCourseSec + ' 节') + '</button></div>'
+          : '';
+        const errCount = Object.keys(val.rowErrors).length;
+        const orderWarn = errCount
+          ? '<div class="flow-monday-warn is-err"><span>' + i18nText('有 ' + errCount + ' 节课的时间存在重叠或倒序，请先点右侧「调整」修正') + '</span></div>'
+          : '';
+
+        const grouped = [[], [], []];
+        list.forEach((s, i) => {
+          const sm = D.hmToMin(s.start);
+          const h = sm != null ? Math.floor(sm / 60) : 8;
+          grouped[h < 12 ? 0 : (h < 18 ? 1 : 2)].push({ s, i });
+        });
+        const listHtml = grouped.map((g, gi) => {
+          if (!g.length) return '';
+          return '<div class="flow-sec-group">' +
+            '<div class="flow-sec-gtitle">' + i18nText(names[gi]) + ' · ' + i18nText(g.length + ' 节') + '</div>' +
+            g.map(({ s, i }) => {
+              const sm = D.hmToMin(s.start);
+              const em = D.hmToMin(s.end);
+              const dur = (sm != null && em != null && em > sm) ? (em - sm) : 0;
+              const err = val.rowErrors[i];
+              return '<div class="flow-sec-row' + (err ? ' is-bad' : '') + '">' +
+                '<span class="flow-sec-no">' + i18nText('第 ' + (i + 1) + ' 节') + '</span>' +
+                '<span class="flow-sec-time">' + esc(s.start) + ' – ' + esc(s.end) +
+                (dur ? ' <small>(' + dur + i18nText('分') + ')</small>' : '') +
+                (err ? ' <em class="flow-sec-err">' + i18nText(err) + '</em>' : '') + '</span>' +
+                '<button class="btn btn-sm btn-ghost" data-act="open-section-time" data-i="' + i + '">' + i18nText('调整') + '</button>' +
+              '</div>';
+            }).join('') +
           '</div>';
         }).join('');
+
         body = '<div class="modal-body flow-body">' +
-          '<div class="flow-progress"><span>' + i18nText('已确认 ' + done + ' / ' + list.length + ' 节') + '</span>' +
-          '<i class="flow-bar"><em style="width:' + pct + '%"></em></i></div>' +
-          '<p class="flow-hint">' + i18nText('逐节确认每节课的时间是否准确；不对的可以点「调整」修改，改完要重新确认。') + '</p>' +
-          '<div class="flow-sec-list">' + rows + '</div>' +
+          presetsHtml +
+          genPanel +
+          tooFewWarn + orderWarn +
+          '<div class="flow-sec-bar"><span>' + i18nText('共 ' + list.length + ' 节') + '</span>' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-act="open-section-count">' + i18nText('调整节数') + '</button></div>' +
+          '<div class="flow-sec-list">' + listHtml + '</div>' +
           '</div>' +
           '<div class="modal-foot"><button class="btn btn-ghost" data-act="flow-back">' + i18nText('上一步') + '</button>' +
-          '<button class="btn" data-act="flow-confirm-all">' + i18nText('全部准确') + '</button>' +
-          '<button class="btn btn-primary" data-act="flow-finish"' + (allOk ? '' : ' disabled') + '>' + i18nText('完成') + '</button></div>';
+          '<button class="btn btn-primary" data-act="flow-finish"' + (val.ok ? '' : ' disabled') + '>' + i18nText('确认并完成') + '</button></div>';
       }
       return this.overlayWrap('<div class="modal flow-modal">' + head + body + '</div>');
     },
@@ -3258,13 +3429,16 @@
         this.state.transfer.message = null;
         this.state.transfer.warn = false;
         if (this.state.view === 'transfer') this.render(true);
+        this.openImportPreview();
         this.toast((viaFallback ? '已自动改用本机离线识别，识别到 ' : '识别到 ') + result.courses.length + ' 门课');
       };
       const applyError = err => {
         this.state.transfer.imagePending = null;
-        this.state.transfer.message = (err && err.message) || '识别失败';
+        const msg = (err && err.message) || '识别失败';
+        this.state.transfer.message = msg;
         this.state.transfer.warn = true;
         if (this.state.view === 'transfer') this.render(true);
+        this.openImportFeedback(msg, { title: '图片识别未成功' });
       };
       if (forceOffline || !aiOn) {
         this.state.transfer.message = '正在本机识别图片…';
@@ -3529,6 +3703,7 @@
         '<div class="wheel-row">' + wheel('sh', hours, sh, '时') + wheel('sm', mins, sm, '分') + '</div></div>' +
         '<div class="term-block"><div class="term-block-label">结束</div>' +
         '<div class="wheel-row">' + wheel('eh', hours, eh, '时') + wheel('em', mins, em, '分') + '</div></div>' +
+        '<label class="sec-shift-opt"><input type="checkbox" id="sec-shift-next"> <span>同步顺延本时段后续节次</span></label>' +
         '</div>' +
         '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">取消</button>' +
         '<button class="btn btn-primary" data-act="apply-section-time" data-i="' + idx + '">确认</button></div>' +
@@ -3762,10 +3937,6 @@
             : '必须到系统通知管理里勾选「锁屏通知」和「悬浮通知」，否则锁屏看不到提醒；想熄屏自动亮屏再开「亮屏提醒」',
           '<span class="stat"><b>' + (ps.lockScreen ? '已开启' : '未开启') + '</b></span>' +
           '<button class="btn btn-sm' + (ps.lockScreen ? ' btn-ghost' : ' btn-primary') + '" data-act="native-lockscreen-guide">去设置</button>') : '') +
-        (nat ? row('全屏提醒', '锁屏或熄屏时点亮屏幕并弹出全屏提醒页，点「关闭提醒」结束',
-          '<span class="stat"><b>' + (ps.fullScreen ? '已允许' : '未开启') + '</b></span>' +
-          (ps.fullScreen ? '' : '<button class="btn btn-sm btn-primary" data-act="native-fullscreen-perm">去开启</button>') +
-          '<label class="switch"><input type="checkbox" data-setting="fullScreenReminder"' + (st.fullScreenReminder !== false ? ' checked' : '') + '><i></i></label>', 'keep-hint') : '') +
         (nat ? (function () {
           /* 闹钟排程诊断：把 JS 算出的待提醒条数与下一条时间摆出来，方便判断是「没排上」还是「被系统拦了」 */
           const list = (window.SakuraNative && window.SakuraNative.alarmList) ? window.SakuraNative.alarmList() : [];
@@ -3788,7 +3959,6 @@
           '<span>' + (ps.notifyPerm ? '点「去设置」在系统设置里打开通知总开关或提醒渠道' : '点「申请通知权限」；系统不弹窗就点「系统设置」手动打开') + '</span></div></div>' : '') +
         (nat ? row('测试通知', '点一下看通知能不能到达', '<button class="btn btn-sm" data-act="native-test-notify">发送测试通知</button>') : '') +
         row('测试上课提醒', '5 秒后提醒「测试课程」，不写进课表', '<button class="btn btn-sm" data-act="test-class-reminder">5 秒后提醒</button>') +
-        row('全屏提醒测试', '5 秒后弹出全屏「测试课程」提醒，不写进课表', '<button class="btn btn-sm" data-act="test-fullscreen-reminder">5 秒后全屏提醒</button>') +
         row('下课提醒', '下课时再提醒一次', '<label class="switch"><input type="checkbox" data-setting="endReminder"' + (st.endReminder ? ' checked' : '') + '><i></i></label>') +
         row('下课后多久', '0 就是准点', '<select class="select" data-setting="endLeadMinutes">' +
           [0, 5, 10, 15].map(n => '<option value="' + n + '"' + (Number(st.endLeadMinutes) === n ? ' selected' : '') + '>' + n + ' 分钟</option>').join('') +
@@ -4249,6 +4419,8 @@
         case 'image-ai-guide': html = this.imageAIGuideModal(); break;
         case 'share-qr': html = this.shareQrModal(); break;
         case 'import-flow': html = this.importFlowModal(); break;
+        case 'import-preview': html = this.importPreviewModal(); break;
+        case 'import-feedback': html = this.importFeedbackModal(); break;
       }
       root.innerHTML = html;
       root.dataset.modalType = modal.type;
@@ -4404,8 +4576,6 @@
           exact: st.exact !== false,
           /* 锁屏通知：系统没有查询锁屏开关的接口，强制引导去系统通知管理页允许后，返回 App 记一个持久化标记 */
           lockScreen: S.settings.lockScreenGuided === true,
-          /* 全屏通知（Android 14+ 特殊访问权限）：未允许时全屏提醒只会退化成普通横幅 */
-          fullScreen: st.fullScreen !== false,
           /* 原生已保存的闹钟条数（诊断用）与是否已忽略电池优化 */
           alarms: Number(st.alarms) || 0,
           batteryFree: st.batteryFree === true,
@@ -4425,7 +4595,6 @@
         notifyChannel: true,
         exact: true,
         lockScreen: true,
-        fullScreen: true,
         calendar: true,
         installUnknown: true,
         sdk: 0
@@ -5208,7 +5377,8 @@
 
       const stoppedWeeks = sessions.map(s => Number(s.stoppedFrom) || 0).filter(w => w > 0);
       const stoppedFrom = stoppedWeeks.length ? Math.min.apply(null, stoppedWeeks) : 0;
-      const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, Number(this.state.week) || currentWeek(sem)));
+      const rawWeek = this.state.view === 'today' ? currentWeek(sem) : (Number(this.state.week) || currentWeek(sem));
+      const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, rawWeek));
       const stopOpen = !!(this.state.modal && this.state.modal.stopOpen);
       const stopNotice = stoppedFrom > 0
         ? '<div class="ds-stop-banner"><span>' + i18nText('第 ' + stoppedFrom + ' 周起已停课（虚化保留）') + '</span>' +
@@ -5993,13 +6163,16 @@
           const k = t.dataset.flow;
           if (k === 'name') f.name = t.value;
           else if (k === 'weeks') f.totalWeeks = Number(t.value) || f.totalWeeks;
-          else if (k === 'duration') f.smart.duration = Number(t.value);
-          else if (k === 'break') f.smart.breakMin = Number(t.value);
-          else if (k === 'block-start' || k === 'block-end') {
+          else if (k === 'gen-dur' && f.gen) f.gen.duration = Number(t.value) || 45;
+          else if (k === 'gen-brk' && f.gen) f.gen.breakMin = Math.max(0, Number(t.value) || 0);
+          else if (k === 'gen-big' && f.gen) f.gen.bigBreakMin = Math.max(0, Number(t.value) || 0);
+          else if ((k === 'gen-start' || k === 'gen-count') && f.gen) {
             const bi = Number(t.dataset.bi) || 0;
-            if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
+            if (f.gen.blocks && f.gen.blocks[bi]) {
+              if (k === 'gen-start') f.gen.blocks[bi].start = t.value;
+              else f.gen.blocks[bi].count = Math.max(0, Math.min(10, Number(t.value) || 0));
+            }
           }
-          if (k !== 'name' && k !== 'weeks') self.patchFlowSmart();
           return;
         }
         if (t.dataset.f) {
@@ -6080,21 +6253,21 @@
           if (!f) return;
           const k = t.dataset.flow;
           if (k === 'name') { f.name = t.value; self.commitFlowBasic(); }
-          else if (k === 'weeks') { f.totalWeeks = Number(t.value) || f.totalWeeks; self.commitFlowBasic(); }
-          else if (k === 'startDate') {
+          else if (k === 'weeks') { f.totalWeeks = Number(t.value) || f.totalWeeks; self.commitFlowBasic(); self.renderModal(); }
+          else if (k === 'curWeek') {
+            const w = Math.max(1, Math.min(30, Number(t.value) || 1));
+            const now = new Date();
+            const wd = (now.getDay() + 6) % 7;
+            now.setDate(now.getDate() - wd - (w - 1) * 7);
+            S.updateSchedule(f.scheduleId, { startDate: D.ymd(now) });
+            f.termMissing = false;
+            self.renderModal();
+          } else if (k === 'startDate') {
             if (/^\d{4}-\d{2}-\d{2}$/.test(String(t.value || ''))) {
               S.updateSchedule(f.scheduleId, { startDate: t.value });
               f.termMissing = false;
               self.renderModal();
             }
-          } else {
-            if (k === 'duration') f.smart.duration = Number(t.value);
-            else if (k === 'break') f.smart.breakMin = Number(t.value);
-            else if (k === 'block-start' || k === 'block-end') {
-              const bi = Number(t.dataset.bi) || 0;
-              if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
-            }
-            self.patchFlowSmart();
           }
           return;
         }
@@ -6251,7 +6424,12 @@
               self.state.transfer.message = parsed.courses.length ? null : '没有解析出课程。';
               self.state.transfer.warn = !parsed.courses.length;
               if (self.state.view === 'transfer') self.render(true);
-              if (parsed.courses.length) self.toast('解析到 ' + parsed.courses.length + ' 门课');
+              if (parsed.courses.length) {
+                self.openImportPreview();
+                self.toast('解析到 ' + parsed.courses.length + ' 门课');
+              } else {
+                self.openImportFeedback('没有解析出课程，请检查 CSV 表头和内容格式。', { title: 'CSV 解析未成功' });
+              }
             }).catch(() => self.toast('这个文件读不出来', true));
             return;
           }
@@ -6264,11 +6442,12 @@
               self.completeSmartImport(file && file.name, result);
             }).catch(err => {
               self.state.transfer.pending = null;
-              self.state.transfer.message = (err && err.message) || '识别失败';
+              const msg = (err && err.message) || '识别失败';
+              self.state.transfer.message = msg;
               self.state.transfer.warn = true;
               t.value = '';
               if (self.state.view === 'transfer') self.render(true);
-              self.toast('识别失败：' + ((err && err.message) || '换个文件试试'), true);
+              self.openImportFeedback(msg, { title: '文件识别未成功' });
             });
             return;
           }
@@ -6903,7 +7082,8 @@
           const c = S.course(id);
           if (!c) break;
           const sem = S.schedule(c.scheduleId) || S.activeSchedule();
-          const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, Number(this.state.week) || currentWeek(sem)));
+          const rawWeek = this.state.view === 'today' ? currentWeek(sem) : (Number(this.state.week) || currentWeek(sem));
+          const curWeek = Math.max(1, Math.min(sem.totalWeeks || 18, rawWeek));
           if (mode === 'dim') {
             const nextSessions = c.sessions.map(s => ({ ...s, weeks: s.weeks.slice(), stoppedFrom: curWeek }));
             S.upsertCourse({ ...c, sessions: nextSessions });
@@ -7041,9 +7221,16 @@
           if (isEdu) this.state.transfer.edu = { protocol: p.protocol || this.state.transfer.eduProtocol || 'qz', step: 'idle', message: '' };
           this.state.view = 'week';
           this.state.week = currentWeek(S.activeSchedule());
+          if (isReplace) this.closeModal();
           this.render();
           this.toast((isReplace ? '已覆盖当前课表，' : '导入完成，') + n + ' 门课');
           if (!isReplace) this.startImportFlow({ scheduleId: sem.id, hasOwnTime, termMissing });
+          break;
+        }
+        case 'transfer-tab': {
+          const tb = el.dataset.tab;
+          this.state.transfer.tab = (tb === 'share' || tb === 'backup') ? tb : 'import';
+          this.render(true);
           break;
         }
         case 'image-sections': {
@@ -7063,7 +7250,8 @@
             break;
           }
           p.sectionsChoice = choice;
-          this.render(true);
+          if (this.state.modal && this.state.modal.type === 'import-preview') this.renderModal();
+          else this.render(true);
           break;
         }
         case 'apply-custom-sections': {
@@ -7086,7 +7274,7 @@
             p.sectionsChoice = 'custom';
           }
           this.state.secCustom = null;
-          this.state.modal = null;
+          this.state.modal = p ? { type: 'import-preview' } : null;
           this.renderModal();
           this.render(true);
           break;
@@ -7094,6 +7282,7 @@
         case 'cancel-image':
           this.state.transfer.imagePending = null;
           this.state.secCustom = null;
+          if (this.state.modal && this.state.modal.type === 'import-preview') this.closeModal();
           this.render(true);
           break;
         case 'img-del-course': {
@@ -7102,7 +7291,12 @@
           if (p && Array.isArray(p.courses) && ci >= 0 && ci < p.courses.length) {
             p.courses.splice(ci, 1);
             this.state.transfer.prevExpand = '';
-            if (!p.courses.length) this.state.transfer.imagePending = null;
+            if (!p.courses.length) {
+              this.state.transfer.imagePending = null;
+              if (this.state.modal && this.state.modal.type === 'import-preview') this.closeModal();
+            } else if (this.state.modal && this.state.modal.type === 'import-preview') {
+              this.renderModal();
+            }
             this.render(true);
           }
           break;
@@ -7113,7 +7307,12 @@
           if (p && Array.isArray(p.courses) && ci >= 0 && ci < p.courses.length) {
             p.courses.splice(ci, 1);
             this.state.transfer.prevExpand = '';
-            if (!p.courses.length) this.state.transfer.pending = null;
+            if (!p.courses.length) {
+              this.state.transfer.pending = null;
+              if (this.state.modal && this.state.modal.type === 'import-preview') this.closeModal();
+            } else if (this.state.modal && this.state.modal.type === 'import-preview') {
+              this.renderModal();
+            }
             this.render(true);
           }
           break;
@@ -7121,7 +7320,8 @@
         case 'prev-toggle-sess': {
           const key = (el.dataset.kind || 'img') + ':' + Number(el.dataset.ci);
           this.state.transfer.prevExpand = this.state.transfer.prevExpand === key ? '' : key;
-          this.render(true);
+          if (this.state.modal && this.state.modal.type === 'import-preview') this.renderModal();
+          else this.render(true);
           break;
         }
         case 'undo-import': {
@@ -7177,8 +7377,7 @@
           if (n) d.sections = D.resizeSections(d.sections, n);
           const short = n && d.sections.length < n ? d.sections.length : 0;
           if (fromFlow) {
-            /* 节数变了，之前的逐节确认全部作废，回到精确调整页重新确认 */
-            this.state.importFlow.confirmed = d.sections.map(() => false);
+            this.state.importFlow.gen = this.deriveFlowGen(d.sections);
             this.state.modal = { type: 'import-flow' };
             this.renderModal();
           } else {
@@ -7209,10 +7408,25 @@
             break;
           }
           const d = this.ensureSectionDraft();
+          const shiftNext = !!(root.querySelector('#sec-shift-next') && root.querySelector('#sec-shift-next').checked);
+          const oldSec = d.sections[i] ? { ...d.sections[i] } : null;
           if (d.sections[i]) d.sections[i] = { no: i + 1, start, end };
+          if (shiftNext && oldSec) {
+            const delta = toMin(start) - toMin(oldSec.start);
+            if (delta !== 0) {
+              let prevOldEnd = toMin(oldSec.end);
+              for (let k = i + 1; k < d.sections.length; k++) {
+                const sMin = toMin(d.sections[k].start);
+                const eMin = toMin(d.sections[k].end);
+                if (sMin - prevOldEnd >= 60) break;
+                prevOldEnd = eMin;
+                const ns = Math.max(0, Math.min(23 * 60 + 50, sMin + delta));
+                const ne = Math.max(ns + 5, Math.min(23 * 60 + 59, eMin + delta));
+                d.sections[k] = { no: k + 1, start: D.minToHM(ns), end: D.minToHM(ne) };
+              }
+            }
+          }
           if (fromFlow) {
-            /* 改过的这一节要重新确认 */
-            if (this.state.importFlow.confirmed[i] != null) this.state.importFlow.confirmed[i] = false;
             this.state.modal = { type: 'import-flow' };
             this.renderModal();
           } else {
@@ -7226,7 +7440,7 @@
           const d = this.ensureSectionDraft();
           d.sections = D.DEFAULT_SECTIONS.map(s => ({ ...s }));
           if (this.state.importFlow && this.state.modal && this.state.modal.type === 'import-flow') {
-            this.state.importFlow.confirmed = d.sections.map(() => false);
+            this.state.importFlow.gen = this.deriveFlowGen(d.sections);
             this.renderModal();
             this.toast('已恢复默认');
           } else {
@@ -7317,32 +7531,6 @@
           }
           break;
         }
-        /* 全屏提醒测试：5 秒后弹出全屏「测试课程」提醒（Android 走全屏 Intent，网页端页面内全屏覆盖） */
-        case 'test-fullscreen-reminder': {
-          const nat = global.SakuraNative;
-          if (nat && nat.available && nat.testFullScreenReminder) {
-            const ps = this.permissionState();
-            if (!ps.notifications) { this.toast('通知还没开启，先点「申请通知权限」', true); break; }
-            if (!ps.exact) {
-              this._permAuto = false;
-              this.state.modal = { type: 'permissions' };
-              this.renderModal();
-              this.toast('先允许「闹钟和提醒」，才能准时提醒', true);
-              break;
-            }
-            const ok = nat.testFullScreenReminder(5000);
-            if (!ok) { this.toast('全屏提醒没排上，稍后再试', true); break; }
-            if (ps.fullScreen === false) this.toast('已排上；「全屏通知」未开启，到时可能只弹普通通知', true);
-            else this.toast('5 秒后会弹出全屏提醒「测试课程」');
-          } else {
-            global.dispatchEvent(new CustomEvent('sakura:fullscreen-test', { detail: { delayMs: 5000 } }));
-            this.toast('5 秒后会弹出全屏提醒「测试课程」');
-          }
-          break;
-        }
-        case 'native-fullscreen-perm':
-          if (window.SakuraNative && window.SakuraNative.openFullScreenSettings) window.SakuraNative.openFullScreenSettings();
-          break;
         case 'native-calendar': if (window.SakuraNative) window.SakuraNative.requestCalendar(); break;
         case 'native-install-perm': if (window.SakuraNative && window.SakuraNative.openInstallSettings) window.SakuraNative.openInstallSettings(); break;
         case 'check-permissions': {
@@ -7415,13 +7603,18 @@
         /* 导入导出 */
         case 'parse-csv': {
           const text = this.state.transfer.csv;
-          if (!text.trim()) { this.toast('先粘一段 CSV，或者选个文件', true); break; }
+          if (!text.trim()) { this.openImportFeedback('先粘一段 CSV 文本，或者在上面直接选 .csv 文件。', { title: 'CSV 解析提示' }); break; }
           const parsed = D.csvToCourses(text, S.activeSchedule().totalWeeks);
           this.state.transfer.pending = parsed;
           this.state.transfer.message = parsed.courses.length ? null : '没有解析出课程。';
           this.state.transfer.warn = !parsed.courses.length;
           this.render(true);
-          if (parsed.courses.length) this.toast('解析到 ' + parsed.courses.length + ' 门课');
+          if (parsed.courses.length) {
+            this.openImportPreview();
+            this.toast('解析到 ' + parsed.courses.length + ' 门课');
+          } else {
+            this.openImportFeedback((parsed.warnings && parsed.warnings[0]) || '没有解析出课程，请检查 CSV 表头与内容。', { title: 'CSV 解析未成功' });
+          }
           break;
         }
         case 'confirm-csv':
@@ -7456,6 +7649,7 @@
           this.state.transfer.warn = false;
           this.state.view = 'week';
           this.state.week = currentWeek(S.activeSchedule());
+          if (isReplace) this.closeModal();
           this.render();
           this.toast((isReplace ? '已覆盖当前课表，' : '导入完成，') + n + ' 门课');
           if (!isReplace) this.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: true });
@@ -7463,6 +7657,7 @@
         }
         case 'cancel-csv':
           this.state.transfer.pending = null;
+          if (this.state.modal && this.state.modal.type === 'import-preview') this.closeModal();
           this.render(true);
           break;
         case 'edu-protocol': {
@@ -7554,11 +7749,7 @@
           if (!f) break;
           if (f.step === 'basic') {
             this.commitFlowBasic();
-            f.step = f.hasOwnTime ? 'precise' : 'time';
-            f.confirmed = this.ensureSectionDraft().sections.map(() => false);
-          } else if (f.step === 'time') {
-            f.confirmed = this.ensureSectionDraft().sections.map(() => false);
-            f.step = 'precise';
+            f.step = 'time';
           }
           this.renderModal();
           break;
@@ -7566,58 +7757,57 @@
         case 'flow-back': {
           const f = this.state.importFlow;
           if (!f) break;
-          if (f.step === 'precise') f.step = f.hasOwnTime ? 'basic' : 'time';
-          else if (f.step === 'time') f.step = 'basic';
+          if (f.step === 'time') f.step = 'basic';
           this.renderModal();
           break;
         }
-        case 'flow-open-term': {
+        case 'flow-preset': {
           const f = this.state.importFlow;
           if (!f) break;
-          this.commitFlowBasic();
-          f.returnFromTerm = true;
-          this.state.modal = null;
-          this.state.view = 'settings';
-          this.state.settingsPage = 'term';
-          this.renderModal();
-          this.render();
-          window.scrollTo(0, 0);
-          break;
-        }
-        case 'flow-time-mode': {
-          const f = this.state.importFlow;
-          if (!f) break;
-          f.timeMode = el.dataset.mode === 'fine' ? 'fine' : 'smart';
-          this.renderModal();
-          break;
-        }
-        case 'flow-smart-confirm': {
-          const f = this.state.importFlow;
-          if (!f) break;
-          const res = D.smartSections(f.smart);
-          if (!res.ok) { this.toast(res.error || '排不出来', true); break; }
+          const p = el.dataset.preset;
           const d = this.ensureSectionDraft();
-          d.sections = res.sections.map(s => ({ no: s.no, start: s.start, end: s.end }));
-          f.confirmed = d.sections.map(() => false);
-          f.step = 'precise';
-          this.renderModal();
+          let secs = null;
+          if (p === 'own' && f.ownSections && f.ownSections.length) {
+            secs = f.ownSections.map(s => ({ ...s }));
+          } else if (p === 'p800' || p === 'p820' || p === 'p830') {
+            const mStart = p === 'p820' ? '08:20' : (p === 'p830' ? '08:30' : '08:00');
+            const g = { duration: 45, breakMin: 10, bigBreakMin: 20, blocks: [{ start: mStart, count: 4 }, { start: '14:00', count: 4 }, { start: '19:00', count: 3 }] };
+            const r = this.buildFlowSections(g);
+            if (r.ok) { secs = r.sections; f.gen = g; }
+          } else if (p === 'default') {
+            secs = D.DEFAULT_SECTIONS.map(s => ({ no: s.no, start: s.start, end: s.end }));
+          }
+          if (secs && secs.length) {
+            d.sections = secs;
+            f.gen = this.deriveFlowGen(secs);
+            this.renderModal();
+            this.toast('已套用模板（共 ' + secs.length + ' 节）');
+          }
           break;
         }
-        case 'flow-confirm-sec': {
+        case 'flow-gen-apply': {
           const f = this.state.importFlow;
-          if (!f) break;
-          const i = Number(el.dataset.i) || 0;
-          if (i < 0 || i >= f.confirmed.length) break;
-          f.confirmed[i] = !f.confirmed[i];
+          if (!f || !f.gen) break;
+          const r = this.buildFlowSections(f.gen);
+          if (!r.ok) { this.toast(r.error || '排不出来', true); break; }
+          const d = this.ensureSectionDraft();
+          d.sections = r.sections;
+          f.genOpen = false;
           this.renderModal();
+          this.toast('已生成 ' + r.sections.length + ' 节时间表');
           break;
         }
-        case 'flow-confirm-all': {
+        case 'flow-pad-sections': {
           const f = this.state.importFlow;
           if (!f) break;
           const d = this.ensureSectionDraft();
-          f.confirmed = d.sections.map(() => true);
-          this.renderModal();
+          const val = this.validateFlowSections(d.sections, f.scheduleId);
+          if (val.maxCourseSec > d.sections.length) {
+            d.sections = D.resizeSections(d.sections, Math.min(20, val.maxCourseSec));
+            f.gen = this.deriveFlowGen(d.sections);
+            this.renderModal();
+            this.toast('已补齐到 ' + d.sections.length + ' 节');
+          }
           break;
         }
         case 'flow-pick-monday': {
@@ -7658,8 +7848,9 @@
           const f = this.state.importFlow;
           if (!f) break;
           const d = this.ensureSectionDraft();
-          if (f.confirmed.length !== d.sections.length || f.confirmed.some(x => !x)) {
-            this.toast('还有没确认的节次，逐节确认后再完成', true);
+          const val = this.validateFlowSections(d.sections, f.scheduleId);
+          if (!val.ok) {
+            this.toast(val.tooFew ? '节数少于课表最大节次，请先补齐' : '存在时间重叠或倒序，请先修正', true);
             break;
           }
           this.finishImportFlow();

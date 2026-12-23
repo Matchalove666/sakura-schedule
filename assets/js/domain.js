@@ -662,9 +662,10 @@
         if (!inWeek && !isMove && !isCancel) {
           if (!includeAll) return;
           /* 非本周：只有明确单双周的课程才淡化显示（隔周的另一半），普通周次课程直接隐藏；
-             单双周也仅当「紧邻下周」还会上时才淡化，避免翻到课程结束后仍残留半透明块。 */
+             单双周也仅当「紧邻下周」还会上且未被停课时才淡化，避免翻到课程结束后或停课前仍残留半透明块。 */
           if (!isOddEvenWeeks(weeks)) return;
           if (weeks.indexOf(week + 1) < 0) return;
+          if (stoppedFrom > 0 && week + 1 >= stoppedFrom) return;
         }
         const span = sessionSpan(sem.sections, session);
         const base = {
@@ -674,10 +675,11 @@
           teacher: session.teacher || course.teacher || '',
           moved: false, override: null, dim: (!inWeek && !isMove) || isStopped, stopped: isStopped
         };
-        if (isCancel || (isStopped && !includeAll)) {
+        if (isCancel) {
           cancelled.push(Object.assign({}, base, { override: ov || null, posStart: Number(session.start) - 1, posEnd: Number(session.end) }));
           return;
         }
+        if (isStopped && !includeAll) return;
         if (isMove) {
           const sMin = hmToMin(ov.start);
           const eMin = hmToMin(ov.end);

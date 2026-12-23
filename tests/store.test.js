@@ -275,6 +275,17 @@ await t('非法主题在 normalize 时回落到 sakura', () => {
   Store.init();
   assert.equal(Store.settings.theme, 'sakura');
 });
+await t('shiftCourse 整体平移周次时同步平移 stoppedFrom', () => {
+  const sid = Store.activeSchedule().id;
+  const c = Store.upsertCourse({
+    scheduleId: sid, name: '平移停课测试',
+    sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3, 4, 5, 6], stoppedFrom: 5 }]
+  });
+  Store.shiftCourse(c.id, 1);
+  assert.equal(Store.course(c.id).sessions[0].stoppedFrom, 6);
+  Store.shiftCourse(c.id, -1);
+  assert.equal(Store.course(c.id).sessions[0].stoppedFrom, 5);
+});
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);

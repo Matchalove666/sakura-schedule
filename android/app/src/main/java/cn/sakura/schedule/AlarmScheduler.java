@@ -60,8 +60,7 @@ public final class AlarmScheduler {
                             o.optLong("end", 0L),
                             o.optString("date", ""),
                             o.optString("session", ""),
-                            o.optString("course", ""),
-                            o.optBoolean("full", false));
+                            o.optString("course", ""));
                 } catch (Exception ignored) {
                     /* 单条失败（数据异常 / 权限变化）不影响其余闹钟 */
                 }
@@ -78,12 +77,12 @@ public final class AlarmScheduler {
 
     /** 稍后提醒（5 分钟后再响）：独立排程一条单次闹钟，不覆盖已保存的课表闹钟列表 */
     static void scheduleSnooze(Context ctx, String id, long trigger, String head, String course,
-                               String body, boolean vibrate, boolean full,
+                               String body, boolean vibrate,
                                String date, String session, String courseId) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         String sid = (id == null || id.length() == 0 ? "snooze" : id) + "|snooze";
-        schedule(ctx, am, sid, trigger, head, course, body, 0, vibrate, false, 0L, date, session, courseId, full);
+        schedule(ctx, am, sid, trigger, head, course, body, 0, vibrate, false, 0L, date, session, courseId);
     }
 
     private static int code(String id) {
@@ -93,7 +92,7 @@ public final class AlarmScheduler {
     private static void schedule(Context ctx, AlarmManager am, String id, long trigger,
                                  String head, String course, String body, int lead,
                                  boolean vibrate, boolean persistent, long end,
-                                 String date, String session, String courseId, boolean full) {
+                                 String date, String session, String courseId) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
         i.putExtra("id", id);
         i.putExtra("head", head);
@@ -103,18 +102,16 @@ public final class AlarmScheduler {
         i.putExtra("vibrate", vibrate);
         i.putExtra("persistent", persistent);
         i.putExtra("end", end);
-        /* 全屏提醒：到点由通知的 fullScreenIntent 拉起 ReminderActivity（锁屏/熄屏时直接全屏） */
-        i.putExtra("full", full);
         /* 点通知直达「今日」页时用来定位那门课 */
         i.putExtra("date", date);
         i.putExtra("session", session);
         i.putExtra("courseId", courseId);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        /* 精确到点：有「闹钟和提醒」权限时，上课/全屏/稍后提醒优先走系统级 setAlarmClock
+        /* 精确到点：有「闹钟和提醒」权限时，上课/稍后提醒优先走系统级 setAlarmClock
            （可穿透 Doze 深度休眠与国产 ROM 后台限制），失败再退回 setExactAndAllowWhileIdle，
            无权限时降级为 setAndAllowWhileIdle 保证至少能响。 */
-        boolean useAlarmClock = full || (id != null && !id.endsWith("|end") && !id.startsWith("digest|") && !id.endsWith("|island"));
+        boolean useAlarmClock = id != null && !id.endsWith("|end") && !id.startsWith("digest|") && !id.endsWith("|island");
         if (exactAllowed(ctx)) {
             if (useAlarmClock && Build.VERSION.SDK_INT >= 21) {
                 try {

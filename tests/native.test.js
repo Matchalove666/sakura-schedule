@@ -131,34 +131,6 @@ t('status 透传原生已存闹钟条数与电池优化状态', () => {
   assert.equal(st.batteryFree, false);
 });
 
-console.log('\n全屏提醒（测试全屏提醒）');
-
-t('testFullScreenReminder 生成 5 秒后到点、带全屏标记的「测试课程」闹钟', () => {
-  synced = null;
-  const t0 = Date.now();
-  const ok = N.testFullScreenReminder(5000);
-  const t1 = Date.now();
-  assert.equal(ok, true);
-  assert.ok(Array.isArray(synced) && synced.length === 1, '应同步 1 条，实际 ' + (synced && synced.length));
-  const a = synced[0];
-  assert.equal(a.title, '测试课程');
-  assert.equal(a.full, true, '全屏提醒测试的闹钟应带 full 标记');
-  assert.equal(a.lead, 0);
-  assert.ok(String(a.id).indexOf('testfs|') === 0, 'id 应带 testfs| 前缀：' + a.id);
-  assert.ok(a.at >= t0 + 5000 && a.at <= t1 + 5000, 'at 应在 5 秒左右');
-  assert.ok(/^\d{2}:\d{2} · 全屏提醒测试$/.test(a.body), 'body 应含时间与「全屏提醒测试」：' + a.body);
-});
-
-t('status 透传全屏通知权限状态', () => {
-  assert.equal(N.status().fullScreen, false);
-});
-
-t('openFullScreenSettings 透传到系统「全屏通知」设置页', () => {
-  const before = fullScreenOpened;
-  N.openFullScreenSettings();
-  assert.equal(fullScreenOpened, before + 1);
-});
-
 async function ta(name, fn) {
   try { await fn(); pass++; console.log('  ✓ ' + name); }
   catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message)); }

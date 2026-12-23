@@ -571,7 +571,15 @@ t('stoppedFrom：从指定周起停课（周视图虚化保留，提醒/今日�
 
   const w4Actual = D.weekOccurrences(sem, courses, 4, [], { includeAll: false });
   assert.equal(w4Actual.list.length, 0, '实际待上/提醒列表不应再包含已停课课程');
-  assert.equal(w4Actual.cancelled.length, 1);
+  assert.equal(w4Actual.cancelled.length, 0, '永久停课不应混入单日临时取消列表');
+
+  /* 单双周课从第 5 周停课后，第 4 周不应再出现淡化预告 */
+  const oddCourse = [{
+    id: 'c-odd-stop', name: '单周实验',
+    sessions: [{ id: 's-odd-stop', day: 2, start: 3, end: 4, weeks: [1, 3, 5, 7, 9], stoppedFrom: 5 }]
+  }];
+  const w4Odd = D.weekOccurrences(sem, oddCourse, 4, [], { includeAll: true });
+  assert.equal(w4Odd.list.length, 0, '单双周停课前一周不应再残留淡化预告块');
 });
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');

@@ -692,3 +692,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 此后停课与快捷栏：`assets/js/domain.js` 与 `assets/js/store.js` 增加 `session.stoppedFrom`（含 `normalize` 持久化与 JSON 往返）；课程详情底部小字行改为三列胶囊快捷栏（`提前一周` / `推后一周` / `此后停课` / `恢复上课`），支持「虚化保留」（周视图虚化+删除线，排除提醒/今日/日历，可一键恢复）与「直接删掉」（移除当前周起后续周次）。
 - 测试：逻辑 331 → 333（domain 80 → 81、i18n 31 → 32），UI 冒烟 235 → 241，`npm run build` 通过。
 - 版本 v1.47.2（versionCode 151）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.36）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 57. 导入重构、2 步向导、移除全屏提醒与停课边界修复（v1.48.0，2026-12-23）
+
+- Bug 修复（`#21`）：`domain.js` 停课不再混入今日 `cancelled` 且过滤单双周停课前一周淡化；`store.js` `shiftCourse` 同步平移 `stoppedFrom`；`ui.js` 今日页停课固定取 `currentWeek(sem)`。
+- 移除全屏提醒（`#22`）：删除 `ReminderActivity.java`、`USE_FULL_SCREEN_INTENT`、`fullScreenIntent`、`main.js` 网页全屏覆盖层及设置页开关/测试入口。
+- 导入重构与 2 步向导（`#11`–`#14`）：导入导出页改为三段 Tab 并移除顶部统计胶囊，CSV 合并进智能识别卡片，导入反馈与预览确认统一弹窗化；导入后向导精简为 2 步，支持「现在是第几周」反算开学日、常见作息一键模板、按时段大课间生成、逐节修改顺延后续节次与重叠/少节红标校验。
+- 测试：逻辑 333 → 332（store 18 → 19、i18n 32 → 33、native 21 → 18），UI 冒烟 241 → 230，`npm run build` 通过。
+- 版本 v1.48.0（versionCode 152）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.37）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

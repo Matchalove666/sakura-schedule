@@ -105,12 +105,6 @@ public class SakuraBridge {
             o.put("notificationsChannel", notificationsChannel);
             /* 精确闹钟（Android 12+ 的「闹钟和提醒」特殊访问权限）：没开时提醒会自动降级为非精确，可能晚几分钟 */
             o.put("exact", AlarmScheduler.exactAllowed(activity));
-            /* 全屏提醒（Android 14+ 特殊访问权限「全屏通知」）：未允许时提醒只弹普通横幅，不会点亮全屏页 */
-            boolean fullScreen = true;
-            if (Build.VERSION.SDK_INT >= 34 && nm != null) {
-                try { fullScreen = nm.canUseFullScreenIntent(); } catch (Exception ignored) { }
-            }
-            o.put("fullScreen", fullScreen);
             /* 原生侧已保存的闹钟条数（用于设置页「闹钟排程」诊断：JS 生成 N 条 vs 原生收到几条） */
             int alarmCount = 0;
             try { alarmCount = new JSONArray(AlarmScheduler.saved(activity)).length(); } catch (Exception ignored) { }
@@ -233,22 +227,6 @@ public class SakuraBridge {
                 toast(Lang.tr(activity, "找不到系统设置，手动在「应用信息 → 闹钟和提醒」里打开",
                         "Settings screen not found — enable \"Alarms & reminders\" in App info manually"));
             }
-        });
-    }
-
-    /** 设置页「全屏提醒 · 去开启」：跳到系统的「全屏通知」特殊访问权限页（Android 14+） */
-    @JavascriptInterface
-    public void openFullScreenSettings() {
-        activity.runOnUiThread(() -> {
-            try {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    Intent i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
-                    i.setData(Uri.parse("package:" + activity.getPackageName()));
-                    activity.startActivity(i);
-                    return;
-                }
-            } catch (Exception ignored) { }
-            openAppDetails();
         });
     }
 
