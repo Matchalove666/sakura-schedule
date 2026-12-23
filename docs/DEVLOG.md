@@ -791,3 +791,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 过期 `@main/package.json` 镜像（实测被 CDN 缓存在 `1.46.0`）标为 `staleFallback`，不再触发 `grace` 提前中断 GitHub / `npmmirror` / `data.jsdelivr.com`。
 - 新增轻量 `/releases/latest` 优先源，`GRACE` 放宽至 3.5s、`OVERALL` 放宽至 7.5s；`saveVersionCache()` 不再用旧版本覆盖高版本缓存。
 - 测试：逻辑 355 → 356（i18n 55），UI 冒烟 254，`npm run build` 通过；版本 v1.56.11（versionCode 174）。
+
+## 71. 修复视觉网格脏数据与非连续节次误合并（v1.56.12，2026-12-24）
+
+- `edu.js` `parseVisualGrid` 把 day/start 合法性校验移到 clamp 之前：缺失星期/节次的脏数据不再被夹成「周一第 1 节」，直接丢弃。
+- `edu.js` `parseAiScheduleResult` 与 `importer.js` `parseThirdPartySchedule` 按节次连续性拆成多个时段，`[1, 3, 5]` 不再被误并成连续的第 1–5 节。
+- 补回归测试：edu 52 → 53、importer 43 → 44；i18n 55 → 56（1.56.12 公告英文）。
+- 测试：逻辑 370 → 373，UI 冒烟 258，`npm run build` 通过；版本 v1.56.12（versionCode 175）。

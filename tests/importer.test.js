@@ -852,5 +852,13 @@ t('主流课表软件格式统一导入（拾光 / 小爱 / 超级·纯纯课程
   assert.deepEqual(sup.courses[0].sessions[0].weeks, [2, 4, 6, 8]);
 });
 
+t('第三方课表非连续节次拆成多个时段', () => {
+  const t2 = T.parseThirdPartySchedule(JSON.stringify([
+    { name: '高数', day: 1, weeks: [1, 2, 3, 4], sections: [{ section: 1 }, { section: 3 }, { section: 5 }] }
+  ]), 18);
+  assert.equal(t2.courses[0].sessions.length, 3, '第 1/3/5 节应拆成 3 个时段');
+  assert.deepEqual(t2.courses[0].sessions.map(s => [s.start, s.end]), [[1, 1], [3, 3], [5, 5]]);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

@@ -2620,9 +2620,19 @@
       const dayRaw = it.day != null ? it.day : (it.dayOfWeek != null ? it.dayOfWeek : it.weekday);
       const day = Math.min(7, Math.max(1, Number(dayRaw) || 1));
       let start = 1, end = 1;
+      let ranges = null; // 非连续节次时拆成多个连续区间
       if (Array.isArray(it.sections) && it.sections.length) {
-        const nums = it.sections.map(s => Number(typeof s === 'object' ? (s.section != null ? s.section : s.no) : s)).filter(n => n >= 1 && n <= 20);
-        if (nums.length) { start = Math.min(...nums); end = Math.max(...nums); }
+        const nums = it.sections.map(s => Number(typeof s === 'object' ? (s.section != null ? s.section : s.no) : s)).filter(n => n >= 1 && n <= 20).sort((a, b) => a - b);
+        if (nums.length) {
+          ranges = [];
+          let rs = nums[0], re = nums[0];
+          for (let i = 1; i < nums.length; i++) {
+            if (nums[i] === re + 1) { re = nums[i]; continue; }
+            ranges.push([rs, re]);
+            rs = re = nums[i];
+          }
+          ranges.push([rs, re]);
+        }
       } else {
         start = Math.max(1, Number(it.startSection != null ? it.startSection : (it.startNode != null ? it.startNode : it.start)) || 1);
         const step = Number(it.step || it.length || it.span || 0);
@@ -2639,7 +2649,11 @@
         if (!c.teacher && teacher) c.teacher = teacher;
         if (!c.location && loc) c.location = loc;
       }
-      c.sessions.push({ day, start, end, weeks, location: loc, teacher });
+      if (ranges && ranges.length) {
+        ranges.forEach(([s0, s1]) => c.sessions.push({ day, start: s0, end: s1, weeks, location: loc, teacher }));
+      } else {
+        c.sessions.push({ day, start, end, weeks, location: loc, teacher });
+      }
     });
 
     const courses = [...byName.values()].filter(c => c.sessions.length);

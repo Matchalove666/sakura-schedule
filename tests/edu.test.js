@@ -805,6 +805,18 @@ console.log('\n请求编排（模拟 request）');
     assert.ok(scrubbed.indexOf('secret123') < 0, 'token 必须被脱敏');
   });
 
+  t('视觉坐标解析丢弃缺失 day/start 的脏数据、非连续节次拆成多个时段', () => {
+    /* Bug1 回归：day/start 缺失（0）不应被夹成「周一第 1 节」的脏课程 */
+    const dirty = Edu.parseVisualGrid([{ text: '高等数学\n1-16周', day: 0, start: 0, end: 0 }], 18);
+    assert.equal(dirty.courses.length, 0, '缺失 day/start 的脏数据必须被丢弃');
+    /* Bug2 回归：第 1/3/5 节应拆成 3 个独立时段，而不是误并成连续的 1-5 节 */
+    const ai = Edu.parseAiScheduleResult([
+      { name: '高数', day: 1, weeks: [1, 2, 3], sections: [{ section: 1 }, { section: 3 }, { section: 5 }] }
+    ], 18);
+    assert.equal(ai.courses[0].sessions.length, 3, '非连续节次应拆成多个时段');
+    assert.deepEqual(ai.courses[0].sessions.map(s => [s.start, s.end]), [[1, 1], [3, 3], [5, 5]]);
+  });
+
   await ta('开源拾光脚本兼容层：parseShiguangResult 解析课程/作息/开学日 + fetchShiguangAdapterScript 校验安全路径', async () => {
     const sg = Edu.parseShiguangResult({
       courses: JSON.stringify([

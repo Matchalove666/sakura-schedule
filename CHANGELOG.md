@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.12] - 2026-12-24
+
+### Fixed
+
+- **修复视觉网格脏数据误解析（`edu.js`）**：`parseVisualGrid` 把 day/start 合法性校验移到 clamp 之前，缺失星期/节次的脏数据不再被夹成「周一第 1 节」。
+- **修复非连续节次误合并（`edu.js` / `importer.js`）**：`parseAiScheduleResult` 与 `parseThirdPartySchedule` 按节次连续性拆成多个时段，`[1, 3, 5]` 不再被误并成连续的第 1–5 节。
+
+### Tests
+
+- 逻辑测试 370 → 373（importer 43 → 44、edu 52 → 53 各补 1 项回归；i18n 55 → 56 补 1.56.12 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.11] - 2026-12-23
 
 ### Changed

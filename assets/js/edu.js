@@ -1784,10 +1784,14 @@
     const map = new Map();
     visualGrid.forEach(item => {
       if (!item || !item.text) return;
-      const day = Math.max(1, Math.min(7, Number(item.day) || 0));
-      const start = Math.max(1, Number(item.start) || 0);
-      const end = Math.max(start, Number(item.end) || start);
-      if (!day || !start) return;
+      /* 先校验原始 day/start 再夹取范围：缺失或非法时直接丢弃，避免被夹成「周一第 1 节」的脏课程 */
+      const rawDay = Number(item.day);
+      const rawStart = Number(item.start);
+      if (!rawDay || rawDay < 1 || rawDay > 7) return;
+      if (!rawStart || rawStart < 1) return;
+      const day = Math.min(7, Math.round(rawDay));
+      const start = Math.round(rawStart);
+      const end = Math.max(start, Math.round(Number(item.end) || start));
       const lines = String(item.text).replace(/\r\n?/g, '\n').split('\n').map(s => s.trim()).filter(Boolean);
       if (!lines.length) return;
       const name = lines[0].replace(/^\[[^\]]+\]/, '').trim();
@@ -1867,7 +1871,14 @@
       const c = map.get(name);
       if (!c.location && room) c.location = room;
       if (!c.teacher && teacher) c.teacher = teacher;
-      c.sessions.push({ day, start: secs[0], end: secs[secs.length - 1], weeks: [...new Set(weeks)], location: room, teacher });
+      /* 非连续节次拆成多个连续区间（第 1、3、5 节 → 1-1、3-3、5-5），避免误并成连续的 1-5 节 */
+      let rs = secs[0], re = secs[0];
+      for (let i = 1; i < secs.length; i++) {
+        if (secs[i] === re + 1) { re = secs[i]; continue; }
+        c.sessions.push({ day, start: rs, end: re, weeks: [...new Set(weeks)], location: room, teacher });
+        rs = re = secs[i];
+      }
+      c.sessions.push({ day, start: rs, end: re, weeks: [...new Set(weeks)], location: room, teacher });
     });
     return { courses: [...map.values()].filter(c => c.sessions.length), sections: null, term: null, warnings: [] };
   }

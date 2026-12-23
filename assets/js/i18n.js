@@ -1532,7 +1532,11 @@
     'GitHub README 挂上爱发电主页与商品链接': 'Linked Afdian creator homepage and support item in the GitHub README.',
     /* v1.56.11 */
     '爱发电按钮换为品牌紫色与专属图标': 'Styled Afdian button in brand purple with custom icon',
-    '「去爱发电支持」按钮改为爱发电品牌紫色，并配上与 GitHub 按钮对齐的专属线描图标': 'Updated the Afdian support button to brand purple (#946CE6) with a matching line icon.'
+    '「去爱发电支持」按钮改为爱发电品牌紫色，并配上与 GitHub 按钮对齐的专属线描图标': 'Updated the Afdian support button to brand purple (#946CE6) with a matching line icon.',
+    /* v1.56.12 */
+    '修复视觉网格脏数据与非连续节次误合并': 'Fixed visual-grid dirty data and non-contiguous period merging',
+    '修复坐标定位解析在缺失节次信息时把脏数据误解析成周一第 1 节的问题': 'Fixed coordinate-based parsing misreading entries with missing period info as Monday period 1.',
+    '修复小爱/第三方课表把不连续节次（第 1、3、5 节）误合并成连续大块的问题': 'Fixed AISchedule / third-party imports merging non-contiguous periods (e.g. 1, 3, 5) into one continuous block.'
   };
 
   const W = {

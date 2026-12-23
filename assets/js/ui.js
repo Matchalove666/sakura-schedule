@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.11';
+  const APP_VERSION = '1.56.12';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.12',
+      date: '2026-12-24',
+      title: '修复视觉网格脏数据与非连续节次误合并',
+      items: [
+        '修复坐标定位解析在缺失节次信息时把脏数据误解析成周一第 1 节的问题',
+        '修复小爱/第三方课表把不连续节次（第 1、3、5 节）误合并成连续大块的问题'
+      ]
+    },
     {
       version: '1.56.11',
       date: '2026-12-23',
