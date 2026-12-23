@@ -113,7 +113,8 @@ public final class AlarmScheduler {
         /* 精确到点：有「闹钟和提醒」权限时，上课/稍后提醒优先走系统级 setAlarmClock
            （可穿透 Doze 深度休眠与国产 ROM 后台限制），失败再退回 setExactAndAllowWhileIdle，
            无权限时降级为 setAndAllowWhileIdle 保证至少能响。 */
-        boolean useAlarmClock = id != null && !id.endsWith("|end") && !id.startsWith("digest|") && !id.endsWith("|island");
+        boolean useAlarmClock = id != null && !id.endsWith("|end") && !id.startsWith("digest|")
+                && !id.endsWith("|island") && !id.endsWith("|mute_on") && !id.endsWith("|mute_off");
         if (exactAllowed(ctx)) {
             if (useAlarmClock && Build.VERSION.SDK_INT >= 21) {
                 try {
@@ -142,6 +143,8 @@ public final class AlarmScheduler {
 
     private static void cancel(Context ctx, AlarmManager am, String id) {
         Intent i = new Intent(ctx, ReminderReceiver.class);
+        if (id != null && id.endsWith("|mute_on")) i.setAction(ReminderReceiver.ACTION_MUTE_START);
+        else if (id != null && id.endsWith("|mute_off")) i.setAction(ReminderReceiver.ACTION_MUTE_END);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, code(id), i,
                 PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (pi != null) {

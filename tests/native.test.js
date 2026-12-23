@@ -319,6 +319,30 @@ async function ta(name, fn) {
     }
   });
 
+  await t('关闭弹窗提醒时，单独开启上课自动静音仍能排 |mute_on 与 |mute_off', () => {
+    const origCourses = store.coursesOf;
+    const origRemind = store.settings.reminder;
+    const origMute = store.settings.autoMuteInClass;
+    const tomorrow = D.addDays(new Date(), 1);
+    const wd = ((tomorrow.getDay() + 6) % 7) + 1;
+    store.coursesOf = () => [{
+      id: 'c-m-only', name: '大学英语', teacher: '李老师', location: '外语楼101',
+      sessions: [{ id: 's-mo', day: wd, start: 1, end: 2, weeks: [1, 2, 3, 4], location: '外语楼101' }]
+    }];
+    try {
+      store.settings.reminder = false;
+      store.settings.autoMuteInClass = true;
+      const list = global.SakuraNative.alarmList();
+      assert.ok(list.some(a => String(a.id).endsWith('|mute_on')), '仅开自动静音也应排 |mute_on');
+      assert.ok(list.some(a => String(a.id).endsWith('|mute_off')), '仅开自动静音也应排 |mute_off');
+      assert.equal(list.filter(a => !String(a.id).endsWith('|mute_on') && !String(a.id).endsWith('|mute_off')).length, 0, '不应排普通提醒');
+    } finally {
+      store.coursesOf = origCourses;
+      store.settings.reminder = origRemind;
+      store.settings.autoMuteInClass = origMute;
+    }
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {

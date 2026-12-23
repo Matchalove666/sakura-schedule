@@ -4,6 +4,28 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.52.0] - 2026-12-23
+
+### Added
+
+- **全局线性马达分级触感（`SakuraBridge.java` / `ui.js` / `store.js`）**：
+  - Android 原生桥新增 `hapticKind(kind, level)`，支持 `tick` / `click` / `heavy` / `success` / `error` 5 种语义触感波形（Android 10+ 优先走系统线性马达 `VibrationEffect.createPredefined`，成功与警告走双连波形，低版本自动降级）。
+  - 课程块点击、长按拖拽起落、底部导航、开关切换、待办勾选、考试保存、考勤红线与表单校验均接入对应分级触感，按键震动默认开启并可在「触感与开关」随时调节或关闭。
+- **全局按压回弹、极淡柔光涟漪与流畅微动效（`app.css` / `ui.js`）**：
+  - 按钮、课程块、今日课表行、设置项、分段栏与待办项统一加入弹簧按压微缩回弹（`cubic-bezier(.34, 1.56, .64, 1)`）与极淡落指柔光涟漪（约 6.5% 透明度，克制不抢视觉）。
+  - 新增开关果冻拉伸、待办勾选弹簧动画、表单漏填抖动提示、拖拽课程块浮起放大与目标格呼吸高亮、Toast 弹簧弹入；「触感与开关」新增「动态反馈」独立开关并自动尊重系统 `prefers-reduced-motion`。
+
+### Fixed
+
+- **自动静音闹钟取消与状态栏图标（`AlarmScheduler.java`）**：修复 `cancel()` 漏设 `ACTION_MUTE_START` / `ACTION_MUTE_END` 导致关闭自动静音或改课后旧静音闹钟删不掉的问题；同时将 `|mute_on` / `|mute_off` 排除出 `setAlarmClock`，避免手机状态栏误挂系统闹钟图标。
+- **复制课程共享引用（`store.js`）**：修复 `duplicateCourse` 浅拷贝原课程 `exam` / `tasks` / `attendance` 与 `sessions.weeks` 导致复制出的新课共享原课考试与考勤数据的问题。
+- **独立自动静音与考试时间解析（`native.js`）**：修复关闭课前弹窗提醒时单独开启「上课自动静音」无法排程的问题；考试提醒时间改用本地 `D.parseYMD` + 时分构造，避免单数字小时 ISO 解析异常。
+- **双人空课对比默认课表回落（`ui.js`）**：修复删课表后 `compareModal` 可能把课表 A / B 同时回落为同一张课表的边界问题。
+
+### Tests
+
+- 逻辑测试 342 → 345（store 20 → 21：`duplicateCourse` 隔离 exam/tasks/attendance；native 19 → 20：关闭弹窗提醒时独立自动静音排程；i18n 36 → 37：1.52.0 文案与公告英文）；UI 冒烟 247 → 250（动态反馈开关、`html[data-motion="off"]` 与 `tapFeedback` 语义波形透传）。
+
 ## [1.51.0] - 2026-12-23
 
 ### Added
@@ -1419,7 +1441,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.51.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.52.0...HEAD
+[1.52.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.52.0
 [1.51.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.51.0
 [1.50.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.50.0
 [1.49.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.49.0

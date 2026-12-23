@@ -114,10 +114,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.51.0';
+  const APP_VERSION = '1.52.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.52.0',
+      date: '2026-12-23',
+      title: '全局线性马达触感、微动效反馈与稳定性修复',
+      items: [
+        '线性马达分级触感：支持轻触 / 确认 / 重击 / 成功双震 / 警告震动 5 种波形，课程块点击、拖拽、开关与待办勾选都有细腻手感',
+        '全局按压回弹与极淡柔光涟漪：按钮、卡片、课程块与开关新增弹簧按压回弹、果冻拉伸与极克制的落指柔光反馈，支持在「触感与开关」一键关闭',
+        '修复稳定性问题：修复关闭自动静音或改课后旧静音闹钟未取消、复制课程共享考试/作业/考勤数据、未开弹窗提醒时自动静音不生效及考试时间解析边界'
+      ]
+    },
     {
       version: '1.51.0',
       date: '2026-12-23',
@@ -1041,6 +1051,7 @@
       this.state.week = currentWeek(sem);
       if (global.SakuraI18n) global.SakuraI18n.setLang();
       this.applyTheme(S.settings.theme);
+      this.applyMotion();
       this.applyCustomFont();
       /* 跟随系统深色：系统切换深浅色时立刻换主题 */
       if (global.matchMedia && !this._themeMqBound) {
@@ -1049,6 +1060,7 @@
         const onScheme = () => {
           if (!(S.settings && S.settings.themeFollow)) return;
           this.applyTheme(S.settings.theme);
+      this.applyMotion();
       this.applyCustomFont();
           this.render(true);
         };
@@ -1175,26 +1187,77 @@
       return true;
     },
 
-    /* 按键震动：原生优先，网页版退回 Vibration API（默认关，需手动打开） */
+    /* 动态反馈总开关：控制按压回弹、极淡柔光涟漪与微动效 */
+    motionOn() {
+      if (S.settings && S.settings.motionEffects === false) return false;
+      if (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      return true;
+    },
+
+    applyMotion() {
+      const on = !(S.settings && S.settings.motionEffects === false);
+      document.documentElement.dataset.motion = on ? 'on' : 'off';
+    },
+
+    /* 极淡落指柔光涟漪（弱到刚好可感知落点，不抢视觉） */
+    spawnRipple(el, ev) {
+      if (!el || !this.motionOn()) return;
+      if (el.disabled || el.classList.contains('is-dragging')) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const old = el.querySelector('.sakura-ripple');
+      if (old) old.remove();
+      const sp = document.createElement('span');
+      sp.className = 'sakura-ripple';
+      const size = Math.max(rect.width, rect.height) * 1.45;
+      const x = (ev && typeof ev.clientX === 'number' ? ev.clientX - rect.left : rect.width / 2) - size / 2;
+      const y = (ev && typeof ev.clientY === 'number' ? ev.clientY - rect.top : rect.height / 2) - size / 2;
+      sp.style.width = size + 'px';
+      sp.style.height = size + 'px';
+      sp.style.left = x + 'px';
+      sp.style.top = y + 'px';
+      el.appendChild(sp);
+      setTimeout(() => { if (sp.parentNode) sp.remove(); }, 340);
+    },
+
+    /* 输入框校验轻抖动提示 */
+    shakeEl(el) {
+      if (!el || !this.motionOn()) return;
+      el.classList.remove('is-shake');
+      void el.offsetWidth;
+      el.classList.add('is-shake');
+      setTimeout(() => el.classList.remove('is-shake'), 400);
+    },
+
+    /* 按键震动：原生线性马达分级波形优先，网页版退回 Vibration API */
     hapticsOn() {
       return !!(S.settings && S.settings.haptics === true);
     },
 
-    tapFeedback(level) {
+    tapFeedback(kind) {
       if (!this.hapticsOn()) return;
+      const k = typeof kind === 'string'
+        ? kind
+        : (kind >= 3 ? 'heavy' : (kind <= 1 ? 'tick' : 'click'));
+      const isSemantic = k === 'success' || k === 'error';
       const now = Date.now();
-      if (now - (this._lastTap || 0) < 45) return;
+      if (!isSemantic && now - (this._lastTap || 0) < 42) return;
       this._lastTap = now;
-      /* 强度由用户在设置里选择：1 低 / 2 中 / 3 高（默认中） */
       const strength = Number(S.settings.hapticsLevel) || 2;
-      const ms = strength >= 3 ? 16 : strength <= 1 ? 6 : 10;
-      if (global.AndroidSakura && global.AndroidSakura.tapLevel) {
-        try { global.AndroidSakura.tapLevel(strength); return; } catch (e) { /* 落到下面 */ }
+      if (global.AndroidSakura && global.AndroidSakura.hapticKind) {
+        try { global.AndroidSakura.hapticKind(k, strength); return; } catch (e) { /* 回退 */ }
+      } else if (global.AndroidSakura && global.AndroidSakura.tapLevel) {
+        try { global.AndroidSakura.tapLevel(strength); return; } catch (e) { /* 回退 */ }
       } else if (global.AndroidSakura && global.AndroidSakura.tap) {
-        try { global.AndroidSakura.tap(); return; } catch (e) { /* 落到下面 */ }
+        try { global.AndroidSakura.tap(); return; } catch (e) { /* 回退 */ }
       }
       if (navigator.vibrate) {
-        try { navigator.vibrate(ms); } catch (e) { /* 没有就算了 */ }
+        const pat = k === 'success' ? [8, 38, 12]
+          : k === 'error' ? [15, 36, 18]
+          : k === 'heavy' ? (strength >= 3 ? 16 : 12)
+          : k === 'tick' ? (strength <= 1 ? 4 : 6)
+          : (strength >= 3 ? 13 : strength <= 1 ? 6 : 9);
+        try { navigator.vibrate(pat); } catch (e) { /* 没有就算了 */ }
       }
     },
 
@@ -3892,10 +3955,11 @@
         : '';
 
       const featurePanel =
-        '<section class="panel"><div class="panel-head"><div><h2>触感反馈</h2><p>按键时的轻微震动反馈，默认关闭。</p></div></div>' +
-        row('按键震动', '点按钮时轻轻震一下', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
+        '<section class="panel"><div class="panel-head"><div><h2>触感与动态反馈</h2><p>线性马达分级震动、按压回弹与极淡柔光反馈，随时可关闭。</p></div></div>' +
+        row('按键震动', '操作时的线性马达清脆震动反馈', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
         row('震动强度', '低 / 中 / 高，开启后按此强度生效', '<select class="select" data-setting="hapticsLevel">' +
           [['1', '低'], ['2', '中'], ['3', '高']].map(([v, t]) => '<option value="' + v + '"' + (Number(st.hapticsLevel) === Number(v) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
+        row('动态反馈', '按压弹簧回弹、极淡柔光涟漪与流畅微动效', '<label class="switch"><input type="checkbox" data-setting="motionEffects"' + (st.motionEffects !== false ? ' checked' : '') + '><i></i></label>') +
         row('Wi-Fi 下自动下载更新', '检测到新版本且连着 Wi-Fi 时在后台静默下好安装包，下次点开直接安装（流量不偷跑）',
           '<label class="switch"><input type="checkbox" data-setting="autoDownloadUpdate"' + (st.autoDownloadUpdate !== false ? ' checked' : '') + '><i></i></label>') +
         '</section>' +
@@ -5948,7 +6012,11 @@
         week: currentWeek(active)
       });
       const semA = S.schedule(cmp.a) || list[0];
-      const semB = S.schedule(cmp.b) || list.find(x => x.id !== semA.id) || list[0];
+      let semB = S.schedule(cmp.b);
+      if (!semB || (semB.id === semA.id && cmp.b !== cmp.a)) {
+        semB = list.find(x => x.id !== semA.id) || list[0];
+        cmp.b = semB.id;
+      }
       const maxW = Math.max(semA.totalWeeks || 18, semB.totalWeeks || 18);
       const week = Math.max(1, Math.min(maxW, Number(cmp.week) || 1));
       const maxSec = Math.max((semA.sections || []).length || 10, (semB.sections || []).length || 10, 8);
@@ -6358,6 +6426,7 @@
           session.start = Math.max(1, Math.min(maxSec, Number(sec) || 1));
           session.end = Math.min(maxSec, session.start + span);
           S.upsertCourse({ id: course.id, scheduleId: course.scheduleId, name: course.name, teacher: course.teacher, location: course.location, color: course.color, note: course.note, sessions: course.sessions });
+          self.tapFeedback('success');
           self.render(true);
           self.toast('已改到 ' + D.WEEKDAYS[session.day - 1] + ' · 第 ' + session.start + '–' + session.end + ' 节');
         };
@@ -6391,7 +6460,7 @@
             st.ghost = ghost;
             block.classList.add('is-dragging');
             document.body.classList.add('is-block-drag');
-            self.tapFeedback(3);
+            self.tapFeedback('heavy');
           }, 420);
           const move = ev => {
             if (st.dragging) {
@@ -6430,6 +6499,13 @@
         });
       })();
 
+      /* 全局落指极淡柔光涟漪（弱到刚好可感知落点，提升按下瞬间响应感） */
+      document.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const hit = e.target.closest('.btn, .icon-btn, .set-item, .day-row, .block, .mini-card, .exam-card, .ds-quick-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell');
+        if (hit && !hit.closest('#hue-disc')) self.spawnRipple(hit, e);
+      }, { passive: true });
+
       document.addEventListener('click', e => {
         /* 刚完成长按拖动或左右滑周时忽略这次 click，避免误开课程详情 */
         if (self._dragJustEnded && Date.now() - self._dragJustEnded < 350) return;
@@ -6454,14 +6530,18 @@
         }
         const overlay = e.target.closest('[data-overlay]');
         if (overlay && e.target === overlay) { self.closeModal(); return; }
-        /* 震动只跟真正的「点击」走：滑动不会触发 click；课程表和色盘不震 */
-        const tapped = e.target.closest('button, .set-item, .tab, .seg-tab, .swatch, label.switch');
-        if (tapped && !tapped.closest('.board') && !tapped.closest('#hue-disc')) {
-          let lvl = 2;
-          if (tapped.classList.contains('btn-primary') || tapped.classList.contains('btn-danger')) lvl = 3;
-          else if (tapped.classList.contains('set-item') || tapped.classList.contains('tab') ||
-                   tapped.classList.contains('seg-tab') || tapped.closest('label.switch')) lvl = 1;
-          self.tapFeedback(lvl);
+        /* 分级线性马达触感：课程块/导航/开关轻触 tick，主按钮 heavy，危险按钮 error，其余 click */
+        const tapped = e.target.closest('button, .set-item, .tab, .seg-tab, .swatch, label.switch, .chip');
+        if (tapped && !tapped.closest('#hue-disc')) {
+          let kind = 'click';
+          if (tapped.classList.contains('btn-danger') || tapped.classList.contains('is-danger')) kind = 'error';
+          else if (tapped.classList.contains('btn-primary')) kind = 'heavy';
+          else if (tapped.classList.contains('block') || tapped.classList.contains('set-item') ||
+                   tapped.classList.contains('tab') || tapped.classList.contains('seg-tab') ||
+                   tapped.classList.contains('chip') || tapped.classList.contains('tt-check') ||
+                   tapped.classList.contains('ds-quick-btn') || tapped.closest('label.switch') ||
+                   tapped.closest('.seg')) kind = 'tick';
+          self.tapFeedback(kind);
         }
         const el = e.target.closest('[data-act]');
         if (!el || el.disabled) return;
@@ -6654,6 +6734,9 @@
           const val = t.type === 'checkbox' ? t.checked : (isNaN(Number(t.value)) ? t.value : Number(t.value));
           S.updateSettings({ [key]: val });
           if (key === 'reminder' && val) self.askNotify(true);
+          if (key === 'motionEffects') self.applyMotion();
+          if (key === 'haptics' && val) self.tapFeedback('success');
+          if (key === 'hapticsLevel') self.tapFeedback('click');
           if (key === 'themeFollow') { self.applyTheme(S.settings.theme); self.render(true); }
           if (key === 'lang') {
             /* 语言切换需要重新生成整页文字，其余设置项只存值、不整页刷新 */
@@ -7495,8 +7578,9 @@
         case 'save-exam': {
           const c = S.course(el.dataset.id);
           if (!c) break;
-          const date = (($('#ds-ex-date') || {}).value || '').trim();
-          if (!date) { this.toast('请先选择考试日期', true); break; }
+          const dateEl = $('#ds-ex-date');
+          const date = ((dateEl || {}).value || '').trim();
+          if (!date) { this.shakeEl(dateEl); this.tapFeedback('error'); this.toast('请先选择考试日期', true); break; }
           const exam = {
             date,
             start: (($('#ds-ex-start') || {}).value || '').trim(),
@@ -7506,6 +7590,7 @@
           };
           S.upsertCourse({ ...c, exam });
           if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'exam';
+          this.tapFeedback('success');
           this.render(true);
           this.renderModal();
           this.toast('已保存考试安排');
@@ -7524,12 +7609,14 @@
         case 'add-task': {
           const c = S.course(el.dataset.id);
           if (!c) break;
-          const text = (($('#ds-task-text') || {}).value || '').trim();
-          if (!text) { this.toast('先写一点作业内容吧', true); break; }
+          const textEl = $('#ds-task-text');
+          const text = ((textEl || {}).value || '').trim();
+          if (!text) { this.shakeEl(textEl); this.tapFeedback('error'); this.toast('先写一点作业内容吧', true); break; }
           const due = (($('#ds-task-due') || {}).value || '').trim();
           const tasks = (c.tasks || []).concat([{ id: 't_' + Date.now().toString(36), text, due, done: false }]);
           S.upsertCourse({ ...c, tasks });
           if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'tasks';
+          this.tapFeedback('success');
           this.render(true);
           this.renderModal();
           this.toast('已添加待办');
@@ -7539,8 +7626,14 @@
           const c = S.course(el.dataset.id);
           if (!c) break;
           const tid = el.dataset.tid;
-          const tasks = (c.tasks || []).map(t => t.id === tid ? { ...t, done: !t.done } : t);
+          let becameDone = false;
+          const tasks = (c.tasks || []).map(t => {
+            if (t.id !== tid) return t;
+            becameDone = !t.done;
+            return { ...t, done: !t.done };
+          });
           S.upsertCourse({ ...c, tasks });
+          if (becameDone) this.tapFeedback('success');
           if (this.state.modal && this.state.modal.type === 'detail') {
             this.state.modal.openSec = 'tasks';
             this.render(true);
@@ -7571,6 +7664,7 @@
           if (field === 'limit') next.limit = Math.max(1, Math.min(99, next.limit + delta));
           else if (field === 'leave' || field === 'absent') next[field] = Math.max(0, Math.min(99, next[field] + delta));
           S.upsertCourse({ ...c, attendance: next });
+          if (field === 'absent' && delta > 0 && next.absent >= Math.max(1, next.limit - 1)) this.tapFeedback('error');
           if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.openSec = 'att';
           this.renderModal();
           break;
@@ -8698,6 +8792,7 @@
       try {
         S.importJSON(text, false);
         this.applyTheme(S.settings.theme);
+      this.applyMotion();
       this.applyCustomFont();
         this.state.week = currentWeek(S.activeSchedule());
         this.closeModal();

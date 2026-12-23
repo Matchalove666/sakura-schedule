@@ -1419,7 +1419,17 @@
     'B 有课': 'B busy',
     '都有课': 'Both busy',
     '空': 'Free',
-    '满': 'Full'
+    '满': 'Full',
+    /* v1.52.0 */
+    '全局线性马达触感、微动效反馈与稳定性修复': 'Linear-motor haptics, subtle motion feedback & stability fixes',
+    '线性马达分级触感：支持轻触 / 确认 / 重击 / 成功双震 / 警告震动 5 种波形，课程块点击、拖拽、开关与待办勾选都有细腻手感': 'Semantic linear-motor haptics: 5 distinct patterns (tick, click, heavy, success, error) across blocks, drag-and-drop, switches, and tasks.',
+    '全局按压回弹与极淡柔光涟漪：按钮、卡片、课程块与开关新增弹簧按压回弹、果冻拉伸与极克制的落指柔光反馈，支持在「触感与开关」一键关闭': 'Subtle spring press-in, switch stretch, and whisper-soft touch ripples across controls — toggleable under Haptics & Switches.',
+    '修复稳定性问题：修复关闭自动静音或改课后旧静音闹钟未取消、复制课程共享考试/作业/考勤数据、未开弹窗提醒时自动静音不生效及考试时间解析边界': 'Stability fixes: fixed stale auto-mute alarms not cancelling, duplicated courses sharing exam/task/attendance data, auto-mute requiring class alerts, and exam time parsing edge cases.',
+    '触感与动态反馈': 'Haptics & Motion',
+    '线性马达分级震动、按压回弹与极淡柔光反馈，随时可关闭。': 'Linear-motor haptics, spring press-in, and subtle touch ripples — turn off anytime.',
+    '操作时的线性马达清脆震动反馈': 'Crisp linear-motor haptic feedback on interactions',
+    '动态反馈': 'Motion feedback',
+    '按压弹簧回弹、极淡柔光涟漪与流畅微动效': 'Spring press-in, subtle touch ripples, and smooth micro-interactions'
   };
 
   const W = {

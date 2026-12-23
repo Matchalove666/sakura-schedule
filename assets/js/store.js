@@ -40,8 +40,9 @@
     endLeadMinutes: 0,
     notifyPersistent: false,
     notifyVibrate: true,
-    haptics: false,
+    haptics: true,
     hapticsLevel: 2,
+    motionEffects: true,      // 动态反馈（按压回弹、极淡柔光涟漪、微动效）
     autoDownloadUpdate: true, // Wi-Fi 下自动后台静默预下载新版本 APK
     autoMuteInClass: false,   // 上课自动静音 / 下课自动恢复（Android 勿扰权限）
     themeBoost: 50,
@@ -392,8 +393,9 @@
     baseSettings.endLeadMinutes = num(baseSettings.endLeadMinutes, 0, 0, 60);
     baseSettings.notifyPersistent = bool(baseSettings.notifyPersistent, false);
     baseSettings.notifyVibrate = bool(baseSettings.notifyVibrate, true);
-    baseSettings.haptics = bool(baseSettings.haptics, false);
+    baseSettings.haptics = bool(baseSettings.haptics, true);
     baseSettings.hapticsLevel = num(baseSettings.hapticsLevel, 2, 1, 3);
+    baseSettings.motionEffects = bool(baseSettings.motionEffects, true);
     baseSettings.autoDownloadUpdate = bool(baseSettings.autoDownloadUpdate, true);
     baseSettings.autoMuteInClass = bool(baseSettings.autoMuteInClass, false);
     baseSettings.themeBoost = num(baseSettings.themeBoost, 50, 0, 100);
@@ -795,7 +797,10 @@
         ...src,
         id: uid('crs'),
         name: src.name,
-        sessions: src.sessions.map(s => ({ ...s, id: uid('ses') }))
+        exam: cleanExam(null),
+        tasks: [],
+        attendance: cleanAttendance(null),
+        sessions: src.sessions.map(s => ({ ...s, id: uid('ses'), weeks: (s.weeks || []).slice() }))
       };
       db.courses.push(copy);
       save();

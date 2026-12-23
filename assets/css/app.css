@@ -4756,3 +4756,121 @@ button.mini-card {
   background: var(--surface-2);
   color: var(--ink-3);
 }
+
+/* ------------------- 全局触感微动效与极淡柔光涟漪（v1.52.0） ------------------- */
+.btn, .icon-btn, .set-item, .day-row, .mini-card, .exam-card,
+.ds-quick-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 按压弹簧微缩回弹 */
+.btn, .icon-btn, .ds-quick-btn, .ds-icon-btn, .chip, .week-cell, .seg button, .seg-tab {
+  transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease, box-shadow .18s ease, opacity .16s ease;
+}
+.set-item, .day-row, .mini-card, .exam-card, .palette-btn, .sheet-main, .tt-row {
+  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease;
+}
+.btn:active:not(:disabled), .ds-quick-btn:active, .seg button:active, .seg-tab:active {
+  transform: scale(.962);
+}
+.icon-btn:active:not(:disabled), .ds-icon-btn:active, .chip:active, .week-cell:active, .tt-check:active {
+  transform: scale(.92);
+}
+.set-item:active, .day-row:active, .mini-card:active, .exam-card:active, .palette-btn:active, .sheet-main:active {
+  transform: scale(.985);
+}
+.week-page .board .block {
+  transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s ease, opacity .18s ease;
+}
+.week-page .board .block:active:not(.is-dragging) {
+  transform: scale(.968);
+}
+
+/* 极淡落指柔光涟漪：克制到刚好能察觉落点，绝不抢视觉 */
+.sakura-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 52%, var(--ink)) 0%, transparent 72%);
+  opacity: .065;
+  transform: scale(0);
+  animation: sakuraRipple .32s cubic-bezier(.22, .61, .36, 1) forwards;
+}
+html[data-theme="night"] .sakura-ripple {
+  background: radial-gradient(circle, rgba(255, 255, 255, .9) 0%, transparent 72%);
+  opacity: .085;
+}
+@keyframes sakuraRipple {
+  0% { transform: scale(.08); opacity: .07; }
+  65% { opacity: .05; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* 开关果冻拉伸 */
+.switch i::after {
+  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), width .16s ease;
+}
+.switch:active i::after {
+  width: 22px;
+}
+
+/* 待办勾选弹簧 */
+.tt-check {
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease;
+}
+.tt-check.is-done {
+  animation: checkPop .28s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes checkPop {
+  0% { transform: scale(.8); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+/* 表单缺项轻抖动提示 */
+.is-shake {
+  animation: inputShake .36s cubic-bezier(.36, .07, .19, .97);
+}
+@keyframes inputShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+/* 长按拖拽课程块浮起感 + 目标格呼吸高亮 */
+.block-ghost {
+  transform: scale(1.045);
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, .28) !important;
+  opacity: .94;
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1);
+}
+.slot.is-drop-target {
+  animation: dropPulse 1s ease-in-out infinite;
+}
+@keyframes dropPulse {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 42%, transparent); }
+  50% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent); }
+}
+
+/* Toast 弹簧弹入 */
+.toast.is-show {
+  animation: toastPop .28s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes toastPop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(.94); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* 关闭动态反馈或系统减弱动态效果时全部归零 */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation-duration: .001ms !important;
+  transition-duration: .001ms !important;
+}
+html[data-motion="off"] .sakura-ripple { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .sakura-ripple { display: none !important; }
+  .btn:active, .icon-btn:active, .set-item:active, .day-row:active, .block:active { transform: none !important; }
+}

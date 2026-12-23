@@ -378,16 +378,53 @@ public class SakuraBridge {
     /** 分档震动：1 轻 / 2 中 / 3 强 */
     @JavascriptInterface
     public void tapLevel(int level) {
-        final long ms = level >= 3 ? 16 : level >= 2 ? 10 : 6;
-        final int amp = level >= 3 ? 170 : level >= 2 ? 90 : 40;
+        hapticKind(level >= 3 ? "heavy" : (level <= 1 ? "tick" : "click"), level);
+    }
+
+    /** 语义化线性马达触感：tick / click / heavy / success / error，配合用户强度档位 (1-3) */
+    @JavascriptInterface
+    public void hapticKind(final String kind, final int level) {
+        final String k = kind == null ? "click" : kind;
+        final int lv = Math.max(1, Math.min(3, level));
         activity.runOnUiThread(() -> {
             try {
                 Vibrator v = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
                 if (v == null || !v.hasVibrator()) return;
+                if ("success".equals(k)) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        int a1 = lv >= 3 ? 110 : lv == 2 ? 75 : 45;
+                        int a2 = lv >= 3 ? 190 : lv == 2 ? 140 : 85;
+                        v.vibrate(VibrationEffect.createWaveform(new long[]{0, 9, 44, 15}, new int[]{0, a1, 0, a2}, -1));
+                    } else {
+                        v.vibrate(new long[]{0, 9, 44, 15}, -1);
+                    }
+                    return;
+                }
+                if ("error".equals(k)) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        int a1 = lv >= 3 ? 195 : lv == 2 ? 145 : 95;
+                        int a2 = lv >= 3 ? 160 : lv == 2 ? 115 : 75;
+                        v.vibrate(VibrationEffect.createWaveform(new long[]{0, 16, 38, 20}, new int[]{0, a1, 0, a2}, -1));
+                    } else {
+                        v.vibrate(new long[]{0, 16, 38, 20}, -1);
+                    }
+                    return;
+                }
+                /* Android 10+ 优先使用系统线性马达预置波形，中档及以上手感更清脆 */
+                if (Build.VERSION.SDK_INT >= 29 && lv >= 2) {
+                    int eff = "tick".equals(k) ? VibrationEffect.EFFECT_TICK
+                            : ("heavy".equals(k) ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK);
+                    v.vibrate(VibrationEffect.createPredefined(eff));
+                    return;
+                }
+                long baseMs = "tick".equals(k) ? 6 : ("heavy".equals(k) ? 15 : 10);
+                int baseAmp = "tick".equals(k) ? 45 : ("heavy".equals(k) ? 165 : 95);
+                if (lv == 1) { baseMs = Math.max(5, baseMs - 2); baseAmp = Math.max(28, baseAmp * 55 / 100); }
+                else if (lv >= 3) { baseMs += 2; baseAmp = Math.min(220, baseAmp * 125 / 100); }
                 if (Build.VERSION.SDK_INT >= 26) {
-                    v.vibrate(VibrationEffect.createOneShot(ms, amp));
+                    v.vibrate(VibrationEffect.createOneShot(baseMs, baseAmp));
                 } else {
-                    v.vibrate(ms);
+                    v.vibrate(baseMs);
                 }
             } catch (Throwable ignored) {
             }

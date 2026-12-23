@@ -724,3 +724,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 双人空课对比（`#17`）：「我的课表」拥有两张及以上课表时提供「双人空课对比」入口，支持选择课表 A / B 与周次并高亮共同空课时间段。
 - 测试：逻辑 339 → 342（store 20、native 19、i18n 36），UI 冒烟 240 → 247，`npm run build` 通过。
 - 版本 v1.51.0（versionCode 155）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.40）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 61. 全局线性马达触感、微动效反馈与稳定性修复（v1.52.0，2026-12-23）
+
+- 线性马达分级触感：`SakuraBridge.java` 新增 `hapticKind(kind, level)` 支持 `tick`/`click`/`heavy`/`success`/`error`（Android 10+ 优先 `VibrationEffect.createPredefined`）；`ui.js` 升级 `tapFeedback()` 并将课程块、拖拽、开关、待办与校验全面接入。
+- 全局按压回弹与极淡柔光微动效：`app.css` + `ui.js` 新增全局弹簧按压微缩、极淡落指柔光涟漪（6.5% 透明度）、开关果冻拉伸、待办勾选弹簧、表单缺项抖动、拖拽浮起放大与 Toast 弹入；`store.js` 新增 `motionEffects` 开关并自动尊重 `prefers-reduced-motion`。
+- 稳定性审计修复：修复 `AlarmScheduler.cancel()` 漏设 `ACTION_MUTE_START`/`ACTION_MUTE_END` 及静音误走 `setAlarmClock`、`duplicateCourse` 浅拷贝共享考试/作业/考勤、`native.js` 独立自动静音与考试时间本地构造、`compareModal` 课表回落。
+- 测试：逻辑 342 → 345（store 21、native 20、i18n 37），UI 冒烟 247 → 250，`npm run build` 通过。
+- 版本 v1.52.0（versionCode 156）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.41）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

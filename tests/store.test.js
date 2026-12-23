@@ -305,6 +305,23 @@ await t('课程 exam / tasks / attendance 与 autoMuteInClass 往返归一化保
   assert.equal(c2.attendance.absent, 2);
   assert.equal(Store.settings.autoMuteInClass, true);
 });
+await t('duplicateCourse 复制课程时不共享/不带走原课程的考试、作业与考勤', () => {
+  const sid = Store.activeSchedule().id;
+  const c = Store.upsertCourse({
+    scheduleId: sid, name: '数据结构',
+    sessions: [{ day: 3, start: 1, end: 2, weeks: [1, 2, 3] }],
+    exam: { date: '2027-01-20', start: '14:00', end: '16:00', room: '教B-101', seat: '5' },
+    tasks: [{ id: 't_dup', text: '二叉树实验', due: '', done: false }],
+    attendance: { leave: 2, absent: 1, limit: 3 }
+  });
+  const copy = Store.duplicateCourse(c.id);
+  assert.equal(copy.exam.date, '');
+  assert.equal(copy.tasks.length, 0);
+  assert.equal(copy.attendance.leave, 0);
+  assert.equal(copy.attendance.absent, 0);
+  copy.sessions[0].weeks.push(4);
+  assert.equal(Store.course(c.id).sessions[0].weeks.length, 3);
+});
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);

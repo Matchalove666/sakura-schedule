@@ -1685,6 +1685,30 @@
     U.state.view = 'week'; U.state.settingsPage = null; U.render();
   }
 
+  // 58. v1.52.0：动态反馈开关 + 极淡柔光涟漪 + 分级线性马达触感桥
+  {
+    U.state.view = 'settings'; U.state.settingsPage = 'features'; U.render();
+    const motionCb = document.querySelector('[data-setting="motionEffects"]');
+    ok('触感与开关页提供「动态反馈」开关且默认开启', !!motionCb && motionCb.checked === true && document.documentElement.dataset.motion === 'on');
+    S.updateSettings({ motionEffects: false });
+    U.applyMotion();
+    ok('关闭「动态反馈」后 html[data-motion="off"] 生效', document.documentElement.dataset.motion === 'off');
+    S.updateSettings({ motionEffects: true });
+    U.applyMotion();
+
+    const calls = [];
+    const origBridge = window.AndroidSakura;
+    const origHaptics = S.settings.haptics;
+    S.updateSettings({ haptics: true, hapticsLevel: 2 });
+    window.AndroidSakura = { hapticKind: (k, lv) => calls.push(k + ':' + lv) };
+    U.tapFeedback('success');
+    U.tapFeedback('error');
+    ok('tapFeedback 优先调用原生 hapticKind 并透传语义波形与强度', calls.includes('success:2') && calls.includes('error:2'), calls.join(','));
+    S.updateSettings({ haptics: origHaptics });
+    if (origBridge === undefined) delete window.AndroidSakura; else window.AndroidSakura = origBridge;
+    U.state.view = 'week'; U.state.settingsPage = null; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

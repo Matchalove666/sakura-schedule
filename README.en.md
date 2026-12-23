@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.51.0`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.52.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -308,17 +308,17 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 342 items
-                                                # domain 81 + AI 25 + holidays 10 + store 20
-                                                # + importer 42 + edu 50 + schools 10 + i18n 36
-                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 19
+npm test                                        # logic tests: 345 items
+                                                # domain 81 + AI 25 + holidays 10 + store 21
+                                                # + importer 42 + edu 50 + schools 10 + i18n 37
+                                                # + secret 8 + sync 14 + sync-server 20 + feedback 7 + native 20
 npm run build                                   # single-file HTML
 ```
 
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 247 items
+npm run test:ui                                 # 250 items
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android

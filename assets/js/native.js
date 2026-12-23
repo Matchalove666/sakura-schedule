@@ -58,7 +58,9 @@
     const list = [];
     /* 测试上课提醒（设置页按钮触发）：5 秒后到点的「测试课程」，即使「开启提醒」关着也照常排，方便单独验证通知链路 */
     if (testAlarm && testAlarm.at > Date.now() - TEST_ALARM_TTL) list.push(testAlarm);
-    if (!S.settings.reminder) return list;
+    const remindOn = !!S.settings.reminder;
+    const muteOn = !!S.settings.autoMuteInClass;
+    if (!remindOn && !muteOn) return list;
     const ctx = currentContext();
     const from = dayStart(new Date());
     const to = D.addDays(from, 60);
@@ -76,44 +78,46 @@
         const at = new Date(o.dateStr + 'T' + o.start).getTime();
         const end = new Date(o.dateStr + 'T' + o.end).getTime();
         const where = tr(o.location || '地点未填') + (o.moved ? ' · ' + tr('临时调整') : '');
-        list.push({
-          id: o.session.id + '|' + o.dateStr,
-          at, end,
-          date: o.dateStr, session: o.session.id, course: o.course.id,
-          head: tr(lead > 0 ? '还有 ' + lead + ' 分钟上课' : '上课了'),
-          title: o.course.name,
-          body: o.start + ' · ' + where,
-          location: o.location || '',
-          lead, vibrate, persistent
-        });
-        /* 临近 5 分钟常驻横幅：仅在开启「常驻通知」且主提前量不是 5 分钟时排程，避免 lead=5 时同一秒连弹两条重复通知 */
-        if (persistent && lead !== 5 && at <= Date.now() + 14 * 86400000) {
+        if (remindOn) {
           list.push({
-            id: o.session.id + '|' + o.dateStr + '|island',
+            id: o.session.id + '|' + o.dateStr,
             at, end,
             date: o.dateStr, session: o.session.id, course: o.course.id,
-            head: tr('还有 5 分钟上课'),
+            head: tr(lead > 0 ? '还有 ' + lead + ' 分钟上课' : '上课了'),
             title: o.course.name,
             body: o.start + ' · ' + where,
             location: o.location || '',
-            lead: 5, vibrate, persistent: true
+            lead, vibrate, persistent
           });
+          /* 临近 5 分钟常驻横幅：仅在开启「常驻通知」且主提前量不是 5 分钟时排程，避免 lead=5 时同一秒连弹两条重复通知 */
+          if (persistent && lead !== 5 && at <= Date.now() + 14 * 86400000) {
+            list.push({
+              id: o.session.id + '|' + o.dateStr + '|island',
+              at, end,
+              date: o.dateStr, session: o.session.id, course: o.course.id,
+              head: tr('还有 5 分钟上课'),
+              title: o.course.name,
+              body: o.start + ' · ' + where,
+              location: o.location || '',
+              lead: 5, vibrate, persistent: true
+            });
+          }
+          if (endOn) {
+            list.push({
+              id: o.session.id + '|' + o.dateStr + '|end',
+              at: new Date(o.dateStr + 'T' + o.end).getTime() + endLead * 60000,
+              end: 0,
+              date: o.dateStr, session: o.session.id, course: o.course.id,
+              head: tr('下课了'),
+              title: o.course.name + ' · ' + tr('下课'),
+              body: o.end + ' ' + tr('下课') + (o.location ? ' · ' + tr(o.location) : ''),
+              location: o.location || '',
+              lead: 0, vibrate, persistent
+            });
+          }
         }
-        if (endOn) {
-          list.push({
-            id: o.session.id + '|' + o.dateStr + '|end',
-            at: new Date(o.dateStr + 'T' + o.end).getTime() + endLead * 60000,
-            end: 0,
-            date: o.dateStr, session: o.session.id, course: o.course.id,
-            head: tr('下课了'),
-            title: o.course.name + ' · ' + tr('下课'),
-            body: o.end + ' ' + tr('下课') + (o.location ? ' · ' + tr(o.location) : ''),
-            location: o.location || '',
-            lead: 0, vibrate, persistent
-          });
-        }
-        /* 上课自动静音 / 下课自动恢复（未来 14 天内，需 Android 勿扰权限） */
-        if (S.settings.autoMuteInClass && at <= Date.now() + 14 * 86400000) {
+        /* 上课自动静音 / 下课自动恢复（未来 14 天内，独立于课前弹窗提醒，需 Android 勿扰权限） */
+        if (muteOn && at <= Date.now() + 14 * 86400000) {
           list.push({
             id: o.session.id + '|' + o.dateStr + '|mute_on',
             at, end: 0, date: o.dateStr, session: o.session.id, course: o.course.id,
@@ -128,12 +132,17 @@
           }
         }
       });
-    /* 考试考前 60 分钟提醒闹钟 */
-    (ctx.courses || []).forEach(c => {
+    /* 考试考前 60 分钟提醒闹钟（使用本地日期构造，避免单数字小时 ISO 解析异常） */
+    if (remindOn) (ctx.courses || []).forEach(c => {
       const ex = c && c.exam;
       if (!ex || !ex.date) return;
+      const exDay = D.parseYMD(ex.date);
+      if (!exDay) return;
       const hm = ex.start || '09:00';
-      const at = new Date(ex.date + 'T' + hm).getTime();
+      const hmMatch = /^(\d{1,2}):(\d{2})$/.exec(String(hm).trim());
+      const eh = hmMatch ? Math.min(23, Math.max(0, Number(hmMatch[1]))) : 9;
+      const em = hmMatch ? Math.min(59, Math.max(0, Number(hmMatch[2]))) : 0;
+      const at = new Date(exDay.getFullYear(), exDay.getMonth(), exDay.getDate(), eh, em).getTime();
       if (!isFinite(at) || at <= Date.now() || at > Date.now() + 60 * 86400000) return;
       const where = [ex.room, ex.seat ? (tr('座位 ') + ex.seat) : ''].filter(Boolean).join(' · ');
       list.push({
@@ -141,13 +150,13 @@
         at, end: 0, date: ex.date, session: '', course: c.id,
         head: tr('考试提醒 · 还有 60 分钟开考'),
         title: c.name + ' · ' + tr('考试'),
-        body: hm + (where ? ' · ' + where : ''),
+        body: String(eh).padStart(2, '0') + ':' + String(em).padStart(2, '0') + (where ? ' · ' + where : ''),
         location: ex.room || '',
         lead: 60, vibrate, persistent: false
       });
     });
     /* 每日早报：合并连堂课后统计当日真实课程数，推送「今日 N 节课 · 首节 …」 */
-    if (S.settings.dailyDigest) {
+    if (remindOn && S.settings.dailyDigest) {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(S.settings.dailyDigestTime || '07:30'));
       const hh = Math.min(23, Math.max(0, Number(m ? m[1] : 7)));
       const mm = Math.min(59, Math.max(0, Number(m ? m[2] : 30)));
