@@ -107,10 +107,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.46.2';
+  const APP_VERSION = '1.47.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.47.0',
+      date: '2026-12-23',
+      items: [
+        '导入体验全面升级：PDF / Word / Excel / CSV / 图片 / 教务统一可编辑预览，自动标黄置顶时间冲突与待核对课程，支持点开微调星期、节次和周次。',
+        '配置更省步：导入向导支持直接改开学日期（含快捷周一与非周一提醒）和「直接完成」，预览支持「覆盖当前课表」与撤销本次导入。',
+        '教务登录页检测到课表后自动高亮提示一键导入，协议选项收进高级折叠，文件选区支持自动分流图片与文档。'
+      ]
+    },
     {
       version: '1.46.2',
       date: '2026-12-23',
@@ -2453,10 +2462,104 @@
 
     /* ----------------------------- 导入导出 ----------------------------- */
 
+    /* 扫描导入预览中的异常课程（时间冲突 / 缺教室 / 周次默认全学期），标黄并排到前面方便核对 */
+    analyzePreviewCourses(courses, totalWeeks) {
+      const list = Array.isArray(courses) ? courses : [];
+      const tw = Math.max(1, Number(totalWeeks) || 18);
+      const flagsByIdx = list.map(() => []);
+      /* 1. 时间冲突检测（同星期、节次重叠且周次有交集） */
+      const slots = [];
+      list.forEach((c, ci) => {
+        (c.sessions || []).forEach(s => {
+          const wks = new Set((s.weeks || []).map(Number).filter(w => w >= 1 && w <= Math.max(30, tw)));
+          slots.push({ ci, day: Number(s.day) || 1, start: Number(s.start) || 1, end: Number(s.end) || 1, wks });
+        });
+      });
+      for (let i = 0; i < slots.length; i++) {
+        for (let j = i + 1; j < slots.length; j++) {
+          const a = slots[i], b = slots[j];
+          if (a.ci === b.ci || a.day !== b.day) continue;
+          if (a.end < b.start || b.end < a.start) continue;
+          let overlap = false;
+          for (const w of a.wks) { if (b.wks.has(w)) { overlap = true; break; } }
+          if (overlap) {
+            if (flagsByIdx[a.ci].indexOf('conflict') < 0) flagsByIdx[a.ci].push('conflict');
+            if (flagsByIdx[b.ci].indexOf('conflict') < 0) flagsByIdx[b.ci].push('conflict');
+          }
+        }
+      }
+      /* 2. 缺教室 / 周次待核对 */
+      list.forEach((c, ci) => {
+        const hasLoc = !!(String(c.location || '').trim() || (c.sessions || []).some(s => String(s.location || '').trim()));
+        if (!hasLoc) flagsByIdx[ci].push('no-loc');
+        const noWks = !!(c._inferredWeeks || !(c.sessions || []).some(s => Array.isArray(s.weeks) && s.weeks.length));
+        if (noWks) flagsByIdx[ci].push('weeks');
+      });
+      const items = list.map((c, ci) => ({ ci, course: c, flags: flagsByIdx[ci] }));
+      items.sort((a, b) => (b.flags.length ? 1 : 0) - (a.flags.length ? 1 : 0) || a.ci - b.ci);
+      const flagCount = items.filter(x => x.flags.length > 0).length;
+      return { items, flagCount };
+    },
+
+    /* 统一可编辑课程预览列表（图片 / 教务 / 文件 / CSV 共用） */
+    renderPreviewListHtml(courses, sem, kind) {
+      const analysis = this.analyzePreviewCourses(courses, sem.totalWeeks);
+      const expanded = this.state.transfer.prevExpand || '';
+      const flagText = f => f === 'conflict' ? i18nText('时间冲突') : (f === 'weeks' ? i18nText('周次待核对') : i18nText('缺教室'));
+      const delAct = kind === 'csv' ? 'csv-del-course' : 'img-del-course';
+      const rows = analysis.items.map(({ ci, course: c, flags }) => {
+        const sessSummary = (c.sessions || []).map(s => {
+          const wd = i18nText(D.WEEKDAYS[(Number(s.day) || 1) - 1] || '');
+          const pd = i18nText('第 ' + s.start + (s.end > s.start ? '–' + s.end : '') + ' 节');
+          const wk = i18nText(D.summarizeWeeks(s.weeks || [], sem.totalWeeks));
+          return [wd, pd, wk].filter(Boolean).join(' · ');
+        }).join('；');
+        const locVal = c.location || ((c.sessions && c.sessions[0] && c.sessions[0].location) || '');
+        const key = kind + ':' + ci;
+        const isOpen = expanded === key;
+        const badges = flags.map(f => '<span class="ocr-prev-flag is-' + f + '">' + esc(flagText(f)) + '</span>').join('');
+        let sessEditor = '';
+        if (isOpen) {
+          const maxSec = Math.max(13, (sem.sections || []).length || 13);
+          const sessRows = (c.sessions || []).map((s, si) => {
+            const dayOpts = D.WEEKDAYS.map((w, wi) =>
+              '<option value="' + (wi + 1) + '"' + (Number(s.day) === wi + 1 ? ' selected' : '') + '>' + esc(i18nText(w)) + '</option>').join('');
+            const wkVal = D.summarizeWeeks(s.weeks || [], sem.totalWeeks).replace(/周$/, '');
+            return '<div class="ocr-sess-edit">' +
+              '<select class="select" data-prev-kind="' + kind + '" data-prev-ci="' + ci + '" data-prev-si="' + si + '" data-prev-sf="day" aria-label="' + esc(i18nText('星期')) + '">' + dayOpts + '</select>' +
+              '<input class="input ocr-sess-num" type="number" min="1" max="' + maxSec + '" value="' + Number(s.start || 1) + '" data-prev-kind="' + kind + '" data-prev-ci="' + ci + '" data-prev-si="' + si + '" data-prev-sf="start" aria-label="' + esc(i18nText('开始节次')) + '">' +
+              '<span>–</span>' +
+              '<input class="input ocr-sess-num" type="number" min="1" max="' + maxSec + '" value="' + Number(s.end || s.start || 1) + '" data-prev-kind="' + kind + '" data-prev-ci="' + ci + '" data-prev-si="' + si + '" data-prev-sf="end" aria-label="' + esc(i18nText('结束节次')) + '">' +
+              '<input class="input ocr-sess-wk" value="' + esc(wkVal) + '" placeholder="1-16" data-prev-kind="' + kind + '" data-prev-ci="' + ci + '" data-prev-si="' + si + '" data-prev-sf="weeks" aria-label="' + esc(i18nText('周次')) + '">' +
+            '</div>';
+          }).join('');
+          sessEditor = '<div class="ocr-sess-panel">' + sessRows + '</div>';
+        }
+        return '<div class="ocr-prev-row' + (flags.length ? ' is-flagged' : '') + '" data-no-i18n>' +
+          '<input class="input ocr-prev-name" data-prev-kind="' + kind + '" data-img-ci="' + ci + '" data-img-f="name" value="' + esc(c.name) + '" placeholder="' + esc(i18nText('课程名')) + '" aria-label="' + esc(i18nText('课程名')) + '">' +
+          '<input class="input ocr-prev-loc" data-prev-kind="' + kind + '" data-img-ci="' + ci + '" data-img-f="location" value="' + esc(locVal) + '" placeholder="' + esc(i18nText('教室')) + '" aria-label="' + esc(i18nText('教室')) + '">' +
+          '<button type="button" class="ocr-prev-meta-btn" data-act="prev-toggle-sess" data-kind="' + kind + '" data-ci="' + ci + '">' +
+            (badges ? '<span class="ocr-prev-flags">' + badges + '</span>' : '') +
+            '<span class="ocr-prev-meta">' + esc(sessSummary) + (c.teacher ? ' · ' + esc(c.teacher) : '') + ' · ' + esc(i18nText(isOpen ? '收起' : '改时间')) + '</span>' +
+          '</button>' +
+          '<button type="button" class="ocr-prev-del" data-act="' + delAct + '" data-ci="' + ci + '" title="' + esc(i18nText('移除')) + '" aria-label="' + esc(i18nText('移除')) + '">' + ICON.x + '</button>' +
+          sessEditor +
+        '</div>';
+      }).join('');
+      const flagNote = analysis.flagCount
+        ? '<div class="tr-flag-hint">' + esc(i18nText('已把 ' + analysis.flagCount + ' 门待核对课程置顶（标黄），点时间可微调星期/节次/周次')) + '</div>'
+        : '';
+      return flagNote + (rows ? '<div class="ocr-preview-list">' + rows + '</div>' : '');
+    },
+
     transferView(sem) {
       const t = this.state.transfer;
       const courses = S.coursesOf(sem.id);
       const pending = t.pending;
+      const undoNote = this.state.lastImportUndo
+        ? '<div class="result-note transfer-undo"><span>' + esc(i18nText('刚刚完成了一次导入，如有误可一键撤销')) + '</span>' +
+          '<button type="button" class="btn btn-sm" data-act="undo-import">' + esc(i18nText('撤销本次导入')) + '</button></div>'
+        : '';
       const note = t.message
         ? '<div class="result-note' + (t.warn ? ' is-warn' : '') + '">' + esc(t.message) + '</div>' : '';
       const pendingNote = pending
@@ -2464,51 +2567,52 @@
           '<div class="tr-summary">' + '解析到 ' + pending.courses.length + ' 门课、' +
           pending.courses.reduce((n, c) => n + c.sessions.length, 0) + ' 个时间段。' + '</div>' +
           (pending.warnings.length ? '<div class="tr-warn">' + esc(pending.warnings.slice(0, 3).join(' ')) + (pending.warnings.length > 3 ? '…' : '') + '</div>' : '') +
+          (pending.courses.length ? this.renderPreviewListHtml(pending.courses, sem, 'csv') : '') +
           '<div class="tr-actions">' + (pending.courses.length
-            ? '<button class="btn btn-sm btn-primary" data-act="confirm-csv">写入新课表</button>'
+            ? '<button class="btn btn-sm btn-primary" data-act="confirm-csv">写入新课表</button>' +
+              '<button class="btn btn-sm" data-act="confirm-csv-replace">覆盖当前课表</button>'
             : '') +
-          '<button class="btn btn-sm" data-act="cancel-csv">算了</button></div></div>'
+          '<button class="btn btn-sm btn-ghost" data-act="cancel-csv">算了</button></div></div>'
         : '';
       const img = t.imagePending;
       let imgNote = '';
       if (img) {
         const isEdu = img.source === 'edu';
+        const isFile = img.source === 'file';
         const curRaw = S.activeSchedule().sections;
         const curSecs = (curRaw && curRaw.length) ? curRaw : D.DEFAULT_SECTIONS;
         const imgChoice = img.sectionsChoice || (img.sections && img.sections.length ? 'image' : 'current');
         const rangeOf = arr => (arr && arr.length ? arr[0].start + '–' + arr[arr.length - 1].end : '');
         const optBtn = (v, label) => '<button type="button" class="btn btn-sm sec-opt' + (v === imgChoice ? ' btn-primary' : ' btn-ghost') + '" data-act="image-sections" data-choice="' + v + '" aria-pressed="' + (v === imgChoice ? 'true' : 'false') + '">' + esc(label) + '</button>';
         const opts = [];
-        if (img.sections && img.sections.length) opts.push(optBtn('image', (isEdu ? '按教务系统作息' : '按图片识别') + '（' + img.sections.length + ' 节 · ' + rangeOf(img.sections) + '）'));
-        D.SECTION_PRESETS.forEach(pr => opts.push(optBtn(pr.id, pr.name + '（' + rangeOf(pr.sections) + '）')));
+        let activeSecLabel = '沿用当前课表（' + curSecs.length + ' 节 · ' + rangeOf(curSecs) + '）';
+        if (img.sections && img.sections.length) {
+          const lb = (isEdu ? '按教务系统作息' : (isFile ? '按文件识别作息' : '按图片识别')) + '（' + img.sections.length + ' 节 · ' + rangeOf(img.sections) + '）';
+          opts.push(optBtn('image', lb));
+          if (imgChoice === 'image') activeSecLabel = lb;
+        }
+        D.SECTION_PRESETS.forEach(pr => {
+          const lb = pr.name + '（' + rangeOf(pr.sections) + '）';
+          opts.push(optBtn(pr.id, lb));
+          if (imgChoice === pr.id) activeSecLabel = lb;
+        });
         opts.push(optBtn('current', '沿用当前课表（' + curSecs.length + ' 节 · ' + rangeOf(curSecs) + '）'));
-        opts.push(optBtn('custom', img.customSections && img.customSections.length ? ('自定义（' + img.customSections.length + ' 节 · ' + rangeOf(img.customSections) + '）') : '自定义时间…'));
+        const customLb = img.customSections && img.customSections.length ? ('自定义（' + img.customSections.length + ' 节 · ' + rangeOf(img.customSections) + '）') : '自定义时间…';
+        opts.push(optBtn('custom', customLb));
+        if (imgChoice === 'custom') activeSecLabel = customLb;
         const slotCount = img.courses.reduce((n, c) => n + c.sessions.length, 0);
-        const courseRows = img.courses.map((c, ci) => {
-          const sessSummary = (c.sessions || []).map(s => {
-            const wd = i18nText(D.WEEKDAYS[(Number(s.day) || 1) - 1] || '');
-            const pd = i18nText('第 ' + s.start + (s.end > s.start ? '–' + s.end : '') + ' 节');
-            const wk = i18nText(D.summarizeWeeks(s.weeks || [], sem.totalWeeks));
-            return [wd, pd, wk].filter(Boolean).join(' · ');
-          }).join('；');
-          const locVal = c.location || ((c.sessions && c.sessions[0] && c.sessions[0].location) || '');
-          return '<div class="ocr-prev-row" data-no-i18n>' +
-            '<input class="input ocr-prev-name" data-img-ci="' + ci + '" data-img-f="name" value="' + esc(c.name) + '" placeholder="' + esc(i18nText('课程名')) + '" aria-label="' + esc(i18nText('课程名')) + '">' +
-            '<input class="input ocr-prev-loc" data-img-ci="' + ci + '" data-img-f="location" value="' + esc(locVal) + '" placeholder="' + esc(i18nText('教室')) + '" aria-label="' + esc(i18nText('教室')) + '">' +
-            '<span class="ocr-prev-meta">' + esc(sessSummary) + (c.teacher ? ' · ' + esc(c.teacher) : '') + '</span>' +
-            '<button type="button" class="ocr-prev-del" data-act="img-del-course" data-ci="' + ci + '" title="' + esc(i18nText('移除')) + '" aria-label="' + esc(i18nText('移除')) + '">' + ICON.x + '</button>' +
-          '</div>';
-        }).join('');
+        const summaryHead = isEdu ? '教务系统读取到 ' : (isFile ? '文件识别到 ' : '图片识别到 ');
         imgNote = '<div class="result-note transfer-result">' +
-          '<div class="tr-summary">' + (isEdu ? '教务系统读取到 ' : '图片识别到 ') + img.courses.length + ' 门课、' +
+          '<div class="tr-summary">' + summaryHead + img.courses.length + ' 门课、' +
           slotCount + ' 个时间段。' + '</div>' +
           (img.term && img.term.start ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
-          (img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
-          (courseRows ? '<div class="ocr-preview-list">' + courseRows + '</div>' : '') +
-          '<div class="sec-choice"><div class="sec-choice-title">选择上课节次时间</div>' +
-          '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></div>' +
+          (img.warnings && img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
+          this.renderPreviewListHtml(img.courses, sem, 'img') +
+          '<details class="sec-choice sec-choice-details"><summary class="sec-choice-title">上课时间：' + esc(activeSecLabel) + '（点此更改）</summary>' +
+          '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></details>' +
           '<div class="tr-actions"><button class="btn btn-sm btn-primary" data-act="confirm-image"' + (!img.courses.length ? ' disabled' : '') + '>写入新课表</button>' +
-          '<button class="btn btn-sm" data-act="cancel-image">算了</button></div></div>';
+          '<button class="btn btn-sm" data-act="confirm-image-replace"' + (!img.courses.length ? ' disabled' : '') + '>覆盖当前课表</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="cancel-image">算了</button></div></div>';
       }
 
       const Edu = global.SakuraEdu;
@@ -2537,41 +2641,44 @@
             ? '已打开教务登录页：登录成功后，请打开课表页面、等它加载出来，再点右上角「完成登录，读取课表」。'
             : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
           : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : ''));
+      const eduAdvOpen = !!(eduUrl || edu.step === 'error');
       const eduCard = '<section class="tool" data-feature-card="edu">' +
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
-        '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期。支持强智、新正方、服务大厅/CAS（如暨南大学）；账号密码只填在学校官方页面里。</p></div></div>' +
+        '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期；账号密码只填在学校官方页面里。</p></div></div>' +
         '<div class="edu-form">' +
-          '<button type="button" class="btn btn-sm btn-soft school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
-          '<div class="edu-proto">' +
-            EDU_PROTO_OPTIONS
-              .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduActiveProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduActiveProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
-          '</div>' +
-          '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
-          (eduDetected
-            ? '<div class="edu-detect-note is-ok" id="edu-detect-note">' + i18nText('已识别为') + '：' + i18nText(eduProtoLabel(eduDetected)) + '</div>'
-            : '<div class="edu-detect-note" id="edu-detect-note"></div>') +
+          '<button type="button" class="btn btn-sm btn-primary school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
+          '<details class="edu-adv"' + (eduAdvOpen ? ' open' : '') + '><summary>找不到学校？手动填网址与系统类型</summary>' +
+            '<div class="edu-proto">' +
+              EDU_PROTO_OPTIONS
+                .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduActiveProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduActiveProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
+            '</div>' +
+            '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
+            (eduDetected
+              ? '<div class="edu-detect-note is-ok" id="edu-detect-note">' + i18nText('已识别为') + '：' + i18nText(eduProtoLabel(eduDetected)) + '</div>'
+              : '<div class="edu-detect-note" id="edu-detect-note"></div>') +
+          '</details>' +
           '<div class="edu-actions">' +
-            '<button class="btn btn-sm btn-primary edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
+            '<button class="btn btn-sm' + (eduUrl ? ' btn-primary' : '') + ' edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
             (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
             (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' : '') +
           '</div>' +
         '</div>' +
         (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 文本 / 图片导入，或在安卓 App 里使用。</div>') +
         eduMsg +
-        '<div class="tool-foot"><span class="tool-hint">登录成功后自动读取当前学期的课表和作息，确认后再写入新课表。</span></div>' +
+        '<div class="tool-foot"><span class="tool-hint">登录成功后自动读取当前学期的课表和作息，确认后再写入课表。</span></div>' +
         '</section>';
 
       return '<div class="stat-row" style="margin:0 2px 14px"><span class="stat"><b>' + courses.length + '</b> 门课</span>' +
         '<span class="stat"><b>' + courses.reduce((n, c) => n + c.sessions.length, 0) + '</b> 个时间段</span></div>' +
-        note + pendingNote + imgNote +
+        undoNote + note + pendingNote + imgNote +
 
         '<div class="tool-grid">' +
           eduCard +
 
           '<section class="tool" data-feature-card="smart">' +
             '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表</h3>' +
-            '<p>上传 PDF / Word / Excel / 文本，自动认出课程、时间、周次和教室。</p></div></div>' +
-            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择 PDF / Word / Excel / 文本文件</b>支持 .pdf .docx .xlsx .xls .txt，识别完先预览再写入</div>' +
+            '<p>上传 PDF / Word / Excel / 文本或课表截图，自动按格式分流并识别课程、时间、周次和教室。</p></div></div>' +
+            '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .txt .csv .jpg .png，识别完先预览再写入</div>' +
             '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件识别</button></div>' +
           '</section>' +
 
@@ -2634,7 +2741,7 @@
         '所有解析都在浏览器里完成，没有请求离开这台机器。</p>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
-        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,text/plain" data-file="smart" hidden>' +
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,text/plain,image/*" data-file="smart" hidden>' +
         '<input type="file" accept="image/*" data-file="image" hidden>';
     },
 
@@ -2699,38 +2806,27 @@
       this.renderModal();
     },
 
-    /* 智能识别（PDF / Word / Excel / 文本）导入：一律新建课表，然后进入配置流程 */
+    /* 智能识别（PDF / Word / Excel / 文本）导入：进入统一可编辑预览（支持异常标黄、微调与覆盖/新建选择） */
     completeSmartImport(fileName, result) {
       const courses = (result && result.courses) || [];
       if (!courses.length) { this.toast('没识别出课程，换个文件试试', true); return; }
       const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv)$/i, '').trim() || '导入课表';
-      const sem = S.createSchedule(baseName, { copySections: true });
-      const term = (result && result.term) || {};
-      /* 若文件里写了节次时间，直接采用，避免套用错误的默认节次；自带时间则跳过智能调整 */
       const recSections = (result && result.sections) || null;
-      const hasOwnTime = !!(recSections && recSections.length);
-      if (hasOwnTime) {
-        S.updateSchedule(sem.id, {
-          sections: recSections.map((x, i) => ({ no: i + 1, start: x.start, end: x.end })),
-          sectionsPreset: 0
-        });
-      }
-      if (term.start) {
-        S.updateSchedule(sem.id, { startDate: term.start });
-        if (term.end) {
-          const sd = D.parseYMD(term.start), ed = D.parseYMD(term.end);
-          if (sd && ed) {
-            const w = Math.round(D.daysBetween(sd, ed) / 7);
-            if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
-          }
-        }
-      }
-      const n = S.addCourses(sem.id, courses);
-      this.state.view = 'week';
-      this.state.week = currentWeek(S.activeSchedule());
-      this.render();
-      this.toast('导入完成，' + n + ' 门课');
-      this.startImportFlow({ scheduleId: sem.id, hasOwnTime, termMissing: !term.start });
+      const term = (result && result.term) || null;
+      this.state.transfer.imagePending = {
+        source: 'file',
+        fileName: baseName,
+        courses: courses,
+        sections: recSections && recSections.length ? recSections : null,
+        term: term && term.start ? term : null,
+        warnings: (result && result.warnings) || [],
+        sectionsChoice: recSections && recSections.length ? 'image' : 'current'
+      };
+      this.state.transfer.prevExpand = '';
+      this.state.transfer.message = null;
+      this.state.transfer.warn = false;
+      this.render(true);
+      this.toast('识别到 ' + courses.length + ' 门课，核对后点写入');
     },
 
     /* 把流程里的名称 / 周数写回课表（切步骤、去学期设置、关闭流程时都会先落盘） */
@@ -2864,18 +2960,31 @@
       if (f.step === 'basic') {
         const opts = Array.from({ length: 30 }, (_, i) => i + 1).map(n =>
           '<option value="' + n + '"' + (n === Number(f.totalWeeks) ? ' selected' : '') + '>' + i18nText(n + ' 周') + '</option>').join('');
+        const sdObj = D.parseYMD(sem.startDate);
+        const notMonday = !!(sdObj && sdObj.getDay() !== 1);
         body = '<div class="modal-body flow-body">' +
           '<label class="flow-field"><span>' + i18nText('课表名称') + '</span>' +
           '<input class="input" data-flow="name" maxlength="30" value="' + esc(f.name) + '" placeholder="' + esc(i18nText('我的课表')) + '"></label>' +
           '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('学期周数') + '</b>' +
           '<span>' + i18nText('周次选择器会出现 1 到这一周') + '</span></div>' +
           '<select class="select" data-flow="weeks" aria-label="' + esc(i18nText('学期周数')) + '">' + opts + '</select></div>' +
-          '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
+          '<div class="flow-row flow-date-row"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
           '<span>' + esc(sem.startDate) + (f.termMissing ? ' · ' + i18nText('未识别到开学日期，已默认本周一') : '') + '</span></div>' +
-          '<button class="btn btn-sm" data-act="flow-open-term">' + i18nText('修改周数和起始开学日') + '</button></div>' +
-          '<p class="flow-hint">' + i18nText('开学日期填开始上课那天（第 1 周周一），不是报到日。周数可以直接在这里改；更多学期设置用右侧入口。') + '</p>' +
+          '<input class="input flow-date-input" type="date" data-flow="startDate" value="' + esc(sem.startDate) + '" aria-label="' + esc(i18nText('开学日期')) + '"></div>' +
+          '<div class="flow-quick-days">' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="-1">' + i18nText('上周一') + '</button>' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="0">' + i18nText('本周一') + '</button>' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="1">' + i18nText('下周一') + '</button>' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-open-term">' + i18nText('修改周数和起始开学日') + '</button>' +
+          '</div>' +
+          (notMonday
+            ? '<div class="flow-monday-warn"><span>' + i18nText('这天不是周一，周次可能偏移') + '</span>' +
+              '<button type="button" class="btn btn-sm" data-act="flow-align-monday">' + i18nText('对齐到该周周一') + '</button></div>'
+            : '') +
+          '<p class="flow-hint">' + i18nText('开学日期填开始上课那天（第 1 周周一），不是报到日。如作息已正确，可直接点「直接完成」。') + '</p>' +
           '</div>' +
           '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">' + i18nText('稍后设置') + '</button>' +
+          '<button class="btn" data-act="flow-quick-finish">' + i18nText('直接完成') + '</button>' +
           '<button class="btn btn-primary" data-act="flow-next">' + i18nText('下一步') + '</button></div>';
       } else if (f.step === 'time') {
         const tab = (mode, label) => '<button type="button" class="' + (f.timeMode === mode ? 'is-active' : '') + '" data-act="flow-time-mode" data-mode="' + mode + '" aria-pressed="' + (f.timeMode === mode ? 'true' : 'false') + '">' + i18nText(label) + '</button>';
@@ -5921,7 +6030,7 @@
           const b = document.querySelector('.board.has-bg');
           if (b) b.style.setProperty('--photo-dim', t.value + '%');
         } else if (t.dataset.imgCi !== undefined && t.dataset.imgF) {
-          const p = self.state.transfer.imagePending;
+          const p = t.dataset.prevKind === 'csv' ? self.state.transfer.pending : self.state.transfer.imagePending;
           const ci = Number(t.dataset.imgCi);
           if (p && p.courses && p.courses[ci]) {
             const val = String(t.value || '').trim();
@@ -5944,7 +6053,13 @@
           const k = t.dataset.flow;
           if (k === 'name') { f.name = t.value; self.commitFlowBasic(); }
           else if (k === 'weeks') { f.totalWeeks = Number(t.value) || f.totalWeeks; self.commitFlowBasic(); }
-          else {
+          else if (k === 'startDate') {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(String(t.value || ''))) {
+              S.updateSchedule(f.scheduleId, { startDate: t.value });
+              f.termMissing = false;
+              self.renderModal();
+            }
+          } else {
             if (k === 'duration') f.smart.duration = Number(t.value);
             else if (k === 'break') f.smart.breakMin = Number(t.value);
             else if (k === 'block-start' || k === 'block-end') {
@@ -5952,6 +6067,30 @@
               if (f.smart.blocks[bi]) f.smart.blocks[bi][k === 'block-start' ? 'start' : 'end'] = t.value;
             }
             self.patchFlowSmart();
+          }
+          return;
+        }
+        if (t.dataset.prevSf) {
+          const p = t.dataset.prevKind === 'csv' ? self.state.transfer.pending : self.state.transfer.imagePending;
+          const ci = Number(t.dataset.prevCi);
+          const si = Number(t.dataset.prevSi);
+          const sess = p && p.courses && p.courses[ci] && p.courses[ci].sessions && p.courses[ci].sessions[si];
+          if (sess) {
+            const sf = t.dataset.prevSf;
+            if (sf === 'day') sess.day = Math.min(7, Math.max(1, Number(t.value) || 1));
+            else if (sf === 'start') {
+              sess.start = Math.min(20, Math.max(1, Number(t.value) || 1));
+              if (sess.end < sess.start) sess.end = sess.start;
+            } else if (sf === 'end') {
+              sess.end = Math.min(20, Math.max(sess.start || 1, Number(t.value) || sess.start || 1));
+            } else if (sf === 'weeks') {
+              const parsedWks = D.parseWeeks(t.value, Math.max(30, S.activeSchedule().totalWeeks || 18));
+              if (parsedWks.length) {
+                sess.weeks = parsedWks;
+                delete p.courses[ci]._inferredWeeks;
+              }
+            }
+            self.render(true);
           }
           return;
         }
@@ -6049,7 +6188,7 @@
           return;
         }
         if (t.dataset.imgCi !== undefined && t.dataset.imgF) {
-          const p = self.state.transfer.imagePending;
+          const p = t.dataset.prevKind === 'csv' ? self.state.transfer.pending : self.state.transfer.imagePending;
           const ci = Number(t.dataset.imgCi);
           if (p && p.courses && p.courses[ci]) {
             const val = String(t.value || '').trim();
@@ -6066,11 +6205,26 @@
           const file = t.files && t.files[0];
           if (!file) return;
           const kind = t.dataset.file;
-          if (kind === 'image') {
+          if (kind === 'image' || (kind === 'smart' && (/^image\//.test(file.type || '') || /\.(jpe?g|png|webp|bmp)$/i.test(file.name || '')))) {
             t.value = '';
             const forceOffline = !!self._forceOfflineOcr;
             self._forceOfflineOcr = false;
             self.handleImageFile(file, forceOffline);
+            return;
+          }
+          if (kind === 'smart' && /\.csv$/i.test(file.name || '')) {
+            t.value = '';
+            file.arrayBuffer().then(buf => {
+              const TI = window.SakuraImport;
+              const text = (TI && TI.bufToText) ? TI.bufToText(buf) : new TextDecoder('utf-8').decode(buf);
+              self.state.transfer.csv = text;
+              const parsed = D.csvToCourses(text, S.activeSchedule().totalWeeks);
+              self.state.transfer.pending = parsed;
+              self.state.transfer.message = parsed.courses.length ? null : '没有解析出课程。';
+              self.state.transfer.warn = !parsed.courses.length;
+              if (self.state.view === 'transfer') self.render(true);
+              if (parsed.courses.length) self.toast('解析到 ' + parsed.courses.length + ' 门课');
+            }).catch(() => self.toast('这个文件读不出来', true));
             return;
           }
           if (kind === 'smart') {
@@ -6165,7 +6319,7 @@
         drop.classList.remove('is-over');
         const file = e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
-        if (drop.dataset.target === 'image') {
+        if (drop.dataset.target === 'image' || (drop.dataset.target === 'smart' && (/^image\//.test(file.type || '') || /\.(jpe?g|png|webp|bmp)$/i.test(file.name || '')))) {
           self.handleImageFile(file, false);
           return;
         }
@@ -6734,10 +6888,13 @@
           this.render(true);
           this.toast('节次时间已恢复默认');
           break;
-        case 'confirm-image': {
+        case 'confirm-image':
+        case 'confirm-image-replace': {
           const p = this.state.transfer.imagePending;
           if (!p) break;
+          const isReplace = act === 'confirm-image-replace';
           const isEdu = p.source === 'edu';
+          const isFile = p.source === 'file';
           const choice = p.sectionsChoice || (p.sections && p.sections.length ? 'image' : 'current');
           let secs = null;
           if (choice === 'image') secs = p.sections || null;
@@ -6746,9 +6903,27 @@
             const pre = D.SECTION_PRESETS.find(x => x.id === choice);
             if (pre) secs = pre.sections;
           }
-          const sem = S.createSchedule(isEdu ? '教务导入课表' : '图片识别课表', { copySections: !secs });
+          const prevSem = S.activeSchedule();
+          let sem;
+          if (isReplace) {
+            sem = prevSem;
+            const prevCourses = S.coursesOf(sem.id).map(c => JSON.parse(JSON.stringify(c)));
+            this.state.lastImportUndo = {
+              mode: 'replace',
+              scheduleId: sem.id,
+              prevCourses: prevCourses,
+              prevSections: (sem.sections || []).map(x => ({ ...x })),
+              prevStartDate: sem.startDate,
+              prevTotalWeeks: sem.totalWeeks
+            };
+            S.coursesOf(sem.id).slice().forEach(c => S.deleteCourse(c.id));
+          } else {
+            const schTitle = isEdu ? '教务导入课表' : (isFile ? (p.fileName || '导入课表') : '图片识别课表');
+            sem = S.createSchedule(schTitle, { copySections: !secs });
+            this.state.lastImportUndo = { mode: 'create', prevScheduleId: prevSem.id, createdScheduleId: sem.id };
+          }
           const baseSecCount = ((S.schedule(sem.id) || sem).sections || []).length;
-          /* 自带时间：导入结果本身带节次时间（教务系统作息 / 图片识别出的作息），跳过智能调整 */
+          /* 自带时间：导入结果本身带节次时间（教务系统作息 / 图片 / 文件识别出的作息），跳过智能调整 */
           const hasOwnTime = choice === 'image' && !!(p.sections && p.sections.length);
           if (secs && secs.length) {
             S.updateSchedule(sem.id, {
@@ -6784,12 +6959,13 @@
           if (finalCount > baseSecCount && stTo === baseSecCount) S.updateStyle({ sectionTo: finalCount });
           const n = S.addCourses(sem.id, p.courses);
           this.state.transfer.imagePending = null;
+          this.state.transfer.prevExpand = '';
           if (isEdu) this.state.transfer.edu = { protocol: p.protocol || this.state.transfer.eduProtocol || 'qz', step: 'idle', message: '' };
           this.state.view = 'week';
           this.state.week = currentWeek(S.activeSchedule());
           this.render();
-          this.toast('导入完成，' + n + ' 门课');
-          this.startImportFlow({ scheduleId: sem.id, hasOwnTime, termMissing });
+          this.toast((isReplace ? '已覆盖当前课表，' : '导入完成，') + n + ' 门课');
+          if (!isReplace) this.startImportFlow({ scheduleId: sem.id, hasOwnTime, termMissing });
           break;
         }
         case 'image-sections': {
@@ -6847,9 +7023,47 @@
           const ci = Number(el.dataset.ci);
           if (p && Array.isArray(p.courses) && ci >= 0 && ci < p.courses.length) {
             p.courses.splice(ci, 1);
+            this.state.transfer.prevExpand = '';
             if (!p.courses.length) this.state.transfer.imagePending = null;
             this.render(true);
           }
+          break;
+        }
+        case 'csv-del-course': {
+          const p = this.state.transfer.pending;
+          const ci = Number(el.dataset.ci);
+          if (p && Array.isArray(p.courses) && ci >= 0 && ci < p.courses.length) {
+            p.courses.splice(ci, 1);
+            this.state.transfer.prevExpand = '';
+            if (!p.courses.length) this.state.transfer.pending = null;
+            this.render(true);
+          }
+          break;
+        }
+        case 'prev-toggle-sess': {
+          const key = (el.dataset.kind || 'img') + ':' + Number(el.dataset.ci);
+          this.state.transfer.prevExpand = this.state.transfer.prevExpand === key ? '' : key;
+          this.render(true);
+          break;
+        }
+        case 'undo-import': {
+          const u = this.state.lastImportUndo;
+          if (!u) break;
+          if (u.mode === 'create') {
+            if (u.prevScheduleId && S.schedule(u.prevScheduleId)) S.setActiveSchedule(u.prevScheduleId);
+            if (u.createdScheduleId && S.schedules.length > 1) S.deleteSchedule(u.createdScheduleId);
+          } else if (u.mode === 'replace' && S.schedule(u.scheduleId)) {
+            S.coursesOf(u.scheduleId).slice().forEach(c => S.deleteCourse(c.id));
+            S.updateSchedule(u.scheduleId, {
+              sections: u.prevSections,
+              startDate: u.prevStartDate,
+              totalWeeks: u.prevTotalWeeks
+            });
+            if (u.prevCourses && u.prevCourses.length) S.addCourses(u.scheduleId, u.prevCourses);
+          }
+          this.state.lastImportUndo = null;
+          this.render();
+          this.toast('已撤销上次导入');
           break;
         }
         case 'pick-image-offline': {
@@ -7132,23 +7346,41 @@
           if (parsed.courses.length) this.toast('解析到 ' + parsed.courses.length + ' 门课');
           break;
         }
-        case 'confirm-csv': {
+        case 'confirm-csv':
+        case 'confirm-csv-replace': {
           const pending = this.state.transfer.pending;
           if (!pending) break;
           if (!pending.courses.length) { this.toast('没有可写入的课程', true); break; }
+          const isReplace = act === 'confirm-csv-replace';
           const base = S.activeSchedule();
-          /* 无论哪种导入方式都必须新建课表，不能覆盖现有课表 */
-          const sem = S.createSchedule('CSV 导入课表', { totalWeeks: base.totalWeeks, copySections: true });
+          let sem;
+          if (isReplace) {
+            sem = base;
+            const prevCourses = S.coursesOf(sem.id).map(c => JSON.parse(JSON.stringify(c)));
+            this.state.lastImportUndo = {
+              mode: 'replace',
+              scheduleId: sem.id,
+              prevCourses: prevCourses,
+              prevSections: (sem.sections || []).map(x => ({ ...x })),
+              prevStartDate: sem.startDate,
+              prevTotalWeeks: sem.totalWeeks
+            };
+            S.coursesOf(sem.id).slice().forEach(c => S.deleteCourse(c.id));
+          } else {
+            sem = S.createSchedule('CSV 导入课表', { totalWeeks: base.totalWeeks, copySections: true });
+            this.state.lastImportUndo = { mode: 'create', prevScheduleId: base.id, createdScheduleId: sem.id };
+          }
           const n = S.addCourses(sem.id, pending.courses);
           this.state.transfer.pending = null;
+          this.state.transfer.prevExpand = '';
           this.state.transfer.csv = '';
           this.state.transfer.message = null;
           this.state.transfer.warn = false;
           this.state.view = 'week';
           this.state.week = currentWeek(S.activeSchedule());
           this.render();
-          this.toast('导入完成，' + n + ' 门课');
-          this.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: true });
+          this.toast((isReplace ? '已覆盖当前课表，' : '导入完成，') + n + ' 门课');
+          if (!isReplace) this.startImportFlow({ scheduleId: sem.id, hasOwnTime: false, termMissing: true });
           break;
         }
         case 'cancel-csv':
@@ -7308,6 +7540,40 @@
           const d = this.ensureSectionDraft();
           f.confirmed = d.sections.map(() => true);
           this.renderModal();
+          break;
+        }
+        case 'flow-pick-monday': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const off = Number(el.dataset.offset) || 0;
+          const now = new Date();
+          const wd = (now.getDay() + 6) % 7;
+          now.setDate(now.getDate() - wd + off * 7);
+          const ymd = D.ymd(now);
+          S.updateSchedule(f.scheduleId, { startDate: ymd });
+          f.termMissing = false;
+          this.renderModal();
+          break;
+        }
+        case 'flow-align-monday': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const sem = S.schedule(f.scheduleId);
+          const d = sem && D.parseYMD(sem.startDate);
+          if (!d) break;
+          const wd = (d.getDay() + 6) % 7;
+          d.setDate(d.getDate() - wd);
+          S.updateSchedule(f.scheduleId, { startDate: D.ymd(d) });
+          f.termMissing = false;
+          this.renderModal();
+          this.toast('已对齐到该周周一');
+          break;
+        }
+        case 'flow-quick-finish': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          this.commitFlowBasic();
+          this.finishImportFlow();
           break;
         }
         case 'flow-finish': {

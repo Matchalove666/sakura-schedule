@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.46.2，2026-12-23）
+## 5. 当前状态（v1.47.0，2026-12-23）
 
-- 能跑：网页/PWA/Android/Electron 源码；328 项逻辑测试与 227 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI；桌面端也可本机离线识别（Windows WinRT OCR / macOS Apple Vision / Linux Tesseract，支持拖拽与 Ctrl+V 粘贴截图），纯网页版离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；329 项逻辑测试与 234 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI；桌面端也可本机离线识别（Windows WinRT OCR / macOS Apple Vision / Linux Tesseract，支持拖拽与 Ctrl+V 粘贴截图），纯网页版离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -670,3 +670,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 文件导入：`importer.js` 新增 `htmlTablesToRows` 配合 `mammoth.convertToHtml` 识别 `.docx` 表格课表；Excel 展开 `ws['!merges']` 并遍历全部工作表；`parseGrid` 扫描前 12 行并支持 `星期天`/单字表头/中文节次，合并去重带上 `weeks`；`parseCellAll` 支持一格多课、单双周与单教师；PDF 教务列兼容全角括号与单双周；`bufToText` 自动回退 GB18030/GBK。
 - 测试：逻辑 319 → 328（importer 36 → 40、edu 44 → 48、i18n 28 → 29），UI 冒烟 227 不变，`npm run build`（5570 KB）通过。
 - 版本 v1.46.2（versionCode 148）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.33）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 54. 导入全流程交互体验升级（v1.47.0，2026-12-23）
+
+- 改动：
+  - `assets/js/ui.js` & `assets/css/app.css`：新增 `analyzePreviewCourses`（检测时间冲突/缺教室/周次待核对并标黄置顶）与 `renderPreviewListHtml`（统一覆盖 PDF/Word/Excel/TXT/CSV/图片/教务，支持点开内联微调星期/节次/周次）；预览作息选择收拢为折叠摘要；支持「覆盖当前课表」与「撤销本次导入」；向导第 1 步新增开学日期直选、快捷周一、非周一对齐提示与「直接完成」；教务卡片突出「选择学校」并折叠协议高级区，文件选区支持自动分流图片与 CSV。
+  - `android/app/src/main/java/cn/sakura/schedule/MainActivity.java`：教务 WebView 增加轻量化课表检测轮询，检测到课表或接口响应后右上角按钮变绿并显示「已检测到课表 · 点此导入」。
+- 测试：逻辑 328 → 329（i18n 29 → 30），UI 冒烟 227 → 234，`npm run build`（5589 KB）通过。
+- 版本 v1.47.0（versionCode 149）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.34）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

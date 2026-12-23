@@ -1538,6 +1538,52 @@
     U.state.modal = null; U.state.update = null; U.renderModal();
   }
 
+  // 53. 导入体验升级：统一可编辑预览 + 异常标黄置顶 + 内联改时间 + 覆盖当前课表与撤销 + 向导直接改开学日期与直接完成
+  {
+    U.state.view = 'transfer';
+    U.completeSmartImport('高数课表.docx', {
+      courses: [
+        { name: '正常课程', teacher: '张明', location: '一教101', sessions: [{ day: 2, start: 1, end: 2, weeks: [1, 2, 3] }] },
+        { name: '冲突课程A', teacher: '李华', location: '二教201', sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3] }] },
+        { name: '冲突课程B', teacher: '王刚', location: '', sessions: [{ day: 1, start: 2, end: 3, weeks: [2, 3, 4] }] }
+      ],
+      sections: null, term: null, warnings: []
+    });
+    const flaggedRows = document.querySelectorAll('.ocr-prev-row.is-flagged');
+    ok('文件导入进入统一可编辑预览并标黄置顶冲突/缺教室课程',
+      !!U.state.transfer.imagePending && flaggedRows.length === 2 &&
+      document.querySelectorAll('.ocr-prev-flag.is-conflict').length === 2,
+      'flagged=' + flaggedRows.length);
+
+    U.action('prev-toggle-sess', { dataset: { kind: 'img', ci: '0' } });
+    ok('点击预览时间可展开星期/节次/周次内联编辑', !!document.querySelector('.ocr-sess-panel [data-prev-sf="day"]'));
+
+    const beforeCount = S.schedules.length;
+    const beforeCourses = S.coursesOf(S.activeSchedule().id).length;
+    U.action('confirm-image-replace', {});
+    ok('「覆盖当前课表」不新建课表并记录可撤销快照',
+      S.schedules.length === beforeCount && S.coursesOf(S.activeSchedule().id).length === 3 && !!U.state.lastImportUndo);
+    U.action('undo-import', {});
+    ok('「撤销本次导入」可恢复覆盖前的课表内容',
+      S.coursesOf(S.activeSchedule().id).length === beforeCourses && !U.state.lastImportUndo);
+
+    // 向导直接改开学日期 + 非周一对齐 + 直接完成
+    U.startImportFlow({ scheduleId: S.activeSchedule().id, hasOwnTime: false, termMissing: true });
+    S.updateSchedule(S.activeSchedule().id, { startDate: '2026-09-02' }); // 周三
+    U.renderModal();
+    ok('导入向导含直接日期输入、快捷周一、非周一对齐提示与「直接完成」',
+      !!document.querySelector('#modal-root [data-flow="startDate"]') &&
+      !!document.querySelector('#modal-root [data-act="flow-pick-monday"]') &&
+      !!document.querySelector('#modal-root [data-act="flow-align-monday"]') &&
+      !!document.querySelector('#modal-root [data-act="flow-quick-finish"]'));
+    U.action('flow-align-monday', {});
+    ok('点「对齐到该周周一」将 2026-09-02（周三）对齐为 2026-08-31（周一）',
+      S.activeSchedule().startDate === '2026-08-31', S.activeSchedule().startDate);
+    U.action('flow-quick-finish', {});
+    ok('点「直接完成」跳过后续步骤并关闭向导', !U.state.modal && !U.state.importFlow);
+    U.state.view = 'week'; U.render();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

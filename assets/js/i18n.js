@@ -1266,7 +1266,29 @@
     '应用内更新新增多源加速（GitCode 国内源 + 多条镜像 + GitHub 兜底）与断点续传，慢速或断连自动切换线路，下载更稳更快。': 'In-app updates now use multi-source acceleration (GitCode mirror + GitHub mirrors + direct fallback) with resumable downloads, switching mirrors automatically on slow or dropped connections.',
     '更新弹窗支持查看下载速度与当前线路、随时取消下载，失败时可一键改用浏览器下载。': 'The update dialog now shows download speed and active source, supports cancelling anytime, and offers one-tap browser download if a download fails.',
     '教务直连更稳：修复学校证书警告点「继续访问」无效、合并单元格导致星期错位、「实验」课程被误判成教室等问题，接口异常时自动回退解析页面。': 'More reliable edu-system import: fixed certificate warnings ignoring "Continue", merged cells shifting weekdays, and lab courses being mistaken for rooms; falls back to parsing the loaded page if API paths differ.',
-    '文件导入升级：支持 Word（.docx）表格课表、Excel 合并单元格与一格多课、单双周与单教师识别，以及 GBK 编码文本/CSV 自动解码。': 'Upgraded file import: now supports Word (.docx) table timetables, Excel merged cells and multi-course cells, odd/even weeks and single-teacher parsing, plus automatic GBK decoding for text/CSV.'
+    '文件导入升级：支持 Word（.docx）表格课表、Excel 合并单元格与一格多课、单双周与单教师识别，以及 GBK 编码文本/CSV 自动解码。': 'Upgraded file import: now supports Word (.docx) table timetables, Excel merged cells and multi-course cells, odd/even weeks and single-teacher parsing, plus automatic GBK decoding for text/CSV.',
+    '时间冲突': 'Time conflict',
+    '周次待核对': 'Check weeks',
+    '缺教室': 'No room',
+    '改时间': 'Edit time',
+    '收起': 'Collapse',
+    '覆盖当前课表': 'Replace current',
+    '撤销本次导入': 'Undo import',
+    '刚刚完成了一次导入，如有误可一键撤销': 'Just imported a timetable — undo in one tap if needed',
+    '已撤销上次导入': 'Last import undone',
+    '找不到学校？手动填网址与系统类型': 'School not listed? Enter URL & system manually',
+    '直接完成': 'Finish now',
+    '上周一': 'Last Mon',
+    '本周一': 'This Mon',
+    '下周一': 'Next Mon',
+    '这天不是周一，周次可能偏移': 'Not a Monday — week numbers may shift',
+    '对齐到该周周一': 'Align to Monday',
+    '已对齐到该周周一': 'Aligned to Monday',
+    '按文件识别作息': 'From file',
+    '选择文件或课表截图（自动分流）': 'Pick a file or screenshot (auto-detects format)',
+    '导入体验全面升级：PDF / Word / Excel / CSV / 图片 / 教务统一可编辑预览，自动标黄置顶时间冲突与待核对课程，支持点开微调星期、节次和周次。': 'Upgraded import experience: unified editable preview for PDF, Word, Excel, CSV, images and edu-system imports, pinning conflicts and items to check at the top with inline weekday/period/week editing.',
+    '配置更省步：导入向导支持直接改开学日期（含快捷周一与非周一提醒）和「直接完成」，预览支持「覆盖当前课表」与撤销本次导入。': 'Fewer setup steps: edit term start date directly in the wizard (with Monday shortcuts and alignment hint) or tap "Finish now"; preview now supports replacing the current timetable and one-tap undo.',
+    '教务登录页检测到课表后自动高亮提示一键导入，协议选项收进高级折叠，文件选区支持自动分流图片与文档。': 'The edu login view highlights the import button as soon as a timetable is detected, collapses protocol options into advanced settings, and auto-routes files and screenshots in one dropzone.'
   };
 
   const W = {

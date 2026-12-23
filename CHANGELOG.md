@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.47.0] - 2026-12-23
+
+### Added
+
+- **全格式统一可编辑预览与异常标黄置顶**：PDF / Word / Excel / 文本 / CSV 与图片、教务导入统一复用可编辑预览列表（`renderPreviewListHtml`）；自动扫描时间冲突、缺教室、周次待核对课程并标黄置顶（`analyzePreviewCourses`），点击课程时间可展开内联微调星期、起止节次与周次。
+- **导入配置向导减负**：预览页作息选择收拢为单行折叠摘要；向导第 1 步新增开学日期直选（`<input type="date">`）+「上周一 / 本周一 / 下周一」快捷按钮 + 非周一自动对齐提示，以及「直接完成」一键直达课表。
+- **覆盖当前课表与一键撤销**：导入预览支持「写入新课表」或「覆盖当前课表」，写入后提供「撤销本次导入」横幅一键恢复。
+- **入口简化与教务检测高亮**：教务卡片突出「选择学校」，将 7 个系统协议收进「找不到学校？手动填网址与系统类型」折叠区；智能识别选区支持自动分流文档、CSV 与课表截图；Android 教务登录 WebView 轮询检测页面课表/接口，命中后右上角按钮自动变绿提示「已检测到课表 · 点此导入」。
+
+### Tests
+
+- 逻辑测试 328 → 329（i18n 29 → 30：1.47.0 导入体验升级文案与公告英文）；UI 冒烟 227 → 234（统一预览标黄置顶、展开改时间、覆盖与撤销、向导直改日期/周一对齐/直接完成）。
+
 ## [1.46.2] - 2026-12-23
 
 ### Fixed
@@ -1295,7 +1308,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.46.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.47.0...HEAD
+[1.47.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.0
 [1.46.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.2
 [1.46.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.1
 [1.46.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.0

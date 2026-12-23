@@ -230,6 +230,10 @@ public class MainActivity extends Activity {
             try { done.setBackgroundColor(Color.parseColor("#FFE15A95")); } catch (Throwable ignored) { }
             done.setOnClickListener(v -> closeEduLogin(true));
             bar.addView(done);
+            final boolean[] detected = { false };
+            final Runnable[] probeLoop = new Runnable[1];
+            final android.os.Handler probeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+            eduProbeHandler = probeHandler;
             box.addView(bar, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -387,6 +391,9 @@ public class MainActivity extends Activity {
                     if (eduCapture) {
                         view.evaluateJavascript(CAPTURE_JS, null);
                     }
+                    if (!detected[0] && probeLoop[0] != null) {
+                        probeHandler.postDelayed(probeLoop[0], 350);
+                    }
                 }
 
                 @Override
@@ -459,6 +466,33 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             eduOverlay = overlay;
             eduWeb = ew;
+            /* 轮询检测页面是否已加载出课表或抓到课表接口，命中后把右上角按钮高亮变绿提示用户可一键导入 */
+            probeLoop[0] = () -> {
+                if (detected[0] || eduWeb != ew || eduOverlay == null) return;
+                try {
+                    ew.evaluateJavascript(
+                        "(function(){try{" +
+                        "var c=(window.top&&window.top.__sakuraCapture)||window.__sakuraCapture;" +
+                        "if(c&&c.length>0)return '1';" +
+                        "function hit(d){try{if(!d||!d.documentElement)return false;" +
+                        "var h=d.documentElement.innerHTML||'';" +
+                        "return /kbtable|kbcontent|fc-time-grid-event|fc-event/i.test(h);}catch(e){return false;}}" +
+                        "if(hit(document))return '1';" +
+                        "for(var i=0;i<window.frames.length;i++){try{if(hit(window.frames[i].document))return '1';}catch(e){}}" +
+                        "}catch(e){}return '0';})()",
+                        val -> {
+                            if (detected[0] || eduWeb != ew || eduOverlay == null) return;
+                            if (val != null && val.contains("1")) {
+                                detected[0] = true;
+                                done.setText(Lang.tr(MainActivity.this, "已检测到课表 · 点此导入", "Timetable ready · Import"));
+                                try { done.setBackgroundColor(Color.parseColor("#FF2EA44F")); } catch (Throwable ignored) { }
+                            } else {
+                                probeHandler.postDelayed(probeLoop[0], 1200);
+                            }
+                        });
+                } catch (Throwable ignored) { }
+            };
+            probeHandler.postDelayed(probeLoop[0], 1500);
             ew.loadUrl(url);
         });
     }
@@ -501,6 +535,10 @@ public class MainActivity extends Activity {
     }
 
     private void finishEduLogin(final boolean ok, final String payloadJson) {
+        if (eduProbeHandler != null) {
+            try { eduProbeHandler.removeCallbacksAndMessages(null); } catch (Throwable ignored) { }
+            eduProbeHandler = null;
+        }
         try {
             if (eduOverlay != null && root != null) root.removeView(eduOverlay);
         } catch (Throwable ignored) { }
@@ -514,6 +552,7 @@ public class MainActivity extends Activity {
         }
     }
     private boolean overlayClosing = false;
+    private android.os.Handler eduProbeHandler = null;
 
     boolean isEduLoginOpen() {
         return eduOverlay != null;

@@ -1459,9 +1459,95 @@ body.is-block-drag .block { cursor: grabbing; }
 @media (hover: hover) {
   .ocr-prev-del:hover { background: var(--danger-soft); color: var(--danger); }
 }
+.ocr-prev-row.is-flagged {
+  border-color: #E0A83A;
+  background: color-mix(in srgb, #E0A83A 8%, var(--surface-solid));
+}
+.ocr-prev-meta-btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.ocr-prev-flags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.ocr-prev-flag {
+  font-size: 10px;
+  line-height: 1.3;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(224, 168, 58, .18);
+  color: #9A6700;
+  font-weight: 600;
+}
+.ocr-prev-flag.is-conflict { background: var(--danger-soft); color: var(--danger); }
+.ocr-sess-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-2);
+}
+.ocr-sess-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ocr-sess-edit .select { height: 28px; font-size: 11.5px; padding: 0 24px 0 8px; }
+.ocr-sess-num { width: 52px; text-align: center; }
+.ocr-sess-wk { width: 108px; }
+.tr-flag-hint {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #9A6700;
+}
+.transfer-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sec-choice-details > summary,
+.edu-adv > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--ink-2);
+  list-style: none;
+  padding: 4px 0;
+}
+.edu-adv { margin-top: 8px; }
+.edu-adv[open] > summary { margin-bottom: 8px; }
+.flow-date-input { width: 148px; height: 32px; font-size: 12.5px; }
+.flow-quick-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.flow-monday-warn {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(224, 168, 58, .14);
+  color: #9A6700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 @media (max-width: 640px) {
   .ocr-prev-row { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) 26px; }
-  .ocr-prev-meta { grid-column: 1 / -1; white-space: normal; }
+  .ocr-prev-meta-btn { grid-column: 1 / -1; }
+  .ocr-prev-meta { white-space: normal; }
 }
 
 /* -------------------------------- 空状态 -------------------------------- */
