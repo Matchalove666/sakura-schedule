@@ -1460,7 +1460,11 @@
     '拖动跟手连续化、修复触感动画失效与精简导入卡片': 'Continuous drag offset, fixed touch animations & removed duplicate import card',
     '拖动课程块保持抓手连续：按住课程块任意位置拖动都不会跳变到顶部或中心，目标落点预览也与课程块本身对齐': 'Continuous drag anchor: grabs the exact spot you touch with zero jump and aligns the drop preview to the block itself.',
     '修复点击触感动画：新增即时按压态（.is-pressed）解决安卓 WebView 内 :active 延迟/失效，补齐底栏与课程块涟漪并调到轻柔可见的透明度': 'Fixed touch animations: added instant .is-pressed feedback for Android WebView, included tabbar & blocks, and tuned ripple opacity to be softly visible.',
-    '精简导入页：移除重复的「从主流课程表软件导入」独立卡片，统一保留在「智能识别课程表」卡片内自动分流': 'Simplified import view: removed the duplicate app-import card and kept all app formats inside Smart Import.'
+    '精简导入页：移除重复的「从主流课程表软件导入」独立卡片，统一保留在「智能识别课程表」卡片内自动分流': 'Simplified import view: removed the duplicate app-import card and kept all app formats inside Smart Import.',
+    /* v1.55.3 */
+    '彻底移除底栏毛玻璃，拖动课程块精简为纯虚线落点框': 'Solid tabbar & clean dashed drop-preview dragging',
+    '彻底移除底部导航栏毛玻璃背景（backdrop-filter），改为纯色实底': 'Removed frosted glass blur from the bottom navigation bar for a crisp solid background.',
+    '拖动课程块取消跟随的虚化课程块，只保留原位置轻淡提示与目标位置完整跨度虚线框': 'Removed the floating drag ghost block, leaving only the subtle original dim and full-span dashed landing preview.'
   };
 
   const W = {

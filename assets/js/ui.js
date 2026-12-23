@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.55.2';
+  const APP_VERSION = '1.55.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.55.3',
+      date: '2026-12-23',
+      title: '彻底移除底栏毛玻璃，拖动课程块精简为纯虚线落点框',
+      items: [
+        '彻底移除底部导航栏毛玻璃背景（backdrop-filter），改为纯色实底',
+        '拖动课程块取消跟随的虚化课程块，只保留原位置轻淡提示与目标位置完整跨度虚线框'
+      ]
+    },
     {
       version: '1.55.2',
       date: '2026-12-23',
@@ -6579,20 +6588,6 @@
             st.grabY = st.y0 - rect.top;
             st.blockW = rect.width;
             st.blockH = rect.height;
-            const ghost = block.cloneNode(true);
-            ghost.classList.add('block-ghost');
-            ghost.style.position = 'fixed';
-            ghost.style.left = rect.left + 'px';
-            ghost.style.top = rect.top + 'px';
-            ghost.style.width = rect.width + 'px';
-            ghost.style.height = rect.height + 'px';
-            ghost.style.right = 'auto';
-            ghost.style.bottom = 'auto';
-            ghost.style.margin = '0';
-            /* 挂在原 .board 内以 100% 继承课程块字号、配色与圆角样式，不脱离作用域导致文字放大 */
-            const host = block.closest('.board') || document.body;
-            host.appendChild(ghost);
-            st.ghost = ghost;
             block.classList.add('is-dragging');
             document.body.classList.add('is-block-drag');
             self.tapFeedback('heavy');
@@ -6602,12 +6597,7 @@
               ev.preventDefault();
               const gLeft = ev.clientX - st.grabX;
               const gTop = ev.clientY - st.grabY;
-              const ghost = st.ghost;
-              if (ghost) {
-                ghost.style.left = gLeft + 'px';
-                ghost.style.top = gTop + 'px';
-              }
-              /* 用被拖动课程块自身的「中心 X + 首节高度中点 Y」匹配落点，保持手指抓取位置连续不跳变 */
+              /* 不再渲染跟随虚化块，只按抓取偏移连续更新目标位置的完整跨度虚线框 */
               const unitH = st.blockH / Math.max(1, st.spanCount);
               const probeX = gLeft + st.blockW / 2;
               const probeY = gTop + Math.min(unitH * 0.5, st.blockH * 0.5);

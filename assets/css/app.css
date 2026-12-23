@@ -2214,8 +2214,7 @@ body.is-block-drag .block { cursor: grabbing; }
     z-index: 60;
     height: calc(64px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
-    background: color-mix(in srgb, var(--bg) 86%, transparent);
-    backdrop-filter: blur(18px);
+    background: var(--surface-solid, var(--bg));
     border-top: 1px solid var(--line);
   }
   .tab {
@@ -4837,15 +4836,12 @@ html[data-theme="night"] .sakura-ripple {
   40%, 80% { transform: translateX(5px); }
 }
 
-/* 长按拖拽课程块：保持原样尺寸与字体不放大、半透明虚化 + 完整跨度落点预览框 */
+/* 长按拖拽课程块：不显示跟随幽灵块，只保留原块轻度虚化与完整跨度虚线落点框 */
 .block-ghost {
-  transform: none !important;
-  opacity: .58 !important;
-  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .22) !important;
-  transition: none !important;
+  display: none !important;
 }
 .block.is-dragging {
-  opacity: .24 !important;
+  opacity: .32 !important;
 }
 .drop-preview {
   position: absolute;

@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.55.3] - 2026-12-23
+
+### Changed
+
+- **彻底移除底部导航栏毛玻璃（`app.css`）**：删除了手机端 `.tabbar` 早期样式里残留的 `backdrop-filter: blur(18px)` 与半透明背景，改为纯色实底 `var(--surface-solid, var(--bg))`。
+- **课程块拖动精简为纯虚线落点框（`ui.js` / `app.css`）**：不再生成跟随手指的 `.block-ghost` 虚化块，拖动时只保留原块轻淡提示和目标位置完整跨度 `.drop-preview` 虚线框。
+
+### Tests
+
+- 逻辑测试 352 → 353（i18n 42 → 43：1.55.3 公告英文）；UI 冒烟 251 项全通过。
+
 ## [1.55.2] - 2026-12-23
 
 ### Fixed
@@ -1516,7 +1527,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.3...HEAD
+[1.55.3]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.3
 [1.55.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.2
 [1.55.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.1
 [1.55.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.0
