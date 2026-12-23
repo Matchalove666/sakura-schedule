@@ -1252,7 +1252,19 @@
     '版本检测元数据发布改用 npm 可信发布（OIDC），不再依赖长期令牌，npmmirror 同步更稳定。': 'Update-check metadata now uses npm Trusted Publishing (OIDC) instead of long-lived tokens, making npmmirror sync more reliable.',
     '桌面版新增本机离线图片识别：不用配置 AI 也能识别课表截图（Windows / macOS / Linux 调用系统自带 OCR，不联网、不需要 Key）。': 'Desktop now supports on-device offline image recognition: recognise timetable screenshots without configuring AI (uses the built-in system OCR on Windows / macOS / Linux — no network, no key).',
     '图片识别更准：支持单字/英文星期表头、彩色跨节卡片与竖排节次时间，识别后可先改课名教室再写入新课表。': 'More accurate image recognition: single-character/English weekday headers, coloured multi-period cards and vertical period times are supported; you can edit course names and rooms before writing to a new timetable.',
-    '修复深色主题刷新后被重置回樱花、单日调课/停课在今日状态与日历导出中不生效、网页端下课提醒忽略开关等问题。': 'Fixed the Dark theme resetting to Sakura after reload, single-day reschedules/cancellations not applying to today\'s status or calendar export, and the web end-of-class reminder ignoring its switch.'
+    '修复深色主题刷新后被重置回樱花、单日调课/停课在今日状态与日历导出中不生效、网页端下课提醒忽略开关等问题。': 'Fixed the Dark theme resetting to Sakura after reload, single-day reschedules/cancellations not applying to today\'s status or calendar export, and the web end-of-class reminder ignoring its switch.',
+    '取消下载': 'Cancel download',
+    '浏览器下载': 'Download in browser',
+    '下载失败，可重试或改用浏览器下载': 'Download failed — retry or download in browser',
+    '正在连接下载源…': 'Connecting to download source…',
+    'GitCode 国内源': 'GitCode mirror',
+    '加速镜像 1': 'Mirror 1',
+    '加速镜像 2': 'Mirror 2',
+    '加速镜像 3': 'Mirror 3',
+    'GitHub 直连': 'GitHub direct',
+    '线路：': 'Source: ',
+    '应用内更新新增多源加速（GitCode 国内源 + 多条镜像 + GitHub 兜底）与断点续传，慢速或断连自动切换线路，下载更稳更快。': 'In-app updates now use multi-source acceleration (GitCode mirror + GitHub mirrors + direct fallback) with resumable downloads, switching mirrors automatically on slow or dropped connections.',
+    '更新弹窗支持查看下载速度与当前线路、随时取消下载，失败时可一键改用浏览器下载。': 'The update dialog now shows download speed and active source, supports cancelling anytime, and offers one-tap browser download if a download fails.'
   };
 
   const W = {

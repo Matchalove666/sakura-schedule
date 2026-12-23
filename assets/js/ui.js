@@ -107,10 +107,18 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.46.0';
+  const APP_VERSION = '1.46.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.46.1',
+      date: '2026-12-23',
+      items: [
+        '应用内更新新增多源加速（GitCode 国内源 + 多条镜像 + GitHub 兜底）与断点续传，慢速或断连自动切换线路，下载更稳更快。',
+        '更新弹窗支持查看下载速度与当前线路、随时取消下载，失败时可一键改用浏览器下载。'
+      ]
+    },
     {
       version: '1.46.0',
       date: '2026-12-22',
@@ -3947,6 +3955,34 @@
       return Math.floor(ms / 86400000) + ' 天前';
     },
 
+    /* 构造 APK 多源下载列表：GitCode 国内源优先，其次多条 GitHub 加速镜像，最后 GitHub 直连兜底 */
+    buildApkMirrors(tag, directUrl) {
+      let t = String(tag || '').trim();
+      if (t && !/^v/i.test(t)) t = 'v' + t;
+      const direct = String(directUrl || (t
+        ? 'https://github.com/Matchalove666/sakura-schedule/releases/download/' + t + '/sakura-schedule.apk'
+        : '')).trim();
+      const raw = [];
+      if (t) {
+        raw.push({
+          name: 'GitCode 国内源',
+          url: 'https://gitcode.com/Matchalove666/sakura-schedule/releases/download/' + t + '/sakura-schedule.apk'
+        });
+      }
+      if (direct) {
+        raw.push({ name: '加速镜像 1', url: 'https://gh-proxy.com/' + direct });
+        raw.push({ name: '加速镜像 2', url: 'https://ghfast.top/' + direct });
+        raw.push({ name: '加速镜像 3', url: 'https://ghproxy.net/' + direct });
+        raw.push({ name: 'GitHub 直连', url: direct });
+      }
+      const seen = new Set();
+      return raw.filter(item => {
+        if (!item.url || seen.has(item.url)) return false;
+        seen.add(item.url);
+        return true;
+      });
+    },
+
     /* 版本检测：对比最新发布；autoPopup=true 时发现新版本自动弹更新框；
        forcePopup=true（用户手动点版本状态）时忽略「暂不更新」，直接弹更新框。
        全部源都失败时用上次成功的缓存结果（标注检测时间），发现新版本仍可更新 */
@@ -3980,13 +4016,15 @@
               version: String(r.tag_name || '').replace(/^v/i, ''),
               items: this.updateNoteItems(r.body || '')
             }));
+          const apkUrl = apkAsset ? apkAsset.browser_download_url
+            : 'https://github.com/Matchalove666/sakura-schedule/releases/download/' + tag + '/sakura-schedule.apk';
           this.state.update = {
             version: latest,
             body: rel.body || '',
             notes: notes,
-            /* 备用源没有 assets：按发布流程固定产物名拼下载地址 */
-            apkUrl: apkAsset ? apkAsset.browser_download_url
-              : 'https://github.com/Matchalove666/sakura-schedule/releases/download/' + tag + '/sakura-schedule.apk',
+            /* 备用源没有 assets：按发布流程固定产物名拼下载地址，并附带多源镜像列表 */
+            apkUrl: apkUrl,
+            apkUrls: this.buildApkMirrors(tag, apkUrl),
             pageUrl: 'https://github.com/Matchalove666/sakura-schedule/releases/tag/' + tag,
             phase: 'idle'
           };
@@ -4719,9 +4757,14 @@
           '<button class="btn btn-sm" data-act="native-install-perm">去开启</button></div>'
         : '';
       const phase = u.phase || 'idle';
+      const errNote = (u.lastError && phase === 'idle')
+        ? '<div class="update-perm-note"><span>下载失败，可重试或改用浏览器下载</span>' +
+          '<button class="btn btn-sm" data-act="update-browser">浏览器下载</button></div>'
+        : '';
       let foot;
       if (phase === 'downloading') {
-        foot = '<button class="btn btn-primary" disabled>正在下载…</button>';
+        foot = '<button class="btn btn-ghost" data-act="update-cancel">取消下载</button>' +
+               '<button class="btn btn-primary" disabled>正在下载…</button>';
       } else if (phase === 'downloaded') {
         foot = '<button class="btn btn-ghost" data-act="update-later">暂不更新</button>' +
                '<button class="btn btn-primary" data-act="update-install">安装更新</button>';
@@ -4742,48 +4785,60 @@
           '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
         '<div class="modal-body changelog-body">' + listHtml + '</div>' +
         this.updateProgressHtml(u) +
+        errNote +
         installNote +
         '<div class="modal-foot">' + foot + '</div>' +
         '</div>'
       );
     },
 
+    formatUpdateProgressText(p) {
+      const total = Number(p.total) > 0 ? Number(p.total) : 0;
+      const downloaded = Number(p.downloaded) || 0;
+      const speed = Number(p.speed) > 0 ? Number(p.speed) : 0;
+      const source = String(p.source || '').trim();
+      const pct = total ? Math.min(100, Math.round(downloaded * 100 / total)) : null;
+      const parts = [];
+      if (pct != null) {
+        parts.push(pct + '% · ' + fmtSize(downloaded) + ' / ' + fmtSize(total));
+      } else if (downloaded) {
+        parts.push(fmtSize(downloaded) + ' …');
+      } else {
+        parts.push(source ? i18nText('正在下载…') : i18nText('正在连接下载源…'));
+      }
+      if (speed > 0) parts.push(fmtSize(speed) + '/s');
+      if (source) parts.push(i18nText('线路：') + i18nText(source));
+      return parts.join(' · ');
+    },
+
     updateProgressHtml(u) {
       if (!u || u.phase !== 'downloading') return '';
-      const p = u.progress || { downloaded: 0, total: 0 };
+      const p = u.progress || { downloaded: 0, total: 0, speed: 0, source: '' };
       const total = Number(p.total) > 0 ? Number(p.total) : 0;
       const downloaded = Number(p.downloaded) || 0;
       const pct = total ? Math.min(100, Math.round(downloaded * 100 / total)) : null;
       const indeterminate = pct == null;
       const width = indeterminate ? 34 : Math.max(2, pct);
-      const text = indeterminate
-        ? (downloaded ? fmtSize(downloaded) + ' …' : '正在下载…')
-        : pct + '% · ' + fmtSize(downloaded) + ' / ' + fmtSize(total);
+      const text = this.formatUpdateProgressText(p);
       return '<div class="update-progress' + (indeterminate ? ' is-indeterminate' : '') + '" data-update-progress>' +
         '<div class="progress"><i style="width:' + width + '%"></i></div>' +
-        '<div class="update-progress-text">' + text + '</div></div>';
+        '<div class="update-progress-text">' + esc(text) + '</div></div>';
     },
 
-    /* 进度事件来得频繁（每 120ms 或每 1%），只改进度条 DOM，不重建弹窗 */
+    /* 进度事件来得频繁（每 250ms），只改进度条 DOM，不重建弹窗 */
     patchUpdateProgress() {
       const u = this.state.update;
       const el = document.querySelector('[data-update-progress]');
       if (!u || !el) return;
-      const p = u.progress || { downloaded: 0, total: 0 };
+      const p = u.progress || { downloaded: 0, total: 0, speed: 0, source: '' };
       const total = Number(p.total) > 0 ? Number(p.total) : 0;
-      const downloaded = Number(p.downloaded) || 0;
-      const pct = total ? Math.min(100, Math.round(downloaded * 100 / total)) : null;
+      const pct = total ? Math.min(100, Math.round((Number(p.downloaded) || 0) * 100 / total)) : null;
       const indeterminate = pct == null;
       el.classList.toggle('is-indeterminate', indeterminate);
       const bar = el.querySelector('.progress i');
       if (bar) bar.style.width = (indeterminate ? 34 : Math.max(2, pct)) + '%';
       const txt = el.querySelector('.update-progress-text');
-      if (txt) {
-        const t0 = i18nText('正在下载…');
-        txt.textContent = indeterminate
-          ? (downloaded ? fmtSize(downloaded) + ' …' : t0)
-          : pct + '% · ' + fmtSize(downloaded) + ' / ' + fmtSize(total);
-      }
+      if (txt) txt.textContent = this.formatUpdateProgressText(p);
     },
 
     sectionsCustomModal() {
@@ -6122,7 +6177,12 @@
       window.addEventListener('sakura:update-progress', ev => {
         const d = ev.detail || {};
         if (!self.state.update || self.state.update.phase !== 'downloading') return;
-        self.state.update.progress = { downloaded: Number(d.downloaded) || 0, total: Number(d.total) || 0 };
+        self.state.update.progress = {
+          downloaded: Number(d.downloaded) || 0,
+          total: Number(d.total) || 0,
+          speed: Number(d.speed) || 0,
+          source: String(d.source || '')
+        };
         self.patchUpdateProgress();
       });
       window.addEventListener('sakura:update-downloaded', ev => {
@@ -6131,6 +6191,7 @@
           self.state.update.apkPath = path;
           self.state.update.phase = 'downloaded';
           self.state.update.progress = null;
+          self.state.update.lastError = '';
           if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
           /* 下载完直接拉起系统安装器；弹窗仍停在「已下载」，保留「安装更新 / 暂不更新」按钮。
              缺「安装未知应用」权限时 installApk 会跳到系统授权页并提示，
@@ -6142,7 +6203,11 @@
       window.addEventListener('sakura:update-error', ev => {
         const msg = (ev.detail && ev.detail.message) || '下载失败';
         self.toast('更新下载失败：' + msg, true);
-        if (self.state.update) { self.state.update.phase = 'idle'; self.state.update.progress = null; }
+        if (self.state.update) {
+          self.state.update.phase = 'idle';
+          self.state.update.progress = null;
+          self.state.update.lastError = msg;
+        }
         if (self.state.modal && self.state.modal.type === 'update') self.renderModal();
       });
       window.addEventListener('sakura:permission', ev => {
@@ -6968,11 +7033,32 @@
           if (!u || !u.apkUrl) break;
           const nat = window.SakuraNative;
           if (nat && nat.available) {
+            u.lastError = '';
             u.phase = 'downloading';
-            u.progress = { downloaded: 0, total: 0 };
+            u.progress = { downloaded: 0, total: 0, speed: 0, source: '' };
             this.renderModal();
-            nat.downloadUpdate(u.apkUrl, '樱花课程表-v' + u.version + '.apk');
+            const mirrors = (Array.isArray(u.apkUrls) && u.apkUrls.length)
+              ? u.apkUrls
+              : this.buildApkMirrors('v' + u.version, u.apkUrl);
+            nat.downloadUpdate(u.apkUrl, '樱花课程表-v' + u.version + '.apk', mirrors);
           }
+          break;
+        }
+        case 'update-cancel': {
+          const u = this.state.update;
+          const nat = window.SakuraNative;
+          if (nat && typeof nat.cancelUpdateDownload === 'function') nat.cancelUpdateDownload();
+          if (u) { u.phase = 'idle'; u.progress = null; }
+          this.renderModal();
+          break;
+        }
+        case 'update-browser': {
+          const u = this.state.update;
+          const target = (u && ((u.apkUrls && u.apkUrls[0] && u.apkUrls[0].url) || u.apkUrl || u.pageUrl)) || '';
+          if (!target) break;
+          const nat = window.SakuraNative;
+          if (nat && typeof nat.openExternalUrl === 'function') nat.openExternalUrl(target);
+          else window.open(target, '_blank', 'noopener');
           break;
         }
         case 'update-install': {

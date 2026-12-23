@@ -121,6 +121,19 @@ jobs:
             echo "已创建 release $TAG"
           fi
 
+      - name: Publish APK to GitCode Release
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}
+          GITCODE_REPO: ${{ vars.GITCODE_REPO || 'Matchalove666/sakura-schedule' }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          export TAG="v$VERSION"
+          export NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          export APK_PATH="android/sakura-schedule.apk"
+          node tools/sync-gitcode.mjs
+
   build-desktop:
     name: Build Electron (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

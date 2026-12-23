@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.46.0，2026-12-22）
+## 5. 当前状态（v1.46.1，2026-12-23）
 
-- 能跑：网页/PWA/Android/Electron 源码；315 项逻辑测试与 224 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI；桌面端也可本机离线识别（Windows WinRT OCR / macOS Apple Vision / Linux Tesseract，支持拖拽与 Ctrl+V 粘贴截图），纯网页版离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
+- 能跑：网页/PWA/Android/Electron 源码；319 项逻辑测试与 227 项 UI 冒烟通过（UI 冒烟已在 CI 中运行）；PDF/Word/Excel/文本 智能导入可用（含横向周课表 xls、教务网格 PDF 按星期列解析并带出节次时间；课程节次以课表文字为准，不被排版占行误导；教务导入支持中文节次标签，不再整体下移）；安卓版未配置 AI 也能离线识别课表截图（ML Kit 中文 OCR，本机运行、不联网、不需要 Key），已配置 AI 仍优先用 AI；桌面端也可本机离线识别（Windows WinRT OCR / macOS Apple Vision / Linux Tesseract，支持拖拽与 Ctrl+V 粘贴截图），纯网页版离线识别研发中；所有导入方式新建课表并进入配置流程（命名 / 周数 / 智能调整含大课间自动推断 / 精细调整 / 精确确认）；分享码升级为「完整克隆」（节次时间 / 开学日期 / 周数 / 外观一并带走，扫码或粘贴导入直接可用）+ 二维码；四套主题各有配套的进入加载页；空课表有「3 步上手」引导与导入大按钮；选择学校有「热门学校 · 可直接导入」快捷入口，教务登录默认电脑版；设置 → 提醒与通知可「测试上课提醒」与「全屏提醒测试」（真实上课提醒到点拉起全屏提醒页）、查看「精确闹钟 / 锁屏通知 / 全屏通知」状态；我的课表每行可删除；开学日期处说明「开始上课那天」；周视图非本周只有明确单双周的课程淡化显示，普通周次课程直接隐藏；应用内更新检测（GitHub / npmmirror / jsDelivr 多源并行，失败回退上次结果）与 APK 下载安装。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；三语界面（含软件名与桌面图标名）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新/通知）、iOS（仅图标包）、正式签名、文档同步（本次已校准，见 `BUILDING.md` §10）。
 - 详见 [`HANDOFF.md`](HANDOFF.md)。
@@ -652,3 +652,14 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 批次 B（审计修复）：`store.js` 保留 `night` 主题并在 `normalize` 校验主题枚举；`main.js` 的 `checkReminder` 改用 `D.dayOccurrences` + `D.mergeAdjacentSessions`，尊重 `endReminder` / `endLeadMinutes`，文案走 i18n，超 400 条只清非今日记录；`domain.js` 的 `nowState` 与 `toICS` 支持 `overrides` 且 `ui.js` 传入；`ui.js` 的 `dragBlock` 节次上限改用当前作息长度、`export-ics` 传 `overrides`；`ai.js` override 改用 `D.parseYMD` 与 `D.sessionSpan`；`sw.js` 预缓存补 `feedback.js`、`vendor/qrcode.js`，离线兜底只对 `navigate` 返回 `index.html`；`serve.js` 捕获 `decodeURIComponent` 异常、`path.relative` 目录穿越校验、补全 MIME；`MainActivity` 拦截 `..`/反斜杠、二进制资源不设 UTF-8、补全 MIME 且默认 `application/octet-stream`；Electron 外链仅放行 `http/https` 并拦 `will-navigate`。
 - 测试：逻辑 309 → 315（domain 77 → 80：停课/调课后的今日状态、ICS 调课停课导出；store 16 → 18：night 主题保持与非法主题回落；i18n 26 → 27：1.46.0 公告英文）；UI 冒烟 224 不变；`npm run build` 与 `npm run build:pwa` 通过。
 - 版本 v1.46.0（versionCode 146）；文档同步 README / README.en / CONTRIBUTING / BUILDING / ARCHITECTURE（§7、§10.6、§10.31）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 52. 应用内更新多源加速、断点续传与 GitCode 同步（v1.46.1，2026-12-23）
+
+- 背景：v1.45.7 接入离线 OCR 后 APK 增至约 13 MB；版本检测虽已接入 npmmirror / jsDelivr 多源并行，但应用内 APK 下载仍死磕单一 GitHub Release 地址，国内网络频繁断连、无断点续传、读超时 120 秒假死且无脏包校验。
+- 改动：
+  - `assets/js/ui.js`：新增 `buildApkMirrors(tag, directUrl)`（GitCode 国内源 → gh-proxy / ghfast / ghproxy.net → GitHub 直连兜底）；更新弹窗进度展示实时速度与当前线路，新增「取消下载」按钮，下载失败后显示「浏览器下载」兜底按钮。
+  - `assets/js/native.js`：`downloadUpdate` 优先调 `downloadUpdateMulti`（兼容旧桥），新增 `cancelUpdateDownload`、`openExternalUrl`，`onUpdateProgress` 透传 `speed` / `source`。
+  - `android/app/src/main/java/cn/sakura/schedule/SakuraBridge.java`：重写为 `.part` + HTTP `Range` 断点续传下载器，每源 2 次尝试，建连 10s / 读超时 15s，连续 10s 均速 `< 16 KB/s` 自动保留进度切源；手写最多 6 跳重定向；校验 `Content-Type`（拒 HTML）、长度与 `PK\x03\x04` 魔数后重命名；新增 `cancelUpdateDownload` 与 `openExternalUrl`（校验 `http/https`）。
+  - `tools/sync-gitcode.mjs` 与 `.github/workflows/ci.yml`：CI `build-android` 发布 GitHub Release 后同步推送代码/tag 并上传 APK 到 GitCode Release（未配 `GITCODE_TOKEN` 自动跳过，`continue-on-error: true`）。
+- 测试：逻辑 315 → 319（i18n 27 → 28、native 17 → 20），UI 冒烟 224 → 227，`npm run build` 生成 5554 KB 单文件 HTML 通过。
+- 版本 v1.46.1（versionCode 147）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.32）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

@@ -1507,6 +1507,37 @@
     U.state.settingsPage = null; U.state.view = 'week'; U.state.week = 11; U.render();
   }
 
+  // 52. 应用内更新：多源加速镜像顺序、下载进度速度/线路与取消、失败后浏览器下载兜底
+  {
+    const mirrors = U.buildApkMirrors('v1.46.1', 'https://github.com/Matchalove666/sakura-schedule/releases/download/v1.46.1/sakura-schedule.apk');
+    ok('APK 镜像列表：GitCode 国内源排第一，GitHub 直连排最后',
+      mirrors.length >= 4 &&
+      mirrors[0].url.indexOf('https://gitcode.com/') === 0 &&
+      mirrors[mirrors.length - 1].url.indexOf('https://github.com/') === 0 &&
+      mirrors.some(m => m.url.indexOf('gh-proxy.com') >= 0),
+      JSON.stringify(mirrors.map(m => m.name)));
+
+    U.state.update = {
+      version: '1.46.1', body: '- x', notes: [{ version: '1.46.1', items: ['测试'] }],
+      apkUrl: mirrors[mirrors.length - 1].url, apkUrls: mirrors, pageUrl: 'https://github.com/x',
+      phase: 'downloading',
+      progress: { downloaded: 1024 * 1024, total: 2 * 1024 * 1024, speed: 512 * 1024, source: 'GitCode 国内源' }
+    };
+    U.state.modal = { type: 'update' }; U.renderModal();
+    const progTxt = (document.querySelector('[data-update-progress] .update-progress-text') || {}).textContent || '';
+    ok('更新下载中显示速度、当前线路与「取消下载」按钮',
+      progTxt.indexOf('50%') >= 0 && progTxt.indexOf('/s') >= 0 && progTxt.indexOf('GitCode 国内源') >= 0 &&
+      !!document.querySelector('[data-act="update-cancel"]'),
+      progTxt);
+
+    U.state.update.phase = 'idle';
+    U.state.update.progress = null;
+    U.state.update.lastError = 'HTTP 502';
+    U.renderModal();
+    ok('更新下载失败后显示「浏览器下载」兜底按钮', !!document.querySelector('[data-act="update-browser"]'));
+    U.state.modal = null; U.state.update = null; U.renderModal();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

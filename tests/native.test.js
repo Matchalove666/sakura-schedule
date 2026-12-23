@@ -220,6 +220,65 @@ async function ta(name, fn) {
     require('../assets/js/native.js');
   });
 
+  console.log('\n应用内更新多源下载桥');
+
+  await ta('downloadUpdate 优先调用 downloadUpdateMulti 并传入 JSON 镜像列表', async () => {
+    let multiCall = null, singleCall = null, cancelCount = 0;
+    const saved = global.AndroidSakura;
+    const savedNative = global.SakuraNative;
+    delete require.cache[require.resolve('../assets/js/native.js')];
+    global.AndroidSakura = {
+      downloadUpdateMulti(json, name) { multiCall = { list: JSON.parse(json), name }; },
+      downloadUpdate(url, name) { singleCall = { url, name }; },
+      cancelUpdateDownload() { cancelCount++; }
+    };
+    require('../assets/js/native.js');
+    const mirrors = [{ name: 'GitCode 国内源', url: 'https://gitcode.com/a.apk' }, { name: 'GitHub 直连', url: 'https://github.com/a.apk' }];
+    global.SakuraNative.downloadUpdate('https://github.com/a.apk', 'app.apk', mirrors);
+    assert.equal(singleCall, null);
+    assert.deepEqual(multiCall, { list: mirrors, name: 'app.apk' });
+    global.SakuraNative.cancelUpdateDownload();
+    assert.equal(cancelCount, 1);
+    global.AndroidSakura = saved;
+    global.SakuraNative = savedNative;
+    delete require.cache[require.resolve('../assets/js/native.js')];
+    require('../assets/js/native.js');
+  });
+
+  await ta('旧原生桥缺少 downloadUpdateMulti 时回退调用单源 downloadUpdate', async () => {
+    let singleCall = null;
+    const saved = global.AndroidSakura;
+    const savedNative = global.SakuraNative;
+    delete require.cache[require.resolve('../assets/js/native.js')];
+    global.AndroidSakura = {
+      downloadUpdate(url, name) { singleCall = { url, name }; }
+    };
+    require('../assets/js/native.js');
+    global.SakuraNative.downloadUpdate('https://github.com/a.apk', 'app.apk', [{ name: 'm', url: 'https://x/a.apk' }]);
+    assert.deepEqual(singleCall, { url: 'https://github.com/a.apk', name: 'app.apk' });
+    global.AndroidSakura = saved;
+    global.SakuraNative = savedNative;
+    delete require.cache[require.resolve('../assets/js/native.js')];
+    require('../assets/js/native.js');
+  });
+
+  await ta('onUpdateProgress 透传 speed 与 source 并兼容旧双参数调用', async () => {
+    const events = [];
+    const savedDispatch = global.dispatchEvent;
+    const savedCE = global.CustomEvent;
+    global.CustomEvent = function (type, init) { this.type = type; this.detail = init && init.detail; };
+    global.dispatchEvent = ev => events.push(ev);
+    try {
+      global.sakuraNative.onUpdateProgress(1024, 2048, 51200, 'GitCode 国内源');
+      global.sakuraNative.onUpdateProgress(512, 1024);
+    } finally {
+      global.dispatchEvent = savedDispatch;
+      global.CustomEvent = savedCE;
+    }
+    assert.deepEqual(events[0].detail, { downloaded: 1024, total: 2048, speed: 51200, source: 'GitCode 国内源' });
+    assert.deepEqual(events[1].detail, { downloaded: 512, total: 1024, speed: 0, source: '' });
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {

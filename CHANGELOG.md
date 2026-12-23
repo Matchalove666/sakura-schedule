@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.46.1] - 2026-12-23
+
+### Added
+
+- **应用内更新多源加速与断点续传**：安卓原生下载器（`SakuraBridge.downloadUpdateMulti`）支持按优先级依次尝试「GitCode 国内源 → 多条 GitHub 加速镜像 → GitHub 直连兜底」，写入 `.part` 临时文件并用 HTTP `Range` 断点续传；单源停滞或连续 10 秒平均速度低于 16 KB/s 时自动保留进度并切换下一线路；完成后校验长度与 ZIP/APK 文件头（`PK\x03\x04`）防脏包。
+- **更新弹窗体验增强**：下载进度显示实时速度与当前线路，新增「取消下载」按钮；下载失败时显示提示并提供「浏览器下载」兜底按钮（`SakuraBridge.openExternalUrl` 校验 `http/https`）。
+- **GitCode Release 自动同步**：新增 `tools/sync-gitcode.mjs` 并在 `.github/workflows/ci.yml` 的 `build-android` 接入 `Publish APK to GitCode Release`（未配置 `GITCODE_TOKEN` 时自动跳过，`continue-on-error: true` 不阻断主发布链路）。
+
+### Tests
+
+- 逻辑测试 315 → 319（i18n 27 → 28：1.46.1 更新下载与公告英文；native 17 → 20：多源下载桥、旧桥回退、取消与进度透传）；UI 冒烟 224 → 227（镜像列表顺序、速度/线路与取消按钮、失败后浏览器下载按钮）。
+
 ## [1.46.0] - 2026-12-22
 
 ### Added
@@ -1271,7 +1283,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.46.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.46.1...HEAD
+[1.46.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.1
 [1.46.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.46.0
 [1.45.9]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.9
 [1.45.8]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.45.8

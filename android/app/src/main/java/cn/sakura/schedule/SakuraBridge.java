@@ -53,6 +53,8 @@ public class SakuraBridge {
     /* 点通知打开「今日」页：冷启动先存着，页面启动后调用 consumeOpenRequest() 取走 */
     private String pendingOpen = null;
     private boolean pageReady = false;
+    private volatile int updateDownloadSeq = 0;
+    private volatile boolean updateCancelled = false;
 
     SakuraBridge(Activity activity, WebView web) {
         this.activity = activity;
@@ -848,56 +850,308 @@ public class SakuraBridge {
         }).start();
     }
 
-    /** 下载更新 APK 到 cache/apk/，完成后回调 onUpdateDownloaded(path) / onUpdateDownloadFailed(msg) */
+    /** 用系统浏览器打开 http/https 外链（用于下载失败时跳转浏览器下载） */
+    @JavascriptInterface
+    public void openExternalUrl(String url) {
+        if (url == null) return;
+        String u = url.trim();
+        if (!u.startsWith("http://") && !u.startsWith("https://")) return;
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(i);
+            } catch (Exception e) {
+                toast(Lang.tr(activity, "没有可用的浏览器", "No browser available"));
+            }
+        });
+    }
+
+    /** 取消当前进行中的更新下载 */
+    @JavascriptInterface
+    public void cancelUpdateDownload() {
+        updateCancelled = true;
+        updateDownloadSeq++;
+    }
+
+    /** 兼容旧单源调用：委托给多源断点续传下载器 */
     @JavascriptInterface
     public void downloadUpdate(String url, String filename) {
+        try {
+            JSONArray arr = new JSONArray();
+            JSONObject o = new JSONObject();
+            o.put("name", "GitHub");
+            o.put("url", url == null ? "" : url);
+            arr.put(o);
+            downloadUpdateMulti(arr.toString(), filename);
+        } catch (Exception e) {
+            final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            web.post(() -> web.evaluateJavascript(
+                    "window.sakuraNative&&sakuraNative.onUpdateDownloadFailed(" + JSONObject.quote(msg) + ")", null));
+        }
+    }
+
+    /** 多源加速 + 断点续传 + 文件校验下载更新 APK */
+    @JavascriptInterface
+    public void downloadUpdateMulti(String sourcesJson, String filename) {
+        final int seq = ++updateDownloadSeq;
+        updateCancelled = false;
         new Thread(() -> {
+            String lastErr = Lang.tr(activity, "所有下载源均不可用", "All download sources failed");
             try {
+                String safeName = sanitizeFilename(filename);
+                if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) safeName = safeName + ".apk";
                 File dir = new File(activity.getCacheDir(), "apk");
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建缓存目录", "Cannot create cache folder"));
-                File file = new File(dir, filename);
-                java.net.URL u = new java.net.URL(url);
-                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) u.openConnection();
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(120000);
-                conn.setInstanceFollowRedirects(true);
-                conn.connect();
-                if (conn.getResponseCode() != 200) throw new Exception(Lang.tr(activity, "下载失败 HTTP ", "Download failed HTTP ") + conn.getResponseCode());
-                long total = conn.getContentLengthLong();   /* 可能 -1（chunked 没有长度） */
-                java.io.InputStream in = conn.getInputStream();
-                java.io.FileOutputStream out = new java.io.FileOutputStream(file);
-                byte[] buf = new byte[8192];
-                int n;
-                long done = 0;
-                long lastPost = 0;
-                int lastPct = -1;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                    done += n;
-                    long now = System.currentTimeMillis();
-                    int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
-                    /* 节流：每 120ms 且百分比有变化才回调，最多 100 次左右 */
-                    if (now - lastPost >= 120 && (total <= 0 || pct != lastPct)) {
-                        lastPost = now;
-                        lastPct = pct;
-                        final long fDone = done;
-                        final long fTotal = total;
-                        web.post(() -> web.evaluateJavascript(
-                                "window.sakuraNative&&sakuraNative.onUpdateProgress(" + fDone + "," + fTotal + ")", null));
+                File partFile = new File(dir, safeName + ".part");
+                File finalFile = new File(dir, safeName);
+
+                JSONArray sources = new JSONArray(sourcesJson == null ? "[]" : sourcesJson);
+                if (sources.length() == 0) throw new Exception(Lang.tr(activity, "没有可用的下载源", "No download sources available"));
+
+                for (int srcIdx = 0; srcIdx < sources.length(); srcIdx++) {
+                    if (updateCancelled || seq != updateDownloadSeq) return;
+                    JSONObject src = sources.optJSONObject(srcIdx);
+                    if (src == null) continue;
+                    String srcName = src.optString("name", "");
+                    String srcUrl = src.optString("url", "").trim();
+                    if (!srcUrl.startsWith("http://") && !srcUrl.startsWith("https://")) continue;
+
+                    boolean hasMoreSources = srcIdx < sources.length() - 1;
+                    for (int attempt = 0; attempt < 2; attempt++) {
+                        if (updateCancelled || seq != updateDownloadSeq) return;
+                        HttpURLConnection conn = null;
+                        InputStream in = null;
+                        FileOutputStream out = null;
+                        boolean switchSource = false;
+                        try {
+                            if (partFile.exists() && partFile.length() > 0 && !isZipFile(partFile)) {
+                                //noinspection ResultOfMethodCallIgnored
+                                partFile.delete();
+                            }
+                            long existing = partFile.exists() ? partFile.length() : 0;
+                            postUpdateProgress(seq, existing, -1, 0, srcName);
+
+                            conn = openWithRedirects(srcUrl, existing);
+                            int code = conn.getResponseCode();
+                            long total = -1;
+                            boolean append = false;
+                            if (code == HttpURLConnection.HTTP_PARTIAL) {
+                                append = true;
+                                total = parseContentRangeTotal(conn.getHeaderField("Content-Range"));
+                                long cl = conn.getContentLengthLong();
+                                if (total <= 0 && cl > 0) total = existing + cl;
+                            } else if (code == HttpURLConnection.HTTP_OK) {
+                                String ct = conn.getContentType();
+                                if (ct != null && ct.toLowerCase(java.util.Locale.ROOT).contains("text/html")) {
+                                    throw new Exception(Lang.tr(activity, "镜像返回了网页", "Mirror returned an HTML page"));
+                                }
+                                existing = 0;
+                                total = conn.getContentLengthLong();
+                                append = false;
+                            } else if (code == 416) {
+                                // Range 越界：清掉临时文件再重试一次
+                                //noinspection ResultOfMethodCallIgnored
+                                partFile.delete();
+                                lastErr = "HTTP 416";
+                                continue;
+                            } else {
+                                throw new Exception("HTTP " + code);
+                            }
+
+                            in = conn.getInputStream();
+                            out = new FileOutputStream(partFile, append);
+                            byte[] buf = new byte[32768];
+                            int n;
+                            long done = existing;
+                            long srcBytes = 0;
+                            long srcFirstByteAt = 0;
+                            long winBytes = 0;
+                            long winStart = System.currentTimeMillis();
+                            long lastPost = 0;
+                            long speedBps = 0;
+                            boolean verifiedHead = append && existing >= 4;
+                            byte[] headBuf = new byte[4];
+                            int headLen = 0;
+
+                            while ((n = in.read(buf)) > 0) {
+                                if (updateCancelled || seq != updateDownloadSeq) return;
+                                if (!verifiedHead) {
+                                    int take = Math.min(4 - headLen, n);
+                                    System.arraycopy(buf, 0, headBuf, headLen, take);
+                                    headLen += take;
+                                    if (headLen == 4) {
+                                        if (!isZipMagic(headBuf)) {
+                                            out.close();
+                                            out = null;
+                                            //noinspection ResultOfMethodCallIgnored
+                                            partFile.delete();
+                                            throw new Exception(Lang.tr(activity, "安装包校验失败", "Package header check failed"));
+                                        }
+                                        verifiedHead = true;
+                                    }
+                                }
+                                out.write(buf, 0, n);
+                                done += n;
+                                srcBytes += n;
+                                winBytes += n;
+                                long now = System.currentTimeMillis();
+                                if (srcFirstByteAt == 0) srcFirstByteAt = now;
+
+                                if (now - winStart >= 500) {
+                                    long dt = now - winStart;
+                                    speedBps = dt > 0 ? (winBytes * 1000L / dt) : 0;
+                                    winBytes = 0;
+                                    winStart = now;
+                                }
+                                if (now - lastPost >= 250) {
+                                    lastPost = now;
+                                    postUpdateProgress(seq, done, total, speedBps, srcName);
+                                }
+                                if (hasMoreSources && srcFirstByteAt > 0 && (now - srcFirstByteAt) >= 10000) {
+                                    long avgSpeed = srcBytes * 1000L / Math.max(1L, now - srcFirstByteAt);
+                                    if (avgSpeed < 16L * 1024L) {
+                                        lastErr = Lang.tr(activity, "下载速度过慢，已切换线路", "Download too slow, switching mirror");
+                                        switchSource = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            out.flush();
+                            out.close();
+                            out = null;
+                            in.close();
+                            in = null;
+                            conn.disconnect();
+                            conn = null;
+
+                            if (switchSource) break;
+
+                            if (total > 0 && done != total) {
+                                throw new Exception(Lang.tr(activity, "文件未下完整", "Incomplete download"));
+                            }
+                            if (!isZipFile(partFile)) {
+                                //noinspection ResultOfMethodCallIgnored
+                                partFile.delete();
+                                throw new Exception(Lang.tr(activity, "安装包校验失败", "Package header check failed"));
+                            }
+                            if (finalFile.exists()) {
+                                //noinspection ResultOfMethodCallIgnored
+                                finalFile.delete();
+                            }
+                            if (!partFile.renameTo(finalFile)) {
+                                copyFile(partFile, finalFile);
+                                //noinspection ResultOfMethodCallIgnored
+                                partFile.delete();
+                            }
+                            if (updateCancelled || seq != updateDownloadSeq) return;
+                            final String path = finalFile.getAbsolutePath();
+                            web.post(() -> web.evaluateJavascript(
+                                    "window.sakuraNative&&sakuraNative.onUpdateDownloaded(" + JSONObject.quote(path) + ")", null));
+                            return;
+                        } catch (Exception e) {
+                            lastErr = (srcName.isEmpty() ? "" : srcName + ": ")
+                                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                        } finally {
+                            try { if (out != null) out.close(); } catch (Exception ignored) { }
+                            try { if (in != null) in.close(); } catch (Exception ignored) { }
+                            try { if (conn != null) conn.disconnect(); } catch (Exception ignored) { }
+                        }
                     }
                 }
-                out.close();
-                in.close();
-                conn.disconnect();
-                final String path = file.getAbsolutePath();
-                web.post(() -> web.evaluateJavascript(
-                        "window.sakuraNative&&sakuraNative.onUpdateDownloaded(" + JSONObject.quote(path) + ")", null));
             } catch (Exception e) {
-                final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                web.post(() -> web.evaluateJavascript(
-                        "window.sakuraNative&&sakuraNative.onUpdateDownloadFailed(" + JSONObject.quote(msg) + ")", null));
+                lastErr = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }
+            if (updateCancelled || seq != updateDownloadSeq) return;
+            final String msg = lastErr;
+            web.post(() -> web.evaluateJavascript(
+                    "window.sakuraNative&&sakuraNative.onUpdateDownloadFailed(" + JSONObject.quote(msg) + ")", null));
         }).start();
+    }
+
+    private void postUpdateProgress(int seq, long done, long total, long speedBps, String sourceName) {
+        if (updateCancelled || seq != updateDownloadSeq) return;
+        web.post(() -> web.evaluateJavascript(
+                "window.sakuraNative&&sakuraNative.onUpdateProgress(" + done + "," + total + "," + speedBps + "," + JSONObject.quote(sourceName == null ? "" : sourceName) + ")",
+                null));
+    }
+
+    private static HttpURLConnection openWithRedirects(String urlStr, long rangeStart) throws Exception {
+        String current = urlStr;
+        for (int hop = 0; hop < 6; hop++) {
+            URL u = new URL(current);
+            String proto = u.getProtocol();
+            if (!"http".equalsIgnoreCase(proto) && !"https".equalsIgnoreCase(proto)) {
+                throw new Exception("Unsupported protocol: " + proto);
+            }
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("User-Agent", "SakuraSchedule-Android");
+            conn.setRequestProperty("Accept", "*/*");
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            if (rangeStart > 0) conn.setRequestProperty("Range", "bytes=" + rangeStart + "-");
+            conn.connect();
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.trim().isEmpty()) throw new Exception("Redirect missing Location");
+                current = new URL(u, loc.trim()).toString();
+                continue;
+            }
+            return conn;
+        }
+        throw new Exception("Too many redirects");
+    }
+
+    private static long parseContentRangeTotal(String header) {
+        if (header == null) return -1;
+        int slash = header.lastIndexOf('/');
+        if (slash < 0 || slash >= header.length() - 1) return -1;
+        String t = header.substring(slash + 1).trim();
+        if ("*".equals(t)) return -1;
+        try { return Long.parseLong(t); } catch (Exception e) { return -1; }
+    }
+
+    private static boolean isZipMagic(byte[] b) {
+        return b != null && b.length >= 4
+                && (b[0] & 0xFF) == 0x50
+                && (b[1] & 0xFF) == 0x4B
+                && (b[2] & 0xFF) == 0x03
+                && (b[3] & 0xFF) == 0x04;
+    }
+
+    private static boolean isZipFile(File f) {
+        if (f == null || !f.exists() || f.length() < 4) return false;
+        java.io.FileInputStream fis = null;
+        try {
+            fis = new java.io.FileInputStream(f);
+            byte[] b = new byte[4];
+            int n = fis.read(b);
+            return n == 4 && isZipMagic(b);
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try { if (fis != null) fis.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    private static void copyFile(File src, File dst) throws Exception {
+        java.io.FileInputStream in = null;
+        FileOutputStream out = null;
+        try {
+            in = new java.io.FileInputStream(src);
+            out = new FileOutputStream(dst, false);
+            byte[] buf = new byte[32768];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.flush();
+        } finally {
+            try { if (out != null) out.close(); } catch (Exception ignored) { }
+            try { if (in != null) in.close(); } catch (Exception ignored) { }
+        }
     }
 
     /** 用系统安装器安装已下载的 APK */

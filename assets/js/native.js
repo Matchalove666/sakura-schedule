@@ -304,7 +304,23 @@
     /* 后台运行引导：系统「忽略电池优化」确认框 / 应用信息页（自启动、耗电管理都在里面） */
     requestIgnoreBattery() { if (bridge && bridge.requestIgnoreBattery) bridge.requestIgnoreBattery(); },
     openAppSettings() { if (bridge && bridge.openAppSettings) bridge.openAppSettings(); },
-    downloadUpdate(url, filename) { if (bridge) bridge.downloadUpdate(url, filename); },
+    downloadUpdate(url, filename, mirrors) {
+      if (!bridge) return;
+      if (bridge.downloadUpdateMulti && Array.isArray(mirrors) && mirrors.length) {
+        bridge.downloadUpdateMulti(JSON.stringify(mirrors), filename);
+      } else if (bridge.downloadUpdate) {
+        bridge.downloadUpdate(url, filename);
+      }
+    },
+    cancelUpdateDownload() {
+      if (bridge && bridge.cancelUpdateDownload) bridge.cancelUpdateDownload();
+    },
+    openExternalUrl(url) {
+      const u = String(url || '');
+      if (!/^https?:\/\//i.test(u)) return;
+      if (bridge && bridge.openExternalUrl) bridge.openExternalUrl(u);
+      else if (global.open) global.open(u, '_blank', 'noopener');
+    },
     installApk(path) { if (bridge) bridge.installApk(path); },
     openInstallSettings() { if (bridge && bridge.openInstallSettings) bridge.openInstallSettings(); },
     openCalendarApp() { if (bridge) bridge.openCalendarApp(); },
@@ -416,9 +432,14 @@
       const data = typeof payload === 'string' ? parse(payload, { ok: false, message: '返回内容看不懂' }) : payload;
       global.dispatchEvent(new CustomEvent('sakura:calendar', { detail: data }));
     },
-    onUpdateProgress(downloaded, total) {
+    onUpdateProgress(downloaded, total, speed, source) {
       global.dispatchEvent(new CustomEvent('sakura:update-progress', {
-        detail: { downloaded: Number(downloaded) || 0, total: Number(total) || 0 }
+        detail: {
+          downloaded: Number(downloaded) || 0,
+          total: Number(total) || 0,
+          speed: Number(speed) || 0,
+          source: String(source || '')
+        }
       }));
     },
     onUpdateDownloaded(path) {
