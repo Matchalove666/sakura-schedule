@@ -1583,6 +1583,34 @@
     U.state.week = 11; U.render();
   }
 
+  // 55. v1.49.0：顶栏按页减法 + 周末无课自动 5 列 + 设置瘦身去搜索框 + 锁屏壁纸导出 + 色盘与自定义字体
+  {
+    U.state.view = 'transfer'; U.render();
+    ok('导入导出页右上角顶栏清空（按页做减法）', document.querySelectorAll('.top-actions .icon-btn').length === 0);
+    U.state.view = 'settings'; U.state.settingsPage = null; U.render();
+    ok('个人页右上角顶栏清空且已移除搜索设置框',
+      document.querySelectorAll('.top-actions .icon-btn').length === 0 && !document.getElementById('set-q'));
+    U.state.settingsPage = 'look'; U.render();
+    ok('外观与显示页合并了显示范围，且包含预设色盘与自定义字体入口',
+      document.querySelectorAll('.palette-btn').length === 4 &&
+      !!document.querySelector('[data-act="pick-font"]') &&
+      !!document.querySelector('[data-style-toggle="autoHideWeekend"]'));
+    U.action('apply-palette', { dataset: { palette: 'morandi' } });
+    ok('套用莫兰迪色盘后更新当前课表课程颜色', S.coursesOf(S.activeSchedule().id).every(c => /^#[0-9a-fA-F]{6}$/.test(c.color)));
+
+    // 锁屏壁纸课表图导出弹窗
+    U.state.view = 'week'; U.state.settingsPage = null; U.render();
+    ok('周视图已移除底部课数/门数统计胶囊', !document.querySelector('.week-page .stat-row'));
+    U.action('share-week-image', {});
+    ok('点分享课表图弹出锁屏壁纸导出弹窗并生成预览',
+      U.state.modal && U.state.modal.type === 'export-image' &&
+      !!document.querySelector('#modal-root [data-act="exp-img-mode"][data-mode="wallpaper"].is-active') &&
+      !!document.querySelector('#modal-root .exp-img-preview img'));
+    U.action('exp-img-mode', { dataset: { mode: 'standard' } });
+    ok('可切换到「标准课表图」模式', U.state.exportImg.mode === 'standard');
+    U.closeModal();
+  }
+
   // 手感：同一弹层内部重绘不再重放入场动画
   U.state.modal = { type: 'add-menu' }; U.renderModal();
   ok('弹层首次打开不标 is-same', !document.getElementById('modal-root').classList.contains('is-same'));

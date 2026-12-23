@@ -759,5 +759,37 @@ t('bufToText 自动识别 UTF-8 并对 GBK/GB18030 字节流回退解码', () =>
   assert.equal(T.bufToText(gbk.buffer), '课表');
 });
 
+t('WakeUp 课程表（.wakeup_schedule）检测与 5 行 JSON 迁移解析（含单双周/作息/开学日）', () => {
+  assert.equal(T.detectType({ name: '2026秋.wakeup_schedule' }), 'wakeup');
+  const payload = [
+    JSON.stringify({ id: 1, name: '默认作息' }),
+    JSON.stringify([
+      { node: 1, startTime: '08:00', endTime: '08:45' },
+      { node: 2, startTime: '08:55', endTime: '09:40' },
+      { node: 3, startTime: '10:00', endTime: '10:45' }
+    ]),
+    JSON.stringify({ maxWeek: 18, startDate: '2026-9-7', tableName: '大二上' }),
+    JSON.stringify([
+      { id: 101, courseName: '数据结构', color: '#3F7DA3', note: '带笔记本' },
+      { id: 102, courseName: '物理实验', color: '#C86D51', note: '' }
+    ]),
+    JSON.stringify([
+      { id: 101, day: 1, startNode: 1, step: 2, startWeek: 1, endWeek: 16, type: 0, room: '教A302', teacher: '张明' },
+      { id: 102, day: 3, startNode: 3, step: 1, startWeek: 1, endWeek: 8, type: 1, room: '实验楼201', teacher: '李华' }
+    ])
+  ].join('\n');
+  const res = T.parseWakeUpSchedule(payload, 18);
+  assert.equal(res.courses.length, 2);
+  assert.equal(res.term && res.term.start, '2026-09-07');
+  assert.equal(res.sections && res.sections.length, 3);
+  assert.equal(res.sections[0].start, '08:00');
+  const ds = res.courses.find(c => c.name === '数据结构');
+  const exp = res.courses.find(c => c.name === '物理实验');
+  assert.equal(ds.sessions[0].start, 1);
+  assert.equal(ds.sessions[0].end, 2);
+  assert.equal(ds.sessions[0].weeks.length, 16);
+  assert.deepEqual(exp.sessions[0].weeks, [1, 3, 5, 7], 'type=1 应仅保留单周');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

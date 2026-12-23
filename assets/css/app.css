@@ -4375,3 +4375,142 @@ a.school-item { text-decoration: none; }
   cursor: pointer;
 }
 .sec-shift-opt input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+/* --------------------- v1.49.0 全局 UI 细节 / 手感 / 底部导航动效 --------------------- */
+/* 顶栏极简「今」小胶囊 */
+.week-today.is-compact {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+/* 周视图：今日列头主题色圆角胶囊高亮 */
+.week-page .board .head-cell.is-today {
+  background: var(--accent-soft);
+  border-radius: 10px;
+}
+.week-page .board .head-cell.is-today .dd {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+/* 周视图：正在上的课使用柔和边框高亮 */
+.week-page .board .block.is-now {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--cf) 82%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--cf) 22%, transparent);
+}
+/* 课名与教室拉开视觉主次 */
+.week-page .board .block-name { font-weight: 650; letter-spacing: .01em; }
+.week-page .board .block-meta { opacity: .78; margin-top: 2px; }
+
+/* 轻按压回弹手感 */
+.btn, .ds-quick-btn, .tab, .mini-card {
+  transition: transform .14s cubic-bezier(.22, 1, .36, 1), background-color .18s ease, color .18s ease, opacity .18s ease;
+}
+.btn:active:not(:disabled), .ds-quick-btn:active, .mini-card:active {
+  transform: scale(.97);
+}
+.week-page .board .block:active {
+  transform: scale(.97);
+}
+
+/* 「今日」页明天预告卡片按钮化 + 手机首屏收紧 */
+button.mini-card {
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+@media (max-width: 760px) {
+  .hero { gap: 10px; margin-bottom: 12px; }
+  .hero-left { padding: 12px 14px; }
+  .hero-date .num { font-size: 32px; line-height: 1.05; }
+  .status-card { padding: 14px 16px; }
+  .status-card .t { font-size: 26px; }
+}
+
+/* 底部导航栏轻盈化（轻毛玻璃 + 淡色胶囊选中底 + 图标弹性微动效） */
+.tabbar {
+  border-top: 0;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 -6px 24px -18px rgba(0, 0, 0, .18);
+}
+.tabbar .tab {
+  position: relative;
+  border-radius: 14px;
+  padding: 5px 8px;
+}
+.tabbar .tab svg {
+  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1);
+}
+.tabbar .tab:active svg {
+  transform: scale(.86);
+}
+.tabbar .tab.is-active {
+  background: var(--accent-soft);
+}
+.tabbar .tab.is-active svg {
+  animation: tabPop .34s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes tabPop {
+  0% { transform: scale(.84) translateY(1px); }
+  55% { transform: scale(1.16) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar .tab.is-active svg { animation: none; }
+}
+
+/* 个人页状态红点 / 徽标 */
+.set-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-left: 6px;
+}
+.set-badge.is-warn {
+  background: color-mix(in srgb, var(--danger, #c64545) 14%, transparent);
+  color: var(--danger, #c64545);
+}
+
+/* 课表壁纸导出预览 + 色盘选择器 */
+.exp-img-preview {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.exp-img-preview img {
+  max-width: 100%;
+  max-height: 44dvh;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px -12px rgba(0,0,0,.28);
+}
+.exp-img-opts { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 12.5px; color: var(--ink-2); }
+.exp-img-opts label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.palette-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 14px 14px; }
+.palette-btn {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 11px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface-2);
+  text-align: left; cursor: pointer; font-family: inherit;
+}
+.palette-btn.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.palette-btn b { font-size: 12.5px; color: var(--ink); }
+.palette-dots { display: flex; gap: 4px; }
+.palette-dots i { width: 14px; height: 14px; border-radius: 999px; display: inline-block; }

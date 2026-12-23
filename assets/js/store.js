@@ -104,6 +104,7 @@
       sectionTo: Math.max(1, (sections || []).length),
       dayFrom: 1,
       dayTo: showWeekend ? 7 : 5,
+      autoHideWeekend: true,
       weekStart: 1,
       blankArea: 0
     };
@@ -151,6 +152,7 @@
       sectionTo: num(s.sectionTo, count, 1, count),
       dayFrom: num(s.dayFrom, 1, 1, 7),
       dayTo: num(s.dayTo, d.dayTo, 1, 7),
+      autoHideWeekend: bool(s.autoHideWeekend, d.autoHideWeekend),
       weekStart: num(s.weekStart, 1, 1, 7),
       blankArea: num(s.blankArea, 0, 0, 240)
     };

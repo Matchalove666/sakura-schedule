@@ -700,3 +700,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 导入重构与 2 步向导（`#11`–`#14`）：导入导出页改为三段 Tab 并移除顶部统计胶囊，CSV 合并进智能识别卡片，导入反馈与预览确认统一弹窗化；导入后向导精简为 2 步，支持「现在是第几周」反算开学日、常见作息一键模板、按时段大课间生成、逐节修改顺延后续节次与重叠/少节红标校验。
 - 测试：逻辑 333 → 332（store 18 → 19、i18n 32 → 33、native 21 → 18），UI 冒烟 241 → 230，`npm run build` 通过。
 - 版本 v1.48.0（versionCode 152）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.37）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 58. 全局 UI 手感精修、设置瘦身、WakeUp 迁移与锁屏壁纸导出（v1.49.0，2026-12-23）
+
+- UI 与手感（`#15`、`#23`）：顶栏按页面做减法；周视图今日列头胶囊高亮、正在上课柔和边框、周末无课自动 5 列、极简「今」胶囊；「今日」页手机端首屏收紧且明日预告可点；底部导航轻毛玻璃 + 淡色胶囊底 + 4 图标弹性微动效；课程详情抽屉跟手下拉关闭。
+- 精简冗余（`#24`）：合并「外观与显示」「提醒与权限」（增缺权限徽标），精简功能开关并独立按键震动，移除搜索设置框、周视图底部统计胶囊与残留 `clockView`。
+- WakeUp 迁移与个性化（`#25`、`#26`）：`importer.js` 新增 `parseWakeUpSchedule`（`.wakeup_schedule`）；升级 `export-image` 锁屏壁纸导出弹窗、4 套预设色盘与本地 `.ttf/.otf` 自定义字体。
+- 测试：逻辑 332 → 334（importer 40 → 41、i18n 33 → 34），UI 冒烟 230 → 237，`npm run build` 通过。
+- 版本 v1.49.0（versionCode 153）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.38）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

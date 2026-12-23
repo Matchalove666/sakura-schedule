@@ -723,6 +723,7 @@
     if (n.endsWith('.docx')) return 'docx';
     if (n.endsWith('.doc')) return 'doc';   // 老版 Word 二进制，mammoth 不支持，走友好提示
     if (n.endsWith('.xlsx') || n.endsWith('.xls')) return 'xlsx';
+    if (n.endsWith('.wakeup_schedule')) return 'wakeup';
     if (n.endsWith('.txt') || n.endsWith('.text') || n.endsWith('.md') || n.endsWith('.csv')) return 'text';
     return '';
   }
@@ -2253,15 +2254,116 @@
     return { courses, sections, term: term && term.start ? term : null, warnings };
   }
 
+  /* ------------------------- WakeUp 课程表迁移解析 ------------------------- */
+  /**
+   * 解析 WakeUp 导出的 .wakeup_schedule 文件（5 行 JSON 格式）或等价 JSON：
+   *   行 1：作息表元信息
+   *   行 2：作息节次节点数组 [{ node, startTime, endTime }]
+   *   行 3：学期配置 { maxWeek, startDate, tableName }
+   *   行 4：课程基表 [{ id, courseName, color, note }]
+   *   行 5：课程明细 [{ id, day, startNode, step, startWeek, endWeek, type(0全/1单/2双), room, teacher }]
+   */
+  function parseWakeUpSchedule(rawText, totalWeeks) {
+    const lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n').map(s => s.trim()).filter(Boolean);
+    if (!lines.length) throw new Error('文件内容为空，无法解析 WakeUp 课表');
+    const parsed = [];
+    for (let i = 0; i < lines.length; i++) {
+      try { parsed.push(JSON.parse(lines[i])); } catch (e) { /* 忽略非 JSON 说明行 */ }
+    }
+    let timeNodes = null, tableCfg = null, baseArr = null, detailArr = null;
+    if (parsed.length >= 5 && Array.isArray(parsed[1]) && Array.isArray(parsed[3]) && Array.isArray(parsed[4])) {
+      timeNodes = parsed[1];
+      tableCfg = (parsed[2] && typeof parsed[2] === 'object') ? parsed[2] : null;
+      baseArr = parsed[3];
+      detailArr = parsed[4];
+    } else {
+      /* 容错：按数组特征匹配 */
+      for (const item of parsed) {
+        if (Array.isArray(item) && item.length) {
+          const f = item[0];
+          if (f && typeof f === 'object') {
+            if (!timeNodes && 'startTime' in f && 'endTime' in f) timeNodes = item;
+            else if (!detailArr && 'startNode' in f && 'day' in f) detailArr = item;
+            else if (!baseArr && 'courseName' in f) baseArr = item;
+          }
+        } else if (item && typeof item === 'object' && ('maxWeek' in item || 'startDate' in item)) {
+          tableCfg = item;
+        }
+      }
+    }
+    if (!baseArr || !detailArr) throw new Error('不是有效的 WakeUp 课表文件（.wakeup_schedule）');
+
+    const maxW = Math.max(1, Math.min(30, Number((tableCfg && tableCfg.maxWeek) || totalWeeks) || 20));
+    const baseById = new Map();
+    baseArr.forEach(b => {
+      if (!b || !b.courseName) return;
+      const color = (typeof b.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.color.trim())) ? b.color.trim() : '';
+      baseById.set(String(b.id), {
+        name: String(b.courseName).trim(),
+        color,
+        note: String(b.note || '').trim(),
+        teacher: '',
+        location: '',
+        sessions: []
+      });
+    });
+
+    detailArr.forEach(d => {
+      if (!d) return;
+      const c = baseById.get(String(d.id));
+      if (!c) return;
+      const day = Math.max(1, Math.min(7, Number(d.day) || 1));
+      const start = Math.max(1, Number(d.startNode) || 1);
+      const step = Math.max(1, Number(d.step) || 1);
+      const end = start + step - 1;
+      const sw = Math.max(1, Number(d.startWeek) || 1);
+      const ew = Math.min(maxW, Math.max(sw, Number(d.endWeek) || maxW));
+      const tp = Number(d.type) || 0; // 0 全周, 1 单周, 2 双周
+      const weeks = [];
+      for (let w = sw; w <= ew; w++) {
+        if (tp === 1 && w % 2 === 0) continue;
+        if (tp === 2 && w % 2 === 1) continue;
+        weeks.push(w);
+      }
+      if (!weeks.length) return;
+      const room = String(d.room || '').trim();
+      const teacher = String(d.teacher || '').trim();
+      if (!c.location && room) c.location = room;
+      if (!c.teacher && teacher) c.teacher = teacher;
+      c.sessions.push({ day, start, end, weeks, location: room, teacher });
+    });
+
+    const courses = [...baseById.values()].filter(c => c.sessions.length > 0);
+    if (!courses.length) throw new Error('WakeUp 文件里没有解析出有效课程');
+
+    let sections = null;
+    if (Array.isArray(timeNodes) && timeNodes.length) {
+      const sorted = timeNodes
+        .filter(n => n && Number(n.node) >= 1 && normTime(n.startTime) && normTime(n.endTime))
+        .sort((a, b) => Number(a.node) - Number(b.node))
+        .map((n, i) => ({ no: i + 1, start: normTime(n.startTime), end: normTime(n.endTime) }));
+      if (sorted.length >= 2) sections = sorted;
+    }
+
+    let term = null;
+    if (tableCfg && typeof tableCfg.startDate === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(tableCfg.startDate.trim())) {
+      const p = tableCfg.startDate.trim().split('-');
+      term = { start: p[0] + '-' + String(p[1]).padStart(2, '0') + '-' + String(p[2]).padStart(2, '0'), end: null };
+    }
+    return { courses, sections, term, warnings: [] };
+  }
+
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
-    if (!type) throw new Error('只支持 PDF / Word / Excel / 文本文件');
+    if (!type) throw new Error('只支持 PDF / Word / Excel / WakeUp / 文本文件');
     const buf = await file.arrayBuffer();
     let courses = [];
     let text = '';
     let sections = null;
-    if (type === 'pdf') {
+    if (type === 'wakeup') {
+      return parseWakeUpSchedule(bufToText(buf), totalWeeks);
+    } else if (type === 'pdf') {
       const r = await extractPdf(buf);
       text = r.text;
       /* 教务 PDF 网格（课程格里写「(N-M节)周次/场地/教师」）优先；再回退按列自描述文本 / 线性文本 / 网格 */
@@ -2322,7 +2424,8 @@
     importFile, detectType, bufToText, htmlTablesToRows, parseTimetableText, parseGrid, parseCellAll, parseWeekGrid,
     pdfToColumnText, pdfToGrid, pdfItemsToText, pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns,
     detectPdfSectionTimes, detectPeriodFromCell, detectSectionTimes, detectOcrSectionTimes, detectOcrCells,
-    ocrPeriodOf, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable
+    ocrPeriodOf, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable,
+    parseWakeUpSchedule
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);

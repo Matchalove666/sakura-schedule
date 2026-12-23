@@ -4,6 +4,27 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.49.0] - 2026-12-23
+
+### Added
+
+- **从 WakeUp 课程表一键迁移**：`importer.js` 新增 `parseWakeUpSchedule`（支持 WakeUp `.wakeup_schedule` 5 行 JSON 备份文件，自动还原课程、单双周、逐节作息与开学日期），并接入「智能识别课程表」自动分流。
+- **锁屏壁纸式课表图导出**：升级课表图片导出为可配置弹窗（`export-image`），支持 **锁屏壁纸（9:19.5，自动留出顶部锁屏时钟区）** 与 **标准课表图**，可自由开关时间轴、周末与背景图并实时预览。
+- **预设课程色盘 & 本地自定义字体**：外观页新增 **莫兰迪 / 糖果马卡龙 / 复古胶片 / 柔和粉彩** 4 套一键色盘，以及本地 `.ttf` / `.otf` 自定义字体导入（`FontFace` 持久化加载）。
+- **周末无课自动隐藏周六日**：有课且周末无课时周视图自动切为 5 列（周一～周五加宽约 40%），可在「外观与显示」随时切换。
+
+### Changed
+
+- **全局 UI 细节与原生手感精修**：
+  - 顶栏按页面做减法：仅周视图保留完整快捷按钮，「今日」页仅留切换课表，「导入」「个人」页右上角清空；非本周「回到本周」收紧为极简「今」小胶囊。
+  - 周视图今日列头采用主题色圆角胶囊高亮，正在上的课使用柔和边框（`.is-now`）高亮，课名与教室拉开视觉主次；「今日」页手机端首屏收紧且「明日预告」支持点击直达课程详情。
+  - 底部导航栏改为轻毛玻璃 + 淡色胶囊选中底 + 4 图标弹性微动效（`@keyframes tabPop`）；课程详情抽屉支持跟手下拉关闭；按钮与课程块增加轻按压回弹反馈。
+- **设置页瘦身与冗余清理**：合并「外观与配色 + 显示范围」为「外观与显示」、合并「提醒 + 手机」为「提醒与权限」（缺权限时显示状态徽标）；大幅精简「触感与开关」并独立拎出按键震动；移除「个人」页顶部搜索框、周视图底部统计胶囊与已隐藏残留的「时钟」页（`clockView`）。
+
+### Tests
+
+- 逻辑测试 332 → 334（importer 40 → 41：WakeUp `.wakeup_schedule` 迁移解析；i18n 33 → 34：1.49.0 文案与公告英文）；UI 冒烟 230 → 237（顶栏减法、设置瘦身、色盘/字体、锁屏壁纸导出弹窗）。
+
 ## [1.48.0] - 2026-12-23
 
 ### Changed
@@ -1363,7 +1384,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.48.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.49.0...HEAD
+[1.49.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.49.0
 [1.48.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.48.0
 [1.47.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.2
 [1.47.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.47.1

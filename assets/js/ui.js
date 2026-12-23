@@ -59,13 +59,13 @@
   const SETTINGS_PAGES = {
     term: '学期与课表',
     timetable: '课程时间',
-    look: '外观与配色',
-    range: '显示范围',
-    remind: '提醒与通知',
-    features: '功能开关',
+    look: '外观与显示',
+    range: '外观与显示',
+    remind: '提醒与权限',
+    features: '触感与开关',
     lang: '语言与时间',
-    data: '数据与备份',
-    phone: '手机与系统',
+    data: '存储与清空',
+    phone: '提醒与权限',
     account: '账号与同步',
     ai: 'AI 助手'
   };
@@ -76,6 +76,13 @@
     { id: 'light', name: '素雅', note: '素净 · 米白' },
     { id: 'night', name: '深色', note: '夜幕 · 深蓝' }
   ];
+  const PALETTE_PRESETS = [
+    { id: 'morandi', name: '莫兰迪', colors: ['#8FA3AD', '#C9A89B', '#9FB09E', '#B7A2B8', '#C9B79C', '#93A8AC', '#C29A9A', '#A5B399'] },
+    { id: 'candy', name: '糖果马卡龙', colors: ['#FF8FAB', '#72C8FF', '#8EE3B5', '#FFB870', '#B69CFF', '#FF9CEE', '#7DD9C8', '#FFD166'] },
+    { id: 'retro', name: '复古胶片', colors: ['#C86D51', '#4F7768', '#C9963B', '#6B5B7B', '#3E6B89', '#A85858', '#7D8B52', '#B57B50'] },
+    { id: 'pastel', name: '柔和粉彩', colors: ['#E8A0BF', '#9AC5F4', '#A7D7C5', '#F7C8A0', '#C3B1E1', '#F4B6C2', '#A8DADC', '#E9D8A6'] }
+  ];
+  const CUSTOM_FONT_KEY = 'sakura.custom.font.v1';
   const META_COLOR = { dusk: '#F7F0E6', sakura: '#FBE9F2', light: '#FFFFFF', night: '#0E1418' };
 
   /* 主题浓度调节：以各主题强调色/晕染为基准，整体缩放饱和度、明度与晕染透明度 */
@@ -107,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.48.0';
+  const APP_VERSION = '1.49.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.49.0',
+      date: '2026-12-23',
+      items: [
+        '界面与原生手感全面精修：顶栏按页面做减法、周视图今日列头胶囊与正在上课柔和边框、周末无课自动 5 列铺满、底部导航轻毛玻璃与 4 图标弹性点击动画、课程详情抽屉支持跟手下拉关闭。',
+        '设置页大幅瘦身：合并「外观与显示」「提醒与权限」，精简冗余功能开关与设置搜索框，移除周视图底部统计胶囊与残留时钟页，新增提醒权限状态徽标。',
+        '支持从 WakeUp 课程表一键迁移（.wakeup_schedule），课表图升级为锁屏壁纸导出（自动避开顶部锁屏时间区），外观页新增莫兰迪等 4 套预设色盘与本地自定义字体（.ttf/.otf）。'
+      ]
+    },
     {
       version: '1.48.0',
       date: '2026-12-23',
@@ -1003,6 +1019,7 @@
       this.state.week = currentWeek(sem);
       if (global.SakuraI18n) global.SakuraI18n.setLang();
       this.applyTheme(S.settings.theme);
+      this.applyCustomFont();
       /* 跟随系统深色：系统切换深浅色时立刻换主题 */
       if (global.matchMedia && !this._themeMqBound) {
         this._themeMqBound = true;
@@ -1010,6 +1027,7 @@
         const onScheme = () => {
           if (!(S.settings && S.settings.themeFollow)) return;
           this.applyTheme(S.settings.theme);
+      this.applyCustomFont();
           this.render(true);
         };
         if (mq.addEventListener) mq.addEventListener('change', onScheme);
@@ -1451,8 +1469,9 @@
 
     /* 把当前周视图画成一张 PNG（分享给同学用）；不依赖第三方库。
        配色与排版对齐 App 里的无边界课表：浅色卡片 + 柔和色块 + 墨色文字。 */
-    renderWeekCanvas(sem) {
-      sem = sem || S.activeSchedule();
+    renderWeekCanvas(semOrOpts) {
+      const opts = (semOrOpts && !semOrOpts.sections && typeof semOrOpts === 'object') ? semOrOpts : {};
+      const sem = (semOrOpts && semOrOpts.sections) ? semOrOpts : S.activeSchedule();
       const style = sem.style || {};
       const courses = S.coursesOf(sem.id);
       const totalWeeks = Math.max(1, Number(sem.totalWeeks) || 18);
@@ -1464,7 +1483,11 @@
       const offset = secFrom - 1;
       const rows = secTo - offset;
       const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
-      const dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
+      let dayTo = opts.showWeekend === true ? 7 : (opts.showWeekend === false ? 5 : Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7)));
+      if (opts.showWeekend == null && style.autoHideWeekend !== false && dayFrom === 1 && dayTo === 7 && courses.length > 0) {
+        const hasWeekend = courses.some(c => (c.sessions || []).some(s => Number(s.day) >= 6));
+        if (!hasWeekend) dayTo = 5;
+      }
       const days = D.reorderDays(dayFrom, dayTo, Number(style.weekStart) || 1);
       const occ = D.weekOccurrences(sem, courses, week, S.overridesOf(sem.id), { includeAll: false });
       const tr = i18nText;
@@ -1492,23 +1515,40 @@
       const sub = mix(tone.card, tone.ink, 0.55);
       const faint = mix(tone.card, tone.ink, 0.34);
 
-      const W = 1080, pad = 48, timeColW = 86, rowH = 94;
-      const cardX = 36, cardW = W - cardX * 2, innerPad = 26;
+      const isWall = opts.mode === 'wallpaper';
+      const showRail = opts.showTimeRail !== false;
+      const W = 1080, pad = 48, timeColW = showRail ? 86 : 0;
+      const wallTopReserve = isWall ? 460 : 0;
+      const cardX = 36, cardW = W - cardX * 2, innerPad = 24;
       const contentX = cardX + innerPad;
       const contentW = cardW - innerPad * 2;
       const dayW = Math.floor((contentW - timeColW) / Math.max(1, days.length));
-      const cardTop = 156, headH = 86, gridTop = cardTop + headH;
+      const cardTop = (isWall ? wallTopReserve + 96 : 156), headH = 86, gridTop = cardTop + headH;
       const gridX = contentX + timeColW;
       const gridRight = gridX + dayW * days.length;
+      const targetWallH = 2340;
+      const rowH = isWall ? Math.max(66, Math.min(110, Math.floor((targetWallH - gridTop - 120) / Math.max(1, rows)))) : 94;
       const cardBottom = gridTop + rows * rowH + 18;
-      const H = cardBottom + 64;
+      const H = isWall ? Math.max(targetWallH, cardBottom + 96) : (cardBottom + 64);
       const cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
       const g = cv.getContext('2d');
-      const FONT = '"PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif';
+      const FONT = '"SakuraCustomFont", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif';
       const font = (px, w) => (w || 500) + ' ' + px + 'px ' + FONT;
 
       g.fillStyle = tone.bg; g.fillRect(0, 0, W, H);
+      if (opts.bgImgEl) {
+        const iw = opts.bgImgEl.naturalWidth || opts.bgImgEl.width || 1;
+        const ih = opts.bgImgEl.naturalHeight || opts.bgImgEl.height || 1;
+        const sc = Math.max(W / iw, H / ih);
+        const dw = iw * sc, dh = ih * sc;
+        g.save();
+        g.drawImage(opts.bgImgEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        const dimPct = Math.max(0, Math.min(85, Number(S.settings.bgDim != null ? S.settings.bgDim : 62))) / 100;
+        g.fillStyle = night ? ('rgba(14,20,24,' + dimPct + ')') : ('rgba(255,255,255,' + dimPct + ')');
+        g.fillRect(0, 0, W, H);
+        g.restore();
+      }
 
       const roundRect = (x, y, w, h, r) => {
         const rr = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -1597,6 +1637,7 @@
 
       /* ---- 头部：课表名 / 周次日期 / 右上角品牌 ---- */
       const now = new Date();
+      const headY = cardTop - 72;
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       let titlePx = 40;
       const titleText = String(sem.name || tr('课程表'));
@@ -1606,12 +1647,12 @@
         titlePx -= 2; g.font = font(titlePx, 700);
       }
       g.fillStyle = ink;
-      g.fillText(ellipsize(titleText, titleMaxW), pad, 84);
+      g.fillText(ellipsize(titleText, titleMaxW), pad, headY);
       g.fillStyle = sub; g.font = font(22, 500);
-      g.fillText(tr('第 ' + week + ' 周') + ' · ' + D.fmtMD(dates[days[0] - 1]) + ' — ' + D.fmtMD(dates[days[days.length - 1] - 1]), pad, 126);
+      g.fillText(tr('第 ' + week + ' 周') + ' · ' + D.fmtMD(dates[days[0] - 1]) + ' — ' + D.fmtMD(dates[days[days.length - 1] - 1]), pad, headY + 42);
       g.textAlign = 'right';
       g.font = font(20, 500);
-      g.fillText(tr('樱花课程表'), W - pad, 84);
+      g.fillText(tr('樱花课程表'), W - pad, headY);
       g.textAlign = 'left';
 
       /* ---- 圆角卡片：和 App 里的课表底板一致 ---- */
@@ -1637,22 +1678,24 @@
       g.textAlign = 'left';
 
       /* ---- 节次时间列（数字 + 起止时间，不依赖语言） ---- */
-      g.textAlign = 'right'; g.textBaseline = 'alphabetic';
-      g.fillStyle = sub; g.font = font(13, 500);
-      g.fillText(tr('节次'), contentX + timeColW - 14, cardTop + 40);
-      g.textAlign = 'left';
-      for (let i = 0; i < rows; i++) {
-        const sec = sections[offset + i];
-        const y = gridTop + i * rowH;
-        const railX = contentX + timeColW - 14;
+      if (showRail) {
         g.textAlign = 'right'; g.textBaseline = 'alphabetic';
-        g.fillStyle = ink; g.font = font(18, 700);
-        g.fillText(String(offset + i + 1), railX, y + 34);
         g.fillStyle = sub; g.font = font(13, 500);
-        g.fillText(sec.start || '', railX, y + 55);
-        g.fillText(sec.end || '', railX, y + 74);
+        g.fillText(tr('节次'), contentX + timeColW - 14, cardTop + 40);
+        g.textAlign = 'left';
+        for (let i = 0; i < rows; i++) {
+          const sec = sections[offset + i];
+          const y = gridTop + i * rowH;
+          const railX = contentX + timeColW - 14;
+          g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+          g.fillStyle = ink; g.font = font(18, 700);
+          g.fillText(String(offset + i + 1), railX, y + 34);
+          g.fillStyle = sub; g.font = font(13, 500);
+          g.fillText(sec.start || '', railX, y + 55);
+          g.fillText(sec.end || '', railX, y + 74);
+        }
+        g.textAlign = 'left';
       }
-      g.textAlign = 'left';
 
       /* ---- 很淡的网格线：只用来对齐节次和星期，不抢课程块 ---- */
       g.strokeStyle = inkA(0.055); g.lineWidth = 1.5;
@@ -1743,13 +1786,75 @@
     },
 
     shareWeekImage() {
-      let cv;
-      try { cv = this.renderWeekCanvas(); } catch (e) { this.toast('生成图片失败', true); return; }
-      let dataUrl = '';
-      try { dataUrl = cv.toDataURL('image/png'); } catch (e) { this.toast('生成图片失败', true); return; }
-      const filename = '樱花课程表-第' + this.state.week + '周.png';
+      const sem = S.activeSchedule();
+      const hasWeekend = S.coursesOf(sem.id).some(c => (c.sessions || []).some(s => Number(s.day) >= 6));
+      this.state.exportImg = {
+        mode: 'wallpaper',
+        showTimeRail: true,
+        showWeekend: hasWeekend,
+        useBg: !!S.settings.bgImage,
+        dataUrl: ''
+      };
+      this.state.modal = { type: 'export-image' };
+      this.refreshExportImagePreview();
+    },
+
+    refreshExportImagePreview() {
+      const ex = this.state.exportImg;
+      if (!ex) return;
+      const draw = bgImgEl => {
+        try {
+          const cv = this.renderWeekCanvas({
+            mode: ex.mode,
+            showTimeRail: ex.showTimeRail,
+            showWeekend: ex.showWeekend,
+            bgImgEl: bgImgEl || null
+          });
+          ex.dataUrl = cv.toDataURL('image/png');
+        } catch (e) { ex.dataUrl = ''; }
+        if (this.state.modal && this.state.modal.type === 'export-image') this.renderModal();
+      };
+      if (ex.useBg && S.settings.bgImage) {
+        const im = new Image();
+        im.onload = () => draw(im);
+        im.onerror = () => draw(null);
+        im.src = S.settings.bgImage;
+      } else {
+        draw(null);
+      }
+    },
+
+    exportImageModal() {
+      const ex = this.state.exportImg || { mode: 'wallpaper', showTimeRail: true, showWeekend: false, useBg: false, dataUrl: '' };
+      const tab = (m, label) => '<button type="button" class="' + (ex.mode === m ? 'is-active' : '') + '" data-act="exp-img-mode" data-mode="' + m + '">' + i18nText(label) + '</button>';
+      return this.overlayWrap(
+        '<div class="modal import-prev-modal">' +
+          '<div class="modal-head"><div><h2>' + i18nText('导出课表图 / 锁屏壁纸') + '</h2><p>' + i18nText('锁屏壁纸自动留出顶部时钟区，直接设为手机锁屏也不挡字') + '</p></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' +
+            '<div class="seg">' + tab('wallpaper', '锁屏壁纸 (9:19.5)') + tab('standard', '标准课表图') + '</div>' +
+            '<div class="exp-img-opts">' +
+              '<label><input type="checkbox" data-exp-opt="showTimeRail"' + (ex.showTimeRail ? ' checked' : '') + '> <span>' + i18nText('显示时间轴') + '</span></label>' +
+              '<label><input type="checkbox" data-exp-opt="showWeekend"' + (ex.showWeekend ? ' checked' : '') + '> <span>' + i18nText('包含周末') + '</span></label>' +
+              (S.settings.bgImage ? '<label><input type="checkbox" data-exp-opt="useBg"' + (ex.useBg ? ' checked' : '') + '> <span>' + i18nText('使用背景图') + '</span></label>' : '') +
+            '</div>' +
+            '<div class="exp-img-preview">' + (ex.dataUrl ? '<img src="' + ex.dataUrl + '" alt="preview">' : '<span>' + i18nText('正在生成预览…') + '</span>') + '</div>' +
+          '</div>' +
+          '<div class="modal-foot">' +
+            '<button class="btn btn-ghost" data-act="close">' + i18nText('取消') + '</button>' +
+            '<button class="btn btn-primary" data-act="export-image-save"' + (ex.dataUrl ? '' : ' disabled') + '>' + ICON.download + ' ' + i18nText('保存图片') + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    },
+
+    saveExportImage() {
+      const ex = this.state.exportImg;
+      const dataUrl = ex && ex.dataUrl;
+      if (!dataUrl) { this.toast('生成图片失败', true); return; }
+      const filename = '樱花课程表-' + (ex.mode === 'wallpaper' ? '锁屏壁纸-' : '') + '第' + this.state.week + '周.png';
       const nat = window.SakuraNative;
-      if (nat && nat.available && nat.saveImage) { nat.saveImage(filename, dataUrl); return; }
+      if (nat && nat.available && nat.saveImage) { nat.saveImage(filename, dataUrl); this.closeModal(); return; }
       try {
         const bin = atob(dataUrl.split(',')[1]);
         const arr = new Uint8Array(bin.length);
@@ -1759,8 +1864,40 @@
         a.href = url; a.download = filename;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        this.toast('课表图片已生成');
+        this.closeModal();
+        this.toast('课表图片已保存');
       } catch (e) { this.toast('生成图片失败', true); }
+    },
+
+    /* 加载/应用本地自定义字体 (.ttf / .otf) */
+    applyCustomFont() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_FONT_KEY);
+        if (!raw) { document.documentElement.style.removeProperty('--font-ui'); return; }
+        if (typeof FontFace !== 'undefined' && document.fonts) {
+          const ff = new FontFace('SakuraCustomFont', 'url(' + raw + ')');
+          ff.load().then(loaded => {
+            document.fonts.add(loaded);
+            document.documentElement.style.setProperty('--font-ui', '"SakuraCustomFont", system-ui, -apple-system, sans-serif');
+          }).catch(() => {});
+        }
+      } catch (e) { /* ignore */ }
+    },
+
+    setCustomFontFromFile(file) {
+      if (!file) return;
+      if (file.size > 6 * 1024 * 1024) { this.toast('字体文件过大（建议 6 MB 以内）', true); return; }
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          localStorage.setItem(CUSTOM_FONT_KEY, String(rd.result || ''));
+          S.updateSettings({ customFontName: file.name });
+          this.applyCustomFont();
+          this.render(true);
+          this.toast('已应用自定义字体：' + file.name);
+        } catch (e) { this.toast('字体文件超出本地存储空间', true); }
+      };
+      rd.readAsDataURL(file);
     },
 
     /* 填网址时实时识别教务系统：局部更新协议胶囊高亮与提示，不整页重绘（避免输入框失焦） */
@@ -1896,16 +2033,22 @@
     /* ----------------------------- 顶栏 ----------------------------- */
 
     main(sem) {
-      return '<div class="main">' +
-        '<header class="topbar"><div id="topbar-slot">' + this.topbarLeft(sem) + '</div>' +
-        '<div class="topbar-spacer"></div>' +
-        '<div class="top-actions">' +
-          (this.state.view === 'week' ? '<button class="icon-btn" data-act="share-week-image" aria-label="分享课表图片">' + ICON.share + '</button>' : '') +
+      const v = this.state.view;
+      let actions = '';
+      if (v === 'week') {
+        actions =
+          '<button class="icon-btn" data-act="share-week-image" aria-label="导出课表图">' + ICON.share + '</button>' +
           '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
           (this.feat('search') ? '<button class="icon-btn" data-act="open-search" aria-label="搜索课程">' + ICON.search + '</button>' : '') +
           (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
-          (this.feat('addCourse') ? '<button class="icon-btn" data-act="open-add-menu" aria-label="添加课程">' + ICON.plus + '</button>' : '') +
-        '</div></header>' +
+          (this.feat('addCourse') ? '<button class="icon-btn" data-act="open-add-menu" aria-label="添加课程">' + ICON.plus + '</button>' : '');
+      } else if (v === 'today') {
+        actions = '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>';
+      }
+      return '<div class="main">' +
+        '<header class="topbar"><div id="topbar-slot">' + this.topbarLeft(sem) + '</div>' +
+        '<div class="topbar-spacer"></div>' +
+        '<div class="top-actions">' + actions + '</div></header>' +
         '<main class="view" id="view">' + this.viewBody(sem) + '</main>' +
         '</div>';
     },
@@ -1927,7 +2070,7 @@
           '<button class="weeknav-center" data-act="week-pick" title="选择周次"><b>第 ' + week + ' 周</b><i>' + fmtMMDD(dates[df - 1]) + ' – ' + fmtMMDD(dates[dt - 1]) + '</i></button>' +
           '<button class="arrow" data-act="week-next" aria-label="下一周"' + (week >= wt ? ' disabled' : '') + '>' + ICON.right + '</button>' +
           '</div>' +
-          (showToday ? '<button class="btn btn-sm btn-ghost week-today" data-act="week-today" aria-label="回到本周">' + ICON.reply + '<span class="lbl">回到本周</span></button>' : '');
+          (showToday ? '<button class="btn btn-sm btn-ghost week-today is-compact" data-act="week-today" aria-label="回到本周" title="回到本周">今</button>' : '');
       }
       if (this.state.view === 'settings' && SETTINGS_PAGES[this.state.settingsPage]) {
         return '<div class="page-title is-sub">' +
@@ -1937,11 +2080,10 @@
       }
       const meta = {
         today: '',
-        clock: '看着时间走',
         transfer: '',
         settings: esc(sem.name)
       }[this.state.view] || '';
-      const title = { today: '今日', clock: '时钟', transfer: '导入导出', settings: '个人' }[this.state.view] || '';
+      const title = { today: '今日', transfer: '导入导出', settings: '个人' }[this.state.view] || '';
       return '<div class="page-title"><h1>' + title + '</h1>' + (meta ? '<span>' + meta + '</span>' : '') + '</div>';
     },
 
@@ -1949,7 +2091,6 @@
       const items = [
         ['week', '课表', ICON.week],
         ['today', '今日', ICON.today],
-        ['clock', '时钟', ICON.clock],
         ['transfer', '导入', ICON.transfer],
         ['settings', '个人', ICON.user]
       ]
@@ -1966,7 +2107,6 @@
     viewBody(sem) {
       switch (this.state.view) {
         case 'today': return this.todayView(sem);
-        case 'clock': return this.clockView(sem);
         case 'transfer': return this.transferView(sem);
         case 'settings': return this.settingsView(sem);
         default: return this.weekView(sem);
@@ -2008,7 +2148,11 @@
         rowH = Math.max(40, Math.min(rowH, Math.floor((vh - chrome) / Math.max(1, rows))));
       }
       const dayFrom = Math.max(1, Math.min(7, Number(style.dayFrom) || 1));
-      const dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
+      let dayTo = Math.max(dayFrom, Math.min(7, Number(style.dayTo) || 7));
+      if (style.autoHideWeekend !== false && dayFrom === 1 && dayTo === 7 && courses.length > 0) {
+        const hasWeekend = courses.some(c => (c.sessions || []).some(s => Number(s.day) >= 6));
+        if (!hasWeekend) dayTo = 5;
+      }
       const days = D.reorderDays(dayFrom, dayTo, Number(style.weekStart) || 1);
       const night = this.effectiveTheme(settings.theme) === 'night' && style.darkCover !== false;
 
@@ -2037,7 +2181,7 @@
             });
           }
           const dayBlocks = bl.filter(b => b.day === d)
-            .map(b => this.blockHTML(b, sem, cf, style, feat, night, phone)).join('');
+            .map(b => this.blockHTML(b, sem, cf, style, feat, night, phone, isTodayW, minsNow)).join('');
           cols += '<div class="day-col' + (d >= 6 ? ' is-weekend' : '') + (isTodayW ? ' is-today' : '') + '">' +
             slots + dayBlocks + '</div>';
         });
@@ -2125,15 +2269,7 @@
           ).join('') + '</div>'
         : '';
 
-      const statsHTML = feat('weeklyStats')
-        ? '<div class="stat-row">' +
-          '<span class="stat"><b>' + weekSections + '</b> 节课</span>' +
-          '<span class="stat"><b>' + new Set(inWeek.map(b => b.course.id)).size + '</b> 门</span>' +
-          (feat('todayStats') && isCurrent && todayList.length ? '<span class="stat"><b>' + todaySections + '</b> 节在今天</span>' : '') +
-          (changeItems.length ? '<span class="stat is-accent"><b>' + changeItems.length + '</b> 处临时调整</span>' : '') +
-          statConflict +
-          '</div>'
-        : '';
+      const statsHTML = '';
 
       const emptyHint = !courses.length
         ? '<div class="empty">' +
@@ -2231,7 +2367,7 @@
         '</div>';
     },
 
-    blockHTML(b, sem, conflicts, style, feat, night, phone) {
+    blockHTML(b, sem, conflicts, style, feat, night, phone, isTodayW, minsNow) {
       const span = Math.max(0.5, b.viewSpan || 0.5);
       const course = b.course;
       const color = safeColor(course.color);
@@ -2251,9 +2387,11 @@
       const meta = parts.join(' · ');
       const timeText = style.showTime && b.start && b.end ? b.start + '–' + b.end : '';
       const isConflict = feat('conflict') && conflicts.has(course.id);
+      const isNowBlock = !!(isTodayW && !b.dim && b.startMin != null && b.endMin != null && minsNow >= b.startMin && minsNow < b.endMin);
       const customInk = !night ? (style.courseTextCompose ? contrastInk(paint) : (style.courseTextColor || '')) : '';
       const stroke = !night ? (style.strokeCompose ? paint : (style.strokeColor || '')) : '';
       const cls = 'block' + (b.dim ? ' is-dim' : '') + (b.stopped ? ' is-stopped' : '') + (b.moved ? ' is-temp has-temp' : '') +
+        (isNowBlock ? ' is-now' : '') +
         (style.centerH ? ' is-center-h' : '') + (style.centerV ? ' is-center-v' : '');
       const title = course.name + (loc ? ' · ' + loc : '') + (teacher ? ' · ' + teacher : '') +
         (b.moved ? '（临时调整 ' + b.start + '–' + b.end + '）' : '');
@@ -2365,8 +2503,8 @@
       }).join('');
 
       const mini = tomorrowList.map(item =>
-        '<div class="mini-card" style="--c:' + this.paintColor(item.course.color) + '">' +
-        '<i></i><div><b data-no-i18n>' + esc(item.course.name) + '</b><br><span>' + item.start + ' · <span data-no-i18n>' + esc(item.location || '') + '</span></span></div></div>'
+        '<button type="button" class="mini-card" style="--c:' + this.paintColor(item.course.color) + '" data-act="open-detail" data-id="' + item.course.id + '" data-sid="' + esc(item.session.id) + '">' +
+        '<i></i><div><b data-no-i18n>' + esc(item.course.name) + '</b><br><span>' + item.start + ' · <span data-no-i18n>' + esc(item.location || '') + '</span></span></div></button>'
       ).join('');
 
       return '<div class="hero">' +
@@ -2394,102 +2532,6 @@
         '<div class="empty"><b>今天没有课</b><span>空白也是课表的一部分。要不要提前看看这周？</span>' +
         '<button class="btn btn-sm" data-act="nav" data-view="week" style="margin-top:6px">去看周视图</button></div>') +
       (this.feat('tomorrow') && tomorrowList.length ? '<div class="section-head"><h2>明日预告</h2><span>' + cnWeekday(tomorrow) + '</span></div><div class="mini-strip">' + mini + '</div>' : '');
-    },
-
-    /* ----------------------------- 时钟 ----------------------------- */
-
-    clockView(sem) {
-      const now = new Date();
-      const week = D.weekOf(sem, now);
-      const courses = S.coursesOf(sem.id);
-      const overrides = S.overridesOf(sem.id);
-      const occ = D.dayOccurrences(sem, courses, now, overrides);
-      const list = occ.list;
-      const st = D.stateFromList(list, now, week, sem.totalWeeks);
-      const mins = D.nowMinutes(now);
-      const tomorrow = D.addDays(now, 1);
-      const tomorrowList = D.dayOccurrences(sem, courses, tomorrow, overrides).list;
-      const sectionCount = x => Math.max(1, x.session.end - x.session.start + 1);
-      const todaySections = list.reduce((n, x) => n + sectionCount(x), 0);
-      const upcoming = list.filter(x => x.startMin != null && x.startMin > mins);
-      const later = upcoming.length ? upcoming : tomorrowList;
-      const laterLabel = upcoming.length ? '稍后' : '明天';
-
-      const dayStart = list.length ? list[0].startMin : null;
-      const dayEnd = list.length ? list[list.length - 1].endMin : null;
-      const dayPct = dayStart != null && dayEnd != null
-        ? Math.max(0, Math.min(1, (mins - dayStart) / Math.max(1, dayEnd - dayStart)))
-        : 0;
-
-      let pct = 0, label = '今天', value = '—', name = '没有课', sub = '';
-      if (st.kind === 'class') {
-        pct = Math.max(0, Math.min(1, st.progress));
-        label = '距离下课';
-        value = st.minutesLeft + ' 分';
-        name = st.current.course.name;
-        sub = [st.current.end + ' 下课', st.current.location].filter(Boolean).join(' · ');
-      } else if (st.kind === 'before') {
-        pct = dayPct;
-        label = '今天已过';
-        value = Math.round(dayPct * 100) + '%';
-        name = st.next.course.name;
-        sub = [fmtGap(st.minutesToNext) + '后', st.next.start].filter(Boolean).join(' · ');
-      } else if (st.kind === 'done') {
-        pct = 1;
-        label = '今天已过';
-        value = '100%';
-        name = '今天的课上完了';
-        sub = tomorrowList.length ? '明天 ' + tomorrowList.length + ' 段课' : '明天没有课';
-      } else {
-        pct = dayPct;
-        label = list.length ? '今天已过' : '今天';
-        value = list.length ? Math.round(dayPct * 100) + '%' : '空闲';
-        name = list.length ? '课间' : (st.kind === 'weekend' ? '周末，没有课' : '今天没有课');
-        sub = tomorrowList.length ? '明天 ' + tomorrowList.length + ' 段课' : '好好休息';
-      }
-
-      const remainSections = upcoming.reduce((n, x) => n + sectionCount(x), 0);
-      const doneSections = todaySections - remainSections;
-      const R = 78, C = 2 * Math.PI * R;
-
-      const mini = later.slice(0, 4).map(item =>
-        '<div class="mini-card" style="--c:' + this.paintColor(item.course.color) + '">' +
-        '<i></i><div><b data-no-i18n>' + esc(item.course.name) + '</b><br><span>' + item.start + ' · <span data-no-i18n>' + esc(item.location || '地点未填') + '</span></span></div></div>'
-      ).join('');
-
-      return '<div class="focus"><div class="focus-grid">' +
-        '<div>' +
-          '<div class="focus-eyebrow"><i class="live-dot"></i>' + esc(sem.name) + ' · 第 ' + Math.max(1, Math.min(sem.totalWeeks, week)) + ' 周</div>' +
-          '<div class="focus-time" data-clock>' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '<small>' + pad2(now.getSeconds()) + '</small></div>' +
-          '<div class="focus-date">' + now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + cnWeekday(now) +
-            (this.feat('holiday') && global.SakuraHolidays && global.SakuraHolidays.holidayOf(now)
-              ? ' · <b class="hol-day">' + global.SakuraHolidays.holidayOf(now) + ' 放假</b>' : '') + '</div>' +
-        '</div>' +
-        '<div class="focus-ring">' +
-          '<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="ring-track" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="6"/>' +
-          '<circle class="ring-bar" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="6" stroke-linecap="round" ' +
-            'stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/></svg>' +
-          '<div class="ring-center"><span class="k">' + label + '</span><span class="v">' + value + '</span><span class="n">' + esc(name) + '</span><span class="k">' + esc(sub) + '</span></div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="focus-foot">' +
-        '<div class="focus-item"><span class="lbl">接下来</span>' +
-          (st.kind === 'before'
-            ? '<span class="it"><i style="--c:' + this.paintColor(st.next.course.color) + '"></i>' + st.next.start + ' ' + esc(st.next.course.name) + '</span>'
-            : '<span class="it">' + (upcoming.length ? '还有 ' + remainSections + ' 节' : '今天没有更多课了') + '</span>') +
-        '</div>' +
-        '<div class="focus-item"><span class="lbl">今日</span><span class="it">' + todaySections + ' 节 · 已上 ' + doneSections + ' 节</span></div>' +
-        '<div class="focus-item"><span class="lbl">学期</span><span class="it">第 ' + Math.max(1, Math.min(sem.totalWeeks, week)) + ' / ' + sem.totalWeeks + ' 周</span></div>' +
-      '</div>' +
-      '<div class="focus-actions">' +
-        (this.feat('today') ? '<button class="btn btn-sm" data-act="nav" data-view="today">看今日</button>' : '') +
-        '<button class="btn btn-sm" data-act="nav" data-view="week">回到课表</button>' +
-      '</div>' +
-      '</div>' +
-      (this.feat('clockLater') && later.length
-        ? '<div class="section-head"><h2>' + laterLabel + '</h2><span>' + (upcoming.length ? '今天还剩 ' + remainSections + ' 节' : cnWeekday(tomorrow)) + '</span></div>' +
-          '<div class="mini-strip">' + mini + '</div>'
-        : '');
     },
 
     /* ----------------------------- 导入导出 ----------------------------- */
@@ -2753,9 +2795,9 @@
         '</section>';
 
       const smartCard = '<section class="tool" data-feature-card="smart">' +
-        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV）</h3>' +
-        '<p>上传 PDF / Word / Excel / CSV / 文本或课表截图，自动按格式分流，认出课程、老师、教室、星期、节次与上课时间。</p></div></div>' +
-        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .txt 与 JPG / PNG，识别完弹窗核对</div>' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV / WakeUp）</h3>' +
+        '<p>上传 PDF / Word / Excel / CSV / WakeUp（.wakeup_schedule）或课表截图，自动按格式分流，认出课程、老师、教室与上课时间。</p></div></div>' +
+        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件、WakeUp 备份或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .txt 与 JPG / PNG，识别完弹窗核对</div>' +
         '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件 / 截图</button>' +
         '<button class="btn btn-sm" data-act="template-csv" data-feature-csv="1">' + ICON.download + ' 下 CSV 模板</button>' +
         (global.SakuraAI && global.SakuraAI.configured()
@@ -2817,7 +2859,7 @@
         '<div class="tool-grid">' + tabCards + '</div>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
-        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,text/plain,image/*" data-file="smart" hidden>' +
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,.wakeup_schedule,text/plain,image/*" data-file="smart" hidden>' +
         '<input type="file" accept="image/*" data-file="image" hidden>';
     },
 
@@ -2971,7 +3013,7 @@
     completeSmartImport(fileName, result) {
       const courses = (result && result.courses) || [];
       if (!courses.length) { this.toast('没识别出课程，换个文件试试', true); return; }
-      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv)$/i, '').trim() || '导入课表';
+      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv|wakeup_schedule)$/i, '').trim() || '导入课表';
       const recSections = (result && result.sections) || null;
       const term = (result && result.term) || null;
       this.state.transfer.imagePending = {
@@ -3775,27 +3817,20 @@
           '</section>'
         : '';
 
-      const featureGroups = [
-        /* 注：'clock' 时钟页已暂时隐藏（保留代码），恢复时把 ['clock', '时钟页'] 加回此行 */
-        ['视图', [['today', '今日页'], ['transfer', '导入导出页']]],
-        ['编辑', [['addCourse', '添加课程'], ['editCourse', '编辑与删除课程'], ['tempOverride', '单次临时调课'], ['emptySlot', '空格子点击新增']]],
-        ['课表', [['conflict', '冲突提示'], ['weekChanges', '临时变动条'], ['weeklyStats', '周统计'], ['todayStats', '今日节数']]],
-        ['侧栏', [['sidebarProgress', '学期进度'], ['sidebarGlance', '本周节奏'], ['sidebarNext', '下一节课']]],
-        ['顶栏', [['search', '搜索'], ['themeToggle', '主题快捷切换'], ['keyboard', '键盘快捷键'], ['animations', '过渡动画']]],
-        ['AI', [['ai', 'AI 助手']]],
-        ['数据', [['share', '分享码'], ['csv', 'CSV 导入'], ['ics', 'ICS 导出'], ['backup', 'JSON 备份'], ['calendar', '日历同步'], ['nativePanel', '手机设置']]],
-        ['其他', [['tips', '提示条']]]
-      ];
-      const featurePanel = featureGroups.map(([group, rows]) =>
-        '<section class="panel"><div class="panel-head"><div><h2>' + group + '</h2><p>关掉之后入口会消失，已经写下的数据不会被删。</p></div></div>' +
-        rows.map(([key, label]) => row(label, '', '<label class="switch"><input type="checkbox" data-feature="' + key + '"' +
-          (this.feat(key) ? ' checked' : '') + '><i></i></label>')).join('') +
-        '</section>'
-      ).join('') +
-        '<section class="panel"><div class="panel-head"><div><h2>震动反馈</h2><p>按键时的触感反馈，默认关闭。</p></div></div>' +
+      const featurePanel =
+        '<section class="panel"><div class="panel-head"><div><h2>触感反馈</h2><p>按键时的轻微震动反馈，默认关闭。</p></div></div>' +
         row('按键震动', '点按钮时轻轻震一下', '<label class="switch"><input type="checkbox" data-setting="haptics"' + (st.haptics === true ? ' checked' : '') + '><i></i></label>') +
         row('震动强度', '低 / 中 / 高，开启后按此强度生效', '<select class="select" data-setting="hapticsLevel">' +
           [['1', '低'], ['2', '中'], ['3', '高']].map(([v, t]) => '<option value="' + v + '"' + (Number(st.hapticsLevel) === Number(v) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>界面与辅助开关</h2><p>仅保留常用开关，关掉后入口隐藏、数据不会丢失。</p></div></div>' +
+        [
+          ['ai', 'AI 助手', '右下角快捷聊天改课表入口'],
+          ['conflict', '冲突提示', '同时间多门课时在课程块上标出红点'],
+          ['weekChanges', '临时变动条', '在周视图顶部列出本周临时调课/停课'],
+          ['animations', '过渡动画', '弹窗与导航切换动画']
+        ].map(([key, label, hint]) => row(label, hint, '<label class="switch"><input type="checkbox" data-feature="' + key + '"' +
+          (this.feat(key) ? ' checked' : '') + '><i></i></label>')).join('') +
         '</section>';
 
       const termPanel =
@@ -3848,12 +3883,29 @@
         '<div class="row-control"><input class="range" type="range" min="0" max="85" step="1" value="' + bgDim + '" data-bg-dim><span class="range-val">' + bgDim + '%</span></div></div>' +
         '</section>';
 
+      const paletteCards = PALETTE_PRESETS.map(p =>
+        '<button type="button" class="palette-btn" data-act="apply-palette" data-palette="' + p.id + '">' +
+        '<b>' + i18nText(p.name) + '</b><div class="palette-dots">' +
+        p.colors.slice(0, 6).map(c => '<i style="background:' + c + '"></i>').join('') +
+        '</div></button>'
+      ).join('');
+      const fontName = String(st.customFontName || '');
+      const fontPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>自定义字体</h2><p>导入本地 .ttf / .otf 字体文件，立刻应用到整张课表与导出图片。</p></div>' +
+        (fontName ? '<button class="btn btn-sm btn-ghost" data-act="clear-font">恢复默认</button>' : '') + '</div>' +
+        row('当前字体', fontName ? esc(fontName) : '系统默认字体',
+          '<button class="btn btn-sm' + (fontName ? '' : ' btn-primary') + '" data-act="pick-font">' + (fontName ? '更换字体' : '选择字体文件') + '</button>') +
+        '</section>';
+
       const lookPanel =
-        '<section class="panel"><div class="panel-head"><div><h2>主题</h2><p>两套配色；颜色、字号、格子都能单独改。</p></div></div>' +
+        '<section class="panel"><div class="panel-head"><div><h2>主题</h2><p>四套配色；颜色、字号、格子都能单独改。</p></div></div>' +
         '<div class="row"><div class="row-control" style="grid-column:1/-1;display:block;width:100%"><div class="theme-grid">' + themeCards + '</div></div></div>' +
         row('跟随系统深色', '系统切到深色时自动用「深色」主题', '<label class="switch"><input type="checkbox" data-setting="themeFollow"' + (st.themeFollow ? ' checked' : '') + '><i></i></label>') +
         '<div class="row"><div class="row-label"><b>主题浓度</b><span>整体颜色的浓淡和亮度，屏幕色差大就往右调</span></div>' +
         '<div class="row-control"><input class="range" type="range" min="0" max="100" step="1" value="' + (Number(st.themeBoost) || 50) + '" data-theme-boost><span class="range-val">' + (Number(st.themeBoost) || 50) + '%</span></div></div></section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>预设课程色盘</h2><p>一键把当前课表的所有课程重新配色，风格统一更好看。</p></div></div>' +
+        '<div class="palette-grid">' + paletteCards + '</div></section>' +
+        fontPanel +
         bgPanel +
         '<section class="panel"><div class="panel-head"><div><h2>配色</h2><p>给整张课表定一个主色，课程色跟着它换。</p></div>' +
         '<button class="btn btn-sm btn-ghost" data-act="reset-colors">恢复原配色</button></div>' +
@@ -3906,6 +3958,7 @@
         row('到第几节结束', '包含这一节', selectRange('sectionTo', style.sectionTo, 1, sem.sections.length, ' 节')) +
         '</section>' +
         '<section class="panel"><div class="panel-head"><div><h2>显示星期</h2><p>只留工作日，或者把周日也带上。</p></div>' +
+        styleSwitch('周末无课自动隐藏周六日', '周末没课时自动 5 列铺满，周一至周五更宽敞', 'autoHideWeekend', style.autoHideWeekend !== false) +
         '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="weekdays">工作日</button>' +
         '<button class="btn btn-sm btn-ghost" data-act="range-preset" data-preset="all-days">全周</button></div>' +
         row('从周几开始', '显示范围从这一天开始', selectRange('dayFrom', style.dayFrom, 1, 7, '', D.WEEKDAYS)) +
@@ -3995,7 +4048,6 @@
         row('备份与恢复', 'JSON 含全部课表与设置', '<button class="btn btn-sm" data-act="export-json">导出备份</button>' +
           '<button class="btn btn-sm" data-act="nav" data-view="transfer">去导入页</button>') +
         row('清空当前课表', '只删这门课表的课程，学期设置保留', '<button class="btn btn-sm btn-danger" data-act="confirm-clear">清空课程</button>') +
-        row('导入导出页', 'CSV、ICS、分享码、完整备份', '<button class="btn btn-sm" data-act="nav" data-view="transfer">打开</button>') +
         '</section>';
 
       const aiConf = (st.ai && typeof st.ai === 'object') ? st.ai : { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' };
@@ -4015,56 +4067,39 @@
         '配好后回到课表页，右下角会出现 AI 按钮。可以说「把数据结构改到周三第 3–4 节」「删掉电影美学」「把所有课改成 16 周」，也能贴一段文字生成整张课表。每次改动都先列清单，确认后才写入，写错能一键撤销。</div></div>' +
         '</section>';
 
-      const panels = { term: termPanel, look: lookPanel, range: rangePanel, remind: remindPanel, features: featurePanel, lang: langPanel, data: dataPanel, phone: nativePanel, ai: aiPanel };
+      const mergedLook = lookPanel + rangePanel;
+      const mergedRemind = remindPanel + nativePanel;
+      const panels = { term: termPanel, look: mergedLook, range: mergedLook, remind: mergedRemind, features: featurePanel, lang: langPanel, data: dataPanel, phone: mergedRemind, ai: aiPanel };
 
       /* 二级页：点列表里的条目进来，顶栏会变成「返回 + 页名」 */
       const page = SETTINGS_PAGES[this.state.settingsPage] ? this.state.settingsPage : null;
       if (page) {
         const html = page === 'timetable' ? this.timetablePanel()
           : page === 'account' ? this.accountPanel()
-          : (panels[page] || lookPanel);
+          : (panels[page] || mergedLook);
         return '<div class="settings-detail">' + html + '</div>';
       }
 
-      const KW = {
-        term: '学期 名称 开学 日期 周数 当前周 复制 删除 节次 作息 时间 课表',
-        timetable: '课程时间 节次 作息 上下课 时间 节数 滚轮 课间 一天几节',
-        look: '外观 主题 配色 色盘 主色 颜色 饱和度 浓度 字号 表头 圆角 透明度 地点 教师 备注 居中 留白 深色',
-        range: '显示 范围 周次 节次 星期 工作日 周末 只显示',
-        remind: '提醒 通知 振动 提前 下课 闹钟 常驻',
-        features: '功能 开关 视图 编辑 侧栏 冲突 时间线 统计 今日 时钟',
-        lang: '语言 中文 english 时间格式 24 12',
-        data: '数据 备份 导出 导入 清空 存储 存储空间',
-        phone: '手机 系统 通知权限 日历 授权',
-        account: '账号 登录 注册 同步 云备份 服务器 恢复码 密码 注销 删除',
-        ai: 'AI 助手 大模型 接口 key 模型 聊天 调课 生成 智能'
-      };
       const curTheme = (THEMES.find(t => t.id === st.theme) || THEMES[0]).name;
       const syncReady = global.SakuraSync ? global.SakuraSync.status() : null;
+      const remindWarn = !!(nat && ps && (!ps.notifications || !ps.exact || !ps.lockScreen));
       const entries = [
-        { group: '课表', page: 'term', hint: sem.name },
-        { group: '课表', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节' },
-        { group: '外观', page: 'look', hint: curTheme },
-        { group: '外观', page: 'range', hint: '第 ' + (Number(style.weekFrom) || 1) + '–' + (Number(style.weekTo) || sem.totalWeeks) + ' 周' },
-        { group: '提醒与功能', page: 'remind', hint: st.reminder ? '已开启' : '已关闭' },
-        { group: '提醒与功能', page: 'features', hint: '' }
+        { group: '常用设置', page: 'term', hint: sem.name },
+        { group: '常用设置', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节' },
+        { group: '常用设置', page: 'look', hint: curTheme },
+        { group: '常用设置', page: 'remind', hint: st.reminder ? '已开启' : '已关闭', badge: remindWarn ? '需开权限' : '', badgeWarn: remindWarn },
+        { group: '更多', page: 'features', hint: st.haptics ? '震动已开' : '' },
+        { group: '更多', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时' },
+        { group: '更多', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录' },
+        { group: '更多', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置' },
+        { group: '更多', page: 'data', hint: '' }
       ];
-      if (nat && this.feat('nativePanel')) entries.push({ group: '提醒与功能', page: 'phone', hint: '已连接' });
-      entries.push({ group: '其他', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时' });
-      entries.push({ group: '其他', page: 'data', hint: '' });
-      entries.push({ group: '其他', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录' });
-      entries.push({ group: '其他', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置' });
 
-      const listHTML = q => {
-        const key = String(q || '').trim().toLowerCase();
-        const rows = key
-          ? entries.filter(e => (SETTINGS_PAGES[e.page] + ' ' + (KW[e.page] || '')).toLowerCase().indexOf(key) >= 0)
-          : entries;
-        if (!rows.length) return '<p class="set-empty">没找到「' + esc(q) + '」相关的设置</p>';
+      const listHTML = () => {
         let html = '';
         let last = '';
         let cardOpen = false;
-        rows.forEach(e => {
+        entries.forEach(e => {
           if (e.group !== last) {
             if (cardOpen) html += '</div>';
             html += '<p class="set-group-label">' + e.group + '</p><div class="set-card">';
@@ -4074,6 +4109,7 @@
           html += '<button class="set-item" data-act="settings-open" data-page="' + e.page + '">' +
             '<span class="set-label">' + SETTINGS_PAGES[e.page] + '</span>' +
             (e.tag ? '<span class="set-tag">' + esc(e.tag) + '</span>' : '') +
+            (e.badge ? '<span class="set-badge' + (e.badgeWarn ? ' is-warn' : '') + '">' + esc(e.badge) + '</span>' : '') +
             (e.hint ? '<span class="set-value">' + esc(e.hint) + '</span>' : '') +
             '<i class="set-chev">' + ICON.right + '</i></button>';
         });
@@ -4083,17 +4119,10 @@
 
       this._setList = listHTML;
 
-      const nSched = S.schedules.length;
-      const enUi = global.SakuraI18n && global.SakuraI18n.currentLang() === 'en';
-      const schedUnit = enUi ? (nSched === 1 ? 'timetable' : 'timetables') : '张课表';
-
       return '<div class="settings-list-page">' +
-        '<label class="set-search"><i>' + ICON.search + '</i>' +
-        '<input id="set-q" class="set-search-input" type="search" placeholder="搜索设置项：配色、提醒、备份…"' +
-        ' value="' + esc(this.state.setQuery || '') + '" autocomplete="off" spellcheck="false"></label>' +
-        '<div class="set-list" id="set-list">' + listHTML(this.state.setQuery) + '</div>' +
+        '<div class="set-list" id="set-list">' + listHTML() + '</div>' +
         '<p class="set-foot">快捷键：← → 翻周 · T 回到本周 · Ctrl / ⌘ + K 搜索。<br>' +
-        '数据保存在这台机器的 localStorage 里：没有会员、没有广告、没有云。</p>' +
+        '数据保存在本地：没有会员、没有广告。</p>' +
         this.backupCard() +
         '<section class="support-card">' +
         '<div class="support-head">' +
@@ -4421,6 +4450,7 @@
         case 'import-flow': html = this.importFlowModal(); break;
         case 'import-preview': html = this.importPreviewModal(); break;
         case 'import-feedback': html = this.importFeedbackModal(); break;
+        case 'export-image': html = this.exportImageModal(); break;
       }
       root.innerHTML = html;
       root.dataset.modalType = modal.type;
@@ -5906,6 +5936,49 @@
         document.addEventListener('touchcancel', release, { passive: true });
       })();
 
+      /* ---- 课程详情底部抽屉跟手下拉关闭 ---- */
+      (function swipeDetailSheet() {
+        let sheet = null, y0 = 0, dy = 0, t0 = 0, dragging = false;
+        document.addEventListener('touchstart', e => {
+          if (e.touches.length !== 1) return;
+          const el = e.target.closest && e.target.closest('.detail-sheet');
+          if (!el) return;
+          const sc = el.querySelector('.ds-scroll');
+          if (sc && sc.scrollTop > 2 && !e.target.closest('.ds-handle')) return;
+          sheet = el; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
+        }, { passive: true });
+        document.addEventListener('touchmove', e => {
+          if (!sheet || e.touches.length !== 1) return;
+          const diff = e.touches[0].clientY - y0;
+          if (!dragging) {
+            if (diff > 10) { dragging = true; sheet.style.transition = 'none'; }
+            else if (diff < -10) { sheet = null; return; }
+            else return;
+          }
+          dy = Math.max(0, diff);
+          sheet.style.transform = 'translateY(' + dy + 'px)';
+        }, { passive: true });
+        const finish = () => {
+          if (!sheet) return;
+          const el = sheet; sheet = null;
+          if (!dragging) return;
+          const dt = Math.max(1, Date.now() - t0);
+          const vel = dy / dt;
+          if (dy > 75 || (dy > 32 && vel > 0.45)) {
+            el.style.transition = 'transform .18s ease-out';
+            el.style.transform = 'translateY(100%)';
+            setTimeout(() => self.closeModal(), 160);
+          } else {
+            el.style.transition = 'transform .22s cubic-bezier(.22,1,.36,1)';
+            el.style.transform = 'translateY(0)';
+            setTimeout(() => { if (el) { el.style.transition = ''; el.style.transform = ''; } }, 230);
+          }
+          dragging = false;
+        };
+        document.addEventListener('touchend', finish, { passive: true });
+        document.addEventListener('touchcancel', finish, { passive: true });
+      })();
+
       /* ---- 课表左右滑动切换周数（带衔接动效）---- */
       (function swipeWeek() {
         const d = { id: null, active: false, moved: false, x0: 0, y0: 0, dx: 0, lastX: 0, lastT: 0, vel: 0, track: null, base: 0, w: 1 };
@@ -6248,6 +6321,12 @@
       document.addEventListener('change', e => {
         const t = e.target;
         if (t.id === 'bg-file') { self.setBgFromFile(t.files && t.files[0]); return; }
+        if (t.id === 'font-file') { self.setCustomFontFromFile(t.files && t.files[0]); t.value = ''; return; }
+        if (t.dataset.expOpt && self.state.exportImg) {
+          self.state.exportImg[t.dataset.expOpt] = !!t.checked;
+          self.refreshExportImagePreview();
+          return;
+        }
         if (t.dataset.flow) {
           const f = self.state.importFlow;
           if (!f) return;
@@ -6915,6 +6994,47 @@
           this.render();
           break;
         case 'share-week-image': this.shareWeekImage(); break;
+        case 'exp-img-mode':
+          if (this.state.exportImg) {
+            this.state.exportImg.mode = el.dataset.mode === 'standard' ? 'standard' : 'wallpaper';
+            this.refreshExportImagePreview();
+          }
+          break;
+        case 'export-image-save': this.saveExportImage(); break;
+        case 'apply-palette': {
+          const p = PALETTE_PRESETS.find(x => x.id === el.dataset.palette);
+          if (!p) break;
+          const sem = S.activeSchedule();
+          const list = S.coursesOf(sem.id);
+          list.forEach((c, idx) => {
+            S.upsertCourse({ ...c, color: p.colors[idx % p.colors.length] });
+          });
+          S.updateStyle({ colorHue: null, colorFollow: 0 });
+          this.render(true);
+          this.toast('已套用「' + p.name + '」色盘');
+          break;
+        }
+        case 'pick-font': {
+          let inp = document.getElementById('font-file');
+          if (!inp) {
+            inp = document.createElement('input');
+            inp.type = 'file';
+            inp.id = 'font-file';
+            inp.accept = '.ttf,.otf,.woff2,font/ttf,font/otf';
+            inp.hidden = true;
+            document.body.appendChild(inp);
+          }
+          inp.value = '';
+          inp.click();
+          break;
+        }
+        case 'clear-font':
+          try { localStorage.removeItem(CUSTOM_FONT_KEY); } catch (e) { /* ignore */ }
+          S.updateSettings({ customFontName: '' });
+          this.applyCustomFont();
+          this.render(true);
+          this.toast('已恢复系统默认字体');
+          break;
         case 'cycle-theme': {
           const cur = S.settings.theme;
           const idx = THEMES.findIndex(t => t.id === cur);
@@ -8233,6 +8353,7 @@
       try {
         S.importJSON(text, false);
         this.applyTheme(S.settings.theme);
+      this.applyCustomFont();
         this.state.week = currentWeek(S.activeSchedule());
         this.closeModal();
         this.render();
