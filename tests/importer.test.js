@@ -817,5 +817,40 @@ t('ICS 日历文件（.ics）检测与解析（支持 RRULE COUNT / INTERVAL 单
   assert.equal(out.term && out.term.start, '2026-09-07');
 });
 
+t('主流课表软件格式统一导入（拾光 / 小爱 / 超级·纯纯课程表 JSON）', () => {
+  assert.equal(T.detectType({ name: 'export.json' }), 'json');
+  // 1. 拾光课程表 JSON
+  const sg = T.parseThirdPartySchedule(JSON.stringify({
+    courses: [{ name: '信号与系统', teacher: '吴迪', position: '东配楼301', day: 2, startSection: 1, endSection: 2, weeks: [1, 2, 3, 4] }],
+    timeSlots: [{ number: 1, startTime: '08:00', endTime: '08:45' }, { number: 2, startTime: '08:55', endTime: '09:40' }],
+    config: { semesterStartDate: '2026-09-07', semesterTotalWeeks: 18 }
+  }), 18);
+  assert.equal(sg.courses.length, 1);
+  assert.equal(sg.courses[0].name, '信号与系统');
+  assert.equal(sg.sections.length, 2);
+  assert.equal(sg.term.start, '2026-09-07');
+
+  // 2. 小爱课程表（AISchedule）JSON
+  const ai = T.parseThirdPartySchedule(JSON.stringify([
+    { name: '数据库原理', teacher: '王芳', position: '计科A102', day: 4, weeks: [1, 3, 5], sections: [{ section: 3 }, { section: 4 }] }
+  ]), 18);
+  assert.equal(ai.courses.length, 1);
+  assert.equal(ai.courses[0].sessions[0].start, 3);
+  assert.equal(ai.courses[0].sessions[0].end, 4);
+  assert.deepEqual(ai.courses[0].sessions[0].weeks, [1, 3, 5]);
+
+  // 3. 超级 / 纯纯课程表 JSON（courseList + startNode/step + startWeek/endWeek/weekType）
+  const sup = T.parseThirdPartySchedule(JSON.stringify({
+    courseList: [
+      { courseName: '离散数学', teacher: '陈刚', classroom: '教C205', dayOfWeek: 5, startNode: 5, step: 2, startWeek: 2, endWeek: 8, weekType: 2 }
+    ]
+  }), 18);
+  assert.equal(sup.courses.length, 1);
+  assert.equal(sup.courses[0].location, '教C205');
+  assert.equal(sup.courses[0].sessions[0].start, 5);
+  assert.equal(sup.courses[0].sessions[0].end, 6);
+  assert.deepEqual(sup.courses[0].sessions[0].weeks, [2, 4, 6, 8]);
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

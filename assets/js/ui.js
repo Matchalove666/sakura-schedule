@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.54.0';
+  const APP_VERSION = '1.55.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.55.0',
+      date: '2026-12-23',
+      title: '底栏与课名视觉回归清爽、个人页恢复搜索、新增主流课表软件导入',
+      items: [
+        '界面细节回调：底部导航恢复清爽实底（去除毛玻璃与选项周围深色块）、课程块课程名字恢复柔和原色、个人页顶部恢复设置搜索框',
+        '主流课程表软件一键导入：导入页新增主流课表直导适配，直接识别 WakeUp（.wakeup_schedule）、拾光课程表、小爱课程表、超级 / 纯纯 / 嘎嘎课程表（.json）与通用日历（.ics）'
+      ]
+    },
     {
       version: '1.54.0',
       date: '2026-12-23',
@@ -2975,9 +2984,9 @@
         '</section>';
 
       const smartCard = '<section class="tool" data-feature-card="smart">' +
-        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV / WakeUp / ICS）</h3>' +
-        '<p>上传 PDF / Word / Excel / CSV / WakeUp / ICS 日历或课表截图，自动按格式分流，认出课程、老师、教室与上课时间。</p></div></div>' +
-        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件、WakeUp / ICS 或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .ics .txt 与 JPG / PNG，识别完弹窗核对</div>' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>智能识别课程表（文件 / 图片 / CSV / 主流课表）</h3>' +
+        '<p>上传 PDF / Word / Excel / CSV / 课表截图，或 WakeUp、拾光、小爱、超级、纯纯、嘎嘎课程表与 ICS 导出文件，自动按格式分流。</p></div></div>' +
+        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择文件、主流课表导出文件或课表截图（自动分流）</b>支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .json .ics .txt 与 JPG / PNG</div>' +
         '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选文件 / 截图</button>' +
         '<button class="btn btn-sm" data-act="template-csv" data-feature-csv="1">' + ICON.download + ' 下 CSV 模板</button>' +
         (global.SakuraAI && global.SakuraAI.configured()
@@ -2991,6 +3000,13 @@
           '<textarea class="textarea" data-tr="csv" placeholder="课程,教师,教室,星期,开始节次,结束节次,周次,备注&#10;数据结构,张明,教A302,周一,1,2,1-16,">' + esc(t.csv) + '</textarea>' +
           '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="parse-csv">解析预览</button></div>' +
         '</details>' +
+      '</section>';
+
+      const appsCard = '<section class="tool" data-feature-card="apps">' +
+        '<div class="tool-head"><div class="tool-ico">' + ICON.share + '</div><div><h3>从主流课程表软件导入</h3>' +
+        '<p>直接适配 WakeUp（.wakeup_schedule）、拾光课程表、小爱课程表、超级 / 纯纯 / 嘎嘎课程表（.json）与通用日历（.ics），自动还原课程、单双周与作息时间。</p></div></div>' +
+        '<div class="drop" data-act="pick-file" data-target="smart"><b>选择其他课表软件导出的文件</b>支持 .wakeup_schedule / .json / .ics，导入前可弹窗核对修改</div>' +
+        '<div class="tool-foot"><button class="btn btn-sm btn-primary" data-act="pick-file" data-target="smart">' + ICON.upload + ' 选择课表文件</button></div>' +
       '</section>';
 
       const shareCard = '<section class="tool" data-feature-card="share">' +
@@ -3033,13 +3049,13 @@
 
       const tabCards = tab === 'share'
         ? (shareCard + exportCard)
-        : (tab === 'backup' ? backupCard : (eduCard + smartCard));
+        : (tab === 'backup' ? backupCard : (eduCard + appsCard + smartCard));
 
       return tabBar + undoNote + busyNote +
         '<div class="tool-grid">' + tabCards + '</div>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
-        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,.wakeup_schedule,.ics,text/plain,image/*" data-file="smart" hidden>' +
+        '<input type="file" accept=".pdf,.docx,.xlsx,.doc,.xls,.txt,.text,.md,.csv,.wakeup_schedule,.json,.ics,text/plain,application/json,image/*" data-file="smart" hidden>' +
         '<input type="file" accept="image/*" data-file="image" hidden>';
     },
 
@@ -4270,22 +4286,28 @@
       const syncReady = global.SakuraSync ? global.SakuraSync.status() : null;
       const remindWarn = !!(nat && ps && (!ps.notifications || !ps.exact || !ps.lockScreen));
       const entries = [
-        { group: '常用设置', page: 'term', hint: sem.name },
-        { group: '常用设置', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节' },
-        { group: '常用设置', page: 'look', hint: curTheme },
-        { group: '常用设置', page: 'remind', hint: st.reminder ? '已开启' : '已关闭', badge: remindWarn ? '需开权限' : '', badgeWarn: remindWarn },
-        { group: '更多', page: 'features', hint: st.haptics ? '震动已开' : '' },
-        { group: '更多', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时' },
-        { group: '更多', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录' },
-        { group: '更多', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置' },
-        { group: '更多', page: 'data', hint: '' }
+        { group: '常用设置', page: 'term', hint: sem.name, kw: '学期 开学 日期 周数 课表 名称' },
+        { group: '常用设置', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节', kw: '课程 时间 节次 上课 下课 作息' },
+        { group: '常用设置', page: 'look', hint: curTheme, kw: '外观 显示 主题 颜色 配色 字体 背景 周末 范围 色盘' },
+        { group: '常用设置', page: 'remind', hint: st.reminder ? '已开启' : '已关闭', badge: remindWarn ? '需开权限' : '', badgeWarn: remindWarn, kw: '提醒 权限 通知 闹钟 静音 勿扰 锁屏 日历 后台' },
+        { group: '更多', page: 'features', hint: st.haptics ? '震动已开' : '', kw: '触感 震动 动态 反馈 开关 动画 自动下载 更新' },
+        { group: '更多', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时', kw: '语言 中文 英文 时间 格式 12 24' },
+        { group: '更多', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录', kw: '账号 同步 登录 云端 密码 恢复码' },
+        { group: '更多', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置', kw: 'ai 助手 大模型 api key deepseek' },
+        { group: '更多', page: 'data', hint: '', kw: '存储 清空 备份 恢复 导出 数据' }
       ];
 
-      const listHTML = () => {
+      const listHTML = (query) => {
+        const q = String(query || '').trim().toLowerCase();
+        const filtered = q ? entries.filter(e => {
+          const hay = (SETTINGS_PAGES[e.page] + ' ' + (e.hint || '') + ' ' + (e.kw || '')).toLowerCase();
+          return hay.indexOf(q) >= 0;
+        }) : entries;
+        if (!filtered.length) return '<div class="search-empty">没找到匹配的设置项，换个关键词试试。</div>';
         let html = '';
         let last = '';
         let cardOpen = false;
-        entries.forEach(e => {
+        filtered.forEach(e => {
           if (e.group !== last) {
             if (cardOpen) html += '</div>';
             html += '<p class="set-group-label">' + e.group + '</p><div class="set-card">';
@@ -4306,7 +4328,10 @@
       this._setList = listHTML;
 
       return '<div class="settings-list-page">' +
-        '<div class="set-list" id="set-list">' + listHTML() + '</div>' +
+        '<label class="set-search"><i>' + ICON.search + '</i>' +
+        '<input id="set-q" class="set-search-input" type="search" placeholder="搜索设置项：配色、提醒、备份…"' +
+        ' value="' + esc(this.state.setQuery || '') + '" autocomplete="off" spellcheck="false"></label>' +
+        '<div class="set-list" id="set-list">' + listHTML(this.state.setQuery) + '</div>' +
         '<p class="set-foot">快捷键：← → 翻周 · T 回到本周 · Ctrl / ⌘ + K 搜索。<br>' +
         '数据保存在本地：没有会员、没有广告。</p>' +
         this.backupCard() +

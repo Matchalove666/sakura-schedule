@@ -746,3 +746,10 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - Android 教务 WebView 兼容层与双保险兜底：`SakuraBridge.java` 新增 `eduOpenLoginWithAdapter`，`MainActivity.java` 在教务登录页注入 `shiguangBridge` / `AndroidBridge` / `shiguangBridgePromise` 兼容层并映射原生弹窗/单选学期/输入/回传；拉取失败、执行报错或返回空课表时自动无缝回落内置通用教务抓取引擎，运行中亦可点「改用通用抓取」手动兜底。
 - 测试：逻辑 346 → 348（edu 51、i18n 39），UI 冒烟 250，`npm run build` 通过。
 - 版本 v1.54.0（versionCode 158）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.43）/ HANDOFF / DEVLOG / CHANGELOG / android/README。
+
+## 64. 界面细节回调与主流课程表软件统一导入（v1.55.0，2026-12-23）
+
+- 界面细节回调：底部导航栏去除毛玻璃背景与选中选项周围深色色块，恢复原本清爽实底（保留 4 图标弹性动画）；课程块课名移除 `font-weight: 650` 恢复原本柔和字重与色感；个人页顶部恢复 `#set-q` 设置搜索框与实时关键词过滤。
+- 主流课程表软件导入：`importer.js` 新增 `parseThirdPartySchedule` 并支持 `.json` 分流，直接适配 WakeUp（`.wakeup_schedule`）、拾光课程表、小爱课程表（AISchedule）、超级/纯纯/嘎嘎课程表（`.json`）与 `.ics` 日历；导入页新增「从主流课程表软件导入」专属卡片。
+- 测试：逻辑 348 → 350（importer 43、i18n 40），UI 冒烟 250 → 251，`npm run build` 通过。
+- 版本 v1.55.0（versionCode 159）；文档同步 README / README.en / CONTRIBUTING / ARCHITECTURE（§7、§10.6、§10.44）/ HANDOFF / DEVLOG / CHANGELOG / android/README。

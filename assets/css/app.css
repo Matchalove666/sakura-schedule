@@ -4404,8 +4404,6 @@ a.school-item { text-decoration: none; }
     inset 0 0 0 2px color-mix(in srgb, var(--cf) 82%, transparent),
     0 0 0 3px color-mix(in srgb, var(--cf) 22%, transparent);
 }
-/* 课名与教室拉开视觉主次 */
-.week-page .board .block-name { font-weight: 650; letter-spacing: .01em; }
 .week-page .board .block-meta { opacity: .78; margin-top: 2px; }
 
 /* 轻按压回弹手感 */
@@ -4435,27 +4433,12 @@ button.mini-card {
   .status-card .t { font-size: 26px; }
 }
 
-/* 底部导航栏轻盈化（轻毛玻璃 + 淡色胶囊选中底 + 图标弹性微动效） */
-.tabbar {
-  border-top: 0;
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 -6px 24px -18px rgba(0, 0, 0, .18);
-}
-.tabbar .tab {
-  position: relative;
-  border-radius: 14px;
-  padding: 5px 8px;
-}
+/* 底部导航栏：保持原本清爽实底与无色块，仅保留图标弹性微动效 */
 .tabbar .tab svg {
   transition: transform .26s cubic-bezier(.34, 1.56, .64, 1);
 }
 .tabbar .tab:active svg {
   transform: scale(.86);
-}
-.tabbar .tab.is-active {
-  background: var(--accent-soft);
 }
 .tabbar .tab.is-active svg {
   animation: tabPop .34s cubic-bezier(.34, 1.56, .64, 1);

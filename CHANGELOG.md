@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.55.0] - 2026-12-23
+
+### Added
+
+- **主流课程表软件一键导入（`importer.js` / `ui.js`）**：
+  - `importer.js` 新增 `parseThirdPartySchedule` 并扩展 `detectType` 支持 `.json`，直接适配 **WakeUp 课程表（`.wakeup_schedule`）**、**拾光课程表**、**小爱课程表（AISchedule）**、**超级 / 纯纯 / 嘎嘎课程表（`.json`）**、**通用日历（`.ics`）** 及樱花自身备份 JSON。
+  - 导入页「导入课表」标签新增「从主流课程表软件导入」专属卡片，并同步接入智能识别分流。
+
+### Changed
+
+- **界面视觉细节回调（`app.css` / `ui.js`）**：
+  - 底部导航栏恢复清爽实底（去除毛玻璃背景与选中选项周围的深色胶囊色块，保留 4 图标弹性点击动画）。
+  - 课程块课程名字移除过重加粗，恢复原有柔和原色。
+  - 个人（设置）页面顶部恢复设置搜索框（`#set-q`）与实时关键词过滤。
+
+### Tests
+
+- 逻辑测试 348 → 350（importer 42 → 43：拾光/小爱/超级·纯纯课表 JSON 解析；i18n 39 → 40：1.55.0 文案与公告英文）；UI 冒烟 250 → 251（个人页搜索框与主流课表导入卡片）。
+
 ## [1.54.0] - 2026-12-23
 
 ### Added
@@ -1470,7 +1489,8 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.54.0...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.55.0...HEAD
+[1.55.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.55.0
 [1.54.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.54.0
 [1.53.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.53.0
 [1.52.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.52.0

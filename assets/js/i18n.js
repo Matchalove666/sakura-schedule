@@ -1437,7 +1437,21 @@
     /* v1.54.0 */
     '教务导入接入 287 所高校开源专属抓取脚本 + 通用引擎自动兜底': 'Integrated 287 open-source university edu adapters with automatic fallback',
     '开源高校专属抓取引擎：按 MIT 协议兼容 shiguang_warehouse 287 所高校专属抓取脚本（云端按需拉取、不增 APK 体积），可自动选学期并同步抓回课表、逐节作息与开学日期': 'Open-source university adapters: compatible with 287 MIT-licensed shiguang_warehouse scripts fetched on demand (zero APK bloat), capturing courses, period times, and term start dates.',
-    '双保险自动兜底：无专属脚本、脚本拉取失败或执行异常时，自动无缝回落至内置通用教务解析引擎（强智/新正方/URP/青果/树维/金智/视觉坐标/手动点选）': 'Automatic fallback: seamlessly falls back to the built-in universal parser whenever no adapter exists or an adapter fails.'
+    '双保险自动兜底：无专属脚本、脚本拉取失败或执行异常时，自动无缝回落至内置通用教务解析引擎（强智/新正方/URP/青果/树维/金智/视觉坐标/手动点选）': 'Automatic fallback: seamlessly falls back to the built-in universal parser whenever no adapter exists or an adapter fails.',
+    /* v1.55.0 */
+    '底栏与课名视觉回归清爽、个人页恢复搜索、新增主流课表软件导入': 'Restored clean tabbar & course title weight, settings search, and mainstream timetable imports',
+    '界面细节回调：底部导航恢复清爽实底（去除毛玻璃与选项周围深色块）、课程块课程名字恢复柔和原色、个人页顶部恢复设置搜索框': 'UI polish: restored solid tabbar without blur or active pills, softer course title weight, and the Settings search bar.',
+    '主流课程表软件一键导入：导入页新增主流课表直导适配，直接识别 WakeUp（.wakeup_schedule）、拾光课程表、小爱课程表、超级 / 纯纯 / 嘎嘎课程表（.json）与通用日历（.ics）': 'Import from mainstream timetable apps: directly supports WakeUp (.wakeup_schedule), ShiGuang, AISchedule, Super/Pure/Gaga Timetable (.json), and .ics calendars.',
+    '从主流课程表软件导入': 'Import from Timetable Apps',
+    '直接适配 WakeUp（.wakeup_schedule）、拾光课程表、小爱课程表、超级 / 纯纯 / 嘎嘎课程表（.json）与通用日历（.ics），自动还原课程、单双周与作息时间。': 'Directly supports WakeUp (.wakeup_schedule), ShiGuang, AISchedule, Super/Pure/Gaga Timetable (.json), and .ics calendars.',
+    '选择其他课表软件导出的文件': 'Choose an exported timetable file',
+    '支持 .wakeup_schedule / .json / .ics，导入前可弹窗核对修改': 'Supports .wakeup_schedule / .json / .ics with preview before import',
+    '选择课表文件': 'Choose Timetable File',
+    '智能识别课程表（文件 / 图片 / CSV / 主流课表）': 'Smart Import (Files / Image / CSV / Apps)',
+    '上传 PDF / Word / Excel / CSV / 课表截图，或 WakeUp、拾光、小爱、超级、纯纯、嘎嘎课程表与 ICS 导出文件，自动按格式分流。': 'Upload PDF, Word, Excel, CSV, screenshots, or exports from WakeUp, ShiGuang, AISchedule, Super/Pure/Gaga Timetable & ICS.',
+    '选择文件、主流课表导出文件或课表截图（自动分流）': 'Pick a file, app export, or timetable screenshot',
+    '支持 .pdf .docx .xlsx .xls .csv .wakeup_schedule .json .ics .txt 与 JPG / PNG': 'Supports .pdf .docx .xlsx .xls .csv .wakeup_schedule .json .ics .txt & JPG / PNG',
+    '没找到匹配的设置项，换个关键词试试。': 'No matching settings found — try another keyword.'
   };
 
   const W = {

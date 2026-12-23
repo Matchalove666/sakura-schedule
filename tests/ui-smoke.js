@@ -1588,8 +1588,8 @@
     U.state.view = 'transfer'; U.render();
     ok('导入导出页右上角顶栏清空（按页做减法）', document.querySelectorAll('.top-actions .icon-btn').length === 0);
     U.state.view = 'settings'; U.state.settingsPage = null; U.render();
-    ok('个人页右上角顶栏清空且已移除搜索设置框',
-      document.querySelectorAll('.top-actions .icon-btn').length === 0 && !document.getElementById('set-q'));
+    ok('个人页右上角顶栏清空且顶部提供设置搜索框',
+      document.querySelectorAll('.top-actions .icon-btn').length === 0 && !!document.getElementById('set-q'));
     U.state.settingsPage = 'look'; U.render();
     ok('外观与显示页合并了显示范围，且包含预设色盘与自定义字体入口',
       document.querySelectorAll('.palette-btn').length === 4 &&
@@ -1706,6 +1706,8 @@
     ok('tapFeedback 优先调用原生 hapticKind 并透传语义波形与强度', calls.includes('success:2') && calls.includes('error:2'), calls.join(','));
     S.updateSettings({ haptics: origHaptics });
     if (origBridge === undefined) delete window.AndroidSakura; else window.AndroidSakura = origBridge;
+    U.state.view = 'transfer'; U.state.transfer.tab = 'import'; U.render();
+    ok('导入页包含「从主流课程表软件导入」卡片', !!document.querySelector('[data-feature-card="apps"]'));
     U.state.view = 'week'; U.state.settingsPage = null; U.render();
   }
 

@@ -725,6 +725,7 @@
     if (n.endsWith('.xlsx') || n.endsWith('.xls')) return 'xlsx';
     if (n.endsWith('.wakeup_schedule')) return 'wakeup';
     if (n.endsWith('.ics')) return 'ics';
+    if (n.endsWith('.json')) return 'json';
     if (n.endsWith('.txt') || n.endsWith('.text') || n.endsWith('.md') || n.endsWith('.csv')) return 'text';
     return '';
   }
@@ -2469,10 +2470,188 @@
     return { courses, sections: null, term: { start: termStart, end: null }, warnings: [] };
   }
 
+  /* ------------------------- 主流课程表软件格式统一适配 -------------------------
+   * 自动识别：
+   *   1. WakeUp 课程表（.wakeup_schedule 5 行 JSON）
+   *   2. 拾光课程表（ShiGuangSchedule：{ courses, timeSlots, config }）
+   *   3. 小爱课程表（AISchedule：[{ name, position, teacher, weeks, day, sections:[{section}] }] 或 { courseInfos }）
+   *   4. 超级课程表 / 纯纯课程表 / 嘎嘎课程表（ClassTable / Timetable：{ courseList / lessons / schedule / items } 或课程数组）
+   *   5. 樱花课程表自身导出的 JSON 备份（提取当前课表）
+   */
+  function parseThirdPartySchedule(rawText, totalWeeks) {
+    const text = String(rawText || '').replace(/^\uFEFF/, '').trim();
+    if (!text) throw new Error('文件内容为空');
+    const maxW = Math.max(1, Number(totalWeeks) || 20);
+
+    /* 1. WakeUp 5 行 JSON 格式优先探测 */
+    const nonEmptyLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (nonEmptyLines.length >= 5 && nonEmptyLines[0].startsWith('{') && nonEmptyLines[1].startsWith('[')) {
+      try {
+        return parseWakeUpSchedule(text, maxW);
+      } catch (e) { /* 不是 WakeUp，继续尝试标准 JSON */ }
+    }
+
+    let obj = null;
+    try { obj = JSON.parse(text); } catch (e) {
+      throw new Error('不是有效的课表 JSON 文件，请确认导出格式');
+    }
+    if (!obj || typeof obj !== 'object') throw new Error('课表文件格式无法识别');
+
+    /* 2. 樱花课程表自身完整备份 JSON */
+    if (Array.isArray(obj.schedules) && Array.isArray(obj.courses) && obj.schedules.length) {
+      const targetSch = obj.schedules.find(s => s.id === obj.activeScheduleId) || obj.schedules[0];
+      const cs = obj.courses.filter(c => !targetSch || c.scheduleId === targetSch.id).map(c => ({
+        name: String(c.name || '').trim(),
+        teacher: String(c.teacher || '').trim(),
+        location: String(c.location || '').trim(),
+        note: String(c.note || '').trim(),
+        sessions: (c.sessions || []).map(s => ({
+          day: Number(s.day) || 1,
+          start: Number(s.start) || 1,
+          end: Number(s.end) || Number(s.start) || 1,
+          weeks: Array.isArray(s.weeks) ? s.weeks.map(Number).filter(w => w >= 1 && w <= 30) : [],
+          location: String(s.location || '').trim(),
+          teacher: String(s.teacher || '').trim()
+        })).filter(s => s.weeks.length)
+      })).filter(c => c.name && c.sessions.length);
+      if (cs.length) {
+        return {
+          courses: cs,
+          sections: Array.isArray(targetSch.sections) && targetSch.sections.length ? targetSch.sections : null,
+          term: targetSch.startDate ? { start: targetSch.startDate, end: null } : null,
+          warnings: [],
+          sourceApp: '樱花课程表'
+        };
+      }
+    }
+
+    /* 3. 提取候选课程数组与可选作息/学期配置 */
+    const rawArr = Array.isArray(obj) ? obj
+      : (Array.isArray(obj.courses) ? obj.courses
+        : Array.isArray(obj.courseInfos) ? obj.courseInfos
+        : Array.isArray(obj.courseList) ? obj.courseList
+        : Array.isArray(obj.lessons) ? obj.lessons
+        : Array.isArray(obj.schedule) ? obj.schedule
+        : Array.isArray(obj.items) ? obj.items
+        : Array.isArray(obj.data) ? obj.data
+        : (obj.data && Array.isArray(obj.data.courses) ? obj.data.courses : []));
+
+    if (!rawArr.length) throw new Error('JSON 中没有找到课程列表');
+
+    /* 识别来源软件名（用于友好提示） */
+    let sourceApp = '第三方课表';
+    if (Array.isArray(obj.timeSlots) && obj.config) sourceApp = '拾光课程表';
+    else if (Array.isArray(obj.courseInfos) || (rawArr[0] && Array.isArray(rawArr[0].sections) && rawArr[0].sections[0] && rawArr[0].sections[0].section != null)) sourceApp = '小爱课程表';
+    else if (Array.isArray(obj.courseList) || (rawArr[0] && (rawArr[0].startNode != null || rawArr[0].courseName != null))) sourceApp = '超级 / 纯纯课程表';
+    else if (Array.isArray(obj.lessons) || Array.isArray(obj.schedule)) sourceApp = '嘎嘎 / 通用课表';
+
+    const byName = new Map();
+    const parseWeeksAny = (it) => {
+      if (Array.isArray(it.weeks) && it.weeks.length) {
+        return [...new Set(it.weeks.map(Number).filter(w => w >= 1 && w <= 30))].sort((a, b) => a - b);
+      }
+      if (typeof it.weeks === 'string' && it.weeks.trim()) {
+        return D.parseWeeks(it.weeks, maxW);
+      }
+      if (typeof it.weekStr === 'string' && it.weekStr.trim()) {
+        return D.parseWeeks(it.weekStr, maxW);
+      }
+      const sw = Number(it.startWeek || it.fromWeek || 0);
+      const ew = Number(it.endWeek || it.toWeek || 0);
+      if (sw >= 1 && ew >= sw) {
+        const wt = Number(it.weekType != null ? it.weekType : (it.type != null ? it.type : 0)); // 0全 1单 2双
+        const arr = [];
+        for (let w = sw; w <= Math.min(30, ew); w++) {
+          if (wt === 1 && w % 2 === 0) continue;
+          if (wt === 2 && w % 2 === 1) continue;
+          arr.push(w);
+        }
+        return arr;
+      }
+      return Array.from({ length: maxW }, (_, i) => i + 1);
+    };
+
+    rawArr.forEach(it => {
+      if (!it || typeof it !== 'object') return;
+      const name = String(it.name || it.courseName || it.className || it.title || '').trim();
+      if (!name) return;
+      const teacher = String(it.teacher || it.teacherName || it.instructor || '').trim();
+      const loc = String(it.position || it.location || it.classroom || it.room || it.place || '').trim();
+      const note = String(it.note || it.remark || '').trim();
+
+      /* 若条目已带标准 sessions 数组（如嘎嘎课程表/部分 JSON） */
+      if (Array.isArray(it.sessions) && it.sessions.length && typeof it.sessions[0] === 'object' && it.sessions[0].day != null) {
+        let c = byName.get(name);
+        if (!c) { c = { name, teacher, location: loc, note, sessions: [] }; byName.set(name, c); }
+        it.sessions.forEach(s => {
+          const day = Math.min(7, Math.max(1, Number(s.day) || 1));
+          const start = Math.max(1, Number(s.start != null ? s.start : s.startSection) || 1);
+          const end = Math.max(start, Number(s.end != null ? s.end : (s.endSection != null ? s.endSection : start + (Number(s.step) || 1) - 1)) || start);
+          const weeks = parseWeeksAny(s);
+          if (weeks.length) c.sessions.push({ day, start, end, weeks, location: String(s.location || s.position || loc).trim(), teacher: String(s.teacher || teacher).trim() });
+        });
+        return;
+      }
+
+      const dayRaw = it.day != null ? it.day : (it.dayOfWeek != null ? it.dayOfWeek : it.weekday);
+      const day = Math.min(7, Math.max(1, Number(dayRaw) || 1));
+      let start = 1, end = 1;
+      if (Array.isArray(it.sections) && it.sections.length) {
+        const nums = it.sections.map(s => Number(typeof s === 'object' ? (s.section != null ? s.section : s.no) : s)).filter(n => n >= 1 && n <= 20);
+        if (nums.length) { start = Math.min(...nums); end = Math.max(...nums); }
+      } else {
+        start = Math.max(1, Number(it.startSection != null ? it.startSection : (it.startNode != null ? it.startNode : it.start)) || 1);
+        const step = Number(it.step || it.length || it.span || 0);
+        end = Number(it.endSection != null ? it.endSection : (it.endNode != null ? it.endNode : (it.end != null ? it.end : (step > 0 ? start + step - 1 : start)))) || start;
+        if (end < start) end = start;
+      }
+      const weeks = parseWeeksAny(it);
+      if (!weeks.length) return;
+      let c = byName.get(name);
+      if (!c) {
+        c = { name, teacher, location: loc, note, sessions: [] };
+        byName.set(name, c);
+      } else {
+        if (!c.teacher && teacher) c.teacher = teacher;
+        if (!c.location && loc) c.location = loc;
+      }
+      c.sessions.push({ day, start, end, weeks, location: loc, teacher });
+    });
+
+    const courses = [...byName.values()].filter(c => c.sessions.length);
+    if (!courses.length) throw new Error('没能从该课表文件中识别出有效课程');
+
+    /* 提取作息时间（拾光 timeSlots / 通用 sections / nodes） */
+    const rawSlots = Array.isArray(obj.timeSlots) ? obj.timeSlots
+      : (Array.isArray(obj.sections) ? obj.sections
+        : (Array.isArray(obj.nodes) ? obj.nodes : []));
+    const sections = rawSlots
+      .map((s, idx) => ({
+        no: Number(s && (s.number != null ? s.number : (s.no != null ? s.no : s.node))) || (idx + 1),
+        start: normTime(s && (s.startTime || s.start)),
+        end: normTime(s && (s.endTime || s.end))
+      }))
+      .filter(s => s.start && s.end)
+      .sort((a, b) => a.no - b.no);
+
+    /* 提取开学日期 */
+    const cfg = obj.config && typeof obj.config === 'object' ? obj.config : obj;
+    const sdRaw = String(cfg.semesterStartDate || cfg.startDate || cfg.termStart || '').trim();
+    const term = /^\d{4}-\d{2}-\d{2}$/.test(sdRaw) ? { start: sdRaw, end: null } : null;
+
+    return {
+      courses,
+      sections: sections.length ? sections : null,
+      term,
+      warnings: [],
+      sourceApp
+    };
+  }
+
   /* ------------------------- 主入口 ------------------------- */
   async function importFile(file, totalWeeks) {
     const type = detectType(file);
-    if (!type) throw new Error('只支持 PDF / Word / Excel / WakeUp / ICS / 文本文件');
+    if (!type) throw new Error('只支持 PDF / Word / Excel / 主流课表（WakeUp / 拾光 / 小爱 / 超级 / 纯纯）/ ICS / 文本文件');
     const buf = await file.arrayBuffer();
     let courses = [];
     let text = '';
@@ -2481,6 +2660,8 @@
       return parseWakeUpSchedule(bufToText(buf), totalWeeks);
     } else if (type === 'ics') {
       return parseIcsSchedule(bufToText(buf), totalWeeks);
+    } else if (type === 'json') {
+      return parseThirdPartySchedule(bufToText(buf), totalWeeks);
     } else if (type === 'pdf') {
       const r = await extractPdf(buf);
       text = r.text;
@@ -2531,6 +2712,10 @@
       sections = detectSectionTimes(text);
     } else if (type === 'text') {
       text = bufToText(buf);
+      const trimmed = text.replace(/^\uFEFF/, '').trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try { return parseThirdPartySchedule(trimmed, totalWeeks); } catch (e) { /* 回退到普通文本课表 */ }
+      }
       courses = parseTimetableText(text, totalWeeks);
       sections = detectSectionTimes(text);
     }
@@ -2543,7 +2728,7 @@
     pdfToColumnText, pdfToGrid, pdfItemsToText, pdfDayColumns, parseEduPdfColumn, parsePdfCourseColumns,
     detectPdfSectionTimes, detectPeriodFromCell, detectSectionTimes, detectOcrSectionTimes, detectOcrCells,
     ocrPeriodOf, detectTermDates, parseTimetableJson, normalizeSections, normTime, visionPrompt, parseOcrTimetable,
-    parseWakeUpSchedule, parseIcsSchedule
+    parseWakeUpSchedule, parseIcsSchedule, parseThirdPartySchedule
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.SakuraImport;
 })(typeof window !== 'undefined' ? window : globalThis);
