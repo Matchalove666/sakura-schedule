@@ -1623,7 +1623,16 @@
     '备忘详情与编辑弹窗化，取消无谓整页刷新并支持长按删除': 'Memo detail sheet & edit modal, in-place state toggles & long-press delete',
     '只有点击待办前的圆圈才标记完成，点击本体打开类似课程详情的底抽屉（无临时调整按钮）': 'Only tapping the checkbox completes an item; tapping the body opens a clean bottom-sheet detail view.',
     '新建与编辑提醒改为独立弹窗（标题/内容/重要等级/快捷日期时间/置顶），移除右侧叉号改为长按条目删除': 'Added a dedicated New/Edit Reminder modal with quick date & time chips; removed the row delete button in favor of long-press delete.',
-    '优化置顶与等级切换交互：原地更新状态不再触发整页刷新': 'Pin and priority controls now update DOM state in place without full-page re-renders.'
+    '优化置顶与等级切换交互：原地更新状态不再触发整页刷新': 'Pin and priority controls now update DOM state in place without full-page re-renders.',
+    /* v1.56.20 */
+    '点此设置提醒时间': 'Tap to set time',
+    '清除': 'Clear',
+    '确认删除': 'Delete',
+    '提醒编辑去表盘改滚轮、深色等级高亮与粒子消散删除': 'Dark priority highlight, wheel time picker & particle-dissolve delete',
+    '重要等级选中改为深色高对比样式（普通主题色 / 重要深琥珀 / 紧急深红），不再用浅色': 'Priority buttons now highlight with dark high-contrast fills (accent / amber / red).',
+    '移除日期与时间快捷选项；置顶改为星星按钮；提醒条同步接入与课程块相同的按压回弹与涟漪触感': 'Removed quick date/time chips; switched pin toggle to a star icon and matched reminder rows to course press/ripple haptics.',
+    '去掉系统时钟表盘弹窗，改用更顺手的内置「时 / 分」滚轮选择时间': 'Replaced the native clock dial with a built-in Hour / Minute scroll wheel.',
+    '修复长按删除确认按钮文字异常；删除确认改为轻量浮动小菜单，并新增粒子消散与列表平滑补位动画（不刷新全屏）': 'Fixed the delete-confirm button label bug, switched to a compact floating popover, and added particle-dissolve + smooth slide-up reflow on delete.'
   };
 
   const W = {

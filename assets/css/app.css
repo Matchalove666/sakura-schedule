@@ -4339,6 +4339,66 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .memo-pri-tag.is-p1 { color: #b45309; }
 .memo-pri-tag.is-p2 { color: var(--danger, #c64545); }
 .ds-icon-btn.is-accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+/* v1.56.20 重要等级深色选中、星星置顶、内嵌滚轮与粒子消散动画 */
+.me-pri-seg button.is-active {
+  color: #fff !important;
+  font-weight: 600;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .28) !important;
+}
+.me-pri-seg button[data-pri="0"].is-active { background: var(--accent) !important; }
+.me-pri-seg button[data-pri="1"].is-active { background: #c96f00 !important; }
+.me-pri-seg button[data-pri="2"].is-active { background: #b93838 !important; }
+.me-time-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.me-time-toggle-row .btn.is-time-on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.me-time-wheel-box {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.memo-pin-star {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 19px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.memo-pin-star.is-pin { color: var(--accent); }
+.pop-menu-item.is-danger,
+.pop-menu-item.is-danger .pop-menu-ico { color: var(--danger, #c64545); }
+.todo-particle-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 220;
+}
+.todo-particle {
+  position: fixed;
+  border-radius: 50%;
+  opacity: .95;
+  animation: todoParticleBurst .5s cubic-bezier(.16, .84, .44, 1) forwards;
+}
+@keyframes todoParticleBurst {
+  from { opacity: .95; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); }
+}
 /* 备份与恢复二级页卡片排版 */
 .backup-panel-body {
   display: flex;

@@ -4,6 +4,27 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.20] - 2026-12-24
+
+### Changed
+
+- **提醒编辑弹窗精修（`ui.js` / `app.css`）**：
+  - 重要等级选中改为深色高对比背景（`普通` 主题色、`重要` 深琥珀、`紧急` 深红，配白字）。
+  - 移除日期与时间快捷芯片；置顶复选框改为与列表一致的星星按钮（`☆ / ★`）。
+  - 去除易触发安卓原生表盘弹窗的 `<input type="time">`，改为复用内置「时 / 分」滑动滚轮并实时回显当前时间。
+  - 提醒条（`.tt-row`）同步接入与课程块相同的按压回弹与涟漪触感反馈。
+
+### Fixed
+
+- **删除确认 Bug 与粒子消散补位动画（`ui.js` / `app.css`）**：
+  - 修复此前误传 `this.confirm()` 参数导致删除按钮显示 JS 源码的问题。
+  - 删除确认改为类似顶栏的轻量浮动小菜单（不再全屏弹窗）。
+  - 删除后播放 18 颗彩色粒子消散动画，并平滑塌缩行高使下方待办自动上移补位，不触发整页刷新。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.20 公告英文断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.19] - 2026-12-24
 
 ### Changed
