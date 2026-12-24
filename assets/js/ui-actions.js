@@ -826,14 +826,8 @@
                 requestAnimationFrame(() => {
                   row.classList.add('is-collapsing');
                   row.style.height = '0px';
-                  row.style.paddingTop = '0px';
-                  row.style.paddingBottom = '0px';
-                  row.style.marginTop = '0px';
-                  row.style.marginBottom = '0px';
-                  row.style.borderTopWidth = '0px';
-                  row.style.borderBottomWidth = '0px';
                 });
-                setTimeout(commit, 260);
+                setTimeout(() => requestAnimationFrame(commit), 240);
               }, 220);
             } else {
               commit();

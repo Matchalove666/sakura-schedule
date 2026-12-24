@@ -26,23 +26,22 @@ body::-webkit-scrollbar,
     radial-gradient(52% 44% at 10% 4%, var(--wash-1), transparent 70%),
     radial-gradient(46% 40% at 92% 0%, var(--wash-2), transparent 72%),
     radial-gradient(60% 55% at 64% 104%, var(--wash-3), transparent 70%);
-  filter: blur(8px);
-  /* 最顶上留一段纯底色，和手机状态栏颜色接得上 */
+  /* 移除全屏 filter: blur(8px)，柔和径向渐变本身已足够顺滑且极大减轻 Android GPU 负载 */
   -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, .3) 28px, #000 104px);
   mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, .3) 28px, #000 104px);
 }
 
+/* 移除高开销全屏 SVG feTurbulence 噪点层，彻底消除深色 ↔ 浅色切肤卡顿 */
 body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: .35;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+  content: none;
 }
 
-html[data-theme="night"] body::after { opacity: .5; }
+/* 切肤采样瞬间禁用元素级 transition，避免各组件各自过渡抢占帧率 */
+html.is-theme-switching *,
+html.is-theme-switching *::before,
+html.is-theme-switching *::after {
+  transition: none !important;
+}
 
 /* --------------------------------- 骨架 -------------------------------- */
 
@@ -84,17 +83,17 @@ html.no-anim .app.is-view-switch { animation: none; }
   padding: 26px 32px 84px;
   overflow-x: clip;
 }
-/* 仅真正切换页面时播放纯 GPU transform 滑页动画，去掉 opacity 避免 Android WebView 重绘卡顿 */
+/* 仅真正切换页面时播放缓速纯 GPU transform 滑页动画，降低卡顿感 */
 .app.is-view-switch .view {
   will-change: transform;
   backface-visibility: hidden;
-  animation: viewIn .22s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewIn .3s cubic-bezier(.22, 1, .36, 1) both;
 }
 .app.is-view-switch.is-dir-next .view {
-  animation: viewSlideNext .24s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewSlideNext .38s cubic-bezier(.22, 1, .36, 1) both;
 }
 .app.is-view-switch.is-dir-prev .view {
-  animation: viewSlidePrev .24s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewSlidePrev .38s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 @keyframes viewIn {
@@ -102,11 +101,11 @@ html.no-anim .app.is-view-switch { animation: none; }
   to { transform: translate3d(0, 0, 0); }
 }
 @keyframes viewSlideNext {
-  from { transform: translate3d(18%, 0, 0); }
+  from { transform: translate3d(14%, 0, 0); }
   to { transform: translate3d(0, 0, 0); }
 }
 @keyframes viewSlidePrev {
-  from { transform: translate3d(-18%, 0, 0); }
+  from { transform: translate3d(-14%, 0, 0); }
   to { transform: translate3d(0, 0, 0); }
 }
 

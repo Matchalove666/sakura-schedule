@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.4',
+      date: '2026-12-24',
+      zh: {
+        title: '移除高开销噪点模糊层、流畅收起提醒与放缓滑页节奏',
+        items: [
+          '移除全屏 SVG 噪点滤镜与背景 blur(8px)，切肤瞬间暂停子元素 transition，彻底解决纯黑与暮砂互切卡顿',
+          '优化删除与划掉提醒收起动画（仅过渡高度与透明度，避免每帧重排边框与内边距），消除全屏卡顿',
+          '放缓底部导航滑页节奏（240ms → 380ms，行程 ±14%），滑感更柔和流畅'
+        ]
+      },
+      en: {
+        title: 'Removed heavy noise/blur layers, lighter todo collapse & calmer tab slide',
+        items: [
+          'Removed full-screen SVG noise and background blur(8px), and paused child transitions during theme switches to eliminate dark/light lag.',
+          'Simplified todo delete/complete collapse animations (height & opacity only) to prevent frame drops.',
+          'Slowed bottom tab slide transition (240ms → 380ms, ±14% travel) for smoother motion.'
+        ]
+      }
+    },
+    {
       version: '1.58.3',
       date: '2026-12-24',
       zh: {

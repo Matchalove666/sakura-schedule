@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.4] - 2026-12-24
+
+### Fixed
+
+- **纯黑 ↔ 暮砂切肤卡顿（`base.css` / `ui.js`）**：移除 `.wash` 全屏 `filter: blur(8px)` 与 `body::after` 的 SVG `feTurbulence` 噪点层，切肤期间挂上 `html.is-theme-switching` 暂停子元素 `transition`，不再抢占 GPU/CPU。
+- **删除/划掉提醒后全屏卡一下（`ui-ai.js` / `ui-actions.js`）**：收起动画不再每帧动画 `padding` 与 `borderWidth`，仅过渡 `height` / `opacity` / `transform`，并在 `requestAnimationFrame` 内衔接刷新。
+
+### Changed
+
+- **导航栏滑页放缓（`base.css`）**：`viewSlideNext` / `viewSlidePrev` 放缓至 `380ms`、行程收敛至 `±14%`，减少急促卡顿感。
+
 ## [1.58.3] - 2026-12-24
 
 ### Fixed

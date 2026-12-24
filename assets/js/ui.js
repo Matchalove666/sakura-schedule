@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.58.3';
+  const APP_VERSION = '1.58.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -824,15 +824,18 @@
       if (this._themeVT && this._themeVT.skipTransition) {
         try { this._themeVT.skipTransition(); } catch (e) { /* ignore */ }
       }
+      document.documentElement.classList.add('is-theme-switching');
       let vt;
       try {
         vt = document.startViewTransition(applyNow);
         this._themeVT = vt;
       } catch (e) {
+        document.documentElement.classList.remove('is-theme-switching');
         applyNow();
         return;
       }
       vt.finished.finally(() => {
+        document.documentElement.classList.remove('is-theme-switching');
         if (this._themeVT === vt) this._themeVT = null;
       }).catch(() => {});
       vt.ready.then(() => {

@@ -498,20 +498,13 @@
       rowEl.style.boxSizing = 'border-box';
       rowEl.style.height = h + 'px';
       rowEl.style.overflow = 'hidden';
-      rowEl.style.willChange = 'height, opacity, transform';
-      rowEl.style.transition = 'height .38s cubic-bezier(.22,1,.36,1), opacity .26s ease, margin .38s cubic-bezier(.22,1,.36,1), padding .38s cubic-bezier(.22,1,.36,1), transform .28s cubic-bezier(.22,1,.36,1)';
+      rowEl.style.transition = 'height .32s cubic-bezier(.22,1,.36,1), opacity .22s ease, transform .24s cubic-bezier(.22,1,.36,1)';
       requestAnimationFrame(() => {
         rowEl.style.opacity = '0';
-        rowEl.style.transform = 'translate3d(6px, 0, 0) scale(.98)';
+        rowEl.style.transform = 'translate3d(6px, 0, 0)';
         rowEl.style.height = '0px';
-        rowEl.style.marginTop = '0px';
-        rowEl.style.marginBottom = '0px';
-        rowEl.style.paddingTop = '0px';
-        rowEl.style.paddingBottom = '0px';
-        rowEl.style.borderTopWidth = '0px';
-        rowEl.style.borderBottomWidth = '0px';
       });
-      setTimeout(finish, 400);
+      setTimeout(finish, 340);
     },
 
     /* 轻量浮动删除确认菜单（类似主界面右上角下拉菜单，不用全屏弹窗） */
