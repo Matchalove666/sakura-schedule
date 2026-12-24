@@ -109,8 +109,10 @@ code, resources, fonts or icons were copied. See
   confirm page directly.
 - **School-system import**: log in to your school's system inside the app's
   built-in browser to read the timetable directly (Qiangzhi, new Zhengfang,
-  service-hall / CAS and more). The school picker now has a "Popular schools ·
-  import directly" shortcut with auto-focused search, and the built-in browser
+  service-hall / CAS and more). The school picker is a full-screen A–Z list with
+  a right-side alphabet index you can drag to jump, search results sorted by
+  relevance at the top, and a hint to enter the school-system URL manually if it
+  is not listed. The built-in browser
   defaults to a desktop user-agent (older Qiangzhi/Zhengfang sites often require
   it; switch back to mobile any time). If it still can't open the site, you get
   "Reload / Open in browser", a "Continue" option for certificate warnings and
@@ -310,17 +312,17 @@ unusual formats may not parse completely.
 ## Tests
 
 ```bash
-npm test                                        # logic tests: 378 items
-                                                # domain 81 + AI 25 + holidays 10 + store 23
-                                                # + importer 44 + edu 53 + schools 10 + i18n 58
-                                                # + secret 8 + sync 15 + sync-server 20 + feedback 7 + native 20 + context 4
+npm test                                        # logic tests (domain / AI / holidays / store / importer / edu / schools / i18n
+                                                # / secret / sync / sync-server / feedback / native / context)
 npm run build                                   # single-file HTML
 ```
+
+Test counts change with every version, so these docs do not hardcode them — use the actual output of `npm test` / `npm run test:ui` (`tools/check-docs.mjs` in CI rejects hardcoded counts).
 
 Real-browser interaction (cross-platform: any machine with Edge or Chrome; `npm run test:ui` starts the local server and a headless browser for you):
 
 ```bash
-npm run test:ui                                 # 258 items
+npm run test:ui                                 # UI smoke (real browser)
 ```
 
 `tools/cdp.mjs` can also inject `tests/mock-bridge.js` to simulate the Android
@@ -330,8 +332,8 @@ native bridge in a desktop browser:
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI (GitHub Actions) runs logic tests, syntax checks, the single-file build and
-the 224-check UI smoke test (windows-latest + headless Edge), then builds the
+CI (GitHub Actions) runs logic tests, syntax checks, the single-file build, the
+doc check (`tools/check-docs.mjs`) and the UI smoke test (windows-latest + headless Edge), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux, publishes
 them to GitHub Releases and publishes the version metadata to npm (read by
 the npmmirror mirror for in-app update checks; uses npm Trusted Publishing

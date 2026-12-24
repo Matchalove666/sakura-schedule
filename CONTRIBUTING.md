@@ -24,10 +24,8 @@ npm start
 ## Test
 
 ```bash
-npm test          # logic tests: 378
-                  # domain 81 + AI 25 + holidays 10 + store 23
-                  # + importer 44 + edu 53 + schools 10 + i18n 58
-                  # + secret 8 + sync 15 + sync-server 20 + feedback 7 + native 20 + context 4
+npm test          # logic tests (suites: domain / AI / holidays / store / importer / edu / schools / i18n
+                  # / secret / sync / sync-server / feedback / native / context; counts come from the actual run)
 npm run build     # single-file HTML
 ```
 
@@ -38,10 +36,15 @@ non-zero on failure. If the browser lives in a non-standard place, point
 `SAKURA_BROWSER` at its executable.
 
 ```bash
-npm run test:ui   # 258
+npm run test:ui   # UI smoke (counts come from the actual run)
 ```
 
-CI runs syntax checks, logic tests, the single-file build, the UI smoke test
+Test counts change with every version, so the docs do not hardcode them — refer
+to the actual output of `npm test` / `npm run test:ui`. CI runs
+`node tools/check-docs.mjs`, which fails if a living doc hardcodes a test count
+or if any version marker disagrees.
+
+CI runs syntax checks, logic tests, the single-file build, the doc check, the UI smoke test
 (windows-latest + headless Edge) and the Android APK + Electron desktop builds for
 Windows/macOS/Linux, publishes them to GitHub Releases and publishes the version
 metadata to npm via OIDC Trusted Publishing (no long-lived token). Real-device
@@ -80,6 +83,8 @@ testing is still manual.
   not optional. See the table below; `README.md` and `README.en.md` are always
   included when user-visible behavior changes. Numbers and status in docs must
   come from the actual code / `npm test` output, never from the previous doc.
+  Never hardcode test counts — they change every version; write "以实际输出为准"
+  instead (`tools/check-docs.mjs` rejects hardcoded counts in living docs).
 - **Clean up local temporary artifacts after every version iteration.** Remove
   CDP/browser temp profiles (`%LOCALAPPDATA%\Temp\sakura-cdp-*`, `tide-*`,
   `v-*`), build caches and other throwaway files generated during the
@@ -95,15 +100,19 @@ testing is still manual.
 | User-visible behavior | `README.md`, `README.en.md`, `CHANGELOG.md`, `docs/USER_GUIDE.md` |
 | Architecture / data model / storage | `docs/ARCHITECTURE.md`, `docs/HANDOFF.md` |
 | Version bump | the 7 places listed in `BUILDING.md` §2, plus `docs/HANDOFF.md`, `docs/DEVLOG.md` |
-| Test count / suite change | every number in `README.md`, `README.en.md`, this file, `docs/HANDOFF.md`, `docs/ARCHITECTURE.md`, `docs/DEVLOG.md` |
+| Test suite change (added / renamed / removed suites) | update the suite names (never the counts) in `README.md`, `README.en.md`, this file, `docs/HANDOFF.md`, `docs/ARCHITECTURE.md`; `docs/DEVLOG.md` / `CHANGELOG.md` history entries stay untouched |
 | Android permissions / bridge / native classes | `android/README.md`, `docs/ARCHITECTURE.md`, both READMEs |
 | Security (key storage, signing, Electron bridge) | `SECURITY.md`, `docs/HANDOFF.md`, both READMEs |
 | Dependencies | `THIRD_PARTY_NOTICES.md`, `LICENSES/`, both READMEs |
 | Reverse-engineering conclusions | `docs/REA-NOTES.md`, `docs/ARCHITECTURE.md` |
 | Build / release process | `BUILDING.md`, this file, `docs/HANDOFF.md` |
 
-Before commit, grep for stale versions and counts:
-`grep -rn "1\.18\.4\|94 项\|68 项\|48 项\|58 items" --include="*.md" .`
+Before commit, run the doc check (same one CI runs — it compares every version
+marker and rejects hardcoded test counts in living docs):
+
+```bash
+node tools/check-docs.mjs
+```
 
 ## License
 

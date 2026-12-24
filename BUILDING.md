@@ -215,7 +215,7 @@ CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-lates
 文档里的数字与状态必须来自实际代码或实际运行结果，不得抄写上一版文档：
 
 - **版本号**：`package.json` 的 `version`（Android 看 `AndroidManifest.xml` 的 `versionName` / `versionCode`）。
-- **测试数量**：实际运行 `npm test`，按每个套件的「结果：N 通过」求和；UI 冒烟单独按 `npm run test:ui` 的结果写。
+- **测试数量**：**活文档里不写具体数字**（测试数每个版本都会变，写死必漂）。统一写「全部通过，数量以 `npm test` / `npm run test:ui` 实际输出为准」。历史档案（`CHANGELOG.md`、`docs/DEVLOG.md` 的历史条目、`docs/HANDOFF.md` 的「已完成（供对照）」、`docs/ARCHITECTURE.md` §10.8 之后的逐版本记录）里的旧数字保留不回改。
 - **功能状态**：以源码为准（`store.js` 的 `FEATURES` / `HIDDEN_FEATURES`、`ui.js` 的 `THEMES`、原生桥方法清单、`AndroidManifest.xml` 的权限与 `android:enabled`）。
 - **运行形态**：可用 / 实验 / 未实现三档，以是否能构建、是否有源码、是否真机验证为准。
 
@@ -226,7 +226,7 @@ CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-lates
 | 任何用户可见功能或行为变化 | `README.md`、`README.en.md`、`CHANGELOG.md`、`docs/USER_GUIDE.md` |
 | 架构、数据模型、分层、存储变化 | `docs/ARCHITECTURE.md`、`docs/HANDOFF.md` |
 | 版本升级 | 第 2 节列出的全部位置（已含两份 README / HANDOFF / DEVLOG / `sw.js` / android README） |
-| 测试数量或测试套件变化 | `README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/HANDOFF.md`、`docs/ARCHITECTURE.md`、`docs/DEVLOG.md` 中所有出现测试数字的地方 |
+| 测试套件增删或改名 | 只更新套件名称与覆盖说明（不写数字）：`README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/HANDOFF.md`、`docs/ARCHITECTURE.md`；测试数量本身不再写进任何活文档 |
 | Android 权限 / 桥接 / 原生类变化 | `android/README.md`、`docs/ARCHITECTURE.md`、`README.md`、`README.en.md` |
 | 安全实现变化（Key 存储、签名、Electron 桥） | `SECURITY.md`、`docs/HANDOFF.md`、`README.md`、`README.en.md` |
 | 第三方依赖变化 | `THIRD_PARTY_NOTICES.md`、`LICENSES/`、`README.md`、`README.en.md` |
@@ -237,7 +237,7 @@ CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-lates
 
 ### 10.3 提交前自检
 
-1. `grep` 全仓库的旧版本号与旧测试数字，确认没有遗漏：`grep -rn "1\.18\.4\|94 项\|68 项\|48 项\|58 items" --include="*.md" .`
-2. `README.md` 与 `README.en.md` 的状态、数字、功能清单逐条对照，中英必须一致。
+1. 跑 `node tools/check-docs.mjs`（CI 的 `test` job 也跑，不通过直接挂）：校验全部版本号标记一致，并拦截活文档（`README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/USER_GUIDE.md`、`docs/HANDOFF.md` 的「已完成」之前、`docs/ARCHITECTURE.md` §10.8 之前、`docs/DEVLOG.md` §5「当前状态」）里写死的测试数量。
+2. `README.md` 与 `README.en.md` 的状态、数字、功能清单逐条对照，中英必须一致；活文档里只写「以实际输出为准」，不写具体测试数量。
 3. `CHANGELOG.md` 有对应版本条目，底部链接定义指向该版本。
 4. 截图放在 `docs/screenshots/`，不要夹带真实课程数据（演示课表是虚构的）。

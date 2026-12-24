@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test` **378 项**（14 个套件：domain 81 + AI 25 + 节假日 10 + store 23 + importer 44 + edu 53 + schools 10 + i18n 58 + secret 8 + sync 15 + sync-server 20 + feedback 7 + native 20 + context 4）；`npm run test:ui` 258 项（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。
+- 测试：`npm test`（14 个套件：domain、AI、节假日、store、importer、edu、schools、i18n、secret、sync、sync-server、feedback、native、context）；`npm run test:ui`（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。测试数量每个版本都会变，文档不写死，以实际运行输出为准（`tools/check-docs.mjs` 在 CI 校验）。
 - 当前最大缺口：纯网页版的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7；桌面端已接入系统 OCR：Windows WinRT / macOS Vision / Linux Tesseract，见批次 A）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）；Android 4×2 桌面小组件已于 v1.51.0 重新启用。
 
 ## 1. 先读什么
@@ -51,11 +51,11 @@ android/                   Java WebView 壳；build.sh 同步根目录 assets + 
 # 网页
 node serve.js                 # http://127.0.0.1:5188
 
-# 逻辑（378 项：domain 81 + AI 25 + 节假日 10 + store 23 + importer 44 + edu 53 + schools 10 + i18n 58 + secret 8 + sync 15 + sync-server 20 + feedback 7 + native 20 + context 4）
+# 逻辑（domain / AI / 节假日 / store / importer / edu / schools / i18n / secret / sync / sync-server / feedback / native / context；数量以实际输出为准）
 npm test
 
-# UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome）
-npm run test:ui               # 258
+# UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome；数量以实际输出为准）
+npm run test:ui
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -123,7 +123,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
   桌面通过 `window.electronAi` 由主进程 `ai-request` 转发，网页用 `fetch`。
 - 流程：输入 → system prompt + 课表快照 → 严格 JSON → 变更清单 → 用户确认 → store；
   支持撤销。
-- 已有逻辑测试 25 项（JSON 解析、动作解析、apply/undo、无 Key 判定、网络错误/超时/重试/错误分类、三端路由）；
+- 已有逻辑测试覆盖（JSON 解析、动作解析、apply/undo、无 Key 判定、网络错误/超时/重试/错误分类、三端路由）；
   模型输出必须按「提案」看待。
 - **已知安全缺口**：
   - 网页端 Key 仅为会话级存储（浏览器本身不提供系统钥匙串）；
@@ -140,9 +140,9 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ### P2
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；本次已把全部文档校准到 v1.56.24、380 项逻辑测试与 258 项 UI 冒烟。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；文档已校准到 v1.56.24，且不再写死测试数量（统一「以实际运行输出为准」），版本号一致性与残留的硬编码计数由 CI 的 `tools/check-docs.mjs` 拦截。
 7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR；桌面端（Electron）通过 `assets/js/node-ocr.js` + `window.electronOcr` 调用系统 OCR（Windows `Windows.Media.Ocr` / macOS Apple Vision / Linux Tesseract），同样不联网、不需要 Key；已配置 AI 仍优先走 `SakuraAI.recognizeImage()`，纯文本模型识别失败会自动回退离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
-8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步是整份覆盖 + 版本号冲突提示，没有行级合并；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
+8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步冲突时支持「合并后上传」（`mergeRemote` 按 `id` 并集合并课表 / 课程 / 调课：本地没有的才收，同 `id` 本地优先，`memos` 与 `settings` 不参与合并，无字段级合并），仍可手动选择用本机或云端覆盖；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
 
 ### 已完成（供对照）
@@ -214,11 +214,11 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 ## 9. 当前测试基线
 
-- `npm test` → **378 通过**（domain 81 + AI 25 + 节假日 10 + store 23 + importer 44 + edu 53 + schools 10 + i18n 58 + secret 8 + sync 15 + sync-server 20 + feedback 7 + native 20 + context 4）。
-- `npm run test:ui` → 258 通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器）。
-- CI 跑语法、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
+- `npm test` → 全部通过（各套件：domain、AI、节假日、store、importer、edu、schools、i18n、secret、sync、sync-server、feedback、native、context；具体数量以实际运行输出为准，文档不写死）。
+- `npm run test:ui` → 全部通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器；数量以实际输出为准）。
+- CI 跑语法、逻辑测试、单文件构建、文档校验（`tools/check-docs.mjs`）、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
 - 真机验证按 [`docs/ANDROID_DEVICE_CHECKLIST.md`](ANDROID_DEVICE_CHECKLIST.md) 执行（Android 桥能力目前仅 mock 通过，须真机补验）。
-- 修改测试数量时必须按新规则同步全部文档（见 `BUILDING.md` §10.2）。
+- 文档不再写死测试数量；版本号一致性与残留的硬编码计数由 `node tools/check-docs.mjs` 校验（CI 同跑，见 `BUILDING.md` §10）。
 
 ## 10. 需要产品决策的问题
 
