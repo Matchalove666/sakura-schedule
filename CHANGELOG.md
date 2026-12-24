@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.0] - 2026-12-24
+
+### Fixed
+
+- **切肤严重卡顿与右下角色块撕裂（`ui.js` / `base.css`）**：移除 `document.startViewTransition` 整屏双快照截屏与 `width/height` 布局动画，改为纯 GPU 合成层 `transform: scale()` + `opacity` 圆形波纹覆盖切肤，彻底零卡顿、零色块错误。
+- **粒子消散严重卡顿（`ui-ai.js`）**：改为局部包围盒 `clearRect`（省 ~90% 清屏面积）、预分配 `Float32Array`/`Int32Array` 4 透明度桶零 GC 循环、`dpr` 封顶 `1.25`，控制在满帧细腻区间（`380–680` 颗）。
+- **重新进入软件闪屏（`main.js` / `ui-gestures.js`）**：移除启动时的 `setSplashBars(true)` 纯白闪烁；`sakura:resume` 不再无条件全页重建，仅在周次/日期/主题真正变化时刷新。
+
+### Added
+
+- **渐进式导入预览（`ui-import.js` / `ui-actions.js` / `import.css`）**：顶部新增 7 列缩略周课表（标红冲突/标黄待核对），异常行置顶并默认折叠正常课程；同名课程支持「一键合并同名」，时间编辑展开提供 `全学期 / 单周 / 双周` 快捷按钮。
+- **常用作息模板（`ui-import.js` / `ui-actions.js`）**：作息确认步骤新增「存为我的作息」与「我的作息」复用按钮（`localStorage`）。
+- **导入撤销与非阻塞收尾卡（`ui-import.js` / `ui-actions.js` / `ui.js`）**：导入完成提供 `toastUndo` 一键删除回退，并在周视图底部显示轻量收尾卡（开启提醒 / 小组件 / 跳过）。
+
 ## [1.57.5] - 2026-12-24
 
 ### Changed

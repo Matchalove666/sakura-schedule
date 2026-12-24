@@ -7,7 +7,7 @@
 
   const K = global.SakuraUIKit;
   const {
-    D, S, $, esc, ICON, currentWeek, i18nText, download, EDU_PROTO_OPTIONS, eduProtoLabel
+    D, S, $, esc, safeColor, ICON, currentWeek, i18nText, download, EDU_PROTO_OPTIONS, eduProtoLabel
   } = K;
 
   Object.assign(K.UI, {
@@ -52,13 +52,56 @@
       return { items, flagCount };
     },
 
-    /* 统一可编辑课程预览列表（图片 / 教务 / 文件 / CSV 共用） */
+    /* 缩略周课表预览（7 列 × 最大节次，一眼看出课程分布与冲突/缺教室位置） */
+    renderMiniPreviewGrid(courses, sem, analysis) {
+      if (!courses || !courses.length) return '';
+      const flagMap = {};
+      (analysis.items || []).forEach(it => { flagMap[it.ci] = it.flags || []; });
+      let maxSec = 10;
+      const cells = [];
+      courses.forEach((c, ci) => {
+        const flags = flagMap[ci] || [];
+        const cls = flags.indexOf('conflict') >= 0 ? ' is-conflict' : (flags.length ? ' is-warn' : '');
+        const bg = safeColor(c.color || '#A45E3F');
+        (c.sessions || []).forEach(s => {
+          const day = Math.max(1, Math.min(7, Number(s.day) || 1));
+          const st = Math.max(1, Number(s.start) || 1);
+          const ed = Math.max(st, Number(s.end) || st);
+          if (ed > maxSec) maxSec = Math.min(16, ed);
+          cells.push('<span class="pmg-blk' + cls + '" style="grid-column:' + day + ';grid-row:' + st + ' / ' + (ed + 1) + ';background:' + bg + '" title="' + esc(c.name || '') + '"></span>');
+        });
+      });
+      if (!cells.length) return '';
+      const days = ['一', '二', '三', '四', '五', '六', '日'].map(d => '<i>' + i18nText(d) + '</i>').join('');
+      return '<div class="prev-mini-wrap">' +
+        '<div class="prev-mini-head">' + days + '</div>' +
+        '<div class="prev-mini-grid" style="grid-template-rows:repeat(' + maxSec + ', 6px)">' + cells.join('') + '</div>' +
+      '</div>';
+    },
+
+    /* 读取用户保存的常用作息模板 */
+    loadMySectionsTemplate() {
+      try {
+        const raw = localStorage.getItem('sakura.mySectionsTemplate.v1');
+        const arr = raw ? JSON.parse(raw) : null;
+        return Array.isArray(arr) && arr.length ? arr : null;
+      } catch (e) { return null; }
+    },
+
+    /* 统一可编辑课程预览列表（图片 / 教务 / 文件 / CSV 共用）：缩略周课表 + 异常行优先折叠 */
     renderPreviewListHtml(courses, sem, kind) {
       const analysis = this.analyzePreviewCourses(courses, sem.totalWeeks);
       const expanded = this.state.transfer.prevExpand || '';
       const flagText = f => f === 'conflict' ? i18nText('时间冲突') : (f === 'weeks' ? i18nText('周次待核对') : i18nText('缺教室'));
       const delAct = kind === 'csv' ? 'csv-del-course' : 'img-del-course';
-      const rows = analysis.items.map(({ ci, course: c, flags }) => {
+      /* 检查同名重复课程，决定是否显示「一键合并同名」轻量入口 */
+      const nameCount = {};
+      courses.forEach(c => {
+        const k = String(c && c.name || '').trim().toLowerCase();
+        if (k) nameCount[k] = (nameCount[k] || 0) + 1;
+      });
+      const dupNames = Object.keys(nameCount).filter(k => nameCount[k] > 1).length;
+      const renderRow = ({ ci, course: c, flags }) => {
         const sessSummary = (c.sessions || []).map(s => {
           const wd = i18nText(D.WEEKDAYS[(Number(s.day) || 1) - 1] || '');
           const pd = i18nText('第 ' + s.start + (s.end > s.start ? '–' + s.end : '') + ' 节');
@@ -82,6 +125,11 @@
               '<span>–</span>' +
               '<input class="input ocr-sess-num" type="number" min="1" max="' + maxSec + '" value="' + Number(s.end || s.start || 1) + '" data-prev-kind="' + kind + '" data-prev-ci="' + ci + '" data-prev-si="' + si + '" data-prev-sf="end" aria-label="' + esc(i18nText('结束节次')) + '">' +
               '<input class="input ocr-sess-wk" value="' + esc(wkVal) + '" placeholder="1-16" data-prev-kind="' + kind + '" data-prev-ci="' + ci + '" data-prev-si="' + si + '" data-prev-sf="weeks" aria-label="' + esc(i18nText('周次')) + '">' +
+            '</div>' +
+            '<div class="prev-wk-chips">' +
+              '<button type="button" class="prev-wk-chip" data-act="prev-quick-wk" data-kind="' + kind + '" data-ci="' + ci + '" data-si="' + si + '" data-mode="all">' + i18nText('全学期') + '</button>' +
+              '<button type="button" class="prev-wk-chip" data-act="prev-quick-wk" data-kind="' + kind + '" data-ci="' + ci + '" data-si="' + si + '" data-mode="odd">' + i18nText('单周') + '</button>' +
+              '<button type="button" class="prev-wk-chip" data-act="prev-quick-wk" data-kind="' + kind + '" data-ci="' + ci + '" data-si="' + si + '" data-mode="even">' + i18nText('双周') + '</button>' +
             '</div>';
           }).join('');
           sessEditor = '<div class="ocr-sess-panel">' + sessRows + '</div>';
@@ -96,11 +144,30 @@
           '<button type="button" class="ocr-prev-del" data-act="' + delAct + '" data-ci="' + ci + '" title="' + esc(i18nText('移除')) + '" aria-label="' + esc(i18nText('移除')) + '">' + ICON.x + '</button>' +
           sessEditor +
         '</div>';
-      }).join('');
-      const flagNote = analysis.flagCount
-        ? '<div class="tr-flag-hint">' + esc(i18nText('已把 ' + analysis.flagCount + ' 门待核对课程置顶（标黄），点时间可微调星期/节次/周次')) + '</div>'
+      };
+      const flaggedItems = analysis.items.filter(it => it.flags.length);
+      const okItems = analysis.items.filter(it => !it.flags.length);
+      const mergeBtn = dupNames
+        ? '<button type="button" class="prev-merge-btn" data-act="prev-merge-dups" data-kind="' + kind + '">' + i18nText('一键合并同名') + '</button>'
         : '';
-      return flagNote + (rows ? '<div class="ocr-preview-list">' + rows + '</div>' : '');
+      const flagNote = (analysis.flagCount || dupNames)
+        ? '<div class="tr-flag-hint"><span>' + esc(analysis.flagCount ? i18nText('已把 ' + analysis.flagCount + ' 门待核对课程置顶（标黄），点时间可微调星期/节次/周次') : i18nText('检测到同名课程，可合并到一起')) + '</span>' + mergeBtn + '</div>'
+        : '';
+      const miniGrid = this.renderMiniPreviewGrid(courses, sem, analysis);
+      let bodyHtml = '';
+      if (flaggedItems.length && okItems.length) {
+        const hasOpenOk = okItems.some(it => expanded === (kind + ':' + it.ci));
+        bodyHtml =
+          '<div class="ocr-preview-list">' + flaggedItems.map(renderRow).join('') + '</div>' +
+          '<details class="prev-ok-fold"' + (hasOpenOk ? ' open' : '') + '>' +
+            '<summary>' + esc(i18nText('已识别 ' + okItems.length + ' 门正常课程')) + '</summary>' +
+            '<div class="ocr-preview-list">' + okItems.map(renderRow).join('') + '</div>' +
+          '</details>';
+      } else {
+        const allRows = analysis.items.map(renderRow).join('');
+        bodyHtml = allRows ? '<div class="ocr-preview-list">' + allRows + '</div>' : '';
+      }
+      return miniGrid + flagNote + bodyHtml;
     },
 
     openImportPreview() {
@@ -564,16 +631,31 @@
       const f = this.state.importFlow;
       if (!f) return;
       this.commitFlowBasic();
-      const draft = this.state.secDraft && this.state.secDraft.id === f.scheduleId ? this.state.secDraft.sections : null;
+      const createdId = f.scheduleId;
+      const draft = this.state.secDraft && this.state.secDraft.id === createdId ? this.state.secDraft.sections : null;
       let clamped = 0;
-      if (draft && draft.length) clamped = this.applySections(f.scheduleId, draft).clamped;
+      if (draft && draft.length) clamped = this.applySections(createdId, draft).clamped;
+      const count = S.coursesOf(createdId).length;
       this.state.importFlow = null;
       this.state.secDraft = null;
       this.state.modal = null;
       this.renderModal();
       this.state.week = currentWeek(S.activeSchedule());
+      /* 轻量非阻塞收尾卡（支持一键开提醒 / 了解小组件 / 跳过） */
+      this.state.importDoneCard = { scheduleId: createdId, count, clamped };
       this.render(true);
-      this.toast(clamped ? '新课表已配置完成，' + clamped + ' 门课超出新节数，已夹到最后一节' : '新课表已配置完成', !!clamped);
+      if (clamped) {
+        this.toast('新课表已配置完成，' + clamped + ' 门课超出新节数，已夹到最后一节', true);
+      } else if (S.schedules.length > 1) {
+        this.toastUndo('已导入 ' + count + ' 门课程', () => {
+          if (S.schedules.length > 1) {
+            S.deleteSchedule(createdId);
+            this.state.importDoneCard = null;
+            this.state.week = currentWeek(S.activeSchedule());
+            this.render(true);
+          }
+        });
+      }
     },
 
     /* 回到导入配置流程（从「修改周数和起始开学日」设置页返回） */
@@ -691,14 +773,19 @@
         const gen = f.gen || this.deriveFlowGen(list);
         f.gen = gen;
         const names = ['上午', '下午', '晚上'];
+        const myTpl = this.loadMySectionsTemplate();
         const presetsHtml = '<div class="flow-presets">' +
           (f.ownSections && f.ownSections.length
             ? '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="own">' + i18nText('已识别作息') + '</button>'
+            : '') +
+          (myTpl
+            ? '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="mine">' + i18nText('我的作息') + '</button>'
             : '') +
           '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="p800">8:00 开课</button>' +
           '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="p820">8:20 开课</button>' +
           '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="p830">8:30 开课</button>' +
           '<button type="button" class="btn btn-sm" data-act="flow-preset" data-preset="default">默认 13 节</button>' +
+          '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-save-mine">' + i18nText('存为我的作息') + '</button>' +
         '</div>';
         const genBlocksHtml = (gen.blocks || []).map((b, i) =>
           '<div class="flow-gen-row">' +

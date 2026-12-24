@@ -371,27 +371,42 @@
       return fb;
     },
 
-    /* 通用极细粉尘波浪消散（按面积自适应 3200–6500 颗，TypedArray + 10 透明度分桶，零 GC 抖动） */
+    /* 丝滑零卡顿粉尘波浪消散：局部包围盒清屏 + 预分配数组 + 4 透明度桶 + dpr 封顶 1.25 */
     dissolveRects(targets) {
       if (!this.motionOn() || !targets || !targets.length) return;
       const vw = window.innerWidth, vh = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      /* 仅覆盖粒子活动的包围盒区域，比全屏 clearRect 省 ~90% 填充开销 */
+      let minL = vw, minT = vh, maxR = 0, maxB = 0;
+      for (let i = 0; i < targets.length; i++) {
+        const r = targets[i].rect;
+        if (r.left < minL) minL = r.left;
+        if (r.top < minT) minT = r.top;
+        if (r.right > maxR) maxR = r.right;
+        if (r.bottom > maxB) maxB = r.bottom;
+      }
+      const cl = Math.max(0, Math.floor(minL - 40));
+      const ct = Math.max(0, Math.floor(minT - 105));
+      const cr = Math.min(vw, Math.ceil(maxR + 125));
+      const cb = Math.min(vh, Math.ceil(maxB + 32));
+      const cw = Math.max(1, cr - cl);
+      const ch = Math.max(1, cb - ct);
       const canvas = document.createElement('canvas');
       canvas.className = 'todo-particle-canvas';
-      canvas.width = Math.max(1, Math.round(vw * dpr));
-      canvas.height = Math.max(1, Math.round(vh * dpr));
-      canvas.style.width = vw + 'px';
-      canvas.style.height = vh + 'px';
+      canvas.width = Math.max(1, Math.round(cw * dpr));
+      canvas.height = Math.max(1, Math.round(ch * dpr));
+      canvas.style.cssText = 'position:fixed;left:' + cl + 'px;top:' + ct + 'px;width:' + cw + 'px;height:' + ch + 'px;pointer-events:none;z-index:220;';
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.scale(dpr, dpr);
 
-      const BUCKETS = 10;
+      const BUCKETS = 4;
       const groups = targets.map(tg => {
         const r = tg.rect;
         const rgb = this._resolveRgb(tg.color || 'var(--accent)');
         const area = Math.max(1, r.width * r.height);
-        const count = Math.max(2800, Math.min(6200, Math.round(area * 0.36)));
+        /* 严格控制在 Android WebView 满帧区间（待办 ~420-520，课程块 ~540-680） */
+        const count = Math.max(380, Math.min(680, Math.round(area * 0.032)));
         const rw = Math.max(1, r.width);
         const px = new Float32Array(count);
         const py = new Float32Array(count);
@@ -403,52 +418,59 @@
         const palpha = new Float32Array(count);
         for (let i = 0; i < count; i++) {
           const rx = 0.01 + Math.random() * 0.98;
-          px[i] = r.left + rw * rx;
-          py[i] = r.top + r.height * (0.03 + Math.random() * 0.94);
-          const lead = 1 - rx * 0.38;
-          pdx[i] = 16 + lead * 44 + (Math.random() - 0.35) * 92;
-          pdy[i] = (-14 - Math.random() * 76) * (0.8 + lead * 0.35);
-          psz[i] = 0.34 + Math.random() * 0.38;
-          pdelay[i] = rx * 420 + Math.random() * 140;
-          pdur[i] = 1060 + Math.random() * 440;
-          palpha[i] = 0.5 + Math.random() * 0.45;
+          px[i] = r.left - cl + rw * rx;
+          py[i] = r.top - ct + r.height * (0.04 + Math.random() * 0.92);
+          const lead = 1 - rx * 0.35;
+          pdx[i] = 14 + lead * 38 + (Math.random() - 0.35) * 76;
+          pdy[i] = (-12 - Math.random() * 68) * (0.8 + lead * 0.3);
+          psz[i] = 0.65 + Math.random() * 0.55;
+          pdelay[i] = rx * 280 + Math.random() * 110;
+          pdur[i] = 740 + Math.random() * 280;
+          palpha[i] = 0.52 + Math.random() * 0.42;
         }
         return {
           fill: 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')',
           count, px, py, pdx, pdy, psz, pdelay, pdur, palpha,
-          buckets: Array.from({ length: BUCKETS }, () => [])
+          bx: Array.from({ length: BUCKETS }, () => new Float32Array(count)),
+          by: Array.from({ length: BUCKETS }, () => new Float32Array(count)),
+          bs: Array.from({ length: BUCKETS }, () => new Float32Array(count)),
+          bl: new Int32Array(BUCKETS)
         };
       });
 
       document.body.appendChild(canvas);
       const t0 = performance.now();
-      const total = 2150;
+      const total = 1450;
       const tick = now => {
         const elapsed = now - t0;
-        ctx.clearRect(0, 0, vw, vh);
+        ctx.clearRect(0, 0, cw, ch);
         for (let g = 0; g < groups.length; g++) {
           const gr = groups[g];
-          const bks = gr.buckets;
-          for (let b = 0; b < BUCKETS; b++) bks[b].length = 0;
+          const bl = gr.bl;
+          bl.fill(0);
           const n = gr.count;
           for (let i = 0; i < n; i++) {
             const lt = elapsed - gr.pdelay[i];
             if (lt < 0 || lt > gr.pdur[i]) continue;
             const t = lt / gr.pdur[i];
             const a = gr.palpha[i] * (1 - t * t);
-            if (a < 0.03) continue;
-            const ease = 1 - (1 - t) * (1 - t) * (1 - t);
-            const sz = Math.max(0.24, gr.psz[i] * (1 - t * 0.45));
+            if (a < 0.06) continue;
+            const inv = 1 - t;
+            const ease = 1 - inv * inv * inv;
             const bi = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
-            bks[bi].push(gr.px[i] + gr.pdx[i] * ease, gr.py[i] + gr.pdy[i] * ease + 10 * t * t, sz);
+            const k = bl[bi]++;
+            gr.bx[bi][k] = gr.px[i] + gr.pdx[i] * ease;
+            gr.by[bi][k] = gr.py[i] + gr.pdy[i] * ease + 8 * t * t;
+            gr.bs[bi][k] = Math.max(0.45, gr.psz[i] * (1 - t * 0.4));
           }
           ctx.fillStyle = gr.fill;
           for (let b = 0; b < BUCKETS; b++) {
-            const list = bks[b];
-            if (!list.length) continue;
+            const len = bl[b];
+            if (!len) continue;
             ctx.globalAlpha = (b + 0.5) / BUCKETS;
-            for (let j = 0; j < list.length; j += 3) {
-              ctx.fillRect(list[j], list[j + 1], list[j + 2], list[j + 2]);
+            const bx = gr.bx[b], by = gr.by[b], bs = gr.bs[b];
+            for (let j = 0; j < len; j++) {
+              ctx.fillRect(bx[j], by[j], bs[j], bs[j]);
             }
           }
         }

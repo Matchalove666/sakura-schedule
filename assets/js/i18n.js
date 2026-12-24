@@ -1655,7 +1655,16 @@
     '列表排版节奏优化与课程详情局部无闪更新': 'Tighter card rhythm & flicker-free attendance updates',
     '收紧设置、今日待办与导入导出卡片的内外边距节奏，设置分组补齐清晰细边框与紧凑圆角': 'Tightened padding and spacing rhythm across Settings, Today todos, and Transfer cards with crisp grouped hairlines.',
     '课程详情中的一键缺勤、展开缺勤上限与调整上限改为局部 DOM 更新，不再重建整个抽屉': 'Updated attendance toggling and limit controls inside the course detail sheet in-place without rebuilding the modal.',
-    '已选用': 'Selected'
+    '已选用': 'Selected',
+    '一键合并同名': 'Merge duplicates',
+    '检测到同名课程，可合并到一起': 'Duplicate course names found — merge them in one tap',
+    '全学期': 'All weeks',
+    '我的作息': 'My schedule',
+    '存为我的作息': 'Save as mine',
+    '课表已就绪': 'Schedule ready',
+    '开启提醒': 'Enable reminders',
+    '小组件': 'Widget',
+    '跳过': 'Skip'
   };
 
   const W = {

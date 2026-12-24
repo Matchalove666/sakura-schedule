@@ -132,20 +132,17 @@
     setTimeout(checkReminder, 1500);
     registerSW();
 
-    /* 启动图：首屏渲染完成后再淡出，避免白屏一闪 */
+    /* 启动图：保持状态栏与主题色一致直接淡出，不再闪纯白状态栏 */
     const splash = document.getElementById('splash');
     if (splash) {
-      /* 开局阶段状态栏置白，与调淡后的开局图匹配；主界面再切回主题色 */
-      setSplashBars(true);
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        /* 停留时间在当前基础上增加 0.3 秒（300ms）后再开始淡出 */
         setTimeout(() => {
           splash.classList.add('is-hide');
           setTimeout(() => {
             if (splash.parentNode) splash.parentNode.removeChild(splash);
             setSplashBars(false);
-          }, 600);
-        }, 300);
+          }, 560);
+        }, 220);
       }));
     }
 

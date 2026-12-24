@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.0',
+      date: '2026-12-24',
+      zh: {
+        title: '彻底解决切肤与粒子卡顿、消除启动闪屏及导入全流程优化',
+        items: [
+          '重构主题切换为纯 GPU 合成层圆形波纹（移除 startViewTransition 整屏截屏），彻底解决严重卡顿与右下角撕裂色块',
+          '优化粉尘消散性能：改为局部包围盒清屏、4 透明度桶零分配数组、dpr 封顶 1.25（待办 420–520 / 课程块 540–680 颗），满帧细腻不卡顿',
+          '修复每次重新进入软件时的闪屏问题（移除启动纯白状态栏闪烁，前台恢复仅在日期/周次变化时局部刷新）',
+          '导入预览新增 7 列缩略周课表、异常行置顶并折叠正常课程，支持一键合并同名与全学期/单/双周快捷切换',
+          '导入作息步骤支持保存与复用「我的作息」模板；导入完成后支持一键撤销新建课表，并给出非阻塞收尾卡（开启提醒 / 小组件 / 跳过）'
+        ]
+      },
+      en: {
+        title: 'Silky GPU theme wave, lag-free dust dissolve, resume flash fix & import polish',
+        items: [
+          'Replaced View Transition screenshots with a GPU-composited circular wave overlay to eliminate lag and bottom-right tearing.',
+          'Optimized dust dissolve with dirty-rect clearing, 4-bucket zero-allocation arrays, and dpr capped at 1.25 for steady 60fps.',
+          'Fixed app launch/resume flicker by removing the white status bar flash and skipping redundant full rebuilds on resume.',
+          'Added a 7-column mini preview grid, collapsed normal rows behind flagged ones, one-tap duplicate merge, and quick week chips.',
+          'Added reusable "My schedule" section template, undo toast after import, and a non-blocking finish card (reminders / widget / skip).'
+        ]
+      }
+    },
+    {
       version: '1.57.5',
       date: '2026-12-24',
       zh: {

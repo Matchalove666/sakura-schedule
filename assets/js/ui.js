@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.57.5';
+  const APP_VERSION = '1.58.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -737,7 +737,17 @@
         }
       }
       this._lastView = this.state.view;
-      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' + dirCls : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
+      const doneCard = (this.state.view === 'week' && this.state.importDoneCard)
+        ? '<div class="import-done-card">' +
+            '<div class="idc-copy"><b>' + i18nText('课表已就绪') + '</b><span>' + i18nText('共 ' + this.state.importDoneCard.count + ' 门课程，可以顺手开启提醒') + '</span></div>' +
+            '<div class="idc-acts">' +
+              '<button type="button" class="btn btn-sm btn-primary" data-act="import-done-remind">' + i18nText('开启提醒') + '</button>' +
+              '<button type="button" class="btn btn-sm" data-act="import-done-widget">' + i18nText('小组件') + '</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="import-done-dismiss">' + i18nText('跳过') + '</button>' +
+            '</div>' +
+          '</div>'
+        : '';
+      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' + dirCls : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + doneCard + aiFab + backtop;
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
         const el = $('.block[data-id="' + this.state.flashId + '"]');
@@ -790,19 +800,20 @@
       this.render(true);
     },
 
-    /* 主题切换圆形扩散转场（View Transition API + clip-path 圆圈，老内核/减少动效自动直切） */
+    /* 极速 GPU 合成层圆形波纹切肤（仅 transform/opacity，零截屏、零重排、零右下角撕裂色块） */
     switchThemeSmooth(next, originEl) {
       const applyNow = () => {
         S.updateSettings({ theme: next });
         this.applyTheme(next);
         this.render(true);
       };
-      if (!this.motionOn() || typeof document.startViewTransition !== 'function') {
+      if (!this.motionOn()) {
         applyNow();
         return;
       }
+      const THEME_BG = { dusk: '#F7F0E6', sakura: '#FBE9F2', light: '#FFFFFF', night: '#0E1418' };
       const vw = window.innerWidth, vh = window.innerHeight;
-      let cx = vw / 2, cy = 0;
+      let cx = vw / 2, cy = 28;
       if (originEl && originEl.getBoundingClientRect) {
         const r = originEl.getBoundingClientRect();
         if (r.width || r.height) {
@@ -811,54 +822,30 @@
         }
       }
       const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy));
-      if (this._themeVT && this._themeVT.skipTransition) {
-        try { this._themeVT.skipTransition(); } catch (e) { /* ignore */ }
-      }
-      let vt;
-      try {
-        vt = document.startViewTransition(applyNow);
-        this._themeVT = vt;
-      } catch (e) {
+      const d = Math.ceil(maxR * 2.08);
+      if (this._themeWaveTimer) { clearTimeout(this._themeWaveTimer); this._themeWaveTimer = null; }
+      const old = document.getElementById('theme-wave-layer');
+      if (old) old.remove();
+      const wave = document.createElement('div');
+      wave.id = 'theme-wave-layer';
+      wave.className = 'theme-wave';
+      wave.style.width = d + 'px';
+      wave.style.height = d + 'px';
+      wave.style.left = (cx - d / 2).toFixed(1) + 'px';
+      wave.style.top = (cy - d / 2).toFixed(1) + 'px';
+      wave.style.background = THEME_BG[next] || '#FFFFFF';
+      document.body.appendChild(wave);
+      /* 强制初始 transform: scale(0) 合成为独立 GPU 层 */
+      void wave.offsetWidth;
+      wave.classList.add('is-expand');
+      this._themeWaveTimer = setTimeout(() => {
         applyNow();
-        return;
-      }
-      vt.finished.finally(() => {
-        if (this._themeVT === vt) this._themeVT = null;
-      }).catch(() => {});
-      vt.ready.then(() => {
-        try {
-          const endR = Math.ceil(maxR);
-          document.documentElement.animate(
-            {
-              clipPath: [
-                'circle(0px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)',
-                'circle(' + endR + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)'
-              ]
-            },
-            {
-              duration: 540,
-              easing: 'cubic-bezier(.22, 1, .36, 1)',
-              pseudoElement: '::view-transition-new(root)'
-            }
-          );
-          /* 在扩散边缘叠一道极细的柔光环，衔接更自然 */
-          const ring = document.createElement('div');
-          ring.className = 'theme-ripple-ring';
-          ring.style.left = cx.toFixed(1) + 'px';
-          ring.style.top = cy.toFixed(1) + 'px';
-          document.body.appendChild(ring);
-          const dEnd = endR * 2;
-          const anim = ring.animate(
-            [
-              { width: '0px', height: '0px', opacity: 0.28 },
-              { width: dEnd + 'px', height: dEnd + 'px', opacity: 0 }
-            ],
-            { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' }
-          );
-          anim.onfinish = () => ring.remove();
-          setTimeout(() => { if (ring.parentNode) ring.remove(); }, 650);
-        } catch (e) { /* ignore */ }
-      }).catch(() => {});
+        wave.classList.add('is-fade');
+        this._themeWaveTimer = setTimeout(() => {
+          if (wave.parentNode) wave.remove();
+          this._themeWaveTimer = null;
+        }, 230);
+      }, 175);
     },
 
     /* 切周后无缝归位：只替换课表区，保留 sidebar/tabbar 与 transform 连续性，避免整页闪烁。

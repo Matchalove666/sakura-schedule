@@ -1697,6 +1697,9 @@
           let secs = null;
           if (p === 'own' && f.ownSections && f.ownSections.length) {
             secs = f.ownSections.map(s => ({ ...s }));
+          } else if (p === 'mine') {
+            const tpl = this.loadMySectionsTemplate();
+            if (tpl) secs = tpl.map(s => ({ no: s.no, start: s.start, end: s.end }));
           } else if (p === 'p800' || p === 'p820' || p === 'p830') {
             const mStart = p === 'p820' ? '08:20' : (p === 'p830' ? '08:30' : '08:00');
             const g = { duration: 45, breakMin: 10, bigBreakMin: 20, blocks: [{ start: mStart, count: 4 }, { start: '13:30', count: 4 }, { start: '19:00', count: 3 }] };
@@ -1709,8 +1712,85 @@
             d.sections = secs;
             f.gen = this.deriveFlowGen(secs);
             this.renderModal();
-            this.toast('已套用模板（共 ' + secs.length + ' 节）');
           }
+          break;
+        }
+        case 'flow-save-mine': {
+          const f = this.state.importFlow;
+          if (!f) break;
+          const d = this.ensureSectionDraft();
+          if (d && d.sections && d.sections.length) {
+            try { localStorage.setItem('sakura.mySectionsTemplate.v1', JSON.stringify(d.sections.map((s, i) => ({ no: i + 1, start: s.start, end: s.end })))); } catch (e) { /* ignore */ }
+            this.renderModal();
+          }
+          break;
+        }
+        case 'prev-merge-dups': {
+          const kind = el.dataset.kind || 'img';
+          const p = kind === 'csv' ? this.state.transfer.pending : this.state.transfer.imagePending;
+          if (!p || !Array.isArray(p.courses)) break;
+          const map = new Map();
+          const merged = [];
+          p.courses.forEach(c => {
+            const key = String(c && c.name || '').trim().toLowerCase();
+            if (!key) { merged.push(c); return; }
+            if (!map.has(key)) {
+              const copy = { ...c, sessions: (c.sessions || []).slice() };
+              map.set(key, copy);
+              merged.push(copy);
+            } else {
+              const base = map.get(key);
+              if (!base.location && c.location) base.location = c.location;
+              if (!base.teacher && c.teacher) base.teacher = c.teacher;
+              (c.sessions || []).forEach(s => base.sessions.push(s));
+            }
+          });
+          p.courses = merged;
+          this.renderModal();
+          break;
+        }
+        case 'prev-quick-wk': {
+          const kind = el.dataset.kind || 'img';
+          const ci = Number(el.dataset.ci);
+          const si = Number(el.dataset.si);
+          const mode = el.dataset.mode || 'all';
+          const p = kind === 'csv' ? this.state.transfer.pending : this.state.transfer.imagePending;
+          const sess = p && p.courses && p.courses[ci] && p.courses[ci].sessions && p.courses[ci].sessions[si];
+          if (!sess) break;
+          const total = Math.max(1, Number(S.activeSchedule().totalWeeks) || 18);
+          const wks = [];
+          for (let w = 1; w <= total; w++) {
+            if (mode === 'odd' && w % 2 === 0) continue;
+            if (mode === 'even' && w % 2 === 1) continue;
+            wks.push(w);
+          }
+          sess.weeks = wks;
+          delete p.courses[ci]._inferredWeeks;
+          this.renderModal();
+          break;
+        }
+        case 'import-done-dismiss': {
+          this.state.importDoneCard = null;
+          const elCard = document.querySelector('.import-done-card');
+          if (elCard) elCard.remove();
+          break;
+        }
+        case 'import-done-remind': {
+          this.state.importDoneCard = null;
+          if (this.requestAllPermissions && window.SakuraNative && window.SakuraNative.available) {
+            this.requestAllPermissions();
+          } else {
+            this.state.view = 'settings';
+            this.state.settingsPage = 'remind';
+            this.render();
+          }
+          break;
+        }
+        case 'import-done-widget': {
+          this.state.importDoneCard = null;
+          this.state.view = 'settings';
+          this.state.settingsPage = 'widget';
+          this.render();
           break;
         }
         case 'flow-gen-apply': {

@@ -144,6 +144,95 @@
   font-weight: 600;
 }
 
+/* 导入预览：缩略周课表、异常优先折叠、快捷周次与合并按钮 */
+.prev-mini-wrap {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.prev-mini-head {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-bottom: 4px;
+  text-align: center;
+}
+.prev-mini-head i { font-style: normal; font-size: 9.5px; color: var(--ink-3); }
+.prev-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px 3px;
+}
+.pmg-blk {
+  display: block;
+  border-radius: 3px;
+  opacity: .88;
+}
+.pmg-blk.is-warn { outline: 1px solid #d97706; }
+.pmg-blk.is-conflict { outline: 1.5px solid var(--danger, #c64545); opacity: 1; }
+.tr-flag-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prev-merge-btn {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.prev-ok-fold { margin-top: 8px; }
+.prev-ok-fold > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--ink-3);
+  padding: 6px 4px;
+  user-select: none;
+  list-style: none;
+}
+.prev-ok-fold > summary::-webkit-details-marker { display: none; }
+.prev-ok-fold > summary::before { content: '▸ '; }
+.prev-ok-fold[open] > summary::before { content: '▾ '; }
+.prev-wk-chips { display: flex; gap: 5px; margin-top: 4px; }
+.prev-wk-chip {
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink-2);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+/* 导入完成轻量收尾卡（不阻挡课表视图） */
+.import-done-card {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-md);
+}
+.idc-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.idc-copy b { font-size: 13px; color: var(--ink); }
+.idc-copy span { font-size: 11px; color: var(--ink-3); }
+.idc-acts { display: flex; align-items: center; gap: 5px; flex: none; }
+
 /* --------------------- v1.48.0 导入三段 Tab / 预览弹窗 / 2 步向导 --------------------- */
 .tr-tabs {
   position: relative;

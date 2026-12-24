@@ -1665,18 +1665,27 @@
       const flushNow = () => { try { if (S.flush) S.flush(); } catch (e) { /* 忽略 */ } };
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
       window.addEventListener('pagehide', flushNow);
+      let lastResumeDay = D.ymd(new Date());
       window.addEventListener('sakura:resume', () => {
         /* 回到前台时兜底复查一次系统深浅色（跟随系统时） */
+        let needRender = false;
         if (S.settings && S.settings.themeFollow) {
           const before = document.documentElement.getAttribute('data-theme');
           self.applyTheme(S.settings.theme);
-          if (document.documentElement.getAttribute('data-theme') !== before) self.render(true);
+          if (document.documentElement.getAttribute('data-theme') !== before) needRender = true;
         }
         self.tick();
+        const todayNow = D.ymd(new Date());
+        const dayChanged = todayNow !== lastResumeDay;
+        lastResumeDay = todayNow;
         if (self.state.view === 'week') {
-          self.state.week = currentWeek(S.activeSchedule());
-          self.render();
-        } else if (self.state.view === 'settings' || self.state.view === 'today' || self.state.view === 'clock') {
+          const cw = currentWeek(S.activeSchedule());
+          if (needRender) self.render(true);
+          else if (cw !== self.state.week || dayChanged) {
+            self.state.week = cw;
+            self.settleWeekBoard();
+          }
+        } else if (needRender || (dayChanged && (self.state.view === 'today' || self.state.view === 'clock'))) {
           self.render(true);
         }
         /* 回到前台（比如从系统设置改完权限回来）：自动复查权限，弹窗状态跟着刷新 */

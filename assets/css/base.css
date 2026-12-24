@@ -108,22 +108,22 @@ html.no-anim .app.is-view-switch { animation: none; }
   to { opacity: 1; transform: translateX(0); }
 }
 
-/* 主题切换圆形扩散转场（View Transition API） */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-::view-transition-old(root) { z-index: 1; }
-::view-transition-new(root) { z-index: 2; }
-.theme-ripple-ring {
+/* 极速 GPU 合成层主题扩散波纹（只动 transform/opacity，绝无重排与色块撕裂） */
+.theme-wave {
   position: fixed;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 42%, transparent);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent);
   pointer-events: none;
-  z-index: 9999;
+  z-index: 9990;
+  transform: translate3d(0, 0, 0) scale(0);
+  opacity: .96;
+  will-change: transform, opacity;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+}
+.theme-wave.is-expand {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.theme-wave.is-fade {
+  opacity: 0;
 }
 
 /* --------------------------------- 品牌 -------------------------------- */

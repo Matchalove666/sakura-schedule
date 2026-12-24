@@ -70,15 +70,15 @@
   // 8. 新课程 block 渲染
   ok('周视图渲染出格子', document.querySelectorAll('.block').length > 0, String(document.querySelectorAll('.block').length));
 
-  // 9. 主题（同步断言时暂存并恢复 startViewTransition，避免异步转场未结束影响下一行断言）
-  const origVT = document.startViewTransition;
-  document.startViewTransition = undefined;
+  // 9. 主题（同步断言时暂关动态反馈，避免 GPU 波纹覆盖 175ms 延迟切换影响下一行断言）
+  const origMotion = S.settings.motionEffects;
+  S.updateSettings({ motionEffects: false });
   U.state.view = 'settings'; U.state.settingsPage = 'look'; U.render();
   click('[data-act="set-theme"][data-theme="sakura"]');
   ok('主题切到樱花', document.documentElement.getAttribute('data-theme') === 'sakura');
   click('[data-act="set-theme"][data-theme="dusk"]');
   ok('主题切回暮砂', document.documentElement.getAttribute('data-theme') === 'dusk');
-  if (origVT) document.startViewTransition = origVT;
+  S.updateSettings({ motionEffects: origMotion });
 
   // 10. CSV 坏数据提示
   U.state.view = 'transfer'; U.render();
