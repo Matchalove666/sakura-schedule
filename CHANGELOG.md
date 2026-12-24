@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.6] - 2026-12-24
+
+### Changed
+
+- **纯净交叉淡入切肤（`ui.js` / `base.css`）**：移除 `clip-path: circle()` 裁切扩散与 `--vt-x / --vt-y / --vt-r` 变量计算，改为 `260ms cubic-bezier(.4, 0, .2, 1)` 柔和交叉淡入，状态栏延后同步不变。
+
 ## [1.58.5] - 2026-12-24
 
 ### Fixed

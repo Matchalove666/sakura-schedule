@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.58.5';
+  const APP_VERSION = '1.58.6';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -800,8 +800,8 @@
       this.render(true);
     },
 
-    /* 圆形揭示切肤（方案 B）：预先写入 CSS 变量确保首帧即 clip(0)，原生状态栏延后至转场结束再改 */
-    switchThemeSmooth(next, originEl) {
+    /* 纯净柔光交叉淡入切肤（Cross-Fade）：无几何裁切、零边角撕裂、全机型满帧顺滑 */
+    switchThemeSmooth(next) {
       const syncBars = () => {
         const eff = this.effectiveTheme(next);
         const bg = META_COLOR[eff] || META_COLOR.sakura;
@@ -818,25 +818,10 @@
         applyNow(false);
         return;
       }
-      const root = document.documentElement;
-      const vw = root.clientWidth || window.innerWidth;
-      const vh = root.clientHeight || window.innerHeight;
-      let cx = vw - 40, cy = 36;
-      if (originEl && originEl.getBoundingClientRect) {
-        const r = originEl.getBoundingClientRect();
-        if (r.width || r.height) {
-          cx = r.left + r.width / 2;
-          cy = r.top + r.height / 2;
-        }
-      }
-      const endR = Math.ceil(Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) * 1.05);
       if (this._themeVT && this._themeVT.skipTransition) {
         try { this._themeVT.skipTransition(); } catch (e) { /* ignore */ }
       }
-      /* 必须在 startViewTransition 之前写入起点/终点变量，避免第 1 帧先闪出整屏新主题 */
-      root.style.setProperty('--vt-x', cx.toFixed(1) + 'px');
-      root.style.setProperty('--vt-y', cy.toFixed(1) + 'px');
-      root.style.setProperty('--vt-r', endR + 'px');
+      const root = document.documentElement;
       root.classList.add('is-theme-switching');
       let vt;
       try {

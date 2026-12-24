@@ -8,6 +8,22 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.6',
+      date: '2026-12-24',
+      zh: {
+        title: '主题切换改为纯净交叉淡入（Cross-Fade）',
+        items: [
+          '移除圆形 clip-path 裁切扩散，改为 260ms 纯净柔光交叉淡入，自然耐看且全机型满帧不撕裂'
+        ]
+      },
+      en: {
+        title: 'Clean cross-fade theme transition',
+        items: [
+          'Replaced circular clip-path reveal with a clean 260ms cross-fade for smooth, artifact-free theme switches across all devices.'
+        ]
+      }
+    },
+    {
       version: '1.58.5',
       date: '2026-12-24',
       zh: {
