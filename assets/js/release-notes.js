@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.3',
+      date: '2026-12-24',
+      zh: {
+        title: '移除划掉底部弹幕、修复已完成删除计数与放缓切肤速度',
+        items: [
+          '划掉今日备忘/任务后不再弹出底部撤销弹幕，界面更清爽',
+          '修复删除「已完成」栏内任务后计数不更新或空栏残留的问题（归零自动移除折叠栏）',
+          '主页主题切换扩散速度放缓三倍（560ms → 1680ms）以提升视觉流畅度'
+        ]
+      },
+      en: {
+        title: 'Quiet todo completion, completed-list delete fix & slower theme reveal',
+        items: [
+          'Removed the bottom undo toast when checking off Today memos and tasks.',
+          'Fixed the Completed section count and empty container remaining after deleting the last completed item.',
+          'Slowed the circular theme reveal by 3× (560ms → 1680ms) for smoother visual flow.'
+        ]
+      }
+    },
+    {
       version: '1.58.2',
       date: '2026-12-24',
       zh: {

@@ -470,8 +470,17 @@
       if (!rowEl || !rowEl.getBoundingClientRect) { if (typeof afterMs === 'function') afterMs(); return; }
       const finish = () => {
         const list = rowEl.parentElement;
+        const doneDetails = list && list.closest ? list.closest('.tt-done-details') : null;
         rowEl.remove();
-        if (list && !list.querySelector('.tt-row') && !list.closest('.tt-done-details')) {
+        if (doneDetails) {
+          const left = doneDetails.querySelectorAll('.tt-row').length;
+          if (left === 0) {
+            doneDetails.remove();
+          } else {
+            const sum = doneDetails.querySelector('summary');
+            if (sum) sum.textContent = i18nText('已完成（' + left + '）');
+          }
+        } else if (list && !list.querySelector('.tt-row')) {
           const empty = document.createElement('div');
           empty.className = 'memo-empty-hint';
           empty.style.opacity = '0';

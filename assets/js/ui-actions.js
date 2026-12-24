@@ -814,12 +814,6 @@
           const commit = () => {
             S.toggleMemo(id, nextDone);
             this.render(true);
-            if (nextDone) {
-              this.toastUndo('已划掉「' + cur.text.slice(0, 12) + '」', () => {
-                S.toggleMemo(id, false);
-                this.render(true);
-              });
-            }
           };
           if (nextDone && row) {
             this.tapFeedback('success');
@@ -904,14 +898,6 @@
               this.renderModal();
             } else {
               this.render(true);
-              if (nextDone) {
-                this.toastUndo('已划掉「' + orig.text.slice(0, 12) + '」', () => {
-                  const cUndo = S.course(el.dataset.id);
-                  if (!cUndo) return;
-                  S.upsertCourse({ ...cUndo, tasks: (cUndo.tasks || []).map(t => t.id === tid ? { ...t, done: false } : t) });
-                  this.render(true);
-                });
-              }
             }
           };
           if (nextDone && row && !this.state.modal) {

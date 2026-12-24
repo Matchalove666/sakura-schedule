@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.58.2';
+  const APP_VERSION = '1.58.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -845,7 +845,7 @@
               ]
             },
             {
-              duration: 560,
+              duration: 1680,
               easing: 'cubic-bezier(.4, 0, .2, 1)',
               pseudoElement: '::view-transition-new(root)'
             }

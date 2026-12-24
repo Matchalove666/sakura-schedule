@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.3] - 2026-12-24
+
+### Fixed
+
+- **删除已完成任务后空栏残留（`ui-ai.js`）**：删除 `.tt-done-details` 内条目后实时更新 `已完成（N）` 计数，归零时自动移除整个折叠栏。
+
+### Changed
+
+- **移除划掉任务底部弹幕（`ui-actions.js`）**：勾选完成备忘/任务不再弹出底部 `toastUndo` 提示条。
+- **切肤扩散放缓三倍（`ui.js`）**：`switchThemeSmooth` 动画时长由 `560ms` 调整为 `1680ms`。
+
 ## [1.58.2] - 2026-12-24
 
 ### Fixed
