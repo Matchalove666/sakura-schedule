@@ -115,10 +115,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.20';
+  const APP_VERSION = '1.56.21';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.21',
+      date: '2026-12-24',
+      title: '主题色粒子消散、修复滚轮初显与主题色日历',
+      items: [
+        '删除粒子消散增加到 52 颗并统一使用当前主题色，适当延长并优化消散与补位动画曲线',
+        '修复新建提醒展开时间滚轮时初始空白的问题，并将默认初始时间设为当前时间',
+        '日期选择改为内置主题色迷你日历（支持切月、今天标圈、清除），不再弹出系统默认日历'
+      ]
+    },
     {
       version: '1.56.20',
       date: '2026-12-24',
@@ -6154,40 +6164,47 @@
       );
     },
 
-    /* 提醒删除粒子消散 + 平滑塌缩补位（不整页刷新） */
+    /* 提醒删除主题色粒子消散（52 颗）+ 顺滑延长塌缩补位（不整页刷新） */
     dissolveTodoRow(rowEl, afterMs) {
       if (!rowEl || !rowEl.getBoundingClientRect) { if (afterMs) afterMs(); return; }
       const r = rowEl.getBoundingClientRect();
-      const colors = ['var(--accent)', '#F08BB4', '#F59E0B', '#6FB3DC', '#8DA9C4'];
+      const colors = [
+        'var(--accent)',
+        'color-mix(in srgb, var(--accent) 78%, #fff)',
+        'color-mix(in srgb, var(--accent) 62%, transparent)',
+        'color-mix(in srgb, var(--accent) 88%, #000)'
+      ];
       const layer = document.createElement('div');
       layer.className = 'todo-particle-layer';
       document.body.appendChild(layer);
-      const count = 18;
+      const count = 52;
       for (let i = 0; i < count; i++) {
         const p = document.createElement('i');
         p.className = 'todo-particle';
-        const px = r.left + r.width * (0.12 + Math.random() * 0.76);
-        const py = r.top + r.height * (0.2 + Math.random() * 0.6);
-        const dx = (Math.random() - 0.5) * 90;
-        const dy = -18 - Math.random() * 44;
-        const sz = 3 + Math.random() * 4.5;
+        const px = r.left + r.width * (0.04 + Math.random() * 0.92);
+        const py = r.top + r.height * (0.1 + Math.random() * 0.8);
+        const dx = (Math.random() - 0.5) * 120;
+        const dy = -16 - Math.random() * 58;
+        const sz = 2.4 + Math.random() * 4.4;
+        const delay = (Math.random() * 0.14).toFixed(3);
         p.style.left = px + 'px';
         p.style.top = py + 'px';
-        p.style.width = sz + 'px';
-        p.style.height = sz + 'px';
+        p.style.width = sz.toFixed(1) + 'px';
+        p.style.height = sz.toFixed(1) + 'px';
         p.style.background = colors[i % colors.length];
+        p.style.animationDelay = delay + 's';
         p.style.setProperty('--dx', dx.toFixed(1) + 'px');
         p.style.setProperty('--dy', dy.toFixed(1) + 'px');
         layer.appendChild(p);
       }
-      setTimeout(() => layer.remove(), 560);
+      setTimeout(() => layer.remove(), 1050);
       const h = rowEl.offsetHeight;
       rowEl.style.height = h + 'px';
       rowEl.style.overflow = 'hidden';
-      rowEl.style.transition = 'height .28s cubic-bezier(.22,1,.36,1), opacity .22s ease, margin .28s cubic-bezier(.22,1,.36,1), padding .28s cubic-bezier(.22,1,.36,1), transform .24s ease';
+      rowEl.style.transition = 'height .42s cubic-bezier(.22,1,.36,1), opacity .34s ease, margin .42s cubic-bezier(.22,1,.36,1), padding .42s cubic-bezier(.22,1,.36,1), transform .34s ease';
       requestAnimationFrame(() => {
         rowEl.style.opacity = '0';
-        rowEl.style.transform = 'scale(.95)';
+        rowEl.style.transform = 'scale(.96)';
         rowEl.style.height = '0px';
         rowEl.style.marginTop = '0px';
         rowEl.style.marginBottom = '0px';
@@ -6206,7 +6223,7 @@
           list.replaceWith(empty);
         }
         if (typeof afterMs === 'function') afterMs();
-      }, 300);
+      }, 450);
     },
 
     /* 轻量浮动删除确认菜单（类似主界面右上角下拉菜单，不用全屏弹窗） */
@@ -6243,6 +6260,29 @@
       });
     },
 
+    /* 内置主题色迷你日历 HTML（替代系统默认日历弹窗） */
+    renderMemoCal(year, month, selectedYmd) {
+      const todayYmd = D.ymd(new Date());
+      const first = new Date(year, month, 1);
+      const offset = (first.getDay() + 6) % 7; /* 周一为 0 */
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const heads = ['一', '二', '三', '四', '五', '六', '日'].map(d => '<span>' + d + '</span>').join('');
+      let cells = '';
+      for (let i = 0; i < offset; i++) cells += '<i class="mc-blank"></i>';
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ymd = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const cls = 'mc-day' + (ymd === selectedYmd ? ' is-sel' : '') + (ymd === todayYmd ? ' is-today' : '');
+        cells += '<button type="button" class="' + cls + '" data-act="memo-cal-pick" data-ymd="' + ymd + '">' + day + '</button>';
+      }
+      return '<div class="mc-head">' +
+        '<button type="button" class="mc-nav" data-act="memo-cal-nav" data-delta="-1" aria-label="上月">‹</button>' +
+        '<b>' + year + ' 年 ' + (month + 1) + ' 月</b>' +
+        '<button type="button" class="mc-nav" data-act="memo-cal-nav" data-delta="1" aria-label="下月">›</button>' +
+      '</div>' +
+      '<div class="mc-week">' + heads + '</div>' +
+      '<div class="mc-grid">' + cells + '</div>';
+    },
+
     memoEditModal(modal) {
       const isEdit = !!(modal && modal.id);
       const isTask = !!(modal && modal.kind === 'task');
@@ -6260,9 +6300,12 @@
       const pinned = !!(item && item.pinned);
       const priBtn = (lv, label) =>
         '<button type="button" class="' + (pri === lv ? 'is-active' : '') + '" data-act="memo-pri-pick" data-pri="' + lv + '">' + i18nText(label) + '</button>';
+      const now = new Date();
       const hmMatch = /^(\d{1,2}):(\d{2})$/.exec(dueTime);
-      const wh = hmMatch ? Math.min(23, Math.max(0, Number(hmMatch[1]))) : 9;
-      const wm = hmMatch ? Math.min(59, Math.max(0, Number(hmMatch[2]))) : 0;
+      const wh = hmMatch ? Math.min(23, Math.max(0, Number(hmMatch[1]))) : now.getHours();
+      const wm = hmMatch ? Math.min(59, Math.max(0, Number(hmMatch[2]))) : now.getMinutes();
+      const calBase = due ? (D.parseYMD(due) || now) : now;
+      const calY = calBase.getFullYear(), calM = calBase.getMonth();
       const hours = Array.from({ length: 24 }, (_, i) => i);
       const mins = Array.from({ length: 60 }, (_, i) => i);
       const wheel = (key, list, sel, label) =>
@@ -6273,6 +6316,7 @@
           String(v).padStart(2, '0') + '</div>').join('') +
         '</div></div></div>';
       const timeOpen = !!dueTime;
+      const dateOpen = !!due;
       return this.overlayWrap(
         '<div class="modal is-narrow memo-edit-modal">' +
           '<div class="modal-head"><div><h2>' + i18nText(isEdit ? '编辑提醒' : '新建提醒') + '</h2>' +
@@ -6285,7 +6329,16 @@
               priBtn(0, '普通') + priBtn(1, '重要') + priBtn(2, '紧急') +
             '</div></div>' +
             '<div class="field"><label>提醒日期</label>' +
-              '<input class="input" type="date" id="me-due" value="' + esc(due) + '">' +
+              '<input type="hidden" id="me-due" value="' + esc(due) + '">' +
+              '<div class="me-time-toggle-row">' +
+                '<button type="button" class="btn btn-sm' + (dateOpen ? ' is-time-on' : '') + '" id="me-date-btn" data-act="memo-date-toggle">' +
+                  ICON.calendar + ' <span id="me-date-lbl">' + (dateOpen ? esc(due) : i18nText('点此选择日期')) + '</span>' +
+                '</button>' +
+                '<button type="button" class="btn btn-sm btn-ghost" id="me-date-clear" data-act="memo-date-clear"' + (dateOpen ? '' : ' hidden') + '>' + i18nText('清除') + '</button>' +
+              '</div>' +
+              '<div class="memo-cal-box" id="me-cal-box" data-y="' + calY + '" data-m="' + calM + '"' + (dateOpen ? '' : ' hidden') + '>' +
+                this.renderMemoCal(calY, calM, due) +
+              '</div>' +
             '</div>' +
             '<div class="field"><label>提醒时间</label>' +
               '<div class="me-time-toggle-row">' +
@@ -8689,6 +8742,47 @@
           this.tapFeedback('tick');
           break;
         }
+        case 'memo-date-toggle': {
+          const box = $('#me-cal-box');
+          if (!box) break;
+          box.hidden = !box.hidden;
+          this.tapFeedback('tick');
+          break;
+        }
+        case 'memo-date-clear': {
+          const inp = $('#me-due'), lbl = $('#me-date-lbl'), btn = $('#me-date-btn'), clr = $('#me-date-clear'), box = $('#me-cal-box');
+          if (inp) inp.value = '';
+          if (lbl) lbl.textContent = i18nText('点此选择日期');
+          if (btn) btn.classList.remove('is-time-on');
+          if (clr) clr.hidden = true;
+          if (box) {
+            box.hidden = true;
+            box.querySelectorAll('.mc-day.is-sel').forEach(x => x.classList.remove('is-sel'));
+          }
+          this.tapFeedback('tick');
+          break;
+        }
+        case 'memo-cal-nav': {
+          const box = $('#me-cal-box'), inp = $('#me-due');
+          if (!box) break;
+          const dt = new Date(Number(box.dataset.y) || new Date().getFullYear(), (Number(box.dataset.m) || 0) + (Number(el.dataset.delta) || 0), 1);
+          box.dataset.y = String(dt.getFullYear());
+          box.dataset.m = String(dt.getMonth());
+          box.innerHTML = this.renderMemoCal(dt.getFullYear(), dt.getMonth(), inp ? inp.value : '');
+          this.tapFeedback('tick');
+          break;
+        }
+        case 'memo-cal-pick': {
+          const ymd = el.dataset.ymd || '';
+          const inp = $('#me-due'), lbl = $('#me-date-lbl'), btn = $('#me-date-btn'), clr = $('#me-date-clear'), box = $('#me-cal-box');
+          if (inp) inp.value = ymd;
+          if (lbl) lbl.textContent = ymd;
+          if (btn) btn.classList.add('is-time-on');
+          if (clr) clr.hidden = false;
+          if (box) box.querySelectorAll('.mc-day').forEach(x => x.classList.toggle('is-sel', x.dataset.ymd === ymd));
+          this.tapFeedback('tick');
+          break;
+        }
         case 'memo-time-toggle': {
           const box = $('#me-time-wheel-box');
           const btn = $('#me-time-btn');
@@ -8700,14 +8794,16 @@
           btn.dataset.enabled = '1';
           btn.classList.add('is-time-on');
           if (clr) clr.hidden = false;
-          if (lbl && willOpen) {
-            const mh = box.querySelector('[data-wheel="mh"]');
-            const mm = box.querySelector('[data-wheel="mm"]');
-            const h = String(mh ? mh.dataset.value : 9).padStart(2, '0');
-            const m = String(mm ? mm.dataset.value : 0).padStart(2, '0');
-            lbl.textContent = h + ':' + m;
+          if (willOpen) {
+            requestAnimationFrame(() => {
+              this.initTermWheels(box);
+              const mh = box.querySelector('[data-wheel="mh"]');
+              const mm = box.querySelector('[data-wheel="mm"]');
+              const h = String(mh ? mh.dataset.value : new Date().getHours()).padStart(2, '0');
+              const m = String(mm ? mm.dataset.value : new Date().getMinutes()).padStart(2, '0');
+              if (lbl) lbl.textContent = h + ':' + m;
+            });
           }
-          if (willOpen) this.initTermWheels($('#modal-root'));
           this.tapFeedback('tick');
           break;
         }

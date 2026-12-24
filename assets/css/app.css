@@ -4393,12 +4393,73 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   position: fixed;
   border-radius: 50%;
   opacity: .95;
-  animation: todoParticleBurst .5s cubic-bezier(.16, .84, .44, 1) forwards;
+  animation: todoParticleBurst .85s cubic-bezier(.16, .84, .34, 1) forwards;
 }
 @keyframes todoParticleBurst {
   from { opacity: .95; transform: translate(0, 0) scale(1); }
-  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); }
+  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.15); }
 }
+/* v1.56.21 主题色内置迷你日历 */
+.memo-cal-box {
+  margin-top: 8px;
+  padding: 10px 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.mc-nav {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mc-nav:active { background: var(--surface); }
+.mc-week, .mc-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+.mc-week span {
+  font-size: 11px;
+  color: var(--ink-3);
+  padding: 3px 0 5px;
+}
+.mc-day {
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.mc-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.mc-day.is-sel {
+  background: var(--accent) !important;
+  color: #fff !important;
+  font-weight: 600;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.mc-day:active { transform: scale(.92); }
 /* 备份与恢复二级页卡片排版 */
 .backup-panel-body {
   display: flex;

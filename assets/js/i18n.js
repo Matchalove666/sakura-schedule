@@ -1632,7 +1632,13 @@
     '重要等级选中改为深色高对比样式（普通主题色 / 重要深琥珀 / 紧急深红），不再用浅色': 'Priority buttons now highlight with dark high-contrast fills (accent / amber / red).',
     '移除日期与时间快捷选项；置顶改为星星按钮；提醒条同步接入与课程块相同的按压回弹与涟漪触感': 'Removed quick date/time chips; switched pin toggle to a star icon and matched reminder rows to course press/ripple haptics.',
     '去掉系统时钟表盘弹窗，改用更顺手的内置「时 / 分」滚轮选择时间': 'Replaced the native clock dial with a built-in Hour / Minute scroll wheel.',
-    '修复长按删除确认按钮文字异常；删除确认改为轻量浮动小菜单，并新增粒子消散与列表平滑补位动画（不刷新全屏）': 'Fixed the delete-confirm button label bug, switched to a compact floating popover, and added particle-dissolve + smooth slide-up reflow on delete.'
+    '修复长按删除确认按钮文字异常；删除确认改为轻量浮动小菜单，并新增粒子消散与列表平滑补位动画（不刷新全屏）': 'Fixed the delete-confirm button label bug, switched to a compact floating popover, and added particle-dissolve + smooth slide-up reflow on delete.',
+    /* v1.56.21 */
+    '点此选择日期': 'Tap to pick date',
+    '主题色粒子消散、修复滚轮初显与主题色日历': 'Accent-colored particles, wheel init fix & themed mini calendar',
+    '删除粒子消散增加到 52 颗并统一使用当前主题色，适当延长并优化消散与补位动画曲线': 'Increased dissolve particles to 52 in the current theme accent with a longer, smoother easing curve.',
+    '修复新建提醒展开时间滚轮时初始空白的问题，并将默认初始时间设为当前时间': 'Fixed blank initial frame when opening the time wheel and defaulted it to the current local time.',
+    '日期选择改为内置主题色迷你日历（支持切月、今天标圈、清除），不再弹出系统默认日历': 'Replaced the native date picker with a built-in themed mini calendar (month navigation, today ring, clear).'
   };
 
   const W = {

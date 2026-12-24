@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.21] - 2026-12-24
+
+### Changed
+
+- **主题色粒子消散特效升级（`ui.js` / `app.css`）**：粒子数由 18 颗增至 **52 颗**，统一使用当前主题色系（`--accent` 明暗层次），粒子消散延至 `0.85s`、行高塌缩补位延至 `0.42s`，顺滑自然。
+- **内置主题色迷你日历（`ui.js` / `app.css`）**：移除系统默认 `<input type="date">` 弹窗，改为内嵌主题色迷你日历（支持上下月切换、今天标圈、选中高亮与清除）。
+
+### Fixed
+
+- **时间滚轮初始空白 & 默认当前时间（`ui.js`）**：展开 `#me-time-wheel-box` 时延迟一帧调用 `initTermWheels` 修复初始空白，并将未设置时间时的默认初始值改为当前本地时间。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.21 公告英文断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.20] - 2026-12-24
 
 ### Changed
