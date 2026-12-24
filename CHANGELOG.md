@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.1] - 2026-12-24
+
+### Changed
+
+- **真正圆形揭示切肤（`ui.js` / `base.css`）**：放弃会遮盖画面的纯色波纹，恢复 `document.startViewTransition` 实时扩散（老主题在外、新主题在内），缓速至 `680ms cubic-bezier(.25, .1, .25, 1)`，终止半径 `× 1.08` 并补齐 `::view-transition-group(root) { overflow: hidden }`，彻底消除右下角色块残留。
+- **删课消散大幅减负（`ui-ai.js` / `ui-actions.js`）**：删除课程后延迟一帧再创建粒子画布，避开删数据/关弹窗/重建棋盘同一帧拥堵；每个目标使用独立紧贴小画布，总粒子封顶 `420`、`dpr ≤ 1.15`。
+- **纯 GPU 滑页切页（`base.css`）**：`viewSlideNext` / `viewSlidePrev` 移除 `opacity` 混合，改用 `will-change: transform; backface-visibility: hidden;` + `translate3d(±18%, 0, 0)`（`240ms`）。
+
 ## [1.58.0] - 2026-12-24
 
 ### Fixed

@@ -84,47 +84,46 @@ html.no-anim .app.is-view-switch { animation: none; }
   padding: 26px 32px 84px;
   overflow-x: clip;
 }
-/* 仅真正切换页面时播放类似左右滑页的衔接动画，同页 render(true) 不再整屏闪白 */
+/* 仅真正切换页面时播放纯 GPU transform 滑页动画，去掉 opacity 避免 Android WebView 重绘卡顿 */
 .app.is-view-switch .view {
-  animation: viewIn .26s cubic-bezier(.22, 1, .36, 1) both;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: viewIn .22s cubic-bezier(.22, 1, .36, 1) both;
 }
 .app.is-view-switch.is-dir-next .view {
-  animation: viewSlideNext .28s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewSlideNext .24s cubic-bezier(.22, 1, .36, 1) both;
 }
 .app.is-view-switch.is-dir-prev .view {
-  animation: viewSlidePrev .28s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewSlidePrev .24s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 @keyframes viewIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { transform: translate3d(0, 6px, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 @keyframes viewSlideNext {
-  from { opacity: .92; transform: translateX(30%); }
-  to { opacity: 1; transform: translateX(0); }
+  from { transform: translate3d(18%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 @keyframes viewSlidePrev {
-  from { opacity: .92; transform: translateX(-30%); }
-  to { opacity: 1; transform: translateX(0); }
+  from { transform: translate3d(-18%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
-/* 极速 GPU 合成层主题扩散波纹（只动 transform/opacity，绝无重排与色块撕裂） */
-.theme-wave {
-  position: fixed;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 9990;
-  transform: translate3d(0, 0, 0) scale(0);
-  opacity: .96;
-  will-change: transform, opacity;
-  transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+/* 主题切换圆形揭示转场（View Transition API：老主题在外、新主题在内实时扩散） */
+::view-transition-group(root) {
+  overflow: hidden;
 }
-.theme-wave.is-expand {
-  transform: translate3d(0, 0, 0) scale(1);
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.theme-wave.is-fade {
-  opacity: 0;
-}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 
 /* --------------------------------- 品牌 -------------------------------- */
 

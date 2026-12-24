@@ -492,7 +492,10 @@
             this.closeModal();
             if (this.state.view === 'week') this.settleWeekBoard();
             else this.render(true);
-            if (targets.length && this.dissolveRects) this.dissolveRects(targets);
+            /* 错开一帧启动粒子画布，避免与删数据/关弹窗/重建棋盘抢同一帧 */
+            if (targets.length && this.dissolveRects) {
+              requestAnimationFrame(() => this.dissolveRects(targets));
+            }
           });
           break;
         }

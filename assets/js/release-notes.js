@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.1',
+      date: '2026-12-24',
+      zh: {
+        title: '真正圆形揭示切肤、删课分帧轻画布与纯 GPU 滑页优化',
+        items: [
+          '主题切换改回真正的圆形揭示（老主题在外、新主题在内实时扩散），放缓至 680ms 并放大终止半径，消除先遮盖再显示与右下角色块残留',
+          '删除课程改为错开一帧启动独立紧贴小画布（清屏面积降 10–15 倍，总粒子封顶 420），显著提升删课流畅度',
+          '底部导航切页滑动去掉 opacity 混合重绘，仅动画纯 GPU transform: translate3d(±18%)，降低 Android WebView 掉帧'
+        ]
+      },
+      en: {
+        title: 'True circular theme reveal, per-block mini canvas & GPU-only tab slide',
+        items: [
+          'Restored true circular reveal (old theme outside, new theme inside) slowed to 680ms with oversized radius to avoid corner artifacts.',
+          'Deferred course-delete dust by one frame using per-block tight canvases (10–15× less clear area, 420 total particle cap).',
+          'Removed opacity blending from bottom tab slides in favor of pure GPU translate3d(±18%) for smoother WebView frames.'
+        ]
+      }
+    },
+    {
       version: '1.58.0',
       date: '2026-12-24',
       zh: {

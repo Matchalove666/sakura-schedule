@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.58.0';
+  const APP_VERSION = '1.58.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -800,20 +800,19 @@
       this.render(true);
     },
 
-    /* 极速 GPU 合成层圆形波纹切肤（仅 transform/opacity，零截屏、零重排、零右下角撕裂色块） */
+    /* 真正的圆形揭示切肤（老主题在外、新主题在内实时扩散，缓速 680ms 保证流畅不掉帧，无右下角残缺） */
     switchThemeSmooth(next, originEl) {
       const applyNow = () => {
         S.updateSettings({ theme: next });
         this.applyTheme(next);
         this.render(true);
       };
-      if (!this.motionOn()) {
+      if (!this.motionOn() || typeof document.startViewTransition !== 'function') {
         applyNow();
         return;
       }
-      const THEME_BG = { dusk: '#F7F0E6', sakura: '#FBE9F2', light: '#FFFFFF', night: '#0E1418' };
       const vw = window.innerWidth, vh = window.innerHeight;
-      let cx = vw / 2, cy = 28;
+      let cx = vw - 40, cy = 36;
       if (originEl && originEl.getBoundingClientRect) {
         const r = originEl.getBoundingClientRect();
         if (r.width || r.height) {
@@ -821,31 +820,39 @@
           cy = r.top + r.height / 2;
         }
       }
-      const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy));
-      const d = Math.ceil(maxR * 2.08);
-      if (this._themeWaveTimer) { clearTimeout(this._themeWaveTimer); this._themeWaveTimer = null; }
-      const old = document.getElementById('theme-wave-layer');
-      if (old) old.remove();
-      const wave = document.createElement('div');
-      wave.id = 'theme-wave-layer';
-      wave.className = 'theme-wave';
-      wave.style.width = d + 'px';
-      wave.style.height = d + 'px';
-      wave.style.left = (cx - d / 2).toFixed(1) + 'px';
-      wave.style.top = (cy - d / 2).toFixed(1) + 'px';
-      wave.style.background = THEME_BG[next] || '#FFFFFF';
-      document.body.appendChild(wave);
-      /* 强制初始 transform: scale(0) 合成为独立 GPU 层 */
-      void wave.offsetWidth;
-      wave.classList.add('is-expand');
-      this._themeWaveTimer = setTimeout(() => {
+      /* 半径略放大到 1.08 倍确保完全越过最远角落，杜绝右下角色块残留 */
+      const endR = Math.ceil(Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) * 1.08);
+      if (this._themeVT && this._themeVT.skipTransition) {
+        try { this._themeVT.skipTransition(); } catch (e) { /* ignore */ }
+      }
+      let vt;
+      try {
+        vt = document.startViewTransition(applyNow);
+        this._themeVT = vt;
+      } catch (e) {
         applyNow();
-        wave.classList.add('is-fade');
-        this._themeWaveTimer = setTimeout(() => {
-          if (wave.parentNode) wave.remove();
-          this._themeWaveTimer = null;
-        }, 230);
-      }, 175);
+        return;
+      }
+      vt.finished.finally(() => {
+        if (this._themeVT === vt) this._themeVT = null;
+      }).catch(() => {});
+      vt.ready.then(() => {
+        try {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                'circle(0px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)',
+                'circle(' + endR + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)'
+              ]
+            },
+            {
+              duration: 680,
+              easing: 'cubic-bezier(.25, .1, .25, 1)',
+              pseudoElement: '::view-transition-new(root)'
+            }
+          );
+        } catch (e) { /* ignore */ }
+      }).catch(() => {});
     },
 
     /* 切周后无缝归位：只替换课表区，保留 sidebar/tabbar 与 transform 连续性，避免整页闪烁。
