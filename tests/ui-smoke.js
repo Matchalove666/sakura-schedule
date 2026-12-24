@@ -1752,10 +1752,13 @@
       afterDone === 1 && !host.querySelector('.tt-row') && !document.querySelector('.todo-particle-canvas'));
     S.updateSettings({ motionEffects: true });
     host.remove();
+    /* CI 的无头 Edge 可能默认 prefers-reduced-motion: reduce，这里显式关闭系统减少动态效果，确保测到的是开关打开时的粒子路径 */
+    const origMM = window.matchMedia;
+    window.matchMedia = (q) => ({ matches: false, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } });
     const host2 = document.createElement('div');
     host2.innerHTML = '<div class="tt-row">y</div>';
     document.body.appendChild(host2);
-    U.dissolveTodoRow(host2.querySelector('.tt-row'));
+    try { U.dissolveTodoRow(host2.querySelector('.tt-row')); } finally { window.matchMedia = origMM; }
     ok('开启动态反馈后删除待办仍生成粒子画布', !!document.querySelector('.todo-particle-canvas'));
     host2.remove();
     const cv = document.querySelector('.todo-particle-canvas'); if (cv) cv.remove();
