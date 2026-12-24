@@ -12,7 +12,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#current-status)
 
 > [!WARNING]
-> **This is a WIP snapshot, not a finished product.** Current version `1.56.24`;
+> **This is a WIP snapshot, not a finished product.** Current version `1.57.0`;
 > appearance, the AI assistant, PDF/Word/Excel smart import, and PWA / desktop /
 > Android packaging are still being iterated on.
 > If you plan to continue development, read [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -314,6 +314,7 @@ unusual formats may not parse completely.
 ```bash
 npm test                                        # logic tests (domain / AI / holidays / store / importer / edu / schools / i18n
                                                 # / secret / sync / sync-server / feedback / native / context)
+npm run test:android                            # Android native pure-Java logic tests (needs JDK 17; CI Android job runs them too)
 npm run build                                   # single-file HTML
 ```
 
@@ -333,7 +334,8 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
 CI (GitHub Actions) runs logic tests, syntax checks, the single-file build, the
-doc check (`tools/check-docs.mjs`) and the UI smoke test (windows-latest + headless Edge), then builds the
+doc check (`tools/check-docs.mjs`), the UI smoke test (windows-latest + headless Edge) and the Android native
+pure-Java logic tests (in the `build-android` job), then builds the
 Android APK and Electron desktop shells for Windows/macOS/Linux, publishes
 them to GitHub Releases and publishes the version metadata to npm (read by
 the npmmirror mirror for in-app update checks; uses npm Trusted Publishing
@@ -352,7 +354,7 @@ sakura-schedule/
 ├─ serve.js                   local static server
 ├─ main.js / preload.js       Electron desktop shell (WIP)
 ├─ assets/
-│  ├─ css/                    tokens / day-font / app
+│  ├─ css/                    tokens / day-font / sectioned stylesheets (base → views → components → timetable → profile → features → import → polish)
 │  └─ js/
 │     ├─ domain.js            weeks/conflicts/occurrence/CSV/ICS/share code
 │     ├─ store.js             IndexedDB + localStorage store; per-schedule style/range
@@ -364,7 +366,13 @@ sakura-schedule/
 │     ├─ importer.js          PDF/Word/Excel/image smart import
 │     ├─ sync-crypto.js       key derivation and crypto for sync (pure)
 │     ├─ sync.js              account and cloud sync (network + state)
-│     ├─ ui.js                rendering + interaction + settings
+│     ├─ release-notes.js     bilingual (zh/en) structured release notes data
+│     ├─ ui.js                core: rendering + state + week/today views
+│     ├─ ui-import.js         import/export, import setup flow, section times, account sync
+│     ├─ ui-settings.js       settings pages, modals, permission checks, version check & changelog
+│     ├─ ui-ai.js             AI panel
+│     ├─ ui-gestures.js       gestures, drag & drop, event wiring, temp adjustments
+│     ├─ ui-actions.js        action dispatch, setup/sync actions, timers
 │     ├─ main.js              boot/reminders/native sync
 │     └─ vendor/              pdf.js / mammoth / SheetJS (vendored)
 ├─ server/                    sync backend (Cloudflare Worker + D1, optional)

@@ -239,19 +239,26 @@
     }));
   }
 
-  function cleanMemos(raw) {
+  /* 备忘与提醒归属某张课表：旧数据没有 scheduleId 的归到当前课表（activeId） */
+  function cleanMemos(raw, scheduleIds, activeId) {
     if (!Array.isArray(raw)) return [];
-    return raw.filter(m => m && String(m.text || '').trim()).slice(0, 120).map(m => ({
-      id: String(m.id || uid('mem')),
-      text: String(m.text || '').trim().slice(0, 120),
-      note: String(m.note || '').trim().slice(0, 500),
-      due: /^\d{4}-\d{2}-\d{2}$/.test(String(m.due || '')) ? String(m.due) : '',
-      dueTime: /^\d{2}:\d{2}$/.test(String(m.dueTime || '')) ? String(m.dueTime) : '',
-      priority: num(m.priority, 0, 0, 2),
-      pinned: !!m.pinned,
-      done: !!m.done,
-      createdAt: Number(m.createdAt) || Date.now()
-    }));
+    const valid = Array.isArray(scheduleIds) ? new Set(scheduleIds) : null;
+    const fallback = activeId || (valid && valid.size ? [...valid][0] : '');
+    return raw.filter(m => m && String(m.text || '').trim()).slice(0, 120).map(m => {
+      const sid = String(m.scheduleId || '');
+      return {
+        id: String(m.id || uid('mem')),
+        scheduleId: valid ? (valid.has(sid) ? sid : fallback) : (sid || fallback),
+        text: String(m.text || '').trim().slice(0, 120),
+        note: String(m.note || '').trim().slice(0, 500),
+        due: /^\d{4}-\d{2}-\d{2}$/.test(String(m.due || '')) ? String(m.due) : '',
+        dueTime: /^\d{2}:\d{2}$/.test(String(m.dueTime || '')) ? String(m.dueTime) : '',
+        priority: num(m.priority, 0, 0, 2),
+        pinned: !!m.pinned,
+        done: !!m.done,
+        createdAt: Number(m.createdAt) || Date.now()
+      };
+    });
   }
 
   function cleanAttendance(raw) {
@@ -503,7 +510,7 @@
         location: o.location || '',
         note: o.note || ''
       }));
-    const memos = cleanMemos(raw.memos);
+    const memos = cleanMemos(raw.memos, schedules.map(s => s.id), active);
     return { version: SCHEMA_VERSION, activeScheduleId: active, schedules, courses, overrides, memos, settings };
   }
 
@@ -755,6 +762,7 @@
       db.schedules = db.schedules.filter(s => s.id !== id);
       db.courses = db.courses.filter(c => c.scheduleId !== id);
       db.overrides = db.overrides.filter(o => o.scheduleId !== id);
+      db.memos = (Array.isArray(db.memos) ? db.memos : []).filter(m => m.scheduleId !== id);
       if (db.activeScheduleId === id) db.activeScheduleId = db.schedules[0].id;
       save();
       return true;
@@ -968,17 +976,22 @@
       save();
     },
 
+    /* 当前课表的备忘与提醒（按 scheduleId 隔离；今日页、详情与提醒闹钟都只读这里） */
     get memos() {
       if (!Array.isArray(db.memos)) db.memos = [];
-      return db.memos;
+      const sid = db.activeScheduleId;
+      return db.memos.filter(m => m && (!m.scheduleId || m.scheduleId === sid));
     },
 
     addMemo(data) {
       if (!Array.isArray(db.memos)) db.memos = [];
       const text = String((data && data.text) || '').trim().slice(0, 120);
       if (!text) return null;
+      const wanted = String((data && data.scheduleId) || '');
+      const sid = db.schedules.some(s => s.id === wanted) ? wanted : db.activeScheduleId;
       const item = {
         id: uid('mem'),
+        scheduleId: sid,
         text,
         note: String((data && data.note) || '').trim().slice(0, 500),
         due: /^\d{4}-\d{2}-\d{2}$/.test(String((data && data.due) || '')) ? String(data.due) : '',

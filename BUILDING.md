@@ -124,9 +124,9 @@ npx wrangler deploy
 
 发布逻辑按版本号走：`tag = v{version}` 已存在就覆盖 APK 并刷新说明，不存在就新建 Release。所以**版本号不变时不重复建 Release，版本号递增时自动出新 Release**。
 
-**Release 说明自动生成**：CI 调用 `node tools/release-notes.mjs` 从 `CHANGELOG.md` 提取当前版本条目，写入 Release notes（并自动附上 debug 签名底注）。因此：
+**Release 说明自动生成**：CI 调用 `node tools/release-notes.mjs` 从 `assets/js/release-notes.js`（`SakuraReleaseNotes` 当前版本的 `zh.items`）提取当前版本条目，写入 Release notes（并自动附上 debug 签名底注）。因此：
 
-- `CHANGELOG.md` 必须先写好当前版本的条目，否则 Release 会显示「本版本暂无详细说明」；
+- `CHANGELOG.md` 与 `assets/js/release-notes.js` 都必须先写好当前版本的条目，否则 Release 会显示「本版本暂无详细说明」；新增公告必须同时写 `zh` / `en` 两种语言；
 - 不要再往 CI 里写死 notes 文案——这曾导致 v1.19.1–v1.19.3 的 Release 页面只有一句「自动构建的 debug APK」，看起来像没更新；
 - 只在本地验证时可直接运行 `node tools/release-notes.mjs 1.19.3` 查看输出。
 
@@ -197,10 +197,13 @@ UI 冒烟需要本机有 Edge 或 Chrome（Windows / macOS / Linux 均可，找�
 
 ```bash
 npm run test:ui            # 交互冒烟（自动起服务；有失败则非零退出）
+npm run test:android       # 安卓原生纯逻辑测试（自动找 JDK；无 JDK 非零退出；CI Android job 也跑）
 node tools/clean-temp.mjs  # 查看/清理 UI 验证留下的浏览器临时目录（默认只列清单）
 ```
 
-CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）与 Android APK / Electron 三平台桌面壳构建，并发布到 Release（以及把版本元数据通过 OIDC 可信发布到 npm，供 npmmirror 国内镜像版本检测，无需长期令牌）；真机不在 CI。
+Android 原生纯逻辑测试只需要 JDK（无 Android SDK / Gradle 依赖），由 `tools/android-test.mjs` 依次从 `JAVA_HOME`、`.android-build/jdk/*`、`PATH`、Linux `/usr/lib/jvm/*` 查找 `javac`/`java`，`-encoding UTF-8` 编译 `NativeLogic.java` 与 `NativeLogicTest.java` 并运行。
+
+CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-latest` + 无头 Edge）、安卓原生纯逻辑测试（`build-android` job）与 Android APK / Electron 三平台桌面壳构建，并发布到 Release（以及把版本元数据通过 OIDC 可信发布到 npm，供 npmmirror 国内镜像版本检测，无需长期令牌）；真机不在 CI。
 
 ---
 

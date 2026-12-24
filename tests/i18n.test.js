@@ -719,5 +719,29 @@ t('1.56.24 列表排版节奏优化与局部无闪更新公告有英文', () => 
   }
 });
 
+t('RELEASE_NOTES 每条公告自带 zh/en 双语数据（英文界面不再依赖运行时文本匹配）', () => {
+  const fs = require('node:fs');
+const path = require('node:path');
+const notes = require('../assets/js/release-notes.js');
+  assert.ok(Array.isArray(notes) && notes.length >= 100);
+  const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'ui.js'), 'utf8');
+  const m = uiSrc.match(/const APP_VERSION = '([^']+)'/);
+  assert.ok(m, 'ui.js 应声明 APP_VERSION');
+  assert.equal(notes[0].version, m[1], '最新公告版本应与 APP_VERSION 一致');
+  for (const n of notes) {
+    assert.ok(n.zh && Array.isArray(n.zh.items) && n.zh.items.length, n.version + ' 缺 zh.items');
+    assert.ok(n.en && Array.isArray(n.en.items) && n.en.items.length === n.zh.items.length, n.version + ' 缺 en.items 或数量不一致');
+    if (n.zh.title) {
+      assert.ok(n.en.title, n.version + ' 缺 en.title');
+      assert.ok(!/[\u4e00-\u9fff]/.test(n.en.title), n.version + ' en.title 含中文');
+      assert.notEqual(n.en.title, n.zh.title, n.version + ' en.title 与中文相同');
+    }
+    n.en.items.forEach((s, i) => {
+      assert.ok(s && !/[\u4e00-\u9fff]/.test(s), n.version + ' en.items[' + i + '] 缺译或含中文');
+      assert.notEqual(s, n.zh.items[i], n.version + ' en.items[' + i + '] 与中文相同');
+    });
+  }
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

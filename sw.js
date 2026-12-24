@@ -2,7 +2,7 @@
    策略：先给缓存，后台再更新（stale-while-revalidate）
    VERSION 在发布时由 npm run build:pwa 注入为 package.json 的版本号，
    保证每次升级都会生成新缓存名，避免旧资源残留。 */
-const VERSION = '1.56.24';
+const VERSION = '1.57.0';
 const CACHE = 'sakura-schedule-v' + VERSION;
 const ASSETS = [
   './',
@@ -10,7 +10,14 @@ const ASSETS = [
   './manifest.webmanifest',
   './assets/css/tokens.css',
   './assets/css/day-font.css',
-  './assets/css/app.css',
+  './assets/css/base.css',
+  './assets/css/views.css',
+  './assets/css/components.css',
+  './assets/css/timetable.css',
+  './assets/css/profile.css',
+  './assets/css/features.css',
+  './assets/css/import.css',
+  './assets/css/polish.css',
   './assets/js/domain.js',
   './assets/js/store.js',
   './assets/js/sync-crypto.js',
@@ -25,7 +32,13 @@ const ASSETS = [
   './assets/js/schools.js',
   './assets/js/context.js',
   './assets/js/feedback.js',
+  './assets/js/release-notes.js',
   './assets/js/ui.js',
+  './assets/js/ui-import.js',
+  './assets/js/ui-settings.js',
+  './assets/js/ui-ai.js',
+  './assets/js/ui-gestures.js',
+  './assets/js/ui-actions.js',
   './assets/js/main.js',
   './assets/js/vendor/qrcode.js',
   './assets/js/vendor/pdf.min.js',

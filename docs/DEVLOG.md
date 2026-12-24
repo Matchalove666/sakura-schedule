@@ -117,9 +117,9 @@
 
 ---
 
-## 5. 当前状态（v1.56.24，2026-12-24）
+## 5. 当前状态（v1.57.0，2026-12-24）
 
-- 能跑：网页 / PWA / Android（WebView 壳 + 原生桥）/ Electron 桌面壳源码；逻辑测试与 UI 冒烟全部通过（数量以 `npm test` / `npm run test:ui` 实际输出为准），`npm run build` 单文件构建通过。
+- 能跑：网页 / PWA / Android（WebView 壳 + 原生桥）/ Electron 桌面壳源码；逻辑测试、UI 冒烟与安卓原生纯逻辑测试（`npm run test:android`，需 JDK）全部通过（数量以 `npm test` / `npm run test:ui` 实际输出为准），`npm run build` 单文件构建通过。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；简中 / 繁中 / English 三语界面（含软件名与桌面图标名）；四套主题（暮砂 / 樱花 / 素雅 / 深色）。
 - 能力清单、导入导出、提醒、同步、AI、离线 OCR 等现状与最新缺口以 [`HANDOFF.md`](HANDOFF.md) 为准（本节只留一句话状态，不再逐条罗列，避免再次过期）。
 - 不完整：AI 助手（实验；网页端受 CORS 限制）、Electron（保存文件桥 + AI 透传桥，无自动更新 / 通知）、iOS（仅图标包）、正式 release 签名、纯网页版离线 OCR、账号同步需自部署 `server/`。
@@ -826,3 +826,12 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - `ui.js` / `app.css`：移除「热门学校」快捷栏，右侧 A–Z 索引栏支持按住快速滑动定位（桌面端点击跳转），说明文字追加「没找到？手动输入教务处地址」。
 - `ui.js`：修复「备份与恢复」卡片选择文件虚线框文字居中与左对齐控件重叠错位，改左对齐；`app.css` 修复全屏弹层 overlay 边距未清除的四周留白。
 - 测试：逻辑 379 → 380（i18n 59 → 60），UI 冒烟 258，`npm run build` 通过；版本 v1.56.16（versionCode 179）。
+
+## 76. 模块拆分、备忘按课表隔离与安卓原生逻辑测试（v1.57.0，2026-12-24）
+
+- 备忘与提醒按课表隔离：`store.js` 的 `cleanMemos` 增加 `scheduleId` 校验（旧数据/非法值归当前课表）；`get memos()` 只返回当前课表备忘（今日页与 `native.js` 闹钟排程自动生效）；`addMemo` 写入 `scheduleId`；`deleteSchedule` 清理该课表备忘；`store` 套件补 3 项隔离测试。
+- 待办删除动画接入「动态反馈」开关：`ui.js` 的 `dissolveTodoRow` 在 `motionOn()` 为假时直接移除条目，不创建粒子画布；开启动态反馈时保持原粒子消散。
+- 更新公告中英双语结构化：新增 `assets/js/release-notes.js`（`SakuraReleaseNotes`，每条 `{version,date,zh:{title?,items},en:{title?,items}}`，共 125 条，历史条目由 `I18n.translate()` 预生成英文并人工去掉含中文举例的 4 条）；`ui-settings.js` 的 `changelogModal()` 按当前语言直接取对应语言条目（兼容旧 `items` 结构）；`tools/release-notes.mjs` 改读 `zh.items`；`i18n` 测试新增逐条双语结构校验。
+- 前端模块拆分：`ui.js`（原约 1 万行）拆为 `ui.js` 核心（状态/渲染/侧栏/顶栏/周视图/今日 + `SakuraUI` / `SakuraUIKit` 导出）与 `ui-import.js`（导入导出/配置流程/课程时间滚轮/账号同步）、`ui-settings.js`（设置页/弹层/权限自检/版本检测与公告）、`ui-ai.js`、`ui-gestures.js`（事件/手势/拖动/临时调整）、`ui-actions.js`（动作分发/配置与同步动作/定时），子文件用 `Object.assign(K.UI, {...})` 挂回同一命名空间；`app.css`（原约 5200 行）按章节拆为 `base.css`、`views.css`、`components.css`、`timetable.css`、`profile.css`、`features.css`、`import.css`、`polish.css`（`index.html` 加载顺序即层叠顺序，内容与拆分前一致）；`index.html` 脚本与样式引用、`sw.js` 预缓存清单同步更新；`checkVersion()` 增加请求序号守卫修复启动时版本检测竞态。
+- 安卓原生纯逻辑单测：新增 `NativeLogic.java`（`parseContentRangeTotal` / `isZipMagic` / `sanitizeFilename` / `alarmRequestCode`，不依赖 Android 框架），`SakuraBridge` 与 `AlarmScheduler` 对应方法改为委托调用；新增 `NativeLogicTest.java`（纯 `main` + 自写断言，23 项）与 `tools/android-test.mjs`（自动查找 JAVA_HOME / `.android-build/jdk` / PATH 的 `javac`、`java`，`-encoding UTF-8` 编译运行，失败非零退出）；`package.json` 新增 `test:android` 脚本，CI `build-android` job 在 JDK 17 之后增加运行步骤。
+- 实测：`npm test`、`npm run test:ui`（含新增 3 项：关闭动态反馈删除待办不建粒子画布、开启动态反馈仍生成粒子画布、英文公告显示内置英文条目）、`npm run test:android`（23 通过）、`npm run build` 全部通过；版本 v1.57.0（versionCode 188）。

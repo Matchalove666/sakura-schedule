@@ -86,6 +86,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Android native logic tests
+        run: node tools/android-test.mjs
+
       - name: Install build-tools and platform
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"

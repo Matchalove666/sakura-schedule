@@ -8,7 +8,7 @@
 [![Status: WIP](https://img.shields.io/badge/status-WIP-f59e0b.svg)](#当前状态)
 
 > [!WARNING]
-> 本仓库为开发中的快照，非稳定发布。当前版本 `1.56.24`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
+> 本仓库为开发中的快照，非稳定发布。当前版本 `1.57.0`，外观、AI 助手、PDF/Word/Excel 智能导入、PWA / 桌面 / Android 打包仍在迭代。
 > 继续开发前建议先阅读 [`docs/HANDOFF.md`](docs/HANDOFF.md)；完整开发记录见 [`docs/DEVLOG.md`](docs/DEVLOG.md)。
 
 **中文** · [English](README.en.md)
@@ -178,6 +178,7 @@ CI 在 Windows / macOS / Linux 三平台自动构建桌面壳并发布至 Releas
 ```bash
 npm test                                        # 逻辑测试（domain / AI / 节假日 / store / importer / edu / schools / i18n
                                                 # / secret / sync / sync-server / feedback / native / context）
+npm run test:android                            # 安卓原生纯逻辑测试（需 JDK 17；CI 的 Android job 也会跑）
 npm run build                                   # 单文件 HTML
 ```
 
@@ -195,7 +196,7 @@ npm run test:ui                                 # UI 冒烟（真实浏览器）
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
-CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建、文档校验（`tools/check-docs.mjs`）与 UI 冒烟（`windows-latest` + 无头 Edge），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release，同时把版本号发布到 npm（供 npmmirror 国内镜像版本检测，使用 npm 可信发布 OIDC，无需长期令牌）；真机测试不在 CI。
+CI（GitHub Actions）执行逻辑测试、语法检查、单文件构建、文档校验（`tools/check-docs.mjs`）、UI 冒烟（`windows-latest` + 无头 Edge）与安卓原生纯逻辑测试（`build-android` job），并构建 Android APK 与 Electron 三平台桌面壳（Windows/macOS/Linux），自动发布至 GitHub Release，同时把版本号发布到 npm（供 npmmirror 国内镜像版本检测，使用 npm 可信发布 OIDC，无需长期令牌）；真机测试不在 CI。
 
 ---
 
@@ -210,7 +211,7 @@ sakura-schedule/
 ├─ serve.js                   本地静态服务器
 ├─ main.js / preload.js       Electron 桌面壳（WIP）
 ├─ assets/
-│  ├─ css/                    tokens / day-font / app
+│  ├─ css/                    tokens / day-font / 按章节拆分的布局与组件样式（base → views → components → timetable → profile → features → import → polish）
 │  └─ js/
 │     ├─ domain.js            周次/冲突/occurrence/CSV/ICS/分享码
 │     ├─ store.js             本地仓储 + 每张课表的外观/范围
@@ -221,7 +222,13 @@ sakura-schedule/
 │     ├─ importer.js          PDF/Word/Excel/图片 智能导入
 │     ├─ sync-crypto.js       同步用的密钥派生与加解密（纯函数）
 │     ├─ sync.js              账号与同步（网络 + 本地状态）
-│     ├─ ui.js                渲染 + 交互 + 设置
+│     ├─ release-notes.js     中英双语更新公告数据
+│     ├─ ui.js                核心：渲染 + 状态 + 周视图/今日
+│     ├─ ui-import.js         导入导出 / 配置流程 / 课程时间 / 账号同步
+│     ├─ ui-settings.js       设置页 / 弹层 / 权限自检 / 版本检测与公告
+│     ├─ ui-ai.js             AI 面板
+│     ├─ ui-gestures.js       手势 / 拖动 / 事件绑定 / 临时调整
+│     ├─ ui-actions.js        动作分发 / 配置与同步动作 / 定时
 │     ├─ main.js              启动/提醒/原生同步
 │     └─ vendor/              pdf.js / mammoth / SheetJS（本地化）
 ├─ server/                    同步后端（Cloudflare Worker + D1，可选）

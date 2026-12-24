@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 生成 GitHub Release 的更新说明：与 App 内公告（ui.js 的 RELEASE_NOTES）保持同一来源，
+ * 生成 GitHub Release 的更新说明：与 App 内公告（assets/js/release-notes.js 的 RELEASE_NOTES）保持同一来源，
  * 保证「下载页看到的公告」和「下载后 App 内看到的公告」完全一致。
  *
  * 用法：
@@ -18,13 +18,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const version = (process.argv[2] || pkg.version).trim();
 
-/* 从 ui.js 的 RELEASE_NOTES 提取公告（单一来源，杜绝下载页/App 内两套文案不一致） */
-const ui = readFileSync(path.join(root, 'assets/js/ui.js'), 'utf8');
-const m = ui.match(/const RELEASE_NOTES = (\[[\s\S]*?\n\s*\]);/);
+/* 从 release-notes.js 的 RELEASE_NOTES 提取公告（单一来源，杜绝下载页/App 内两套文案不一致） */
+const rn = readFileSync(path.join(root, 'assets/js/release-notes.js'), 'utf8');
+const m = rn.match(/const RELEASE_NOTES = (\[[\s\S]*?\n\s*\]);/);
 let note = null;
 if (m) {
   try {
-    // RELEASE_NOTES 是纯字面量（version/date/items 均为字符串），直接求值安全无副作用
+    // RELEASE_NOTES 是纯字面量（version/date/zh/en 均为字符串或字符串数组），直接求值安全无副作用
     const notes = new Function('return ' + m[1] + ';')();
     note = Array.isArray(notes) ? (notes.find(n => n && n.version === version) || null) : null;
   } catch (e) {
@@ -32,7 +32,8 @@ if (m) {
   }
 }
 
-const items = (note && Array.isArray(note.items) ? note.items : []).filter(Boolean);
+const zh = (note && note.zh) || {};
+const items = (note && Array.isArray(zh.items) ? zh.items : []).filter(Boolean);
 const date = note && note.date ? note.date : '';
 const title = '**更新内容（v' + version + (date ? ' · ' + date : '') + '）**';
 const notice = [

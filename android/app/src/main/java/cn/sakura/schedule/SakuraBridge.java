@@ -1277,20 +1277,11 @@ public class SakuraBridge {
     }
 
     private static long parseContentRangeTotal(String header) {
-        if (header == null) return -1;
-        int slash = header.lastIndexOf('/');
-        if (slash < 0 || slash >= header.length() - 1) return -1;
-        String t = header.substring(slash + 1).trim();
-        if ("*".equals(t)) return -1;
-        try { return Long.parseLong(t); } catch (Exception e) { return -1; }
+        return NativeLogic.parseContentRangeTotal(header);
     }
 
     private static boolean isZipMagic(byte[] b) {
-        return b != null && b.length >= 4
-                && (b[0] & 0xFF) == 0x50
-                && (b[1] & 0xFF) == 0x4B
-                && (b[2] & 0xFF) == 0x03
-                && (b[3] & 0xFF) == 0x04;
+        return NativeLogic.isZipMagic(b);
     }
 
     private static boolean isZipFile(File f) {
@@ -1395,23 +1386,9 @@ public class SakuraBridge {
         return s == null ? "" : s;
     }
 
-    /** 文件名清洗：去掉路径分隔与非法字符，防路径穿越（filename 来自 JS，不可信） */
+    /** 文件名清洗：去掉路径分隔与非法字符，防路径穿越（filename 来自 JS，不可信）；纯逻辑在 NativeLogic 便于单测 */
     private static String sanitizeFilename(String name) {
-        if (name == null) return "导出";
-        String s = name.replace('\\', '/');
-        int slash = s.lastIndexOf('/');
-        if (slash >= 0) s = s.substring(slash + 1);
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '/' || c == ':' || c == '*' || c == '?' || c == '"' ||
-                c == '<' || c == '>' || c == '|' || c < 0x20) continue;
-            sb.append(c);
-        }
-        String out = sb.toString().replace("..", "").trim();
-        if (out.isEmpty()) return "导出";
-        if (out.length() > 100) out = out.substring(0, 100);
-        return out;
+        return NativeLogic.sanitizeFilename(name);
     }
 
     void onHostResume() {

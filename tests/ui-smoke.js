@@ -1740,6 +1740,37 @@
   ok('同一弹层内部重绘带上 is-same（不重放入场动画）', document.getElementById('modal-root').classList.contains('is-same'));
   U.closeModal();
 
+  // 59. v1.57.0：关闭动态反馈删待办不播粒子；英文界面公告直接读内置英文条目
+  {
+    const host = document.createElement('div');
+    host.innerHTML = '<div class="tt-row" style="height:20px">x</div>';
+    document.body.appendChild(host);
+    S.updateSettings({ motionEffects: false });
+    let afterDone = 0;
+    U.dissolveTodoRow(host.querySelector('.tt-row'), () => { afterDone++; });
+    ok('关闭动态反馈后删除待办：不生成粒子画布并立即移除条目',
+      afterDone === 1 && !host.querySelector('.tt-row') && !document.querySelector('.todo-particle-canvas'));
+    S.updateSettings({ motionEffects: true });
+    host.remove();
+    const host2 = document.createElement('div');
+    host2.innerHTML = '<div class="tt-row">y</div>';
+    document.body.appendChild(host2);
+    U.dissolveTodoRow(host2.querySelector('.tt-row'));
+    ok('开启动态反馈后删除待办仍生成粒子画布', !!document.querySelector('.todo-particle-canvas'));
+    host2.remove();
+    const cv = document.querySelector('.todo-particle-canvas'); if (cv) cv.remove();
+  }
+  {
+    const origLang = S.settings.lang, origSeen = S.settings.lastSeenVersion;
+    S.updateSettings({ lang: 'en', lastSeenVersion: '1.30.0' });
+    U.showChangelog();
+    const firstLi = document.querySelector('#modal-root .changelog-list li');
+    const txt = firstLi ? firstLi.textContent : '';
+    ok('英文界面更新公告直接显示内置英文条目', !!firstLi && /[A-Za-z]/.test(txt) && !/[\u4e00-\u9fff]/.test(txt), txt.slice(0, 40));
+    U.state.modal = null; U.renderModal();
+    S.updateSettings({ lang: origLang || 'auto', lastSeenVersion: origSeen || U.version });
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

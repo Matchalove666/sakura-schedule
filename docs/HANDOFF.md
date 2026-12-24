@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.56.24，2026-12-24**。这是一个 WIP，不是完整版。
+> 快照：**v1.57.0，2026-12-24**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -9,7 +9,7 @@
 - 产品：**樱花课程表 / Sakura Schedule**；历史名 Tide Schedule / 潮汐课表。
 - 形态：网页、PWA、Android WebView 壳、Electron 桌面壳（WIP）、iOS 图标包（没有原生 App）。
 - 数据：本机存储（IndexedDB 为主、`localStorage` 兜底 + 配额预警），无账号/云/后端。
-- 测试：`npm test`（14 个套件：domain、AI、节假日、store、importer、edu、schools、i18n、secret、sync、sync-server、feedback、native、context）；`npm run test:ui`（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）。测试数量每个版本都会变，文档不写死，以实际运行输出为准（`tools/check-docs.mjs` 在 CI 校验）。
+- 测试：`npm test`（14 个套件：domain、AI、节假日、store、importer、edu、schools、i18n、secret、sync、sync-server、feedback、native、context）；`npm run test:ui`（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头浏览器；CI 的 `windows-latest` 也跑）；`npm run test:android`（`tools/android-test.mjs` 用纯 JDK 编译运行 `android/.../NativeLogicTest.java`，CI 的 `build-android` job 也跑）。测试数量每个版本都会变，文档不写死，以实际运行输出为准（`tools/check-docs.mjs` 在 CI 校验）。
 - 当前最大缺口：纯网页版的图片识别仍依赖用户自备视觉模型（安卓已内置 ML Kit 中文离线 OCR，v1.45.7；桌面端已接入系统 OCR：Windows WinRT / macOS Vision / Linux Tesseract，见批次 A）、真机验证仍在进行、APK 仅 debug 签名、iOS 无原生 App。品牌命名已统一（v1.19.0），PWA/Electron 一键构建已加；AI 请求层已硬化并支持桌面桥（v1.34.0）；Android 4×2 桌面小组件已于 v1.51.0 重新启用。
 
 ## 1. 先读什么
@@ -23,18 +23,24 @@
 ## 2. 源码地图
 
 ```text
-index.html                 入口；scripts 顺序：domain → store → native → i18n → ai → ui → main
+index.html                 入口；scripts 顺序：domain → store → native → i18n → ai → release-notes → ui → ui-import → ui-settings → ui-ai → ui-gestures → ui-actions → main
 assets/js/domain.js        纯逻辑：周次、冲突、occurrence、CSV/ICS/分享码、智能调整节次（smartSections）
-assets/js/store.js         IndexedDB + localStorage 仓储；每张课表的 style/范围；默认设置含 ai
+assets/js/store.js         IndexedDB + localStorage 仓储；每张课表的 style/范围；默认设置含 ai；备忘按 scheduleId 隔离
 assets/js/native.js        Android 桥：闹钟/日历/文件/测试上课提醒（临时闹钟）/离线 OCR；不包含 AI（AI 在 ai.js）
 assets/js/feedback.js      反馈：诊断信息收集 + 错误日志环形缓冲 + 问卷链接
 assets/js/i18n.js          中文/English 后处理；data-no-i18n 保护用户数据
 assets/js/ai.js            AI 助手：配置、请求、解析、preview/apply/undo
-assets/js/ui.js            渲染/事件/设置列表/AI 面板/导入后配置流程（命名、周数、智能/精细/精确调整）
+assets/js/release-notes.js 中英双语更新公告数据（SakuraReleaseNotes，每条 {version,date,zh,en}）
+assets/js/ui.js            核心：状态/渲染/侧栏/顶栏/周视图/今日 + SakuraUI / SakuraUIKit 命名空间导出
+assets/js/ui-import.js     导入导出 / 导入后配置流程（命名、周数、智能/精细/精确调整）/ 课程时间滚轮 / 账号与同步
+assets/js/ui-settings.js   设置页 / 各类弹层 / 权限自检 / 版本检测与更新公告
+assets/js/ui-ai.js         AI 面板
+assets/js/ui-gestures.js   临时调整 / 事件绑定 / 手势 / 拖动
+assets/js/ui-actions.js    动作分发 / 配置流程动作 / 账号同步动作 / 定时
 assets/js/main.js          启动、Web 通知、原生同步
-assets/css/tokens.css     设计 token/主题
+assets/css/tokens.css      设计 token/主题
 assets/css/day-font.css    Parisienne 子集（OFL）
-assets/css/app.css         组件与布局
+assets/css/                按章节拆分（index.html 顺序即层叠顺序）：base / views / components / timetable / profile / features / import / polish
 main.js / preload.js       Electron 壳：窗口 + 保存文件桥
 build.js                   单文件 HTML（dist/樱花课程表.html）
 serve.js                   本地静态服务器（PWA/通知/UI 测试）
@@ -56,6 +62,9 @@ npm test
 
 # UI（跨平台，自动起服务与无头浏览器；本机需 Edge / Chrome；数量以实际输出为准）
 npm run test:ui
+
+# 安卓原生纯逻辑测试（自动找 JAVA_HOME / .android-build/jdk / PATH 的 JDK；CI 的 Android job 也跑）
+npm run test:android
 ```
 
 `npm test` 不需要 `npm install`。桌面壳需要：
@@ -140,12 +149,13 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ### P2
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；文档已校准到 v1.56.24，且不再写死测试数量（统一「以实际运行输出为准」），版本号一致性与残留的硬编码计数由 CI 的 `tools/check-docs.mjs` 拦截。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；文档已校准到 v1.57.0，且不再写死测试数量（统一「以实际运行输出为准」），版本号一致性与残留的硬编码计数由 CI 的 `tools/check-docs.mjs` 拦截。
 7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR；桌面端（Electron）通过 `assets/js/node-ocr.js` + `window.electronOcr` 调用系统 OCR（Windows `Windows.Media.Ocr` / macOS Apple Vision / Linux Tesseract），同样不联网、不需要 Key；已配置 AI 仍优先走 `SakuraAI.recognizeImage()`，纯文本模型识别失败会自动回退离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步冲突时支持「合并后上传」（`mergeRemote` 按 `id` 并集合并课表 / 课程 / 调课：本地没有的才收，同 `id` 本地优先，`memos` 与 `settings` 不参与合并，无字段级合并），仍可手动选择用本机或云端覆盖；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
-9. **英文公告**：`RELEASE_NOTES` 以中文书写，英文界面靠 `i18n.js` 词条翻译（公告条目、更新弹窗正文都是按文本匹配）；新增公告 / CHANGELOG 条目时必须同时补英文词条，否则英文界面会显示中文。
 
 ### 已完成（供对照）
+
+- 英文公告与前端模块拆分（v1.57.0）：更新公告改为 `assets/js/release-notes.js` 的 `SakuraReleaseNotes` 结构化双语数据（`zh` / `en` 各自 title、items），英文界面直接取 `en` 不再靠 `i18n.js` 文本匹配，`i18n` 测试逐条校验双语完整；`ui.js` 拆为核心 + 5 个 `ui-*.js`，`app.css` 拆为 8 个按章节文件（加载顺序即层叠顺序），`sw.js` 清单同步；备忘与提醒按课表隔离（`scheduleId`、`memos` 过滤、删课表清理、旧数据迁移）；`dissolveTodoRow` 接入 `motionOn()`；新增安卓原生纯逻辑测试 `NativeLogic.java` + `NativeLogicTest.java` + `tools/android-test.mjs`（`npm run test:android`，CI 的 Android job 也跑）。
 
 - 品牌统一（v1.19.0）：UI/标题、系统日历名、下载目录、通知提示、构建产物、图标 title、代码包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码前缀 `SAKURA1-` 均已统一。
 - AI Key（v1.19.0）：导出 JSON 自动剥离 `settings.ai.apiKey`；Android Keystore / 桌面 safeStorage / 网页会话级存储。
@@ -216,7 +226,8 @@ npm run build:desktop:linux  # Linux AppImage / deb
 
 - `npm test` → 全部通过（各套件：domain、AI、节假日、store、importer、edu、schools、i18n、secret、sync、sync-server、feedback、native、context；具体数量以实际运行输出为准，文档不写死）。
 - `npm run test:ui` → 全部通过（自动起 serve.js + 无头 Edge/Chrome，也可用 `SAKURA_BROWSER` 指定浏览器；数量以实际输出为准）。
-- CI 跑语法、逻辑测试、单文件构建、文档校验（`tools/check-docs.mjs`）、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
+- `npm run test:android` → 全部通过（`tools/android-test.mjs` 用 JDK 直接编译运行 `NativeLogicTest`，不依赖 Android SDK / Gradle；找不到 JDK 时非零退出）。
+- CI 跑语法、逻辑测试、单文件构建、文档校验（`tools/check-docs.mjs`）、UI 冒烟（`windows-latest` + 无头 Edge）、Android 原生纯逻辑测试（`build-android` job，JDK 17）+ APK 构建 + Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；不含真机。
 - 真机验证按 [`docs/ANDROID_DEVICE_CHECKLIST.md`](ANDROID_DEVICE_CHECKLIST.md) 执行（Android 桥能力目前仅 mock 通过，须真机补验）。
 - 文档不再写死测试数量；版本号一致性与残留的硬编码计数由 `node tools/check-docs.mjs` 校验（CI 同跑，见 `BUILDING.md` §10）。
 

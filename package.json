@@ -1,7 +1,7 @@
 {
   "name": "sakura-schedule",
   "productName": "樱花课程表",
-  "version": "1.56.24",
+  "version": "1.57.0",
   "description": "樱花课程表 —— 本地优先的大学课表（网页 / PWA / Android / 桌面壳）",
   "main": "main.js",
   "files": [
@@ -27,6 +27,7 @@
     "dist": "electron-builder --win",
     "test": "node tests/domain.test.js && node tests/ai.test.js && node tests/holidays.test.js && node tests/store.test.js && node tests/importer.test.js && node tests/edu.test.js && node tests/schools.test.js && node tests/i18n.test.js && node tests/secret.test.js && node tests/sync.test.js && node tests/sync-server.test.js && node tests/feedback.test.js && node tests/native.test.js && node tests/context.test.js",
     "test:ui": "node tools/ui-test.mjs",
+    "test:android": "node tools/android-test.mjs",
     "build": "node build.js",
     "build:pwa": "node tools/build-pwa.mjs",
     "build:desktop": "electron-builder --win",

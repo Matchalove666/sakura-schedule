@@ -357,6 +357,51 @@ await t('mergeRemote 不动 settings 与当前课表，只并入缺失的调课'
   assert.equal(Store.overridesOf(sid).length, 2);
 });
 
+console.log('\n备忘与提醒按课表隔离');
+await t('addMemo 写入当前课表，切换课表后旧课表的备忘不再出现在 memos', () => {
+  Store.resetAll();
+  const a = Store.activeSchedule().id;
+  const m = Store.addMemo({ text: '交高数作业', due: '2026-12-30', dueTime: '09:00' });
+  assert.equal(m.scheduleId, a);
+  assert.equal(Store.memos.length, 1);
+  const b = Store.createSchedule('下学期');
+  assert.equal(Store.activeSchedule().id, b.id);
+  assert.equal(Store.memos.length, 0, '切到新课表后不应看到旧课表的备忘');
+  Store.addMemo({ text: '新学期的提醒' });
+  assert.equal(Store.memos.length, 1);
+  assert.equal(Store.memos[0].text, '新学期的提醒');
+  Store.setActive(a);
+  assert.equal(Store.memos.length, 1);
+  assert.equal(Store.memos[0].text, '交高数作业');
+});
+await t('旧数据没有 scheduleId 的备忘迁移到当前课表，非法 scheduleId 兜底到当前课表', () => {
+  Store.resetAll();
+  const sid = Store.activeSchedule().id;
+  Store.addMemo({ text: '旧备忘' });
+  const backup = JSON.parse(Store.exportJSON());
+  delete backup.db.memos[0].scheduleId;
+  Store.importJSON(JSON.stringify(backup), false);
+  assert.equal(Store.memos.length, 1);
+  assert.equal(Store.memos[0].scheduleId, sid);
+  const backup2 = JSON.parse(Store.exportJSON());
+  backup2.db.memos[0].scheduleId = 'sch-not-exist';
+  Store.importJSON(JSON.stringify(backup2), false);
+  assert.equal(Store.memos[0].scheduleId, sid);
+});
+await t('deleteSchedule 同时清理该课表名下的备忘', () => {
+  Store.resetAll();
+  const a = Store.activeSchedule().id;
+  Store.addMemo({ text: 'A 的备忘' });
+  const b = Store.createSchedule('要删掉的课表');
+  Store.addMemo({ text: 'B 的备忘' });
+  assert.equal(Store.db.memos.length, 2);
+  assert.equal(Store.deleteSchedule(b.id), true);
+  assert.equal(Store.db.memos.length, 1);
+  assert.equal(Store.db.memos[0].text, 'A 的备忘');
+  Store.setActive(a);
+  assert.equal(Store.memos[0].text, 'A 的备忘');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

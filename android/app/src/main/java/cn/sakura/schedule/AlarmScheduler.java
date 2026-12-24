@@ -86,7 +86,7 @@ public final class AlarmScheduler {
     }
 
     private static int code(String id) {
-        return id == null ? 0 : Math.abs(id.hashCode());
+        return NativeLogic.alarmRequestCode(id);
     }
 
     private static void schedule(Context ctx, AlarmManager am, String id, long trigger,

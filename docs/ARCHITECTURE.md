@@ -14,10 +14,10 @@ ui.js ──▶ store.js ──▶ IndexedDB（主）+ localStorage（同步缓�
 
 - `domain.js`：只接受数据、返回数据。可以在 Node 里直接 `require` 测试（`tests/domain.test.js`）。
 - `store.js`：唯一知道存储（IndexedDB + localStorage）的模块；负责规范化、迁移、示例数据、备份、配额估算。
-- `ui.js`：字符串模板渲染 + 事件委托；不计算日期、不读写存储。
+- `ui.js`：字符串模板渲染 + 事件委托；不计算日期、不读写存储。v1.57.0 起按功能拆为核心 `ui.js`（状态/渲染/侧栏/顶栏/周视图/今日，导出 `SakuraUI` / `SakuraUIKit`）与 `ui-import.js`（导入导出/配置流程/课程时间滚轮/账号同步）、`ui-settings.js`（设置页/弹层/权限自检/版本检测与公告）、`ui-ai.js`、`ui-gestures.js`（事件/手势/拖动/临时调整）、`ui-actions.js`（动作分发/配置与同步动作/定时），子文件以 `Object.assign(K.UI, {...})` 挂回同一命名空间；更新公告的双语数据独立在 `release-notes.js`（`SakuraReleaseNotes`），不再靠 `i18n.js` 文本匹配。
 - `main.js`：启动顺序、定时器（时钟/提醒）、Service Worker。
 
-为什么不用框架：交付物要能双击打开、零依赖、离线可用。整个应用约 3.5k 行，视图数量有限，字符串模板 + 事件委托足够，且没有构建步骤。
+为什么不用框架：交付物要能双击打开、零依赖、离线可用。前端按功能拆成多个无构建步骤的脚本（`index.html` 顺序加载），字符串模板 + 事件委托足够；样式在 `tokens.css` / `day-font.css` 之外按章节拆为 8 个 CSS 文件（`base` → `views` → `components` → `timetable` → `profile` → `features` → `import` → `polish`，加载顺序即层叠顺序）。
 
 ---
 
@@ -271,27 +271,29 @@ CSV 解析是手写状态机（支持双引号转义与字段内逗号），因�
 - `tests/domain.test.js`：覆盖周次表达式、开学对齐、冲突、车道、今日状态、**临时调整/节次坐标**、CSV 往返、分享码、ICS 转义、**XLS 导出与转义**、**智能调整节次（`smartSections`：时长/课间/三板块、20 节上限、非法输入）**、**非本周淡化仅限明确单双周（`isOddEvenWeeks`）**、**调课/停课后的今日状态与 ICS 导出**、**`stoppedFrom` 从指定周起停课（周视图虚化、提醒排除）**。
 - `tests/ai.test.js`：JSON/意图/动作解析、apply/undo、无 Key 判定、**网络错误/超时/重试/错误分类**、三端请求路由（网页 fetch / Android 桥 / 桌面桥）。
 - `tests/holidays.test.js`：节假日与调休识别。
-- `tests/store.test.js`：IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）、**主题设置（night 保持、非法主题回落）**、**`shiftCourse` 同步平移 `stoppedFrom`**、**`exam`/`tasks`/`attendance`/`autoMuteInClass` 往返归一化**与**`duplicateCourse` 隔离复制**。
+- `tests/store.test.js`：IndexedDB/localStorage 协调恢复、配额失败兜底、**节次预设迁移**（12/13 节历史表、自定义保护、reset 回归）、**主题设置（night 保持、非法主题回落）**、**`shiftCourse` 同步平移 `stoppedFrom`**、**`exam`/`tasks`/`attendance`/`autoMuteInClass` 往返归一化**、**`duplicateCourse` 隔离复制**与**备忘按课表隔离（`scheduleId` 写入 / 切换课表过滤 / 旧数据迁移 / 删课表清理）**。
 - `tests/importer.test.js`：自描述文本、网格表、13 节识别、PDF 坐标网格重建、按列重建文本、图片识别 JSON 解析、文件类型识别、横向周课表解析、**跨端离线 OCR 版面与视觉卡片解析（`parseOcrTimetable` / `detectOcrCells`：星期表头 / 单字·繁体·英文表头 / 缺列等距拟合 / 彩色课程卡片连通域防腰斩 / 跨列同行粘连 `els` 拆分 / 左侧竖排作息时间 / 中文连节 / 同行混排地点·教师 / 桌面端词距拼接）**、**PDF 全角括号与单双周、Word HTML 表格展开、Excel 一格多课/单教师/单双周、GB18030 解码回退**、**WakeUp `.wakeup_schedule`、`.ics` 日历与主流课表软件 JSON 统一导入（`parseThirdPartySchedule`）**。
 - `tests/edu.test.js`：强智/新正方/CAS 服务大厅教务解析、字段别名容错、周次位图、多响应编排与登录失效判断、**新版强智展示态与隐藏明细合并（老师/地点）**、**服务大厅 FullCalendar 课表页解析（lay-tips 明细 / 轮换场地 / 逐节作息反推 / `<div class="fc-event">`）**、**表格 `rowspan`/`colspan` 展开与「实验」课程名防误判**、**URP/树维字段、视觉坐标定位、AISchedule 兼容层与本地脱敏样本**、**拾光开源脚本兼容层（`parseShiguangResult` / `fetchShiguangAdapterScript`）**。
 - `tests/schools.test.js`：学校目录按校名/省份/拼音首字母查询、教务地址回填与**云端规则热更新（`applyRemoteRules`）**。
-- `tests/i18n.test.js`：简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**、**1.46.0 公告英文**、**1.46.1 更新下载与公告英文**、**1.46.2 教务与文件导入公告英文**、**1.47.0 导入体验升级文案与公告英文**、**1.47.1 通知优化与合并卡片公告英文**、**1.47.2 编辑课程与此后停课文案和公告英文**、**1.48.0 导入重构与 2 步向导文案和公告英文**、**1.49.0 UI 精修与壁纸导出公告英文**、**1.50.0 后台下载与教务强化公告英文**、**1.51.0 小组件/考试/作业/考勤/自动静音/双人空课公告英文**、**1.52.0 触感与动态反馈公告英文**、**1.53.0 高校教务直连库扩充公告英文**、**1.54.0 开源高校专属抓取脚本兼容公告英文**、**1.55.0 底栏回调与主流课表导入公告英文**、**1.55.1 课程块拖动体验优化公告英文**。
+- `tests/i18n.test.js`：简中/繁中/英文词条、动态文案与系统语言检测、导出格式文案、**导入配置流程与主题进入页文案**、**测试上课提醒与精确闹钟 / 锁屏 / 闹钟排程诊断文案**、**课程块虚化策略文案**、**教务导入地点与节次文案**、**服务大厅课表页导入文案**、**版本检测提示与公告文案**、**离线图片识别（安卓 OCR）提示与公告文案**、**版本检测缓存提示与 1.45.8 公告英文**、**1.46.0 公告英文**、**1.46.1 更新下载与公告英文**、**1.46.2 教务与文件导入公告英文**、**1.47.0 导入体验升级文案与公告英文**、**1.47.1 通知优化与合并卡片公告英文**、**1.47.2 编辑课程与此后停课文案和公告英文**、**1.48.0 导入重构与 2 步向导文案和公告英文**、**1.49.0 UI 精修与壁纸导出公告英文**、**1.50.0 后台下载与教务强化公告英文**、**1.51.0 小组件/考试/作业/考勤/自动静音/双人空课公告英文**、**1.52.0 触感与动态反馈公告英文**、**1.53.0 高校教务直连库扩充公告英文**、**1.54.0 开源高校专属抓取脚本兼容公告英文**、**1.55.0 底栏回调与主流课表导入公告英文**、**1.55.1 课程块拖动体验优化公告英文**、**`RELEASE_NOTES` 双语结构化校验（`release-notes.js` 每条 `zh` / `en` items 等长、英文不含中文、最新条目版本与 `APP_VERSION` 一致）**。
 - `tests/sync.test.js`：密钥派生确定性、AES-GCM 往返、AAD 与换密码后解不开、恢复码格式与容错、keyWrap 往返。
 - `tests/sync-server.test.js`：在 Node 里跑真实 Worker（D1 用内置 SQLite 模拟）：注册/登录/取盐防枚举/上传/冲突/下载/恢复码重设/注销。
 - `tests/secret.test.js`：Web(sessionStorage)/Android(Keystore) 后端路由。
 - `tests/native.test.js`：在 Node 里模拟 `AndroidSakura` 桥，验证「测试上课提醒」临时闹钟（5 秒后到点、标题「测试课程」、`lead 0`、不写课表 / 不改设置、关闭提醒也能排上、过期后不再进入闹钟列表）、精确闹钟桥（`status().exact`、`openExactAlarmSettings`）、后台运行桥（`status().alarms` / `batteryFree`、`requestIgnoreBattery`、`openAppSettings`）、离线 OCR 桥（`ocrAvailable`、`ocrImage` 回传文字行、错误 reject、忽略未知 id / 坏 JSON、无桥拒绝）、**应用内更新多源下载桥（`downloadUpdateMulti` / 旧桥回退 / 取消 / 进度透传 `speed` 与 `source`）**、**防重复 5 分钟提醒 / 早报连堂合并**以及**上课自动静音 `|mute_on`/`|mute_off`（含独立开启）与考前 60 分钟提醒闹钟**。
 - `tests/context.test.js`：本地情境感知预埋引擎——默认开关全关不擅自运行、剪贴板识别（分享码 / 教务网址）、通知解析（停课 / 调课 / 换教室 / 考试提示）与关闭状态下剪贴板检查恒返回 null。
-- `tests/ui-smoke.js`：在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**、**课程块虚化仅限单双周（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）**、**服务大厅 FullCalendar 课表页导入（课表与地点 / 反推作息默认采用 / 写入新课表与地点）**、**版本检测（所有源并行竞速 / npmmirror 与 jsDelivr 数据接口 / GitHub 完整数据优先 / 缓存回退 / 失败原因细分）**、**安卓离线图片识别（未配置 AI 走本机 OCR 并写入预览 / 卡片提示 / 其他平台引导含研发中说明 / 已配置 AI 仍优先 AI）**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
+- `tests/ui-smoke.js`：在真实 Edge 里跑：空格子预填、保存/编辑/调课/删除、周次边界、新建课表并复制、主题切换、坏 CSV 不写入、JSON 往返、分享码解码、**临时取消/恢复单次课**、**自定义星期/节次范围**、**功能开关回落**、**中英切换**、**12 小时制**、**导入新建课表与配置流程（命名 / 周数 / 学期入口往返 / 智能调整 / 精细调整同步 / 精确调整逐节确认 / 自带时间跳过）**、**四套主题进入加载页**、**测试上课提醒按钮与 5 秒提醒格式**、**精确闹钟强制引导（缺权限不可关闭 / 一键开启跳系统设置 / 返回自动放行 / 未允许时测试提醒被拦截）**、**锁屏通知强制引导（缺它不可关闭 / 跳系统通知管理 / 返回记为已完成自动放行 / 提醒页状态与复查）**、**课程详情底部卡片弹层（非全屏 / 信息与全部操作保留 / 图标按钮可读标签 / 可关闭）**、**闹钟排程诊断与后台运行引导（条数 + 下一条 / 空状态 / 重新同步 / 忽略电池优化与应用设置入口）**、**全屏提醒测试（网页覆盖层 + 关闭入口 / 原生全屏通知权限状态与去开启）**、**智能调整大课间自动推断（去开关 + 预览提示 + 确认）**、**课表列表删除（确认 / 取消）**、**开学日期开始上课那天说明**、**课程块虚化仅限单双周（单周课在双周淡化 / 普通周次正常显示 / 已结束不残留 / 外观页开关文案）**、**服务大厅 FullCalendar 课表页导入（课表与地点 / 反推作息默认采用 / 写入新课表与地点）**、**版本检测（所有源并行竞速 / npmmirror 与 jsDelivr 数据接口 / GitHub 完整数据优先 / 缓存回退 / 失败原因细分）**、**安卓离线图片识别（未配置 AI 走本机 OCR 并写入预览 / 卡片提示 / 其他平台引导含研发中说明 / 已配置 AI 仍优先 AI）**、**关闭动态反馈删除待办不建粒子画布 / 开启动态反馈仍生成粒子画布 / 英文界面更新公告显示内置英文条目**。CI 中在 windows-latest 的无头 Edge 上跑（`npm run test:ui`）。
 - `tests/mock-bridge.js` + `tools/cdp.mjs`：在桌面浏览器里模拟 `AndroidSakura`，验证启动时自动排 60 天闹钟、日历参数、权限跳转。
 - `tools/cdp.mjs`：无头浏览器 + CDP，支持表达式、截图、裁剪缩放、控制台异常收集。截图验收就是用它出的。
   自动查找 Edge / Chrome（可用 `SAKURA_BROWSER` 指定可执行文件）；求值抛错时非零退出。
 - `tools/ui-test.mjs`：UI 冒烟统一入口（跨平台）：起 `serve.js` → 调 `cdp.mjs` 跑 `tests/ui-smoke.js` → 打印通过/失败数并设置退出码。
+- `tools/android-test.mjs`（`npm run test:android`）：安卓原生纯逻辑测试运行器，自动查找 JDK（`JAVA_HOME` → `.android-build/jdk` → `PATH` → Linux `/usr/lib/jvm`），用 `javac -encoding UTF-8` 编译 `NativeLogic.java` + `NativeLogicTest.java`（纯 `main` + 自写断言，不依赖 Android 框架 / Gradle / JUnit）并运行，失败非零退出；CI 的 `build-android` job 在 JDK 17 之后执行。
 
 文档不写死测试数量；版本号一致性与残留的硬编码计数由 `tools/check-docs.mjs` 在 CI 校验（见 `BUILDING.md` §10）。
 
 ```bash
 npm test
 npm run test:ui
+npm run test:android
 INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 ```
 
@@ -301,7 +303,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 
 这不是 Compose 原生移植，而是一个极薄的 Java 壳 + WebView。
 
-原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——闹钟调度（精确到点，无权限时自动降级非精确）、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 10 个类（约 1300 行），没有 Gradle 依赖；离线 OCR 的 ML Kit AAR 由 `build.sh` 按 `android/mlkit-deps.txt` 直接下载，只取 `classes.jar` / `assets` / `jni`（含少量 androidx 传递类），不做资源与清单合并。
+原因很实际：页面已经完成，而 WebView 壳能在一台没有 Android Studio 的机器上构建出来；壳负责网页做不到的事——闹钟调度（精确到点，无权限时自动降级非精确）、高优先级通知、系统日历、文件导入导出、AI 请求转发、应用内更新、AI Key 密钥库存储。整套 Java 代码 11 个类（约 1300 行），没有 Gradle 依赖；离线 OCR 的 ML Kit AAR 由 `build.sh` 按 `android/mlkit-deps.txt` 直接下载，只取 `classes.jar` / `assets` / `jni`（含少量 androidx 传递类），不做资源与清单合并。其中 `NativeLogic` 是不依赖 Android 的纯 JDK 逻辑，可直接在桌面用 `NativeLogicTest` 单测（`npm run test:android`）。
 
 ### 8.1 结构
 
@@ -314,6 +316,7 @@ INJECT_FILE=tests/mock-bridge.js node tools/cdp.mjs "window.__nativeCalls"
 | `BootReceiver` | `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 重排 |
 | `CalendarSync` | 建本地日历、删旧事件、写新事件 + 10 分钟提醒 |
 | `Notifications` | 高优先级通知渠道 |
+| `NativeLogic` | 纯 JDK 逻辑：Content-Range 总长度解析、ZIP 魔数校验、导出文件名清洗、闹钟 requestCode；由 `SakuraBridge` / `AlarmScheduler` 委托调用，桌面侧 `NativeLogicTest` 直接编译运行 |
 
 ### 8.2 本地资源服务器
 
@@ -499,11 +502,12 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.56.24）
+### 10.6 当前测试（v1.57.0）
 
 - `npm test`：全部通过（14 个套件；数量以实际运行输出为准，文档不写死）。
 - `npm run test:ui`：全部通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome；数量以实际输出为准）。
-- CI 跑语法、逻辑测试、单文件构建、文档校验（`tools/check-docs.mjs`）、UI 冒烟（`windows-latest` + 无头 Edge）、Android APK 与 Electron 三平台桌面壳，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；真机不在 CI。
+- `npm run test:android`：全部通过（`tools/android-test.mjs` 找出 JDK 后直接编译运行 `NativeLogicTest`；数量以实际输出为准；找不到 JDK 时非零退出）。
+- CI 跑语法、逻辑测试、单文件构建、文档校验（`tools/check-docs.mjs`）、UI 冒烟（`windows-latest` + 无头 Edge）、Android 原生纯逻辑测试（`build-android` job，JDK 17）与 Android APK / Electron 三平台桌面壳构建，并发布到 Release 与 npm（`publish-npm` 版本元数据，OIDC 可信发布、无需长期令牌）；真机不在 CI。
 
 ### 10.7 当前已知缺口（v1.21.1）
 

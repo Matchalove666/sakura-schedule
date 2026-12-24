@@ -4,6 +4,28 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.57.0] - 2026-12-24
+
+### Added
+
+- **安卓原生纯逻辑单元测试**：新增 `NativeLogic.java`，把 `SakuraBridge` 的 `parseContentRangeTotal` / `isZipMagic` / `sanitizeFilename` 与 `AlarmScheduler` 的 `code` 抽成不依赖 Android 框架的纯 JDK 方法；新增 `NativeLogicTest.java` 与跨平台运行器 `tools/android-test.mjs`（`npm run test:android`），并接入 CI 的 Android 构建 job。
+- **公告双语数据完整性校验**：`i18n` 测试逐条检查更新公告 `zh` / `en` 条目等长、英文无中文且与中文不同。
+
+### Changed
+
+- **前端模块拆分（`ui.js` / `app.css`）**：`ui.js` 拆为核心 `ui.js` 与 `ui-import.js` / `ui-settings.js` / `ui-ai.js` / `ui-gestures.js` / `ui-actions.js`（统一挂到 `SakuraUI`，`index.html` 按序加载）；`app.css` 按章节拆为 `base.css`、`views.css`、`components.css`、`timetable.css`、`profile.css`、`features.css`、`import.css`、`polish.css` 八个文件（加载顺序即层叠顺序），`sw.js` 预缓存清单同步更新。
+- **更新公告改为中英双语结构化**：新增 `assets/js/release-notes.js`（`SakuraReleaseNotes`，每条含 `version`、`date`、`zh`、`en`），`ui-settings.js` 按当前界面语言直接取用对应语言条目，不再依赖 `i18n.js` 的运行时文本匹配；`tools/release-notes.mjs` 改为读取 `zh.items`。
+- **备忘与提醒按课表隔离**：`store.js` 的备忘新增 `scheduleId`，`memos` 只返回当前课表的备忘，切换课表即隔离；删除课表时同步清理该课表的备忘；旧数据与非法 `scheduleId` 自动归入当前课表。
+
+### Fixed
+
+- **删除待办未遵守「动态反馈」开关**：关闭动态反馈后，`dissolveTodoRow` 直接移除条目，不再创建粒子画布与高度塌缩动画。
+- **版本检测启动竞态**：`checkVersion()` 增加请求序号守卫，过期的检测响应不再覆盖较新的结果。
+
+### Tests
+
+- `npm test`（含 `store` 备忘隔离与 `i18n` 公告双语校验）、`npm run test:ui`（含动态反馈删除待办与英文公告渲染）、`npm run test:android`、`npm run build` 全部通过。
+
 ## [1.56.24] - 2026-12-24
 
 ### Changed

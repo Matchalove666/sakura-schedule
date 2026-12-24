@@ -39,6 +39,14 @@ non-zero on failure. If the browser lives in a non-standard place, point
 npm run test:ui   # UI smoke (counts come from the actual run)
 ```
 
+Android native pure-Java logic tests (`tool` chain: `tools/android-test.mjs`)
+compile `NativeLogic.java` + `NativeLogicTest.java` with a JDK found via
+`JAVA_HOME`, `.android-build/jdk` or `PATH`, and run without Android SDK / Gradle:
+
+```bash
+npm run test:android   # Android native logic tests (needs JDK 17; CI Android job runs them too)
+```
+
 Test counts change with every version, so the docs do not hardcode them — refer
 to the actual output of `npm test` / `npm run test:ui`. CI runs
 `node tools/check-docs.mjs`, which fails if a living doc hardcodes a test count
@@ -52,9 +60,10 @@ testing is still manual.
 
 ## Code notes
 
-- **更新公告（`RELEASE_NOTES`）的写法**：每条更新是一个列表项（界面上一条对应一个圆点），
+- **更新公告（`assets/js/release-notes.js` 的 `SakuraReleaseNotes`）的写法**：每条更新是一个列表项（界面上一条对应一个圆点），
   所以每条写成一句短话、一条只说一件事；不要把好几件事塞进一条长段落（手机上折成两行后，
-  圆点之间会显得隔了两行）。同一条文本还要加进 `assets/js/i18n.js` 的英文词条（英文界面的公告和更新弹窗靠它翻译）。细节留在 `CHANGELOG.md` 或 commit message 里。
+  圆点之间会显得隔了两行）。每条公告同时写 `zh` 与 `en`（`title` 可选；`items` 一一对应、数量一致；英文不要出现中文），
+  英文界面直接取 `en`，不再依赖 `i18n.js` 文本匹配；`tests/i18n.test.js` 会逐条校验双语结构。细节留在 `CHANGELOG.md` 或 commit message 里。
 
 - Vanilla ES2019-ish JS, no bundler. `domain.js` is UMD-ish and testable in Node.
 - Rendering is string → `innerHTML`, with `data-act` event delegation.
@@ -63,7 +72,7 @@ testing is still manual.
 - User text is marked `data-no-i18n`; the English pass must not translate course
   names, rooms or notes.
 - `occurrence` is the shared unit for grid/today/reminders/calendar. Keep it
-  that way; do not duplicate time logic in `ui.js`.
+  that way; do not duplicate time logic in `ui.js` / `ui-*.js`.
 - Do not add a build step for the web app unless there is a strong reason.
 
 ## Never commit

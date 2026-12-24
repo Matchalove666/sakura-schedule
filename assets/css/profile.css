@@ -1,0 +1,423 @@
+/* 樱花课程表 · 个人页、支持作者、可点反馈与触屏手感（由 app.css 按章节拆出，加载顺序即层叠顺序） */
+
+/* ---------------------- 个人页：分组列表（参考 iOS 设置） ---------------------- */
+.settings-list-page { max-width: 620px; margin: 0 auto; padding-bottom: 28px; }
+.settings-detail { max-width: 720px; margin: 0 auto; }
+
+.set-top { margin: 2px 2px 14px; }
+.set-top .eyebrow { margin-bottom: 5px; }
+.set-top-row { display: flex; align-items: center; gap: 12px; }
+.set-top-row .page-h1 { font-size: 26px; }
+.set-top-row .stat { margin-left: auto; flex: none; }
+
+.set-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  margin: 0 2px 6px;
+}
+.set-search i { display: flex; width: 15px; height: 15px; color: var(--ink-3); flex: none; }
+.set-search i svg { width: 100%; height: 100%; }
+.set-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  padding: 0;
+}
+.set-search-input::placeholder { color: var(--ink-3); }
+.set-search-input::-webkit-search-cancel-button { display: none; }
+
+.set-list { margin: 0 2px; }
+.set-group-label {
+  margin: 18px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: var(--ink-3);
+}
+.set-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--surface-solid);
+  text-align: left;
+  font-family: inherit;
+  color: var(--ink);
+  transition: background .16s var(--ease);
+}
+.set-item:first-of-type { border-radius: 14px 14px 0 0; }
+.set-item:last-of-type { border-bottom: 1px solid var(--line); border-radius: 0 0 14px 14px; }
+.set-item:first-of-type:last-of-type { border-radius: 14px; }
+.set-item + .set-item { border-top-color: var(--line-2); }
+@media (hover: hover) {
+.set-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface-solid)); }
+}
+.set-item:active { background: color-mix(in srgb, var(--accent) 16%, var(--surface-solid)); }
+.set-label { flex: 1 1 auto; font-size: 14.5px; font-weight: 500; }
+.set-value { flex: none; margin-left: 10px; font-size: 12.5px; color: var(--ink-3); text-align: right; }
+.set-chev { display: flex; width: 15px; height: 15px; flex: none; margin-left: 2px; color: color-mix(in srgb, var(--ink-3) 78%, transparent); }
+.set-chev svg { width: 100%; height: 100%; }
+.set-empty { margin: 28px 12px; font-size: 12.5px; color: var(--ink-3); }
+.set-foot { margin: 24px 12px 0; font-size: 10.5px; line-height: 1.9; color: var(--ink-3); }
+
+/* --------------------- 数据备份提醒 --------------------- */
+.backup-card {
+  margin: 18px 2px 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.backup-ico {
+  display: flex; width: 36px; height: 36px; flex: none;
+  align-items: center; justify-content: center;
+  border-radius: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.backup-ico svg { width: 18px; height: 18px; }
+.backup-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.backup-txt b { font-size: 13.5px; font-weight: 620; color: var(--ink); }
+.backup-txt span { font-size: 11px; line-height: 1.55; color: var(--ink-2); }
+.backup-card .btn { flex: none; }
+@media (max-width: 760px) {
+  .backup-card { flex-wrap: wrap; }
+  .backup-card .btn { width: 100%; }
+}
+
+/* --------------------- 支持作者 --------------------- */
+.support-card {
+  margin: 20px 2px 0;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--surface-solid);
+  box-shadow: 0 1px 2px rgba(23, 39, 46, .035), 0 10px 26px -22px rgba(23, 39, 46, .28);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.support-head { display: flex; align-items: center; gap: 12px; }
+.support-ico {
+  display: flex; width: 40px; height: 40px; flex: none;
+  align-items: center; justify-content: center;
+  border-radius: 13px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #F5A8C0));
+}
+.support-ico svg { width: 21px; height: 21px; }
+.support-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.support-txt b { font-size: 15px; font-weight: 620; color: var(--ink); }
+.support-txt span { font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+.support-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 42px; }
+.support-btn svg { width: 17px; height: 17px; flex: none; }
+.support-hint { font-size: 10.5px; line-height: 1.6; color: var(--ink-3); text-align: center; }
+
+.version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 12px 4px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.version-row #version-status { color: var(--accent); cursor: pointer; }
+.version-row #version-status.is-new { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* --------------------- 回到顶部 --------------------- */
+.backtop {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-solid);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: 0 6px 18px -8px rgba(23, 39, 46, .35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity .2s var(--ease), transform .2s var(--ease);
+  z-index: 40;
+  cursor: pointer;
+}
+.backtop.is-show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+@media (hover: hover) {
+.backtop:hover { color: var(--accent); }
+}
+.backtop svg { width: 18px; height: 18px; }
+@media (max-width: 960px) {
+  .backtop { right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+
+.page-title.is-sub { display: flex; align-items: center; gap: 12px; }
+.page-title.is-sub .icon-btn { flex: none; }
+.page-title.is-sub h1 { font-size: 18px; font-weight: 620; letter-spacing: .01em; line-height: 1.2; }
+.page-title.is-sub span { font-size: 10.5px; color: var(--ink-3); letter-spacing: .04em; }
+
+/* 二级页里，分区面板顶部留一点，和列表页的节奏对齐 */
+.settings-detail > .panel:first-child { margin-top: 4px; }
+
+@media (max-width: 760px) {
+  .set-top .page-h1 { font-size: 22px; }
+  .set-search { padding: 10px 12px; }
+  .set-item { padding: 14px 14px; }
+  .set-label { font-size: 14px; }
+}
+
+/* --------------------- 顶栏按钮：拉开间距、边角更圆 --------------------- */
+.top-actions { gap: 10px; }
+.icon-btn { width: 36px; height: 36px; border-radius: 50%; }
+.icon-btn svg { width: 17px; height: 17px; }
+.topbar .btn-soft {
+  height: 38px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+.topbar .btn-soft .lbl { margin-left: 1px; }
+.week-today { flex: none; }
+.week-today svg { width: 14px; height: 14px; }
+
+@media (max-width: 960px) {
+  .topbar { gap: 12px; }
+  .top-actions { gap: 10px; }
+}
+
+/* 手机 / 窄屏顶栏：周切换可压缩、右侧按钮固定宽度，导出图片等按钮不再和周次切换叠在一起 */
+@media (max-width: 560px) {
+  .topbar { padding: 0 8px; gap: 6px; }
+  .topbar-spacer { display: none; }
+  #topbar-slot { flex: 1 1 auto; min-width: 0; gap: 4px; }
+  .weeknav { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .weeknav .arrow { flex: none; width: 26px; height: 26px; }
+  .weeknav-center { flex: 0 1 auto; min-width: 84px; padding: 0 4px; overflow: hidden; }
+  .weeknav-center b,
+  .weeknav-center i { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .weeknav.has-today .weeknav-center { min-width: 0; padding: 0 2px; }
+  .weeknav.has-today .weeknav-center i { display: none; }
+  .top-actions { flex: none; gap: 6px; }
+  .icon-btn { width: 32px; height: 32px; }
+  .topbar .btn-soft { width: 34px; height: 34px; min-width: 34px; padding: 0; border-radius: 50%; }
+  .week-today { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+}
+
+@media (max-width: 345px) {
+  .topbar { padding: 0 6px; gap: 4px; }
+  #topbar-slot { gap: 3px; }
+  .weeknav .arrow { width: 22px; height: 22px; }
+  .topbar .btn-soft { width: 30px; height: 30px; min-width: 30px; }
+  .top-actions { gap: 4px; }
+  .icon-btn { width: 28px; height: 28px; }
+  .week-today { width: 26px; height: 26px; }
+}
+
+/* --------------------- 个人页列表：卡片更圆 --------------------- */
+.set-card {
+  margin: 0 2px;
+  border-radius: 22px;
+  background: var(--surface-solid);
+  box-shadow: 0 1px 2px rgba(23, 39, 46, .035), 0 10px 26px -22px rgba(23, 39, 46, .28);
+  overflow: hidden;
+}
+.set-item { border-radius: 0; }
+.set-item:last-of-type { border-bottom: 0; }
+.set-search { border-radius: 18px; }
+
+/* 底部导航：图标和文字再大一点（覆盖前面的统一 15px 规则） */
+@media (max-width: 960px) {
+  .tab svg { width: 23px; height: 23px; }
+  .tab { font-size: 11px; gap: 5px; }
+  .tabbar { height: calc(64px + env(safe-area-inset-bottom)); }
+  .tab.is-active svg { transform: translateY(-1px); }
+}
+
+/* ------------------------- 课程名更深一点（在浅色块上更清楚） ------------------------- */
+.week-page .board .block-name { color: var(--ink); }
+.week-page .board .block.is-dim .block-name { color: color-mix(in srgb, var(--ink) 55%, transparent); }
+
+/* ------------------------- 底栏点击动画 ------------------------- */
+.tab {
+  transition: color .18s var(--ease), transform .18s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.tab svg {
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), opacity .16s var(--ease);
+}
+.tab:not(.is-active):active { transform: scale(.95); }
+.tab:not(.is-active):active svg { transform: scale(.9); opacity: .78; }
+.tab.is-active svg {
+  transform: translateY(-1px) scale(1.02);
+  filter: none;
+}
+.tab.is-active svg { animation: tabPop .22s cubic-bezier(.2, 0, 0, 1); }
+@keyframes tabPop {
+  0% { transform: translateY(1px) scale(.95); opacity: .75; }
+  100% { transform: translateY(-1px) scale(1.02); opacity: 1; }
+}
+
+/* ------------------- 所有可点元素：统一的按下 / 悬浮反馈 ------------------- */
+.btn,
+.btn-primary,
+.icon-btn,
+.set-item,
+.tab,
+.seg-tab,
+.day-row,
+.mini-card,
+.result-item,
+.theme-card,
+.swatch,
+.week-cell,
+.week-chip,
+.chip,
+.sheet-item,
+.tool-card,
+.drop,
+.block,
+.weeknav .arrow,
+.weeknav-center,
+thead button,
+.pick-day,
+.swatches button {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform .18s cubic-bezier(.2, 0, 0, 1),
+    box-shadow .2s var(--ease),
+    background-color .18s var(--ease),
+    border-color .18s var(--ease),
+    color .18s var(--ease),
+    filter .2s var(--ease),
+    opacity .2s var(--ease);
+}
+
+/* 手指按下：整体缩一点点，像按进纸面 */
+.btn:active,
+.btn-primary:active,
+.icon-btn:active,
+.set-item:active,
+.seg-tab:active,
+.day-row:active,
+.mini-card:active,
+.result-item:active,
+.theme-card:active,
+.swatch:active,
+.week-cell:active,
+.week-chip:active,
+.chip:active,
+.sheet-item:active,
+.drop:active,
+.weeknav .arrow:active,
+.weeknav-center:active,
+.swatches button:active {
+  transform: scale(.93);
+}
+
+/* 按下只缩不放暗，保持原来的颜色 */
+.btn-primary:active { transform: scale(.92); }
+
+/* 课程块：原本是 hover 抬起，这里补一个按下的回弹 */
+.week-page .board .block:active { transform: translateY(0) scale(.97); }
+
+/* 桌面端悬浮：能点的地方都轻轻浮起来 */
+@media (hover: hover) {
+  /* 列表行在卡片里会被裁切，这里只做底色变化，不动位移 */
+  .set-item:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface-solid)); }
+  .day-row:hover,
+  .mini-card:hover,
+  .result-item:hover,
+  .sheet-item:hover { transform: translateY(-1px); }
+  .theme-card:hover { transform: translateY(-2px); }
+  .swatch:hover { transform: scale(1.06); }
+}
+
+/* 图标按钮按下时再多一个内圈 */
+.icon-btn:active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* 开关拨动的手感 */
+.switch i { transition: background-color .18s var(--ease), transform .16s cubic-bezier(.2, 0, 0, 1); }
+.switch i::after { transition: transform .18s cubic-bezier(.2, 0, 0, 1); }
+.switch:active i { transform: scale(.9); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .icon-btn:active, .set-item:active, .seg-tab:active,
+  .day-row:active, .mini-card:active, .result-item:active, .theme-card:active,
+  .swatch:active, .week-cell:active, .chip:active, .week-chip:active,
+  .drop:active, .sheet-item:active, .weeknav .arrow:active {
+    transform: none;
+  }
+  /* 减少动态：连入场/淡入/闪烁动画也一起关掉 */
+  .view, .overlay, .modal, .detail-sheet, .toast, .app.is-view-switch,
+  .block.is-flash, .day-row.is-flash { animation: none !important; }
+}
+
+/* ------------------- 手感：触屏不卡悬停、不误缩放 ------------------- */
+
+/* 触屏没有真正的 hover：点完别让控件卡在“悬浮/高亮”态（上面的 :hover 已全部收进 @media (hover: hover)） */
+
+html { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+
+/* 可点控件：快速连点（切周箭头、加时间段、切换开关）不触发双击缩放；按钮/标签不长按选中文字 */
+button, .tab, .nav-item, .set-item, .seg-tab, .chip, .week-chip, .week-cell,
+.swatch, .school-item, .add-menu-item, .drop, label.switch {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* 其余可点的行/卡片：只禁双击缩放，保留长按复制文字的能力 */
+.day-row, .result-item, .sheet-item, .mini-card, .theme-card, .week-cell {
+  touch-action: manipulation;
+}
+
+/* 弹层内部滚动到顶/底时，别把页面背景带着一起滚 */
+.modal-body { overscroll-behavior: contain; }
+
+/* 同一弹层内部重绘（加/删时间段、搜索过滤等）不重放入场动画，避免“抖一下” */
+#modal-root.is-same .overlay,
+#modal-root.is-same .modal,
+#modal-root.is-same .detail-sheet { animation: none; }
+
+/* 键盘弹起时弹层按“动态视口”算高度，底部按钮不会被软键盘盖住（Chrome 108+，老内核回退到上面的 vh） */
+.modal { max-height: min(88dvh, 940px); }
+@media (max-width: 760px) { .modal { max-height: 92dvh; } }
+
+/* ------------------- 手机端收掉灰色说明，减少信息密度 ------------------- */
+@media (max-width: 760px) {
+  .settings-detail .row-label span,
+  .settings-detail .panel-head p,
+  .settings-list-page .set-foot { display: none; }
+  .settings-detail .row { gap: 10px; }
+  .settings-detail .row-label b { font-size: 13.5px; }
+  .settings-detail .panel-head h2 { font-size: 15px; }
+}
+
+/* ------------------- 手机课表页：一屏固定、去掉下方统计 ------------------- */
+@media (max-width: 760px) {
+  html.week-lock, html.week-lock body { overflow: hidden; height: 100%; }
+  html.week-lock .app { min-height: 100vh; }
+  /* 课表下方那几块（学期统计 / 临时变动 / 示例提示 / 范围说明）全部拿掉 */
+  .week-page .week-lead,
+  .week-page .week-changes,
+  .week-page .tip-bar,
+  .week-page > p { display: none; }
+  .week-page .board-scroll { overflow: hidden; }
+}

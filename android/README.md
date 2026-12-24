@@ -7,7 +7,7 @@
 - 网页做不到的几件事交给 Java：**闹钟调度（精确到点，无权限时自动降级非精确）**、**高优先级系统通知**、**写入系统日历**、**文件导入导出**、**AI 请求转发（绕 CORS）**、**应用内更新下载安装**、**AI Key 系统密钥库存储**、**离线图片文字识别（ML Kit 中文 OCR）**；
 - 另外补了 WebView 的**文件选择器**、**通知文案**（三语由 JS 生成，Java 只负责发）。
 
-整套代码 10 个类、约 1300 行，不依赖 AndroidX / Gradle（离线 OCR 用的 ML Kit AAR 由 `build.sh` 按 `mlkit-deps.txt` 直接下载，只取 `classes.jar` / `assets` / `jni`，不做资源与清单合并）。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 的「闹钟和提醒」特殊访问权限是**必须权限**：未允许时启动会弹出不可跳过的强制引导去系统设置开启，开齐才放行；原生侧在无权限时仍保留 `setAndAllowWhileIdle` 非精确兜底（不会一条都排不上）。
+整套代码 11 个类、约 1300 行，不依赖 AndroidX / Gradle（离线 OCR 用的 ML Kit AAR 由 `build.sh` 按 `mlkit-deps.txt` 直接下载，只取 `classes.jar` / `assets` / `jni`，不做资源与清单合并）。`NativeLogic` 是不依赖 Android 框架的纯 JDK 逻辑（Content-Range 解析 / ZIP 魔数 / 导出文件名清洗 / 闹钟 requestCode），可在仓库根目录用 `npm run test:android`（`node tools/android-test.mjs`）直接编译运行 `NativeLogicTest`，CI 的 Android job 也会执行。闹钟默认用 `setExactAndAllowWhileIdle` 精确到点；Android 12+ 的「闹钟和提醒」特殊访问权限是**必须权限**：未允许时启动会弹出不可跳过的强制引导去系统设置开启，开齐才放行；原生侧在无权限时仍保留 `setAndAllowWhileIdle` 非精确兜底（不会一条都排不上）。
 
 ---
 
@@ -15,7 +15,7 @@
 
 `dist/樱花课程表.apk`（显示名「樱花课程表」）：
 
-- `v1.56.24`（`versionCode=187`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
+- `v1.57.0`（`versionCode=188`），`minSdk 24`，`targetSdk 34`，编译用 `platforms;android-35`；
 - 内置 ML Kit 中文离线 OCR 模型与原生库（`arm64-v8a` / `armeabi-v7a`），不依赖 Google Play 服务；APK 体积约 13MB（上一版约 2.4MB）；
 - debug 签名，适合自己/朋友安装；固定 keystore 保证可覆盖安装；
 - 包名 `cn.sakura.schedule`；
@@ -99,9 +99,11 @@ android/app/src/main/
 │  ├─ SecretStore.java       AI Key 用系统密钥库（Keystore AES/GCM）加密存储
 │  ├─ Notifications.java     通知渠道
 │  ├─ ApkProvider.java       应用内更新的 APK 文件共享（FileProvider）
-│  └─ WidgetProvider.java    桌面小组件（Manifest 中临时禁用）
+│  ├─ WidgetProvider.java    桌面小组件（Manifest 中临时禁用）
+│  └─ NativeLogic.java       纯 JDK 逻辑（Content-Range / ZIP 魔数 / 文件名清洗 / 闹钟 requestCode），供 SakuraBridge、AlarmScheduler 与单测共用
 ├─ res/                     主题、图标、通知小图标
 └─ assets/www/              从项目根目录复制来的页面
+android/app/src/test/java/cn/sakura/schedule/NativeLogicTest.java   纯 Java main 断言（node tools/android-test.mjs 编译运行）
 android/mlkit-deps.txt      ML Kit 离线 OCR 依赖清单（group:artifact:version:ext）
 ```
 

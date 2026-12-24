@@ -1,0 +1,596 @@
+/* 樱花课程表 · 临时调整、课表外观、手机/无边界课表与主色色盘（由 app.css 按章节拆出，加载顺序即层叠顺序） */
+
+/* --------------------------- 临时调整（单次） --------------------------- */
+
+.stat.is-accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.stat.is-accent b { color: var(--accent); }
+
+.week-changes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.wc-label { font-size: 9.5px; letter-spacing: .14em; color: var(--accent); font-weight: 650; margin-right: 2px; }
+.wc-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 99px;
+  background: var(--surface-solid);
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+.wc-item b { font-size: 10.5px; font-weight: 600; color: var(--ink); }
+.wc-item span { color: var(--ink-3); }
+@media (hover: hover) {
+.wc-item:hover { border-color: var(--accent); }
+}
+.wc-item.is-cancel b { text-decoration: line-through; opacity: .7; }
+
+.block.is-temp {
+  border-style: dashed;
+  border-left-style: solid;
+  background:
+    repeating-linear-gradient(135deg,
+      color-mix(in srgb, var(--c) 8%, transparent) 0 7px,
+      transparent 7px 14px),
+    color-mix(in srgb, var(--c) calc(var(--course-mix) + 2%), var(--surface-solid));
+}
+.temp-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-style: normal;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: .06em;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: var(--c);
+  color: #fff;
+  opacity: .9;
+}
+.block.has-temp .warn-dot { left: 6px; right: auto; }
+
+.tag-temp {
+  display: inline-block;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  vertical-align: .12em;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.day-row.is-cancelled { opacity: .62; }
+.day-row.is-cancelled .what b { text-decoration: line-through; }
+.day-row.is-cancelled .when b { color: var(--ink-3); }
+.chip.is-cancel { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 22%, transparent); background: var(--danger-soft); }
+
+.ovr-block {
+  margin-top: 4px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line-2);
+}
+.ovr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.ovr-head > span { font-size: 10px; letter-spacing: .12em; color: var(--ink-3); font-weight: 600; }
+.ovr-empty { margin: 0; font-size: 11px; line-height: 1.6; color: var(--ink-3); }
+.ovr-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  margin-bottom: 5px;
+}
+.ovr-row b { display: block; font-size: 10.5px; font-weight: 600; }
+.ovr-row span { display: block; margin-top: 1px; font-size: 10px; color: var(--ink-3); }
+.ovr-row button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+}
+.ovr-row button svg { width: 12px; height: 12px; }
+@media (hover: hover) {
+.ovr-row button:hover { background: var(--danger-soft); color: var(--danger); }
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.seg button {
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+@media (hover: hover) {
+.seg button:hover { color: var(--ink); }
+}
+.seg button.is-active {
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.row.is-stack { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.row.is-stack .row-label span { max-width: 640px; }
+.row.is-stack .row-control { display: block; }
+
+/* ---- 可配置课表外观（对齐原 APK 的 TableConfig / ScheduleStyleConfig） ---- */
+.board { background-color: var(--board-bg, var(--surface)); }
+.board-head { background: color-mix(in srgb, var(--board-bg, var(--surface-solid)) 90%, transparent); }
+.board .head-cell, .board .head-gutter, .board .time-rail { border-color: var(--line-col, var(--line-2)); }
+.board .day-col { border-left-color: var(--line-col, var(--line-2)); }
+.board .days-wrap::before {
+  background: repeating-linear-gradient(to bottom, var(--line-col, var(--line-2)) 0 1px, transparent 1px var(--row-h));
+}
+.board.dotted .days-wrap::before {
+  background-image: linear-gradient(to right, var(--line-col, var(--line-2)) 0 6px, transparent 6px 12px);
+  background-size: 12px var(--row-h);
+  background-repeat: repeat;
+}
+.board.no-grid .days-wrap::before { display: none; }
+.board.no-grid .day-col, .board.no-grid .head-cell { border-left-color: transparent; }
+.head-cell .wd { font-size: var(--head-text, 10px); color: var(--grid-ink, var(--ink-3)); }
+.head-cell .dd { font-size: calc(var(--head-text, 11px) * 1.65); }
+.head-gutter, .time-cell span, .time-cell i { color: var(--grid-ink, var(--ink-3)); }
+.block {
+  opacity: var(--block-alpha, 1);
+  border-radius: var(--block-radius, 9px);
+  border-top-color: var(--stroke, color-mix(in srgb, var(--c) var(--course-line), transparent));
+  border-right-color: var(--stroke, color-mix(in srgb, var(--c) var(--course-line), transparent));
+  border-bottom-color: var(--stroke, color-mix(in srgb, var(--c) var(--course-line), transparent));
+  color: var(--block-ink, var(--ink));
+}
+.block-name { font-size: var(--block-text, 12.5px); }
+.block-meta { color: color-mix(in srgb, currentColor 62%, transparent); }
+.block-sub { color: color-mix(in srgb, currentColor 48%, transparent); }
+.block.is-dim { opacity: calc(var(--block-alpha, 1) * var(--other-alpha, .42)); filter: saturate(.55); }
+@media (hover: hover) {
+.block.is-dim:hover { opacity: calc(var(--block-alpha, 1) * .72); }
+}
+.block.is-center-h { align-items: center; text-align: center; }
+.block.is-center-v { justify-content: center; }
+.block.is-center-v .block-meta { margin-top: 0; }
+.block.is-center-v .block-sub { margin: 0; }
+
+/* ---- 设置分区 ---- */
+.settings-shell { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: start; }
+.seg-tabs { display: grid; gap: 3px; position: sticky; top: calc(var(--topbar-h) + 14px); padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.seg-tab { border: 0; border-radius: 9px; background: transparent; color: var(--ink-3); text-align: left; padding: 9px 11px; font-size: 12px; font-weight: 550; letter-spacing: .03em; }
+@media (hover: hover) {
+.seg-tab:hover { color: var(--ink); background: var(--accent-soft); }
+}
+.seg-tab.is-active { color: var(--accent-ink); background: var(--accent-soft); }
+.settings-panels { min-width: 0; }
+.settings-panels > .panel { margin-top: 0; }
+.color-input { width: 42px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-solid); cursor: pointer; }
+.range-val { min-width: 52px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 900px) {
+  .settings-shell { grid-template-columns: minmax(0, 1fr); }
+  .seg-tabs { display: flex; overflow-x: auto; position: relative; top: 0; }
+  .seg-tab { white-space: nowrap; }
+}
+
+.no-anim *, .no-anim *::before, .no-anim *::after { animation: none !important; transition: none !important; }
+
+/* --------------------------- 手机课表（一屏铺满） --------------------------- */
+/* 首页只留课表：日期/统计/示例提示/临时变动都排到课表之后，
+   格子按屏幕宽度均分，不再横向拖动。桌面端不受影响。 */
+
+@media (max-width: 760px) {
+  :root { --gutter-w: 27px; }
+
+  .week-page { display: flex; flex-direction: column; gap: 10px; max-width: 100%; }
+  .week-page .board-scroll {
+    order: 1;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border-radius: var(--r-md);
+  }
+  .week-page .board { min-width: 0; width: 100%; }
+  .week-page .week-lead {
+    order: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin: 0;
+  }
+  .week-page .week-lead > div:first-child { display: none; }
+  .week-page .week-lead .stat-row { gap: 5px; }
+  .week-page .week-lead .stat { padding: 3px 8px; font-size: 10px; }
+  .week-page .week-lead .stat b { font-size: 11.5px; }
+  .week-page .week-changes {
+    order: 3;
+    margin: 0;
+    gap: 6px;
+    padding: 8px 10px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .week-page .week-changes::-webkit-scrollbar { display: none; }
+  .week-page .wc-item { flex: none; }
+  .week-page .tip-bar { order: 4; margin: 0; padding: 10px 12px; font-size: 11px; }
+  .week-page > p { order: 5; margin: 2px 2px 0 !important; }
+  .week-page > .empty { order: 0; margin: 0; }
+
+  /* 表头与节次栏压缩 */
+  .board.is-compact .head-cell { padding: 7px 0 6px; }
+  .board.is-compact .head-gutter { padding-bottom: 6px; font-size: 8px; letter-spacing: .08em; }
+  .board.is-compact .head-cell .wd { letter-spacing: .03em; }
+  .board.is-compact .head-cell .dd { min-width: 21px; height: 21px; margin-top: 1px; padding: 0 3px; border-radius: 7px; }
+  .board.is-compact .time-cell { gap: 0; }
+  .board.is-compact .time-cell b { font-size: 9.5px; }
+  .board.is-compact .time-cell span { font-size: 7px; letter-spacing: -.04em; }
+  .board.is-compact .time-cell i { display: none; }
+
+  /* 课程格子：窄列下用更小的内边距和字号，名字最多三行 */
+  .board.is-compact .block {
+    left: calc(var(--lane, 0) * 100% / var(--lanes, 1) + 1px);
+    width: calc(100% / var(--lanes, 1) - 2px);
+    top: calc(var(--top, 0) * var(--row-h) + 2px);
+    height: calc(var(--span, 1) * var(--row-h) - 3px);
+    padding: 4px 3px 4px 5px;
+    border-left-width: 2px;
+    border-radius: 6px;
+    gap: 0;
+  }
+  .board.is-compact .block-name { line-height: 1.22; -webkit-line-clamp: 3; }
+  .board.is-compact .block-meta { font-size: 8px; line-height: 1.24; -webkit-line-clamp: 1; }
+  .board.is-compact .block-sub { font-size: 7.5px; }
+  .board.is-compact .block .warn-dot { top: 3px; right: 3px; width: 4px; height: 4px; }
+  .board.is-compact .temp-tag { top: 2px; right: 2px; padding: 1px 2px; font-size: 7px; }
+  .board.is-compact .slot span { width: 15px; height: 15px; font-size: 10px; }
+  .board.is-compact .now-line::before { width: 5px; height: 5px; left: -3px; top: -3px; }
+}
+
+/* 小屏手机：顶栏周切换与按钮再收一档，避免挤在一起 */
+@media (max-width: 380px) {
+  #topbar-slot { gap: 6px; }
+  .weeknav { padding: 2px; }
+  .weeknav .arrow { width: 24px; height: 24px; }
+  .weeknav-center { min-width: 92px; padding: 0 4px; }
+  .weeknav-center b { font-size: 11.5px; }
+  .weeknav-center i { font-size: 9.5px; }
+  .top-actions { gap: 4px; }
+  .icon-btn { width: 30px; height: 30px; }
+  .topbar .btn-soft { padding: 0 9px; }
+}
+
+@media (max-width: 380px) {
+  .topbar { padding: 0 10px; gap: 10px; }
+  .icon-btn { width: 28px; height: 28px; }
+  .top-actions { gap: 3px; }
+  .weeknav-center { min-width: 84px; }
+  .weeknav-center b { font-size: 11px; }
+  .weeknav-center i { font-size: 9px; }
+}
+
+/* ----------------------- 无边界课表（柔和版） ----------------------- */
+/* 去掉网格线、外框、阴影和节次栏；表头只留一二三四五六日，
+   用衬线字形做视觉锚点；课程块只靠一层很淡的颜色区分。 */
+
+.week-page .board-scroll { border-radius: 16px; }
+
+.week-page .board {
+  border: 0;
+  border-radius: 16px;
+  background-color: var(--surface-solid);
+  box-shadow: none;
+}
+
+.week-page .board-head {
+  position: static;
+  top: auto;
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.week-page .board .head-cell,
+.week-page .board .head-cell:first-of-type,
+.week-page .board .day-col {
+  border-left: 0;
+  background: none;
+}
+
+.week-page .board .day-col.is-weekend { background: none; }
+
+.week-page .board .day-col.is-today {
+  background: linear-gradient(180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 5%, transparent) 32%,
+    color-mix(in srgb, var(--accent) 11%, transparent) 56%,
+    color-mix(in srgb, var(--accent) 17%, transparent) 78%,
+    color-mix(in srgb, var(--accent) 24%, transparent) 100%);
+  border-radius: 0 0 14px 14px;
+}
+
+.week-page .board .days-wrap::before { display: none; }
+.week-page .board .head-gutter,
+.week-page .board .time-rail { border-right: 0; }
+
+/* 表头：一二三四五六日，衬线大字 */
+.week-page .board .head-cell { padding: 16px 0 12px; }
+.week-page .board .head-cell .wd {
+  display: block;
+  font-family: "Sakura Script", "Great Vibes", "Snell Roundhand", "Segoe Script", var(--font-ui), var(--font-display), cursive;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  padding-bottom: 4px;
+  color: color-mix(in srgb, var(--ink) 88%, transparent);
+}
+.week-page .board .head-cell .dd {
+  display: block;
+  min-width: 0;
+  height: auto;
+  margin: 4px auto 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.week-page .board .head-cell.is-today .wd { color: var(--accent); }
+.week-page .board .head-cell.is-today .dd {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+/* 课程块：只有一层淡色，不描边 */
+.week-page .board .block {
+  border: 0;
+  border-left: 0;
+  --cf: var(--c);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--cf) var(--fill, 55%), transparent),
+      color-mix(in srgb, var(--cf) var(--fill-low, 41%), transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cf) var(--fill-ring, 42%), transparent);
+}
+/* 深色主题下把课程色往浅处提一点，避免色块发闷、文字发糊 */
+html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var(--c) 64%, #e2edef); }
+@media (hover: hover) {
+.week-page .board .block:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--cf) 58%, transparent),
+    0 10px 20px -16px color-mix(in srgb, var(--cf) 70%, transparent);
+}
+}
+.week-page .board .block.is-temp {
+  background:
+    repeating-linear-gradient(135deg,
+      color-mix(in srgb, var(--cf) var(--fill-hatch, 16%), transparent) 0 7px,
+      transparent 7px 14px),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--cf) var(--fill, 55%), transparent),
+      color-mix(in srgb, var(--cf) var(--fill-low, 41%), transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cf) var(--fill-ring2, 58%), transparent);
+}
+.week-page .board .block-meta { color: color-mix(in srgb, var(--ink) 74%, transparent); }
+.week-page .board .block-sub { color: color-mix(in srgb, var(--ink) 62%, transparent); }
+
+@media (max-width: 760px) {
+  .week-page .board.is-compact .head-cell { padding: 6px 0 5px; }
+  .week-page .board.is-compact .head-cell .wd { font-size: 20px; padding-bottom: 6px; }
+  .week-page .board.is-compact .head-cell .dd { margin-top: 1px; font-size: 10px; }
+  .week-page .board.is-compact .head-cell.is-today .dd { text-underline-offset: 2px; }
+  .week-page .board.is-compact .block { border-radius: 8px; }
+}
+
+/* 白底上不再保留任何列线或外框 */
+
+/* 花体字在窄列里收一档，避免首尾字母的连笔越出格子 */
+.week-page .board .head-cell { padding-left: 2px; padding-right: 2px; }
+.week-page .board .head-cell .wd { font-size: 23px; }
+@media (max-width: 760px) {
+  .week-page .board.is-compact .head-cell { padding-left: 1px; padding-right: 1px; }
+  .week-page .board.is-compact .head-cell .wd { font-size: 18px; padding-bottom: 4px; }
+}
+
+@media (max-width: 760px) {
+  /* 首屏只给课表，统计与提示完全落到下一屏，避免在底栏后面露半截 */
+  .week-page .week-lead { margin-top: 24px; }
+}
+
+/* 白底两侧留一点呼吸，花体首字母不贴边 */
+.week-page .board { padding: 6px 8px 10px; }
+@media (max-width: 760px) {
+  .week-page .board.is-compact { padding: 4px 6px 8px; }
+}
+
+@media (max-width: 760px) {
+  .week-page .board.is-compact { padding: 2px 5px 4px; }
+  .week-page .board.is-compact .head-cell { padding-top: 6px; padding-bottom: 4px; }
+  .week-page .board.is-compact .head-cell .wd { padding-bottom: 3px; }
+}
+
+/* 320px 级小屏：花体再收一档，避免 Mon 与 Tue 连在一起 */
+@media (max-width: 360px) {
+  .week-page .board.is-compact .head-cell .wd { font-size: 15px; }
+  .week-page .board.is-compact .head-cell .dd { font-size: 9px; }
+}
+
+/* 恢复左侧时间栏：只留数字与时间，不加任何线 */
+.week-page .board .time-rail { border-right: 0; }
+.week-page .board .head-gutter { border-right: 0; }
+.week-page .board .time-cell { border-bottom: 0; }
+.week-page .board .time-cell b { font-size: 11px; }
+.week-page .board .time-cell span { font-size: 9px; }
+.week-page .board .time-cell i { font-size: 8.5px; }
+
+@media (max-width: 760px) {
+  :root { --gutter-w: 50px; }
+  .week-page .board.is-compact .head-gutter { font-size: 8px; letter-spacing: .1em; padding-bottom: 5px; }
+  .week-page .board.is-compact .time-cell { gap: 0; }
+  .week-page .board.is-compact .time-cell b { font-size: 10px; }
+  .week-page .board.is-compact .time-cell span { font-size: 8.5px; letter-spacing: 0; }
+  .week-page .board.is-compact .time-cell i { display: block; font-size: 8px; }
+}
+
+@media (max-width: 360px) {
+  :root { --gutter-w: 40px; }
+  .week-page .board.is-compact .time-cell b { font-size: 9px; }
+  .week-page .board.is-compact .time-cell span { font-size: 7.5px; }
+  .week-page .board.is-compact .time-cell i { font-size: 7px; }
+}
+
+@media (max-width: 380px) {
+  .week-page .board.is-compact .head-cell .wd { font-size: 14px; }
+}
+@media (max-width: 340px) {
+  .week-page .board.is-compact .head-cell .wd { font-size: 14px; }
+  .week-page .board.is-compact .block-name { font-size: 10px; }
+  .week-page .board.is-compact .block-meta { font-size: 7.5px; }
+}
+
+/* ------------------- 表头中文默认 / 英文可选 ------------------- */
+/* 默认“一二三…”用正常字体；外观里切到 English 时改用花体 Mon–Sun。 */
+.week-page .board .head-cell .wd {
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: .02em;
+  padding-bottom: 2px;
+  color: var(--ink-2);
+}
+.week-page .board .head-cell.is-today .wd { color: var(--accent); }
+
+.week-page .board .head-cell .wd.is-en {
+  font-family: "Sakura Script", "Great Vibes", "Snell Roundhand", "Segoe Script", var(--font-ui), var(--font-display), cursive;
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  padding-bottom: 4px;
+}
+
+@media (max-width: 760px) {
+  .week-page .board.is-compact .head-cell .wd { font-size: 15px; padding-bottom: 2px; }
+  .week-page .board.is-compact .head-cell .wd.is-en { font-size: 18px; padding-bottom: 4px; }
+}
+@media (max-width: 380px) {
+  .week-page .board.is-compact .head-cell .wd.is-en { font-size: 16px; }
+}
+@media (max-width: 340px) {
+  .week-page .board.is-compact .head-cell .wd { font-size: 14px; }
+  .week-page .board.is-compact .head-cell .wd.is-en { font-size: 14px; }
+}
+
+/* 课程名细一点；地点完整展示，宽度不够自然换行 */
+.week-page .board .block-name { font-weight: 500; letter-spacing: .008em; }
+.week-page .board .block-meta {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.3;
+}
+@media (max-width: 760px) {
+  .week-page .board.is-compact .block-name { -webkit-line-clamp: 2; }
+  .week-page .board.is-compact .block-meta { font-size: 8px; line-height: 1.25; }
+}
+
+@media (max-width: 760px) {
+  /* 名字给三行，别为了地点把课名截成省略号 */
+  .week-page .board.is-compact .block-name { -webkit-line-clamp: 3; }
+  .week-page .board.is-compact .block-meta { font-size: 8.5px; }
+}
+
+/* ------------------------- 主色色盘（配色面板） ------------------------- */
+.hue-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.hue-disc {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    #e46a6a, #e0a350, #d5cd56, #7fbf63, #55bfae, #5c95d6, #8a76d8, #cf6ab0, #e46a6a);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06), 0 4px 14px -10px rgba(0, 0, 0, .4);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.hue-center {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  background: hsl(var(--hue, 205) 62% 58%);
+  box-shadow: 0 0 0 4px var(--surface-solid), inset 0 0 0 1px rgba(0, 0, 0, .1);
+  transition: background .12s linear;
+}
+.hue-disc.is-off .hue-center { background: color-mix(in srgb, var(--accent) 16%, var(--surface-solid)); }
+.hue-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--surface-solid);
+  box-shadow: 0 0 0 2px hsl(var(--hue, 205) 62% 52%), 0 2px 6px rgba(0, 0, 0, .28);
+  transform: translate(-50%, -50%) rotate(calc(var(--hue, 205) * 1deg)) translateY(-42px);
+  pointer-events: none;
+  transition: transform .08s linear, box-shadow .12s linear;
+}
+.hue-disc.is-off .hue-knob { opacity: .5; }
+.hue-side { display: grid; gap: 5px; min-width: 190px; flex: 1; }
+.hue-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.hue-tip { font-size: 11px; line-height: 1.5; color: var(--ink-3); }
+@media (max-width: 760px) {
+  .hue-disc { width: 92px; height: 92px; }
+  .hue-knob { transform: translate(-50%, -50%) rotate(calc(var(--hue, 205) * 1deg)) translateY(-36px); }
+  .hue-side { min-width: 150px; }
+}
