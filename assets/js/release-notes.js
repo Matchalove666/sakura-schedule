@@ -8,6 +8,24 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.57.1',
+      date: '2026-12-24',
+      zh: {
+        title: '补齐设置卡片圆角边框与更细腻的纯主题色尘埃粒子',
+        items: [
+          '修复设置页卡片外层圆角缺失灰色边框的问题，将外边框统一移到卡片容器并收紧圆角',
+          '提醒删除消散粒子体积再缩至四分之一、数量翻 4 倍（1248 颗），精确解析并统一使用纯主题色绘制'
+        ]
+      },
+      en: {
+        title: 'Complete settings card corner borders & finer accent-only dust particles',
+        items: [
+          'Fixed missing gray borders on the outer rounded corners of Settings cards by moving the border onto the card container.',
+          'Reduced delete dissolve particle area to one-quarter and quadrupled count to 1,248 using the exact resolved theme accent color.'
+        ]
+      }
+    },
+    {
       version: '1.57.0',
       date: '2026-12-24',
       zh: {

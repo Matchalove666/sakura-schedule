@@ -49,18 +49,14 @@
   align-items: center;
   gap: 12px;
   padding: 13px 15px;
-  border: 1px solid var(--line);
-  border-bottom: 0;
+  border: 0;
   background: var(--surface-solid);
   text-align: left;
   font-family: inherit;
   color: var(--ink);
   transition: background .16s var(--ease);
 }
-.set-item:first-of-type { border-radius: 14px 14px 0 0; }
-.set-item:last-of-type { border-bottom: 1px solid var(--line); border-radius: 0 0 14px 14px; }
-.set-item:first-of-type:last-of-type { border-radius: 14px; }
-.set-item + .set-item { border-top-color: var(--line-2); }
+.set-item + .set-item { border-top: 1px solid var(--line-2); }
 @media (hover: hover) {
 .set-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface-solid)); }
 }
@@ -229,17 +225,18 @@
   .week-today { width: 26px; height: 26px; }
 }
 
-/* --------------------- 个人页列表：卡片更圆 --------------------- */
+/* --------------------- 个人页列表：统一外框细边，四边圆角完整闭合 --------------------- */
 .set-card {
   margin: 0 2px;
-  border-radius: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
   background: var(--surface-solid);
-  box-shadow: 0 1px 2px rgba(23, 39, 46, .035), 0 10px 26px -22px rgba(23, 39, 46, .28);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
-.set-item { border-radius: 0; }
+.set-item { border-radius: 0; border-left: 0; border-right: 0; }
 .set-item:last-of-type { border-bottom: 0; }
-.set-search { border-radius: 18px; }
+.set-search { border-radius: 14px; }
 
 /* 底部导航：图标和文字再大一点（覆盖前面的统一 15px 规则） */
 @media (max-width: 960px) {

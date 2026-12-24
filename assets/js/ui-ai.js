@@ -380,39 +380,46 @@
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.scale(dpr, dpr);
-        /* 解析当前主题色 --accent，统一使用主题色并仅做明暗微调 */
-        const rawHex = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#e15a95').trim();
-        let br = 225, bg = 90, bb = 149;
-        const mHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(rawHex);
-        if (mHex) {
-          let h = mHex[1];
-          if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-          br = parseInt(h.slice(0, 2), 16);
-          bg = parseInt(h.slice(2, 4), 16);
-          bb = parseInt(h.slice(4, 6), 16);
+        /* 精确解析当前主题色 --accent（兼容 #hex 与 rgb/rgba），统一纯主题色不混杂灰白 */
+        const probe = document.createElement('span');
+        probe.style.cssText = 'position:fixed;left:-9999px;color:var(--accent)';
+        document.body.appendChild(probe);
+        const computed = getComputedStyle(probe).color || '';
+        probe.remove();
+        let br = 164, bg = 94, bb = 63;
+        const mRgb = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(computed);
+        if (mRgb) {
+          br = Number(mRgb[1]); bg = Number(mRgb[2]); bb = Number(mRgb[3]);
+        } else {
+          const rawHex = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#a45e3f').trim();
+          const mHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(rawHex);
+          if (mHex) {
+            let h = mHex[1];
+            if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+            br = parseInt(h.slice(0, 2), 16);
+            bg = parseInt(h.slice(2, 4), 16);
+            bb = parseInt(h.slice(4, 6), 16);
+          }
         }
-        const count = 312;
+        const accentFill = 'rgb(' + br + ',' + bg + ',' + bb + ')';
+        const count = 1248; /* 312 × 4 */
         const particles = new Array(count);
         for (let i = 0; i < count; i++) {
-          const tint = (Math.random() - 0.35) * 42;
-          const cr = Math.max(0, Math.min(255, Math.round(br + tint)));
-          const cg = Math.max(0, Math.min(255, Math.round(bg + tint)));
-          const cb = Math.max(0, Math.min(255, Math.round(bb + tint)));
           particles[i] = {
-            x: r.left + r.width * (0.02 + Math.random() * 0.96),
-            y: r.top + r.height * (0.06 + Math.random() * 0.88),
-            dx: (Math.random() - 0.5) * 140,
-            dy: -18 - Math.random() * 72,
-            rad: 0.4 + Math.random() * 0.55,
-            delay: Math.random() * 240,
+            x: r.left + r.width * (0.01 + Math.random() * 0.98),
+            y: r.top + r.height * (0.04 + Math.random() * 0.92),
+            dx: (Math.random() - 0.5) * 145,
+            dy: -16 - Math.random() * 76,
+            sz: 0.44 + Math.random() * 0.52, /* 面积约原粒子的 1/4（半径减半） */
+            delay: Math.random() * 260,
             dur: 1180 + Math.random() * 380,
-            alpha: 0.55 + Math.random() * 0.4,
-            rgb: cr + ',' + cg + ',' + cb
+            alpha: 0.5 + Math.random() * 0.45
           };
         }
+        ctx.fillStyle = accentFill;
         document.body.appendChild(canvas);
         const t0 = performance.now();
-        const total = 1800;
+        const total = 1850;
         const tick = now => {
           const elapsed = now - t0;
           ctx.clearRect(0, 0, vw, vh);
@@ -424,13 +431,11 @@
             const ease = 1 - Math.pow(1 - t, 3);
             const x = p.x + p.dx * ease;
             const y = p.y + p.dy * ease + 12 * t * t;
-            const a = p.alpha * (1 - t * t);
-            const rad = Math.max(0.2, p.rad * (1 - t * 0.55));
-            ctx.fillStyle = 'rgba(' + p.rgb + ',' + a.toFixed(3) + ')';
-            ctx.beginPath();
-            ctx.arc(x, y, rad, 0, Math.PI * 2);
-            ctx.fill();
+            const sz = Math.max(0.28, p.sz * (1 - t * 0.5));
+            ctx.globalAlpha = p.alpha * (1 - t * t);
+            ctx.fillRect(x, y, sz, sz);
           }
+          ctx.globalAlpha = 1;
           if (elapsed < total) requestAnimationFrame(tick);
           else canvas.remove();
         };

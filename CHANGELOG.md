@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.57.1] - 2026-12-24
+
+### Fixed
+
+- **设置页卡片圆角边框缺失（`profile.css`）**：将外框 `1px solid var(--line)` 从被裁切的 `.set-item` 统一移到 `.set-card`（`border-radius: 16px`），组内仅保留顶部分割线，四边圆角完全闭合。
+
+### Changed
+
+- **更细腻的纯主题色尘埃消散（`ui-ai.js`）**：删除粒子体积缩至约四分之一（边长 `0.44–0.96px`）、数量翻 4 倍（`312 → 1248` 颗），移除混色偏移并精确读取当前主题 `--accent` 的真实 RGB（兼容 `#hex` 与 `rgb()`），改用 `fillRect` + `globalAlpha` 保持流畅。
+
 ## [1.57.0] - 2026-12-24
 
 ### Added
