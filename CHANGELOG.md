@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.57.5] - 2026-12-24
+
+### Changed
+
+- **全局隐藏滚动条（`base.css` / `MainActivity.java`）**：所有滚动容器与 WebView 隐藏垂直/水平滚动条，避免滑动时右侧出现系统滑条。
+- **恢复原生 1:1 滚动灵敏度（`ui-gestures.js`）**：移除人工 `FACTOR = 0.9` 与 `preventDefault` 拦截限速，交由系统原生滚动与物理惯性处理，手感接近微信。
+- **底栏切页滑页动画（`base.css`）**：`viewSlideNext` / `viewSlidePrev` 改为 `translateX(±30%) → 0`、`opacity: .92 → 1`（`280ms`），衔接自然干脆。
+
 ## [1.57.4] - 2026-12-24
 
 ### Changed

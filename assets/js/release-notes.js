@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.57.5',
+      date: '2026-12-24',
+      zh: {
+        title: '隐藏全部滚动条、微信级原生 1:1 滚动与滑页切页动画',
+        items: [
+          '全局隐藏页面、弹窗与列表的右侧滚动条（含 Android WebView 原生滚动条）',
+          '移除人工 JS 滑动限速拦截，恢复系统原生 1:1 跟手与物理抛掷惯性（参考微信滑动灵敏度）',
+          '底部导航切换动画升级为更干脆的左右滑页衔接（translateX 30% 平滑滑入，保持高清晰度）'
+        ]
+      },
+      en: {
+        title: 'Hidden scrollbars, native 1:1 scrolling & crisp page-slide transitions',
+        items: [
+          'Hidden vertical and horizontal scrollbars globally across pages, modals, lists, and Android WebView.',
+          'Removed artificial JS scroll damping so scrolling uses native 1:1 tracking and system momentum.',
+          'Upgraded bottom tab transitions to a crisp horizontal page-slide glide.'
+        ]
+      }
+    },
+    {
       version: '1.57.4',
       date: '2026-12-24',
       zh: {

@@ -4,6 +4,19 @@
 
 /* --------------------------------- 底纹 -------------------------------- */
 
+/* 全局隐藏所有滚动条（页面、弹窗、列表），保持清爽观感 */
+html, body, * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .wash {
   position: fixed;
   inset: -12%;
@@ -71,15 +84,15 @@ html.no-anim .app.is-view-switch { animation: none; }
   padding: 26px 32px 84px;
   overflow-x: clip;
 }
-/* 仅真正切换页面时播放方向感知滑入，同页 render(true) 不再整屏闪白 */
+/* 仅真正切换页面时播放类似左右滑页的衔接动画，同页 render(true) 不再整屏闪白 */
 .app.is-view-switch .view {
   animation: viewIn .26s cubic-bezier(.22, 1, .36, 1) both;
 }
 .app.is-view-switch.is-dir-next .view {
-  animation: viewSlideNext .26s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewSlideNext .28s cubic-bezier(.22, 1, .36, 1) both;
 }
 .app.is-view-switch.is-dir-prev .view {
-  animation: viewSlidePrev .26s cubic-bezier(.22, 1, .36, 1) both;
+  animation: viewSlidePrev .28s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 @keyframes viewIn {
@@ -87,12 +100,12 @@ html.no-anim .app.is-view-switch { animation: none; }
   to { opacity: 1; transform: none; }
 }
 @keyframes viewSlideNext {
-  from { opacity: .35; transform: translateX(14px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: .92; transform: translateX(30%); }
+  to { opacity: 1; transform: translateX(0); }
 }
 @keyframes viewSlidePrev {
-  from { opacity: .35; transform: translateX(-14px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: .92; transform: translateX(-30%); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 /* 主题切换圆形扩散转场（View Transition API） */
