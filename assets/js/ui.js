@@ -115,10 +115,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.23';
+  const APP_VERSION = '1.56.24';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.24',
+      date: '2026-12-24',
+      title: '列表排版节奏优化与课程详情局部无闪更新',
+      items: [
+        '收紧设置、今日待办与导入导出卡片的内外边距节奏，设置分组补齐清晰细边框与紧凑圆角',
+        '课程详情中的一键缺勤、展开缺勤上限与调整上限改为局部 DOM 更新，不再重建整个抽屉'
+      ]
+    },
     {
       version: '1.56.23',
       date: '2026-12-24',
@@ -9096,7 +9105,9 @@
           const cur = c.attendance || { leave: 0, absent: 0, limit: 3, marks: [] };
           const marks = Array.isArray(cur.marks) ? cur.marks.slice() : [];
           const idx = marks.indexOf(mark);
+          const limit = Number(cur.limit) || 3;
           let nextAbsent = Number(cur.absent) || 0;
+          const nowMarked = idx < 0;
           if (idx >= 0) {
             marks.splice(idx, 1);
             nextAbsent = Math.max(0, nextAbsent - 1);
@@ -9105,21 +9116,61 @@
           } else {
             if (mark) marks.push(mark);
             nextAbsent = Math.min(99, nextAbsent + 1);
-            this.tapFeedback(nextAbsent >= Math.max(1, (cur.limit || 3) - 1) ? 'error' : 'click');
-            this.toast('已标记缺勤（' + nextAbsent + '/' + (cur.limit || 3) + '）', nextAbsent >= (cur.limit || 3));
+            this.tapFeedback(nextAbsent >= Math.max(1, limit - 1) ? 'error' : 'click');
+            this.toast('已标记缺勤（' + nextAbsent + '/' + limit + '）', nextAbsent >= limit);
           }
           S.upsertCourse({
             ...c,
-            attendance: { leave: cur.leave || 0, absent: nextAbsent, limit: cur.limit || 3, marks }
+            attendance: { leave: cur.leave || 0, absent: nextAbsent, limit, marks }
           });
-          this.renderModal();
+          /* 局部更新详情抽屉内的缺勤计数与按钮，不重建整个弹窗 DOM */
+          const sheet = el.closest ? el.closest('.detail-sheet') : document.querySelector('.detail-sheet');
+          if (sheet) {
+            const badge = sheet.querySelector('.ds-att-badge');
+            if (badge) {
+              badge.textContent = i18nText('缺勤 ' + nextAbsent + '/' + limit);
+              badge.classList.toggle('is-warn', nextAbsent >= Math.max(1, limit - 1));
+            }
+            const btn = (el.classList && el.classList.toggle) ? el : sheet.querySelector('.ds-absent-btn');
+            if (btn) {
+              btn.classList.toggle('is-on', nowMarked);
+              btn.textContent = i18nText(nowMarked ? '已缺勤' : '缺勤');
+            }
+          } else {
+            this.renderModal();
+          }
           break;
         }
         case 'toggle-att-limit': {
           if (this.state.modal && this.state.modal.type === 'detail') {
             this.state.modal.attLimitOpen = !this.state.modal.attLimitOpen;
             this.tapFeedback('tick');
-            this.renderModal();
+            const sheet = el.closest ? el.closest('.detail-sheet') : document.querySelector('.detail-sheet');
+            const card = sheet ? sheet.querySelector('.ds-card') : null;
+            const c = S.course(el.dataset.id);
+            if (card && c) {
+              const exist = card.querySelector('.ds-att-limit-bar');
+              if (!this.state.modal.attLimitOpen) {
+                if (exist) exist.remove();
+              } else if (!exist) {
+                const limitVal = Number((c.attendance || {}).limit) || 3;
+                const bar = document.createElement('div');
+                bar.className = 'ds-att-limit-bar';
+                bar.innerHTML =
+                  '<span>' + i18nText('缺勤提醒上限') + '</span>' +
+                  '<div class="ds-att-ctrl">' +
+                    '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + c.id + '" data-field="limit" data-delta="-1" aria-label="减少上限">−</button>' +
+                    '<b>' + limitVal + '</b>' +
+                    '<button type="button" class="btn btn-sm btn-ghost" data-act="att-step" data-id="' + c.id + '" data-field="limit" data-delta="1" aria-label="增加上限">+</button>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-sm btn-soft" data-act="toggle-att-limit" data-id="' + c.id + '">' + i18nText('完成') + '</button>';
+                const titleEl = card.querySelector('.ds-title');
+                if (titleEl && titleEl.nextSibling) card.insertBefore(bar, titleEl.nextSibling);
+                else card.appendChild(bar);
+              }
+            } else {
+              this.renderModal();
+            }
           }
           break;
         }
@@ -9140,7 +9191,18 @@
           S.upsertCourse({ ...c, attendance: next });
           if (field === 'absent' && delta > 0 && next.absent >= Math.max(1, next.limit - 1)) this.tapFeedback('error');
           if (this.state.modal && this.state.modal.type === 'detail') this.state.modal.attLimitOpen = true;
-          this.renderModal();
+          const sheet = el.closest ? el.closest('.detail-sheet') : document.querySelector('.detail-sheet');
+          if (sheet) {
+            const badge = sheet.querySelector('.ds-att-badge');
+            if (badge) {
+              badge.textContent = i18nText('缺勤 ' + next.absent + '/' + next.limit);
+              badge.classList.toggle('is-warn', next.absent >= Math.max(1, next.limit - 1));
+            }
+            const limNum = sheet.querySelector('.ds-att-limit-bar .ds-att-ctrl b');
+            if (limNum) limNum.textContent = String(next.limit);
+          } else {
+            this.renderModal();
+          }
           break;
         }
         case 'open-compare': {

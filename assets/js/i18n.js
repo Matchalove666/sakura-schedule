@@ -1650,7 +1650,11 @@
     '卡片表面改为高不透明实色并去掉普通卡片的冷色悬浮阴影，改用清晰细边区分层次': 'Switched card surfaces to solid fills and removed cold floating shadows in favor of crisp hairlines.',
     '全局按压与切换动画由 Q 弹过冲改为无过冲阻尼曲线，并收敛按压缩放幅度': 'Replaced bouncy overshoot easing with grounded no-overshoot damping and subtler press scales.',
     '修复今日页面左右滑动待办卡片时页面抽搐的问题（增加 pan-y 锁轴与横向裁剪）': 'Fixed horizontal jitter when swiping across todo cards on the Today view with pan-y locking and overflow clipping.',
-    '彻底修复底部导航栏重复点击当前页时 CSS :active 仍触发回弹的问题': 'Fixed active bottom tab still bouncing via CSS :active when tapped repeatedly.'
+    '彻底修复底部导航栏重复点击当前页时 CSS :active 仍触发回弹的问题': 'Fixed active bottom tab still bouncing via CSS :active when tapped repeatedly.',
+    /* v1.56.24 */
+    '列表排版节奏优化与课程详情局部无闪更新': 'Tighter card rhythm & flicker-free attendance updates',
+    '收紧设置、今日待办与导入导出卡片的内外边距节奏，设置分组补齐清晰细边框与紧凑圆角': 'Tightened padding and spacing rhythm across Settings, Today todos, and Transfer cards with crisp grouped hairlines.',
+    '课程详情中的一键缺勤、展开缺勤上限与调整上限改为局部 DOM 更新，不再重建整个抽屉': 'Updated attendance toggling and limit controls inside the course detail sheet in-place without rebuilding the modal.'
   };
 
   const W = {

@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.24] - 2026-12-24
+
+### Changed
+
+- **列表与卡片排版节奏（`app.css`）**：收紧设置分组（`13px 15px`、`14px` 圆角、`1px` 分组细边）、今日待办（`gap: 5px`、`11px` 圆角）与导入导出卡片（`gap: 14px`、`padding: 16px 18px`）的内外间距，层次更紧凑有序。
+- **减少抽屉重建闪烁（`ui.js`）**：课程详情抽屉内的 `toggle-absent`、`toggle-att-limit`、`att-step` 改为局部 DOM 更新，不再调用 `renderModal()` 重建整个抽屉。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.24 公告英文断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.23] - 2026-12-24
 
 ### Changed

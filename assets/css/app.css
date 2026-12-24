@@ -1355,16 +1355,16 @@ body.is-block-drag .block { cursor: grabbing; }
 
 /* ------------------------------ 导入导出 ------------------------------ */
 
-.tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .tool {
-  padding: 20px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .tool-head { display: flex; align-items: flex-start; gap: 11px; }
 .tool-ico {
@@ -3224,10 +3224,10 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
 
 .set-list { margin: 0 2px; }
 .set-group-label {
-  margin: 20px 12px 7px;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: .14em;
+  margin: 18px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
   color: var(--ink-3);
 }
 .set-item {
@@ -3235,18 +3235,19 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
   width: 100%;
   align-items: center;
   gap: 12px;
-  padding: 15px 16px;
-  border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
   background: var(--surface-solid);
   text-align: left;
   font-family: inherit;
   color: var(--ink);
   transition: background .16s var(--ease);
 }
-.set-item:first-of-type { border-radius: 18px 18px 0 0; }
-.set-item:last-of-type { border-bottom: 0; border-radius: 0 0 18px 18px; }
-.set-item:first-of-type:last-of-type { border-radius: 18px; }
+.set-item:first-of-type { border-radius: 14px 14px 0 0; }
+.set-item:last-of-type { border-bottom: 1px solid var(--line); border-radius: 0 0 14px 14px; }
+.set-item:first-of-type:last-of-type { border-radius: 14px; }
+.set-item + .set-item { border-top-color: var(--line-2); }
 @media (hover: hover) {
 .set-item:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface-solid)); }
 }
@@ -5124,8 +5125,8 @@ button.mini-card {
 .today-tasks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: 5px;
+  margin-bottom: 14px;
   touch-action: pan-y;
 }
 .tt-row {
@@ -5133,7 +5134,7 @@ button.mini-card {
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--surface);
   border: 1px solid var(--line);
   min-width: 0;
