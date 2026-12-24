@@ -63,12 +63,13 @@ html.no-anim .app.is-view-switch { animation: none; }
 }
 .sidebar::-webkit-scrollbar { display: none; }
 
-.main { min-width: 0; }
+.main { min-width: 0; overflow-x: clip; }
 
 .view {
   max-width: 1280px;
   margin: 0 auto;
   padding: 26px 32px 84px;
+  overflow-x: clip;
   animation: viewIn .32s var(--ease-out) both;
 }
 
@@ -2270,7 +2271,7 @@ body.is-block-drag .block { cursor: grabbing; }
   @keyframes tickRay { from { opacity: 0; } to { opacity: 1; } }
 
   .tab[data-view="settings"].is-anim .tick-head {
-    animation: tickHead .55s cubic-bezier(.34, 1.56, .64, 1);
+    animation: tickHead .36s cubic-bezier(.2, 0, 0, 1);
   }
   @keyframes tickHead {
     0% { transform: translateY(0); }
@@ -3444,19 +3445,18 @@ html[data-theme="night"] .week-page .board .block { --cf: color-mix(in srgb, var
   -webkit-tap-highlight-color: transparent;
 }
 .tab svg {
-  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), opacity .2s var(--ease);
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), opacity .16s var(--ease);
 }
-.tab:active { transform: scale(.9); }
-.tab:active svg { transform: scale(.78); opacity: .7; }
+.tab:not(.is-active):active { transform: scale(.95); }
+.tab:not(.is-active):active svg { transform: scale(.9); opacity: .78; }
 .tab.is-active svg {
-  transform: translateY(-1px) scale(1.06);
-  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--accent) 34%, transparent));
+  transform: translateY(-1px) scale(1.02);
+  filter: none;
 }
-.tab.is-active svg { animation: tabPop .34s cubic-bezier(.34, 1.56, .64, 1); }
+.tab.is-active svg { animation: tabPop .22s cubic-bezier(.2, 0, 0, 1); }
 @keyframes tabPop {
-  0% { transform: translateY(2px) scale(.82); opacity: .4; }
-  60% { transform: translateY(-2px) scale(1.1); opacity: 1; }
-  100% { transform: translateY(-1px) scale(1.06); }
+  0% { transform: translateY(1px) scale(.95); opacity: .75; }
+  100% { transform: translateY(-1px) scale(1.02); opacity: 1; }
 }
 
 /* ------------------- 所有可点元素：统一的按下 / 悬浮反馈 ------------------- */
@@ -3485,7 +3485,7 @@ thead button,
 .swatches button {
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform .2s cubic-bezier(.34, 1.45, .64, 1),
+    transform .18s cubic-bezier(.2, 0, 0, 1),
     box-shadow .2s var(--ease),
     background-color .18s var(--ease),
     border-color .18s var(--ease),
@@ -3540,8 +3540,8 @@ thead button,
 }
 
 /* 开关拨动的手感 */
-.switch i { transition: background-color .2s var(--ease), transform .18s cubic-bezier(.34, 1.4, .64, 1); }
-.switch i::after { transition: transform .22s cubic-bezier(.34, 1.4, .64, 1); }
+.switch i { transition: background-color .18s var(--ease), transform .16s cubic-bezier(.2, 0, 0, 1); }
+.switch i::after { transition: transform .18s cubic-bezier(.2, 0, 0, 1); }
 .switch:active i { transform: scale(.9); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3624,7 +3624,7 @@ button, .tab, .nav-item, .set-item, .seg-tab, .chip, .week-chip, .week-cell,
   background: var(--panel-ink);
   box-shadow: 0 8px 22px -10px rgba(12, 22, 26, .55);
   cursor: pointer;
-  transition: transform .2s cubic-bezier(.34, 1.45, .64, 1), box-shadow .2s var(--ease);
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), box-shadow .18s var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
 .ai-fab svg { width: 24px; height: 24px; }
@@ -4379,7 +4379,7 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), color .16s ease;
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), color .16s ease;
 }
 .memo-pin-star.is-pin { color: var(--accent); }
 .pop-menu-item.is-danger,
@@ -5000,19 +5000,18 @@ button.mini-card {
   .status-card .t { font-size: 26px; }
 }
 
-/* 底部导航栏：保持原本清爽实底与无色块，仅保留图标弹性微动效 */
+/* 底部导航栏：保持原本清爽实底与无色块，克制阻尼切换；当前页重复点击无任何回弹 */
 .tabbar .tab svg {
-  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1);
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1);
 }
-.tabbar .tab:active svg {
-  transform: scale(.86);
+.tabbar .tab:not(.is-active):active svg {
+  transform: scale(.92);
 }
 .tabbar .tab.is-active svg {
-  animation: tabPop .34s cubic-bezier(.34, 1.56, .64, 1);
+  animation: tabPop .22s cubic-bezier(.2, 0, 0, 1);
 }
 @keyframes tabPop {
-  0% { transform: scale(.84) translateY(1px); }
-  55% { transform: scale(1.16) translateY(-2px); }
+  0% { transform: scale(.95) translateY(1px); }
   100% { transform: scale(1) translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -5127,6 +5126,7 @@ button.mini-card {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 12px;
+  touch-action: pan-y;
 }
 .tt-row {
   display: flex;
@@ -5136,6 +5136,8 @@ button.mini-card {
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--line);
+  min-width: 0;
+  touch-action: pan-y;
 }
 .tt-check {
   width: 18px;
@@ -5266,7 +5268,7 @@ button.mini-card {
   color: var(--ink-3);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  transition: color .16s ease, opacity .16s ease, transform .18s cubic-bezier(.34, 1.56, .64, 1);
+  transition: color .16s ease, opacity .16s ease, transform .16s cubic-bezier(.2, 0, 0, 1);
 }
 .ds-att-badge:hover { color: var(--ink-2); }
 .ds-att-badge:active { transform: scale(.94); opacity: .75; }
@@ -5314,7 +5316,7 @@ button.mini-card {
   font-weight: 550;
   cursor: pointer;
   font-family: inherit;
-  transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, color .16s ease, border-color .16s ease;
+  transition: transform .16s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, color .16s ease, border-color .16s ease;
 }
 .ds-absent-btn:active { transform: scale(.94); }
 .ds-absent-btn.is-on {
@@ -5392,25 +5394,25 @@ button.mini-card {
   overflow: hidden;
 }
 
-/* 按压弹簧微缩回弹（兼容 :active 与 JS 即时 .is-pressed） */
+/* 按压阻尼微缩反馈（无过冲，兼容 :active 与 JS 即时 .is-pressed） */
 .btn, .icon-btn, .tab, .ds-quick-btn, .ds-icon-btn, .chip, .week-cell, .seg button, .seg-tab {
-  transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease, box-shadow .18s ease, opacity .16s ease;
+  transition: transform .16s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, border-color .16s ease, box-shadow .18s ease, opacity .16s ease;
 }
 .set-item, .day-row, .mini-card, .exam-card, .palette-btn, .sheet-main, .tt-row {
-  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease;
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, border-color .16s ease;
 }
 .btn:active:not(:disabled), .btn.is-pressed:not(:disabled),
 .ds-quick-btn:active, .ds-quick-btn.is-pressed,
 .seg button:active, .seg button.is-pressed,
 .seg-tab:active, .seg-tab.is-pressed {
-  transform: scale(.948);
+  transform: scale(.98);
 }
 .icon-btn:active:not(:disabled), .icon-btn.is-pressed:not(:disabled),
 .ds-icon-btn:active, .ds-icon-btn.is-pressed,
 .chip:active, .chip.is-pressed,
 .week-cell:active, .week-cell.is-pressed,
-.tt-check:active, .tab:active, .tab.is-pressed {
-  transform: scale(.9);
+.tt-check:active, .tab:not(.is-active):active, .tab:not(.is-active).is-pressed {
+  transform: scale(.95);
 }
 .set-item:active, .set-item.is-pressed,
 .day-row:active, .day-row.is-pressed,
@@ -5419,17 +5421,17 @@ button.mini-card {
 .exam-card:active, .exam-card.is-pressed,
 .palette-btn:active, .palette-btn.is-pressed,
 .sheet-main:active, .sheet-main.is-pressed {
-  transform: scale(.975);
+  transform: scale(.99);
 }
 .memo-pin-star:active, .memo-pin-star.is-pressed {
-  transform: scale(.86);
+  transform: scale(.92);
 }
 .week-page .board .block {
-  transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s ease, opacity .18s ease;
+  transition: transform .16s cubic-bezier(.2, 0, 0, 1), box-shadow .18s ease, opacity .18s ease;
 }
 .week-page .board .block:active:not(.is-dragging),
 .week-page .board .block.is-pressed:not(.is-dragging) {
-  transform: scale(.958);
+  transform: scale(.982);
 }
 
 /* 柔和落指涟漪：轻柔不抢眼，但在正常亮度下清晰可见 */
@@ -5454,7 +5456,7 @@ html[data-theme="night"] .sakura-ripple {
 
 /* 开关果冻拉伸 */
 .switch i::after {
-  transition: transform .26s cubic-bezier(.34, 1.56, .64, 1), width .16s ease;
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), width .16s ease;
 }
 .switch:active i::after {
   width: 22px;
@@ -5462,10 +5464,10 @@ html[data-theme="night"] .sakura-ripple {
 
 /* 待办勾选弹簧 */
 .tt-check {
-  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background-color .16s ease, border-color .16s ease;
+  transition: transform .16s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, border-color .16s ease;
 }
 .tt-check.is-done {
-  animation: checkPop .28s cubic-bezier(.34, 1.56, .64, 1);
+  animation: checkPop .2s cubic-bezier(.2, 0, 0, 1);
 }
 @keyframes checkPop {
   0% { transform: scale(.8); }
@@ -5509,7 +5511,7 @@ html[data-theme="night"] .sakura-ripple {
 
 /* Toast 弹簧弹入 */
 .toast.is-show {
-  animation: toastPop .28s cubic-bezier(.34, 1.56, .64, 1);
+  animation: toastPop .2s cubic-bezier(.2, 0, 0, 1);
 }
 @keyframes toastPop {
   0% { opacity: 0; transform: translate(-50%, 10px) scale(.94); }

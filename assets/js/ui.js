@@ -115,10 +115,21 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.22';
+  const APP_VERSION = '1.56.23';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.23',
+      date: '2026-12-24',
+      title: '实色稳重质感、阻尼按压与滑动/底栏修复',
+      items: [
+        '卡片表面改为高不透明实色并去掉普通卡片的冷色悬浮阴影，改用清晰细边区分层次',
+        '全局按压与切换动画由 Q 弹过冲改为无过冲阻尼曲线，并收敛按压缩放幅度',
+        '修复今日页面左右滑动待办卡片时页面抽搐的问题（增加 pan-y 锁轴与横向裁剪）',
+        '彻底修复底部导航栏重复点击当前页时 CSS :active 仍触发回弹的问题'
+      ]
+    },
     {
       version: '1.56.22',
       date: '2026-12-24',
@@ -7044,8 +7055,12 @@
           const y = e.touches[0].clientY;
           const raw = st.y0 - y;
           if (!st.moved) {
+            if (Math.abs(e.touches[0].clientX - st.x0) > 6 && Math.abs(e.touches[0].clientX - st.x0) >= Math.abs(raw)) {
+              st.on = false;
+              instant(false);
+              return;
+            }
             if (Math.abs(raw) < 7) return;
-            if (Math.abs(e.touches[0].clientX - st.x0) > Math.abs(raw)) { st.on = false; return; }
             st.moved = true;
           }
           e.preventDefault();
@@ -7210,7 +7225,7 @@
           }
           const willSwitch = next !== self.state.week;
           const dur = willSwitch ? 320 : 380;
-          const ease = willSwitch ? 'cubic-bezier(.22,.61,.36,1)' : 'cubic-bezier(.34,1.56,.64,1)';
+          const ease = willSwitch ? 'cubic-bezier(.22,.61,.36,1)' : 'cubic-bezier(.2,0,0,1)';
           track.style.transition = 'transform ' + dur + 'ms ' + ease;
           track.style.transform = 'translateX(' + target + 'px)';
           if (willSwitch) {
@@ -7565,7 +7580,7 @@
       })();
 
       /* 全局落指按压态（.is-pressed）+ 柔和涟漪：规避 Android WebView 滚动容器内 :active 延迟/失效 */
-      let pressedEl = null;
+      let pressedEl = null, pressX0 = 0, pressY0 = 0;
       const clearPressed = () => {
         if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; }
       };
@@ -7576,11 +7591,18 @@
         /* 底部导航已在当前页时：重复点击无任何回弹/涟漪反馈 */
         if (hit.classList.contains('tab') && hit.dataset.view === self.state.view) return;
         clearPressed();
+        pressX0 = e.clientX;
+        pressY0 = e.clientY;
         if (self.motionOn() && !hit.disabled) {
           pressedEl = hit;
           hit.classList.add('is-pressed');
         }
         self.spawnRipple(hit, e);
+      }, { passive: true });
+      document.addEventListener('pointermove', e => {
+        if (pressedEl && (Math.abs(e.clientX - pressX0) > 8 || Math.abs(e.clientY - pressY0) > 8)) {
+          clearPressed();
+        }
       }, { passive: true });
       document.addEventListener('pointerup', clearPressed, { passive: true });
       document.addEventListener('pointercancel', clearPressed, { passive: true });

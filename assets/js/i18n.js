@@ -1644,7 +1644,13 @@
     '修复展开提醒时间滚轮时因隐藏态提前锁定导致空白的问题，默认定位到当前时间': 'Fixed time wheel staying blank when initialized while hidden; now snaps cleanly to the current time on open.',
     '删除粒子消散改为单画布微粒尘埃（312 颗、尺寸缩至四分之一、动画放缓至 1.55 秒），保持主题色且更流畅': 'Switched delete dissolve to a single-canvas 312-particle fine dust burst (1/4 size, slower 1.55s curve) in the theme accent color.',
     '补齐提醒条与置顶星标的按压弹簧回弹效果': 'Added spring press-scale feedback to reminder rows and pin star buttons.',
-    '底部导航栏重复点击当前页时不再刷新页面，也不触发涟漪、回弹和震动': 'Re-tapping the active bottom navigation tab is now a complete no-op with no refresh, ripple, scale, or haptic.'
+    '底部导航栏重复点击当前页时不再刷新页面，也不触发涟漪、回弹和震动': 'Re-tapping the active bottom navigation tab is now a complete no-op with no refresh, ripple, scale, or haptic.',
+    /* v1.56.23 */
+    '实色稳重质感、阻尼按压与滑动/底栏修复': 'Solid surfaces, damped motion & swipe/tab fixes',
+    '卡片表面改为高不透明实色并去掉普通卡片的冷色悬浮阴影，改用清晰细边区分层次': 'Switched card surfaces to solid fills and removed cold floating shadows in favor of crisp hairlines.',
+    '全局按压与切换动画由 Q 弹过冲改为无过冲阻尼曲线，并收敛按压缩放幅度': 'Replaced bouncy overshoot easing with grounded no-overshoot damping and subtler press scales.',
+    '修复今日页面左右滑动待办卡片时页面抽搐的问题（增加 pan-y 锁轴与横向裁剪）': 'Fixed horizontal jitter when swiping across todo cards on the Today view with pan-y locking and overflow clipping.',
+    '彻底修复底部导航栏重复点击当前页时 CSS :active 仍触发回弹的问题': 'Fixed active bottom tab still bouncing via CSS :active when tapped repeatedly.'
   };
 
   const W = {

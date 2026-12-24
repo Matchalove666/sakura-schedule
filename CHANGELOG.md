@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.23] - 2026-12-24
+
+### Changed
+
+- **实色化卡片与压实阴影（`tokens.css`）**：四套主题的 `--surface` / `--surface-2` 改为实色填充，普通卡片 `--shadow-sm` 置为 `none`，保留干净细边区分层次；弹窗/抽屉阴影改为中性低透明度投影。
+- **无过冲阻尼按压（`app.css` / `ui.js`）**：将全局 `cubic-bezier(.34, 1.56, .64, 1)` 等过冲曲线统一改为 `cubic-bezier(.2, 0, 0, 1)`，按压缩放收敛至 `0.95–0.99`，滑动超过 `8px` 自动释放 `.is-pressed`。
+
+### Fixed
+
+- **今日页左右滑动待办卡片抽搐（`app.css` / `ui.js`）**：为 `.today-tasks` / `.tt-row` 增加 `touch-action: pan-y`，`.main` / `.view` 增加 `overflow-x: clip`，并修复 `scrollDamp()` 横滑让权时未重置 `scrollBehavior` 的问题。
+- **底部导航重复点击仍有回弹（`app.css`）**：将 `.tab:active` / `.tab.is-pressed` 改为限定 `:not(.is-active)`，彻底消除 CSS 原生 `:active` 导致的当前页图标缩弹。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.23 公告英文断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.22] - 2026-12-24
 
 ### Fixed
