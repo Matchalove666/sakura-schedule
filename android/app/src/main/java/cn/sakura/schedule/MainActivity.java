@@ -570,6 +570,34 @@ public class MainActivity extends Activity {
             box.addView(slowBar, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+            /* 微信扫码登录防呆提示条（内嵌 WebView 会话与微信隔离，扫码无法回传登录态） */
+            final boolean[] qrDismissed = { false };
+            final LinearLayout qrBar = new LinearLayout(this);
+            qrBar.setOrientation(LinearLayout.HORIZONTAL);
+            qrBar.setGravity(Gravity.CENTER_VERTICAL);
+            qrBar.setBackgroundColor(Color.parseColor("#FFFFF3CD"));
+            qrBar.setPadding(pad, dp(7), pad, dp(7));
+            TextView qrTxt = new TextView(this);
+            qrTxt.setText(Lang.tr(this,
+                    "微信扫码登录无法在内嵌窗口生效，请改用账号密码登录",
+                    "WeChat QR login cannot work in this window — please use password login"));
+            qrTxt.setTextColor(Color.parseColor("#FF7A5200"));
+            qrTxt.setTextSize(12);
+            qrBar.addView(qrTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView qrClose = new TextView(this);
+            qrClose.setText("✕");
+            qrClose.setTextColor(Color.parseColor("#FF7A5200"));
+            qrClose.setTextSize(14);
+            qrClose.setPadding(dp(10), dp(2), dp(4), dp(2));
+            qrClose.setOnClickListener(v -> {
+                qrDismissed[0] = true;
+                qrBar.setVisibility(View.GONE);
+            });
+            qrBar.addView(qrClose);
+            qrBar.setVisibility(View.GONE);
+            box.addView(qrBar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             final java.util.HashSet<String> allowedSslHosts = new java.util.HashSet<>();
             final int[] lastProgress = { 0 };
             final Runnable slowTimer = () -> {
@@ -757,29 +785,46 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             eduOverlay = overlay;
             eduWeb = ew;
-            /* 轮询检测页面是否已加载出课表或抓到课表接口，命中后把右上角按钮高亮变绿提示用户可一键导入 */
+            /* 轮询检测页面是否已加载出课表或抓到课表接口，命中后把右上角按钮高亮变绿提示用户可一键导入；
+               同时检测是否出现微信扫码 / 二维码登录区，命中后在顶部弹出可关闭的防呆提示条 */
             probeLoop[0] = () -> {
                 if (detected[0] || eduWeb != ew || eduOverlay == null) return;
                 try {
                     ew.evaluateJavascript(
-                        "(function(){try{" +
+                        "(function(){var t='0',q='0';try{" +
                         "var cap=(window.top&&window.top.__sakuraCapture)||window.__sakuraCapture;" +
                         "if(cap&&cap.length>0){var kw=/kcmc|courseName|coursename|skjs|skdd|cdmc|classroom|timetable|scheduleText|kbtable|kbcontent|课程名|任课教师|上课地点|课表|节次/i;" +
-                        "for(var i=0;i<cap.length;i++){try{if(cap[i]&&kw.test(cap[i].body||''))return '1';}catch(e){}}}" +
+                        "for(var i=0;i<cap.length;i++){try{if(cap[i]&&kw.test(cap[i].body||'')){t='1';break;}}catch(e){}}}" +
                         "function ok(d){try{if(!d||!d.documentElement)return false;" +
                         "if(d.querySelector&&d.querySelector('input[type=password]'))return false;" +
                         "var h=d.documentElement.innerHTML||'';" +
                         "return /kbtable|kbcontent|fc-time-grid-event|fc-event/i.test(h);}catch(e){return false;}}" +
-                        "if(ok(document))return '1';" +
-                        "for(var i=0;i<window.frames.length;i++){try{if(ok(window.frames[i].document))return '1';}catch(e){}}" +
-                        "}catch(e){}return '0';})()",
+                        "if(t==='0'&&ok(document))t='1';" +
+                        "if(t==='0'){for(var i=0;i<window.frames.length;i++){try{if(ok(window.frames[i].document)){t='1';break;}}catch(e){}}}" +
+                        "if(t==='0'){function hasQr(d){try{if(!d||!d.body)return false;" +
+                        "var vis=function(el){if(!el||!el.getBoundingClientRect)return false;var r=el.getBoundingClientRect();return r.width>16&&r.height>16;};" +
+                        "var ifs=d.querySelectorAll?d.querySelectorAll('iframe[src*=\"open.weixin.qq.com\"],iframe[src*=\"qrconnect\"],iframe[src*=\"qrcode\"]'):[];" +
+                        "for(var j=0;j<ifs.length;j++){if(vis(ifs[j]))return true;}" +
+                        "var els=d.querySelectorAll?d.querySelectorAll('img[src*=\"qr\" i],img[alt*=\"扫码\"],img[alt*=\"二维码\"],canvas[id*=\"qr\" i],div[id*=\"qr\" i],div[class*=\"qr-login\" i],div[class*=\"qrlogin\" i],div[class*=\"qrcode\" i]'):[];" +
+                        "for(var k=0;k<els.length;k++){if(vis(els[k]))return true;}" +
+                        "var tx=(d.body.innerText||'');" +
+                        "if(/(微信扫码|微信安全登录|扫码安全登录|请使用微信扫一扫|扫描二维码登录)/.test(tx))return true;" +
+                        "return false;}catch(e){return false;}}" +
+                        "if(hasQr(document))q='1';" +
+                        "else{for(var i=0;i<window.frames.length;i++){try{if(hasQr(window.frames[i].document)){q='1';break;}}catch(e){}}}}" +
+                        "}catch(e){}return t+'|'+q;})()",
                         val -> {
                             if (detected[0] || eduWeb != ew || eduOverlay == null) return;
-                            if (val != null && val.contains("1")) {
+                            String s = val == null ? "" : val.replace("\"", "");
+                            if (s.startsWith("1")) {
                                 detected[0] = true;
+                                qrBar.setVisibility(View.GONE);
                                 done.setText(Lang.tr(MainActivity.this, "已检测到课表 · 点此导入", "Timetable ready · Import"));
                                 try { done.setBackgroundColor(Color.parseColor("#FF2EA44F")); } catch (Throwable ignored) { }
                             } else {
+                                if (!qrDismissed[0] && s.endsWith("|1")) {
+                                    qrBar.setVisibility(View.VISIBLE);
+                                }
                                 probeHandler.postDelayed(probeLoop[0], 1200);
                             }
                         });

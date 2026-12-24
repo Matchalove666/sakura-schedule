@@ -343,7 +343,9 @@
     const semT = S.activeSchedule();
     S.updateSchedule(semT.id, { startDate: D.ymd(new Date()), totalWeeks: 18 });
     U.state.view = 'week'; U.state.week = 1; U.render();
-    ok('周视图顶栏有导出图片按钮', !!document.querySelector('.topbar [data-act="share-week-image"]'));
+    ok('周视图顶栏有分享与导出下拉菜单按钮且已移除搜索按钮',
+      !!document.querySelector('.topbar [data-act="menu-export"]') &&
+      !document.querySelector('.topbar [data-act="open-search"]'));
     ok('在本周时周切换不带 has-today', !!document.querySelector('.weeknav') && !document.querySelector('.weeknav.has-today'));
     U.state.week = 2; U.render();
     ok('翻到其它周时出现回到本周并允许压缩日期行', !!document.querySelector('.weeknav.has-today') && !!document.querySelector('.week-today'));
@@ -1167,8 +1169,8 @@
   // 44. 导入导出三段 Tab 分类 + 移除顶部统计胶囊 + CSV 合并进智能识别 + 报错弹窗
   {
     U.state.view = 'transfer'; U.state.transfer.tab = 'import'; U.state.modal = null; U.render();
-    ok('导入页顶部使用三段胶囊 Tab 且已移除课数/时间段统计胶囊',
-      document.querySelectorAll('.tr-tabs button').length === 3 &&
+    ok('导入页顶部使用两段胶囊 Tab（导入课表 / 分享与导出）且已移除课数/时间段统计胶囊',
+      document.querySelectorAll('.tr-tabs button').length === 2 &&
       !document.querySelector('#view .stat-row'));
     ok('独立 CSV 卡片已移除，合并进智能识别卡片（含模板按钮与折叠粘贴区）',
       !document.querySelector('[data-feature-card="csv"]') &&
@@ -1179,12 +1181,11 @@
       document.getElementById('tr-swipe-track').style.transform === 'translateX(-100%)' &&
       document.getElementById('tr-tab-pill').style.transform === 'translateX(100%)' &&
       !!document.querySelector('#tr-tabs button[data-tab="share"].is-active'));
-    U.action('transfer-tab', { dataset: { tab: 'backup' } });
-    ok('切到「备份与恢复」整体滑至第 3 页且顶部主题色滑块同步移动',
-      document.getElementById('tr-swipe-track').style.transform === 'translateX(-200%)' &&
-      document.getElementById('tr-tab-pill').style.transform === 'translateX(200%)' &&
-      !!document.querySelector('[data-feature-card="backup"] [data-act="export-json"]'));
-    U.action('transfer-tab', { dataset: { tab: 'import' } });
+    U.state.view = 'settings'; U.state.settingsPage = 'backup'; U.render();
+    ok('「备份与恢复」已迁至个人页独立入口',
+      !!document.querySelector('#view [data-act="export-json"]') &&
+      !!document.querySelector('#view [data-act="confirm-restore"]'));
+    U.state.view = 'transfer'; U.state.transfer.tab = 'import'; U.render();
     U.openImportFeedback('没识别到星期表头', { title: '图片识别未成功' });
     ok('导入报错通过弹窗展示，不藏在页面顶部',
       U.state.modal && U.state.modal.type === 'import-feedback' &&

@@ -64,6 +64,7 @@
     remind: '提醒与权限',
     features: '触感与开关',
     lang: '语言与时间',
+    backup: '备份与恢复',
     data: '存储与清空',
     phone: '提醒与权限',
     account: '账号与同步',
@@ -114,10 +115,23 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.14';
+  const APP_VERSION = '1.56.15';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.15',
+      date: '2026-12-24',
+      title: '微信扫码防呆、全屏选校、顶栏下拉菜单与备份迁移',
+      items: [
+        '安卓教务登录页检测到微信扫码/二维码登录入口时，顶部弹出可关闭的黄色提示条引导改用账号密码登录',
+        '「选择学校」改为全屏并按拼音首字母 A–Z 分组排列，右侧支持字母索引跳转，搜索结果按相关度置顶',
+        '移除主页面右上角「搜索课程」按钮，将导出 / 添加 / 切换课表改为按钮下方的浮动下拉菜单（涵盖分享与导出全部功能）',
+        '精简「外观与显示」：删去「格子尺寸」与「颜色」区块（保留「配色」）',
+        '「备份与恢复」从导入页迁至「个人」页独立入口，移除底部数据备份提醒卡片并与「数据」页去重',
+        '图片导入「核对识别结果」弹窗新增提示：识别结果可能不准确，请手动核对调整'
+      ]
+    },
     {
       version: '1.56.14',
       date: '2026-12-24',
@@ -2345,13 +2359,12 @@
       let actions = '';
       if (v === 'week') {
         actions =
-          '<button class="icon-btn" data-act="share-week-image" aria-label="导出课表图">' + ICON.share + '</button>' +
-          '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
-          (this.feat('search') ? '<button class="icon-btn" data-act="open-search" aria-label="搜索课程">' + ICON.search + '</button>' : '') +
+          '<button class="icon-btn" data-act="menu-export" aria-label="分享与导出">' + ICON.share + '</button>' +
+          '<button class="icon-btn mobile-only" data-act="menu-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
           (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
-          (this.feat('addCourse') ? '<button class="icon-btn" data-act="open-add-menu" aria-label="添加课程">' + ICON.plus + '</button>' : '');
+          (this.feat('addCourse') ? '<button class="icon-btn" data-act="menu-add" aria-label="添加课程">' + ICON.plus + '</button>' : '');
       } else if (v === 'today') {
-        actions = '<button class="icon-btn mobile-only" data-act="open-schedules" aria-label="切换课表">' + ICON.list + '</button>';
+        actions = '<button class="icon-btn mobile-only" data-act="menu-schedules" aria-label="切换课表">' + ICON.list + '</button>';
       }
       return '<div class="main">' +
         '<header class="topbar"><div id="topbar-slot">' + this.topbarLeft(sem) + '</div>' +
@@ -3052,6 +3065,7 @@
             '<div class="modal-head"><div><h2>' + i18nText('核对识别结果') + '</h2><p>' + summaryHead + img.courses.length + ' 门课、' + slotCount + ' 个时间段</p></div>' +
             '<button class="close" data-act="cancel-image" aria-label="关闭">' + ICON.x + '</button></div>' +
             '<div class="modal-body">' +
+              (!isEdu && !isFile ? '<div class="tr-img-hint">' + i18nText('识别结果可能不准确，请手动核对调整') + '</div>' : '') +
               (img.term && img.term.start ? '<div class="tr-term">学期开始：' + esc(img.term.start) + (img.term.end ? ' · 结束：' + esc(img.term.end) : '') + '</div>' : '') +
               (img.warnings && img.warnings.length ? '<div class="tr-warn">' + esc(img.warnings.slice(0, 4).join(' ')) + '</div>' : '') +
               this.renderPreviewListHtml(img.courses, sem, 'img') +
@@ -3190,24 +3204,14 @@
         '<button class="btn btn-sm" data-act="export-ics" data-feature-btn="ics">导出 ICS</button></div>' +
       '</section>';
 
-      const backupCard = '<section class="tool" data-feature-card="backup">' +
-        '<div class="tool-head"><div class="tool-ico">' + ICON.upload + '</div><div><h3>完整备份与恢复</h3>' +
-        '<p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
-        '<div class="tool-foot" style="margin-bottom:12px"><button class="btn btn-sm btn-primary" data-act="export-json" data-feature-btn="backup">' + ICON.download + ' 导出完整备份</button></div>' +
-        '<div class="drop" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b>.json，或者拖进来</div>' +
-        '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
-        '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
-      '</section>';
-
-      const tabOrder = ['import', 'share', 'backup'];
+      const tabOrder = ['import', 'share'];
       const tabIdx = Math.max(0, tabOrder.indexOf(tab));
       const tabBtn = (id, label) =>
         '<button type="button" class="' + (tab === id ? 'is-active' : '') + '" data-act="transfer-tab" data-tab="' + id + '" aria-pressed="' + (tab === id ? 'true' : 'false') + '">' + i18nText(label) + '</button>';
-      const tabBar = '<div class="seg tr-tabs" id="tr-tabs">' +
+      const tabBar = '<div class="seg tr-tabs tr-tabs-2" id="tr-tabs">' +
         '<i class="tr-tab-pill" id="tr-tab-pill" style="transform:translateX(' + (tabIdx * 100) + '%)"></i>' +
         tabBtn('import', '导入课表') +
         tabBtn('share', '分享与导出') +
-        tabBtn('backup', '备份与恢复') +
       '</div>';
 
       return tabBar + undoNote + busyNote +
@@ -3215,7 +3219,6 @@
           '<div class="tr-swipe-track" id="tr-swipe-track" style="transform:translateX(-' + (tabIdx * 100) + '%)">' +
             '<div class="tr-pane" data-tab="import">' + eduCard + smartCard + '</div>' +
             '<div class="tr-pane" data-tab="share">' + shareCard + exportCard + '</div>' +
-            '<div class="tr-pane" data-tab="backup">' + backupCard + '</div>' +
           '</div>' +
         '</div>' +
         '<input type="file" accept=".csv,text/csv" data-file="csv" hidden>' +
@@ -4291,25 +4294,6 @@
         styleRange('课程饱和度', '越高越艳，100 是原色', 'colorSat', style.colorSat, 100, 280, 5, '%') +
         styleRange('色块浓度', '格子里颜色的深浅，62% 是默认', 'blockFill', style.blockFill, 8, 92, 2, '%') +
         '</section>' +
-        '<section class="panel"><div class="panel-head"><div><h2>格子尺寸</h2><p>这些设置只影响当前这张课表。</p></div></div>' +
-        styleRange('格子高度', '越高越松，也越要滚动', 'itemHeight', style.itemHeight, 60, 140, 2, ' px') +
-        styleRange('格子圆角', '0 是直角，24 最圆', 'radius', style.radius, 0, 24, 1, ' px') +
-        styleRange('格子不透明度', '0 完全透明，100 实心', 'itemAlpha', style.itemAlpha, 0, 100, 1, '%') +
-        styleRange('课程字号', '格子里的课程名大小', 'itemTextSize', style.itemTextSize, 9, 18, 0.5, ' px') +
-        styleRange('表头字号', '星期与日期的大小', 'headerTextSize', style.headerTextSize, 8, 16, 0.5, ' px') +
-        styleText('表头文字', '中文数字，或英文花体缩写', 'dayLabel', style.dayLabel || 'cn',
-          [['cn', '中文 一 二 三'], ['en', 'English Mon']]) +
-        styleRange('下方留白', '课表底下多留一点空', 'blankArea', style.blankArea, 0, 120, 4, ' px') +
-        '</section>' +
-        '<section class="panel"><div class="panel-head"><div><h2>颜色</h2><p>留空就是跟随主题；深色模式下可以勾选「覆盖」。</p></div></div>' +
-        colorRow('课表底色', '纯色背景，空着跟随主题', 'background', '#FCFBF6') +
-        colorRow('界面文字', '星期、节次、辅助文字', 'textColor', '#17272E') +
-        colorRow('课程文字', '课程名与格子内文字', 'courseTextColor', '#17272E') +
-        colorRow('线条颜色', '网格线与课程块边框', 'strokeColor', '#D8D2C4') +
-        styleSwitch('课程文字随格子颜色', '深色格子自动用白字，浅色用墨色', 'courseTextCompose', style.courseTextCompose) +
-        styleSwitch('边框随课程颜色', '每门课用自己的颜色描边', 'strokeCompose', style.strokeCompose) +
-        styleSwitch('深色模式覆盖颜色', '夜间主题里忽略自定义颜色，保持可读', 'darkCover', style.darkCover) +
-        '</section>' +
         '<section class="panel"><div class="panel-head"><div><h2>格子内容</h2><p>格子小的时候会自动省略，不用怕挤。</p></div></div>' +
         styleSwitch('显示上课时间', '在格子里写 08:00–09:40', 'showTime', style.showTime) +
         styleSwitch('显示地点', '教室或线上链接', 'showLocation', style.showLocation) +
@@ -4419,14 +4403,18 @@
       const usageText = usage.ratio >= 0.92 ? '存储接近上限，请立即导出备份'
         : usage.ratio >= 0.7 ? '数据较大，建议导出备份'
         : '存储空间充足';
+      const backupPanel =
+        '<section class="panel"><div class="panel-head"><div><h2>完整备份与恢复</h2><p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
+        '<div class="tool-foot" style="margin:6px 0 12px"><button class="btn btn-sm btn-primary" data-act="export-json" data-feature-btn="backup">' + ICON.download + ' 导出完整备份</button></div>' +
+        '<div class="drop" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b>.json，或者拖进来</div>' +
+        '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
+        '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
+        '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
+        '</section>';
+
       const dataPanel =
-        '<section class="panel danger-zone"><div class="panel-head"><div><h2>数据</h2><p>没有云端，删了就真没了。定期导出备份。</p></div></div>' +
+        '<section class="panel danger-zone"><div class="panel-head"><div><h2>数据</h2><p>没有云端，删了就真没了。</p></div></div>' +
         row('存储占用', usageText, '约 ' + usageKb + ' KB') +
-        '<div class="row is-stack"><div class="row-control" style="grid-column:1/-1;font-size:12px;color:var(--ink-3);line-height:1.8">' +
-        '换新手机？数据只存在这台设备，先导出备份，到新设备再导入。' +
-        '<button class="btn btn-sm" data-act="export-json" style="margin-left:8px">先导出备份</button></div></div>' +
-        row('备份与恢复', 'JSON 含全部课表与设置', '<button class="btn btn-sm" data-act="export-json">导出备份</button>' +
-          '<button class="btn btn-sm" data-act="nav" data-view="transfer">去导入页</button>') +
         row('清空当前课表', '只删这门课表的课程，学期设置保留', '<button class="btn btn-sm btn-danger" data-act="confirm-clear">清空课程</button>') +
         '</section>';
 
@@ -4449,7 +4437,7 @@
 
       const mergedLook = lookPanel + rangePanel;
       const mergedRemind = remindPanel + nativePanel;
-      const panels = { term: termPanel, look: mergedLook, range: mergedLook, remind: mergedRemind, features: featurePanel, lang: langPanel, data: dataPanel, phone: mergedRemind, ai: aiPanel };
+      const panels = { term: termPanel, look: mergedLook, range: mergedLook, remind: mergedRemind, features: featurePanel, lang: langPanel, backup: backupPanel, data: dataPanel, phone: mergedRemind, ai: aiPanel };
 
       /* 二级页：点列表里的条目进来，顶栏会变成「返回 + 页名」 */
       const page = SETTINGS_PAGES[this.state.settingsPage] ? this.state.settingsPage : null;
@@ -4472,7 +4460,8 @@
         { group: '更多', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时', kw: '语言 中文 英文 时间 格式 12 24' },
         { group: '更多', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录', kw: '账号 同步 登录 云端 密码 恢复码' },
         { group: '更多', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置', kw: 'ai 助手 大模型 api key deepseek' },
-        { group: '更多', page: 'data', hint: '', kw: '存储 清空 备份 恢复 导出 数据' }
+        { group: '更多', page: 'backup', hint: '', kw: '备份 恢复 json 导出 导入 换设备' },
+        { group: '更多', page: 'data', hint: '', kw: '存储 清空 数据' }
       ];
 
       const listHTML = (query) => {
@@ -4512,7 +4501,6 @@
         '<div class="set-list" id="set-list">' + listHTML(this.state.setQuery) + '</div>' +
         '<p class="set-foot">快捷键：← → 翻周 · T 回到本周 · Ctrl / ⌘ + K 搜索。<br>' +
         '数据保存在本地：没有会员、没有广告。</p>' +
-        this.backupCard() +
         '<section class="support-card">' +
         '<div class="support-head">' +
         '<span class="support-ico">' + ICON.star + '</span>' +
@@ -4529,20 +4517,44 @@
         '</div>';
     },
 
-    /* 数据备份提醒卡片：数据在本地，卸载/清缓存会丢，提醒定期导出 */
-    backupCard() {
-      const st = S.settings;
-      const last = Number(st.lastBackupAt) || 0;
-      let hint = '还没有备份过。';
-      if (last) {
-        const days = Math.floor((Date.now() - last) / 86400000);
-        hint = days <= 0 ? '今天已备份。' : days + ' 天前备份过。';
-      }
-      return '<section class="backup-card">' +
-        '<div class="backup-ico">' + ICON.download + '</div>' +
-        '<div class="backup-txt"><b>数据备份</b><span>数据只存在这台设备，卸载或清缓存会丢失。<span class="backup-hint">' + hint + '</span></span></div>' +
-        '<button class="btn btn-sm" data-act="export-json">' + ICON.download + ' 导出备份</button>' +
-        '</section>';
+    /* 顶栏按钮下方浮动下拉菜单（任务 6） */
+    closePopMenu() {
+      const old = document.querySelector('.pop-menu-mask');
+      if (old) old.remove();
+    },
+
+    openPopMenu(anchorEl, groups) {
+      this.closePopMenu();
+      const mask = document.createElement('div');
+      mask.className = 'pop-menu-mask';
+      const menu = document.createElement('div');
+      menu.className = 'pop-menu';
+      menu.innerHTML = groups.map((g, gi) => {
+        const title = g.title ? '<div class="pop-menu-title">' + esc(i18nText(g.title)) + '</div>' : '';
+        const items = g.items.map(it => {
+          const attrs = it.attrs || '';
+          return '<button type="button" class="pop-menu-item' + (it.active ? ' is-active' : '') + '" data-act="' + esc(it.act) + '" ' + attrs + '>' +
+            (it.icon ? '<span class="pop-menu-ico">' + it.icon + '</span>' : '') +
+            '<span class="pop-menu-lbl" data-no-i18n>' + esc(it.noI18n ? it.label : i18nText(it.label)) + '</span>' +
+            (it.active ? '<span class="pop-menu-check">' + ICON.check + '</span>' : '') +
+          '</button>';
+        }).join('');
+        return (gi > 0 ? '<div class="pop-menu-sep"></div>' : '') + title + items;
+      }).join('');
+      mask.appendChild(menu);
+      document.body.appendChild(mask);
+      const r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { right: window.innerWidth - 12, bottom: 56 };
+      const top = Math.min(window.innerHeight - 20, Math.round(r.bottom + 8));
+      const right = Math.max(10, Math.round(window.innerWidth - r.right));
+      menu.style.top = top + 'px';
+      menu.style.right = right + 'px';
+      mask.addEventListener('click', e => {
+        if (e.target === mask) { this.closePopMenu(); return; }
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        this.closePopMenu();
+        this.action(btn.dataset.act, btn);
+      });
     },
 
     /* 版本比较与检测：对比 GitHub 最新 release；autoPopup=true 时若发现新版本直接弹更新框 */
@@ -6113,61 +6125,99 @@
         }
       }
       const hotCount = Ss.hot ? Ss.hot().length : 0;
+      const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+      const azBar = !String(st.q || '').trim()
+        ? '<div class="school-az-bar" id="school-az-bar" aria-label="字母索引">' +
+          letters.map(l => '<button type="button" data-act="school-jump-az" data-az="' + l + '">' + l + '</button>').join('') +
+          '</div>'
+        : '';
       return this.overlayWrap(
-        '<div class="modal is-narrow school-modal">' +
+        '<div class="modal school-modal is-fullscreen">' +
           '<div class="modal-head"><div><h2>选择学校</h2><p>已收录 ' + hotCount + ' 所高校教务直连地址，选中自动填入；其余可查看官网。</p></div>' +
           '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
-          '<div class="modal-body">' +
-            '<div class="search-box">' + ICON.search +
-            '<input id="school-q" placeholder="搜学校名、省份或拼音首字母…" value="' + esc(st.q) + '" autocomplete="off"></div>' +
-            '<div class="school-prov">' + provChips + '</div>' +
-            hotHtml +
-            '<div class="result-list school-list" id="school-list">' + this._schoolList() + '</div>' +
+          '<div class="modal-body school-body-full">' +
+            '<div class="school-top-bar">' +
+              '<div class="search-box">' + ICON.search +
+              '<input id="school-q" placeholder="搜学校名、省份或拼音首字母…" value="' + esc(st.q) + '" autocomplete="off"></div>' +
+              '<div class="school-prov">' + provChips + '</div>' +
+            '</div>' +
+            '<div class="school-list-wrap">' +
+              '<div class="result-list school-list" id="school-list">' + hotHtml + this._schoolList() + '</div>' +
+              azBar +
+            '</div>' +
           '</div>' +
-        '</div>'
+        '</div>', 'fullscreen'
       );
+    },
+
+    _schoolItemHtml(s, Ss) {
+      const edu = s.edu;
+      const sub = '<span class="school-item-sub" data-no-i18n>' + esc(s.province + ' · ' + s.city) + '</span>';
+      const name = '<b data-no-i18n>' + esc(s.name) + '</b>';
+      const arrow = '<em class="school-arrow">' + ICON.right + '</em>';
+      if (edu && edu.url) {
+        const tag = '<span class="school-tag is-ok">' + esc(Ss.protocolName(edu.protocol)) + '</span>';
+        return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
+          '<div class="school-item-main">' + name + sub + '</div>' +
+          '<div class="school-item-side">' + tag + arrow + '</div></button>';
+      }
+      if (edu && edu.protocol) {
+        const tag = '<span class="school-tag">' + esc(Ss.protocolName(edu.protocol)) + ' · 待填地址</span>';
+        return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
+          '<div class="school-item-main">' + name + sub + '</div>' +
+          '<div class="school-item-side">' + tag + arrow + '</div></button>';
+      }
+      if (s.website) {
+        const tag = '<span class="school-tag is-web">官网</span>';
+        return '<a class="school-item" href="' + esc(s.website) + '" target="_blank" rel="noopener">' +
+          '<div class="school-item-main">' + name + sub + '</div>' +
+          '<div class="school-item-side">' + tag + arrow + '</div></a>';
+      }
+      const tag = '<span class="school-tag">官网待补充</span>';
+      return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
+        '<div class="school-item-main">' + name + sub + '</div>' +
+        '<div class="school-item-side">' + tag + arrow + '</div></button>';
     },
 
     _schoolList() {
       const Ss = global.SakuraSchools;
       if (!Ss) return '';
       const st = this.state.schools || { q: '', province: '' };
-      const list = Ss.search(st.q, st.province).sort((a, b) => {
-        const ha = (a.edu && a.edu.url) ? 1 : 0;
-        const hb = (b.edu && b.edu.url) ? 1 : 0;
-        return hb - ha;
+      const q = String(st.q || '').trim().toLowerCase();
+      const rawList = Ss.search(st.q, st.province);
+      if (!rawList.length) return '<div class="search-empty">没找到匹配的学校，试试简称或拼音首字母。</div>';
+      /* 搜索态：相关度置顶（名称精确/前缀/包含 > 拼音前缀 > 直连地址） */
+      if (q) {
+        const score = s => {
+          const nm = String(s.name || '').toLowerCase();
+          const py = String(s.py || '').toLowerCase();
+          let sc = 0;
+          if (nm === q) sc += 100;
+          else if (nm.indexOf(q) === 0) sc += 60;
+          else if (nm.indexOf(q) >= 0) sc += 40;
+          if (py.indexOf(q) === 0) sc += 25;
+          if (s.edu && s.edu.url) sc += 10;
+          return sc;
+        };
+        const sorted = rawList.slice().sort((a, b) => score(b) - score(a) || String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN'));
+        return sorted.slice(0, 120).map(s => this._schoolItemHtml(s, Ss)).join('');
+      }
+      /* 默认态：按拼音首字母 A–Z 分组，组内按学校名排序 */
+      const groups = new Map();
+      rawList.forEach(s => {
+        const ch = String(s.py || '').trim().charAt(0).toUpperCase();
+        const k = /^[A-Z]$/.test(ch) ? ch : '#';
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(s);
       });
-      const rows = list.slice(0, 80).map(s => {
-        const edu = s.edu;
-        const sub = '<span class="school-item-sub" data-no-i18n>' + esc(s.province + ' · ' + s.city) + '</span>';
-        const name = '<b data-no-i18n>' + esc(s.name) + '</b>';
-        const arrow = '<em class="school-arrow">' + ICON.right + '</em>';
-        if (edu && edu.url) {
-          const tag = '<span class="school-tag is-ok">' + esc(Ss.protocolName(edu.protocol)) + '</span>';
-          return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
-            '<div class="school-item-main">' + name + sub + '</div>' +
-            '<div class="school-item-side">' + tag + arrow + '</div></button>';
-        }
-        if (edu && edu.protocol) {
-          const tag = '<span class="school-tag">' + esc(Ss.protocolName(edu.protocol)) + ' · 待填地址</span>';
-          return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
-            '<div class="school-item-main">' + name + sub + '</div>' +
-            '<div class="school-item-side">' + tag + arrow + '</div></button>';
-        }
-        /* 有官网：点击直接打开学校官网 */
-        if (s.website) {
-          const tag = '<span class="school-tag is-web">官网</span>';
-          return '<a class="school-item" href="' + esc(s.website) + '" target="_blank" rel="noopener">' +
-            '<div class="school-item-main">' + name + sub + '</div>' +
-            '<div class="school-item-side">' + tag + arrow + '</div></a>';
-        }
-        /* 无官网、无教务地址：仅展示，点击提示待补充 */
-        const tag = '<span class="school-tag">官网待补充</span>';
-        return '<button type="button" class="school-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
-          '<div class="school-item-main">' + name + sub + '</div>' +
-          '<div class="school-item-side">' + tag + arrow + '</div></button>';
+      const keys = [...groups.keys()].sort((a, b) => (a === '#' ? 1 : (b === '#' ? -1 : a.localeCompare(b))));
+      return keys.map(k => {
+        const items = groups.get(k).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN'));
+        return '<div class="school-az-group" data-az="' + k + '">' +
+          '<div class="school-az-head">' + k + '</div>' +
+          items.map(s => this._schoolItemHtml(s, Ss)).join('') +
+        '</div>';
       }).join('');
-      return rows || '<div class="search-empty">没找到匹配的学校，试试简称或拼音首字母。</div>';
     },
 
     /* 图片识别需要视觉模型：未配置 AI 时不再硬拦，改成友好引导（去配置 / 改用文件导入） */
@@ -6702,7 +6752,7 @@
 
       /* ---- 导入导出页左右滑动切换（顶部三段主题色滑块同步跟随）---- */
       (function swipeTransfer() {
-        const ORDER = ['import', 'share', 'backup'];
+        const ORDER = ['import', 'share'];
         const d = { id: null, active: false, locked: '', x0: 0, y0: 0, dx: 0, lastX: 0, lastT: 0, vel: 0, vp: null, track: null, pill: null, idx: 0, w: 1 };
         const clear = () => {
           if (d.vp && d.id != null) {
@@ -7852,6 +7902,63 @@
           this.render();
           break;
         case 'share-week-image': this.shareWeekImage(); break;
+        case 'menu-export': {
+          this.openPopMenu(el, [
+            { title: '导出图片', items: [
+              { label: '导出课表图 / 锁屏壁纸', icon: ICON.share, act: 'share-week-image' }
+            ]},
+            { title: '导出文件', items: [
+              { label: '导出 CSV', icon: ICON.download, act: 'export-csv' },
+              { label: '导出 XLS', icon: ICON.download, act: 'export-xls' },
+              { label: '导出 ICS', icon: ICON.download, act: 'export-ics' }
+            ]},
+            { title: '分享码', items: [
+              { label: '生成分享码', icon: ICON.refresh, act: 'menu-share-gen' },
+              { label: '复制分享码', icon: ICON.copy, act: 'copy-share' },
+              { label: '分享码二维码', icon: ICON.qr, act: 'gen-qr' },
+              { label: '导入分享码', icon: ICON.upload, act: 'menu-share-import' }
+            ]}
+          ]);
+          break;
+        }
+        case 'menu-share-gen': {
+          this.state.view = 'transfer';
+          this.state.transfer.tab = 'share';
+          this.render(true);
+          this.action('gen-share', {});
+          break;
+        }
+        case 'menu-share-import': {
+          this.state.view = 'transfer';
+          this.state.transfer.tab = 'share';
+          this.render(true);
+          break;
+        }
+        case 'menu-add': {
+          const items = [
+            { label: '手动添加课程', icon: ICON.plus, act: 'add-course' },
+            { label: '导入课表', icon: ICON.upload, act: 'nav', attrs: 'data-view="transfer"' }
+          ];
+          if (this.feat('ai') && global.SakuraAI && global.SakuraAI.configured()) {
+            items.push({ label: 'AI 助手', icon: ICON.ai, act: 'open-ai' });
+          }
+          this.openPopMenu(el, [{ items }]);
+          break;
+        }
+        case 'menu-schedules': {
+          const activeId = S.activeSchedule().id;
+          const schedItems = S.schedules.map(sc => ({
+            label: sc.name,
+            noI18n: true,
+            active: sc.id === activeId,
+            act: 'switch-schedule',
+            attrs: 'data-id="' + esc(sc.id) + '"'
+          }));
+          const manageItems = [{ label: '新建 / 管理课表', icon: ICON.edit, act: 'open-schedules' }];
+          if (S.schedules.length >= 2) manageItems.push({ label: '双人空课对比', icon: ICON.list, act: 'open-compare' });
+          this.openPopMenu(el, [{ items: schedItems }, { items: manageItems }]);
+          break;
+        }
         case 'exp-img-mode':
           if (this.state.exportImg) {
             this.state.exportImg.mode = el.dataset.mode === 'standard' ? 'standard' : 'wallpaper';
@@ -8349,9 +8456,9 @@
         }
         case 'transfer-tab': {
           const tb = el.dataset.tab;
-          const next = (tb === 'share' || tb === 'backup') ? tb : 'import';
+          const next = tb === 'share' ? 'share' : 'import';
           this.state.transfer.tab = next;
-          const idx = ['import', 'share', 'backup'].indexOf(next);
+          const idx = ['import', 'share'].indexOf(next);
           if ($('#tr-swipe-track') && this._syncTransferTab) {
             this._syncTransferTab(Math.max(0, idx), true);
           } else {
@@ -8820,6 +8927,19 @@
             if (global.SakuraI18n) global.SakuraI18n.apply(box);
           }
           this.renderModal();
+          break;
+        }
+        case 'school-jump-az': {
+          const letter = el.dataset.az;
+          const list = $('#school-list');
+          const grp = list ? list.querySelector('.school-az-group[data-az="' + letter + '"]') : null;
+          if (grp && list) {
+            list.scrollTo({ top: Math.max(0, grp.offsetTop - list.offsetTop), behavior: 'smooth' });
+            $$('#school-az-bar button').forEach(b => b.classList.toggle('is-on', b.dataset.az === letter));
+            this.tapFeedback('tick');
+          } else {
+            this.toast('暂无 ' + letter + ' 开头的学校');
+          }
           break;
         }
         case 'pick-school': {

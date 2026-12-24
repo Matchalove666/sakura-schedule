@@ -807,9 +807,9 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 确认导出侧已具备：ICS（`D.toICS`）、CSV/XLS、完整 JSON 备份导出按钮均在「分享与导出」页，无需新增。
 - 测试：逻辑 373 → 377（store 23、sync 15、i18n 57），UI 冒烟 258，`npm run build` 通过；版本 v1.56.13（versionCode 176）。
 
-## 73. 修复教务登录页误报 + 向导两处 UI 调整（v1.56.14，2026-12-24）
+## 73. 修复教务登录页误报 + 向导两处 UI 调整（v1.56.15，2026-12-24）
 
 - `MainActivity.java`：教务检测轮询不再把「任意 JSON」当课表——捕获的 JSON 需含课表字段（kcmc/skjs/skdd/cdmc/classroom/timetable 等）才命中；页面命中条件加「不含密码输入框」，登录页骨架带课表 class 不再误触发绿色提示。
 - `ui.js` / `app.css`：开学日期卡片整合上周一/本周一/下周一三个快捷按钮（等宽排列在日期输入框下方）。
 - `app.css`：新课表设置底部三按钮改单行，「下一步」flex:1 放大置右，更醒目。
-- 测试：逻辑 377 → 378（i18n 57 → 58），UI 冒烟 258，javac 编译通过，`npm run build` 通过；版本 v1.56.14（versionCode 177）。
+- 测试：逻辑 377 → 378（i18n 57 → 58），UI 冒烟 258，javac 编译通过，`npm run build` 通过；版本 v1.56.15（versionCode 178）。

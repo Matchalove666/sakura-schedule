@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.15] - 2026-12-24
+
+### Added
+
+- **微信扫码登录防呆提示（`MainActivity.java`）**：教务登录轮询同时检测微信扫码 / 二维码登录入口，命中后顶部显示可关闭黄色提示条，引导改用账号密码登录（中英双语走 `Lang.java`）。
+- **全屏 A–Z 选择学校（`ui.js` / `app.css`）**：`school-modal` 改为全屏，按 `py[0]` 分组排列并配备右侧 A–Z 索引跳转栏；搜索态按相关度置顶显示。
+- **顶栏浮动下拉菜单（`ui.js` / `app.css`）**：导出 / 添加 / 切换课表按钮改为挂在按钮下方的圆角浮动下拉菜单，其中「导出」涵盖图片 / CSV·XLS·ICS / 分享码全部功能。
+- **图片导入准确度提示（`ui.js` / `i18n.js`）**：仅图片导入在「核对识别结果」弹窗顶部显示「识别结果可能不准确，请手动核对调整」。
+
+### Changed
+
+- **移除主页面右上角「搜索课程」按钮（`ui.js`）**，其余顶栏按钮紧凑向右补位。
+- **精简「外观与显示」（`ui.js`）**：删去「格子尺寸」与「颜色」两个区块，保留「配色」。
+- **备份与恢复迁移（`ui.js` / `app.css`）**：导入/导出页收为「导入课表 / 分享与导出」两栏；完整备份/恢复迁至「个人」页独立选项，删除底部「数据备份」小卡片并与「数据」页去重。
+
+### Tests
+
+- 逻辑测试与 258 项 UI 冒烟全部通过（`i18n` 新增 1.56.15 文案与公告英文断言）。
+
 ## [1.56.14] - 2026-12-24
 
 ### Fixed

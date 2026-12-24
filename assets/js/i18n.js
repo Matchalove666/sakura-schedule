@@ -1549,7 +1549,27 @@
     /* v1.56.14 */
     '修复教务登录页误报，向导布局更顺手': 'Fixed false timetable detection on the login page and streamlined the setup wizard layout',
     '修复教务登录页还没登录就误提示「已检测到课表」，只有真正抓到课表或课表接口才提示': 'Fixed the green "timetable ready" hint appearing before sign-in — it now only shows when the page or API actually contains a timetable.',
-    '开学日期卡片整合上周一/本周一/下周一快捷按钮，底部按钮单行且「下一步」更醒目': 'Moved the Last/This/Next Monday shortcuts into the start-date card, and put the footer buttons on one row with a larger, right-aligned "Next".'
+    '开学日期卡片整合上周一/本周一/下周一快捷按钮，底部按钮单行且「下一步」更醒目': 'Moved the Last/This/Next Monday shortcuts into the start-date card, and put the footer buttons on one row with a larger, right-aligned "Next".',
+    /* v1.56.15 */
+    '识别结果可能不准确，请手动核对调整': 'Recognition may be inaccurate — please review and adjust manually.',
+    '导出图片': 'Export image',
+    '导出文件': 'Export file',
+    '导出课表图 / 锁屏壁纸': 'Export image / wallpaper',
+    '生成分享码': 'Generate share code',
+    '复制分享码': 'Copy share code',
+    '分享码二维码': 'Share code QR',
+    '导入分享码': 'Import share code',
+    '手动添加课程': 'Add course manually',
+    '新建 / 管理课表': 'New / manage schedules',
+    '双人空课对比': 'Compare free slots',
+    '字母索引': 'Letter index',
+    '微信扫码防呆、全屏选校、顶栏下拉菜单与备份迁移': 'WeChat QR warning, fullscreen school picker, top-bar dropdown menus & Backup moved to Profile',
+    '安卓教务登录页检测到微信扫码/二维码登录入口时，顶部弹出可关闭的黄色提示条引导改用账号密码登录': 'Added a dismissible yellow banner on Android edu login pages when WeChat QR login is detected, guiding users to password login.',
+    '「选择学校」改为全屏并按拼音首字母 A–Z 分组排列，右侧支持字母索引跳转，搜索结果按相关度置顶': 'Made the school picker fullscreen with A–Z pinyin grouping, right-side index bar, and relevance-first search results.',
+    '移除主页面右上角「搜索课程」按钮，将导出 / 添加 / 切换课表改为按钮下方的浮动下拉菜单（涵盖分享与导出全部功能）': 'Removed top-right Search button and turned Export, Add, and Schedule Switcher into floating dropdown menus.',
+    '精简「外观与显示」：删去「格子尺寸」与「颜色」区块（保留「配色」）': 'Trimmed Appearance & Display by removing Grid Size and Custom Colors panels (keeping Palette).',
+    '「备份与恢复」从导入页迁至「个人」页独立入口，移除底部数据备份提醒卡片并与「数据」页去重': 'Moved Backup & Restore from Transfer to a dedicated Profile entry, removed the bottom backup card, and deduplicated the Data panel.',
+    '图片导入「核对识别结果」弹窗新增提示：识别结果可能不准确，请手动核对调整': 'Added an accuracy reminder banner for image-imported schedules inside the review modal.'
   };
 
   const W = {
