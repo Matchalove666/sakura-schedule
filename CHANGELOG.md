@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.5] - 2026-12-24
+
+### Fixed
+
+- **红米 / HyperOS 主题圆形揭示错位与首帧闪烁（`ui.js` / `base.css`）**：在 `startViewTransition` 之前注入 `--vt-x / --vt-y / --vt-r` 并由 CSS 直接驱动 `::view-transition-new(root)` `clip-path`（首帧即 `circle(0)`）；移除 `object-fit: cover` 避免快照拉伸错位；`AndroidSakura.setBars()` 延后至 `vt.finished` 后执行；时长调整为 `460ms`。
+
 ## [1.58.4] - 2026-12-24
 
 ### Fixed

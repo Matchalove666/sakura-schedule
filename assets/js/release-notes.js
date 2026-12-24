@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.5',
+      date: '2026-12-24',
+      zh: {
+        title: '修复红米/HyperOS 主题圆形揭示动画错位与首帧闪烁',
+        items: [
+          '改为纯 CSS 变量提前注入初始 clip-path: circle(0)，彻底消除转场第 1 帧闪出整屏新主题',
+          '移除 ::view-transition 伪元素上的 object-fit: cover 与强制宽高，防止红米 WebView 快照错位撕裂',
+          '原生状态栏/导航栏改色延后到转场结束后执行，并将扩散时长调回利落的 460ms'
+        ]
+      },
+      en: {
+        title: 'Fixed Redmi/HyperOS circular theme reveal glitches',
+        items: [
+          'Pre-set CSS clip-path variables before startViewTransition so frame 0 starts cleanly at circle(0).',
+          'Removed object-fit: cover and forced dimensions on view-transition snapshots to prevent tearing on Redmi WebView.',
+          'Deferred native status bar updates until transition finish and tuned duration to 460ms.'
+        ]
+      }
+    },
+    {
       version: '1.58.4',
       date: '2026-12-24',
       zh: {
