@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.14] - 2026-12-24
+
+### Fixed
+
+- **修复教务登录页误报「已检测到课表」（`MainActivity.java`）**：登录页（仍含密码输入框）即使页面骨架带课表 class、或已捕获到登录接口 JSON，也不再误触发右上角绿色提示；只有页面真正渲染出课表、或捕获的 JSON 含课表字段（`kcmc`/`skjs`/`skdd` 等）时才判定命中。
+
+### Changed
+
+- **开学日期卡片整合快捷周一（`ui.js` / `app.css`）**：上周一/本周一/下周一三个按钮收进「开学日期」卡片内、日期选择框下方，三键等宽排列。
+- **底部按钮改为单行（`app.css`）**：「稍后设置」「直接完成」「下一步」排成一行，「下一步」放大占满右侧剩余空间，更醒目。
+
+### Tests
+
+- 逻辑测试 377 → 378（i18n 57 → 58：1.56.14 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.13] - 2026-12-24
 
 ### Added

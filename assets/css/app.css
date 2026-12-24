@@ -1526,12 +1526,13 @@ body.is-block-drag .block { cursor: grabbing; }
 .edu-adv { margin-top: 8px; }
 .edu-adv[open] > summary { margin-bottom: 8px; }
 .flow-date-input { width: 148px; height: 32px; font-size: 12.5px; }
+.flow-row.flow-date-row { flex-direction: column; align-items: stretch; gap: 9px; }
+.flow-date-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .flow-quick-days {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 8px;
 }
+.flow-quick-days .btn { flex: 1; }
 .flow-monday-warn {
   margin-top: 8px;
   padding: 7px 10px;
@@ -4177,7 +4178,8 @@ a.school-item { text-decoration: none; }
 .flow-sec-time { flex: 1 1 auto; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .flow-ok-btn { min-width: 68px; }
 .flow-ok-btn.is-on { background: var(--accent); color: #FFFFFF; border-color: transparent; }
-.flow-modal .modal-foot { flex-wrap: wrap; }
+.flow-modal .modal-foot { flex-wrap: nowrap; gap: 8px; }
+.flow-modal .modal-foot .btn-primary { flex: 1 1 auto; }
 @media (max-width: 420px) {
   .flow-sec-row { flex-wrap: wrap; }
   .flow-sec-time { min-width: 90px; }

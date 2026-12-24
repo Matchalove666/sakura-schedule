@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.13';
+  const APP_VERSION = '1.56.14';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.14',
+      date: '2026-12-24',
+      title: '修复教务登录页误报，向导布局更顺手',
+      items: [
+        '修复教务登录页还没登录就误提示「已检测到课表」，只有真正抓到课表或课表接口才提示',
+        '开学日期卡片整合上周一/本周一/下周一快捷按钮，底部按钮单行且「下一步」更醒目'
+      ]
+    },
     {
       version: '1.56.13',
       date: '2026-12-24',
@@ -3543,13 +3552,15 @@
           '<div class="flow-row"><div class="flow-row-label"><b>' + i18nText('现在是第几周') + '</b>' +
           '<span>' + i18nText('选完自动推算第 1 周周一，不用翻日历') + '</span></div>' +
           '<select class="select" data-flow="curWeek" aria-label="' + esc(i18nText('现在是第几周')) + '">' + curWeekOpts + '</select></div>' +
-          '<div class="flow-row flow-date-row"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
-          '<span>' + esc(sem.startDate) + (f.termMissing ? ' · ' + i18nText('未识别到开学日期，已默认本周一') : '') + '</span></div>' +
-          '<input class="input flow-date-input" type="date" data-flow="startDate" value="' + esc(sem.startDate) + '" aria-label="' + esc(i18nText('开学日期')) + '"></div>' +
-          '<div class="flow-quick-days">' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="-1">' + i18nText('上周一') + '</button>' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="0">' + i18nText('本周一') + '</button>' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="1">' + i18nText('下周一') + '</button>' +
+          '<div class="flow-row flow-date-row">' +
+            '<div class="flow-date-top"><div class="flow-row-label"><b>' + i18nText('开学日期') + '</b>' +
+            '<span>' + esc(sem.startDate) + (f.termMissing ? ' · ' + i18nText('未识别到开学日期，已默认本周一') : '') + '</span></div>' +
+            '<input class="input flow-date-input" type="date" data-flow="startDate" value="' + esc(sem.startDate) + '" aria-label="' + esc(i18nText('开学日期')) + '"></div>' +
+            '<div class="flow-quick-days">' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="-1">' + i18nText('上周一') + '</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="0">' + i18nText('本周一') + '</button>' +
+              '<button type="button" class="btn btn-sm btn-ghost" data-act="flow-pick-monday" data-offset="1">' + i18nText('下周一') + '</button>' +
+            '</div>' +
           '</div>' +
           (notMonday
             ? '<div class="flow-monday-warn"><span>' + i18nText('这天不是周一，周次可能偏移') + '</span>' +

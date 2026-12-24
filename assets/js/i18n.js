@@ -1545,7 +1545,11 @@
     /* v1.56.13 */
     '账号同步冲突可合并上传': 'Account sync conflicts can now be merged on upload',
     '上传遇到「另一台设备改过云端」时，新增「合并后上传」：云端与本机的新增都会保留，不用再二选一覆盖丢数据': 'When upload hits "another device changed the cloud", the new "merge then upload" keeps additions from both sides instead of overwriting one.',
-    '冲突弹窗还提供「用本机覆盖云端」「用云端覆盖本机」，按需选择': 'The conflict dialog also offers "overwrite cloud with this device" and "overwrite this device with cloud".'
+    '冲突弹窗还提供「用本机覆盖云端」「用云端覆盖本机」，按需选择': 'The conflict dialog also offers "overwrite cloud with this device" and "overwrite this device with cloud".',
+    /* v1.56.14 */
+    '修复教务登录页误报，向导布局更顺手': 'Fixed false timetable detection on the login page and streamlined the setup wizard layout',
+    '修复教务登录页还没登录就误提示「已检测到课表」，只有真正抓到课表或课表接口才提示': 'Fixed the green "timetable ready" hint appearing before sign-in — it now only shows when the page or API actually contains a timetable.',
+    '开学日期卡片整合上周一/本周一/下周一快捷按钮，底部按钮单行且「下一步」更醒目': 'Moved the Last/This/Next Monday shortcuts into the start-date card, and put the footer buttons on one row with a larger, right-aligned "Next".'
   };
 
   const W = {

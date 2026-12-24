@@ -763,13 +763,15 @@ public class MainActivity extends Activity {
                 try {
                     ew.evaluateJavascript(
                         "(function(){try{" +
-                        "var c=(window.top&&window.top.__sakuraCapture)||window.__sakuraCapture;" +
-                        "if(c&&c.length>0)return '1';" +
-                        "function hit(d){try{if(!d||!d.documentElement)return false;" +
+                        "var cap=(window.top&&window.top.__sakuraCapture)||window.__sakuraCapture;" +
+                        "if(cap&&cap.length>0){var kw=/kcmc|courseName|coursename|skjs|skdd|cdmc|classroom|timetable|scheduleText|kbtable|kbcontent|课程名|任课教师|上课地点|课表|节次/i;" +
+                        "for(var i=0;i<cap.length;i++){try{if(cap[i]&&kw.test(cap[i].body||''))return '1';}catch(e){}}}" +
+                        "function ok(d){try{if(!d||!d.documentElement)return false;" +
+                        "if(d.querySelector&&d.querySelector('input[type=password]'))return false;" +
                         "var h=d.documentElement.innerHTML||'';" +
                         "return /kbtable|kbcontent|fc-time-grid-event|fc-event/i.test(h);}catch(e){return false;}}" +
-                        "if(hit(document))return '1';" +
-                        "for(var i=0;i<window.frames.length;i++){try{if(hit(window.frames[i].document))return '1';}catch(e){}}" +
+                        "if(ok(document))return '1';" +
+                        "for(var i=0;i<window.frames.length;i++){try{if(ok(window.frames[i].document))return '1';}catch(e){}}" +
                         "}catch(e){}return '0';})()",
                         val -> {
                             if (detected[0] || eduWeb != ew || eduOverlay == null) return;
