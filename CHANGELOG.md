@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.22] - 2026-12-24
+
+### Fixed
+
+- **时间滚轮初始空白彻底修复（`ui.js`）**：`initTermWheels()` 在容器隐藏（`scroll.clientHeight === 0`）时不再提前锁定 `__wheelInit`，展开后立即按 `scrollBehavior = 'auto'` 精确定位到当前本地时间，并修复滚动时 `#me-time-lbl` 查找作用域。
+- **提醒条与置顶星标按压回弹（`app.css`）**：在 `.is-pressed` transform 规则中补齐 `.tt-row`（`scale(.975)`）与 `.memo-pin-star`（`scale(.86)`）。
+- **底部导航重复点击无响应（`ui.js`）**：已在当前页面时重复点击对应 `.tab` 不再刷新页面、也不触发涟漪、按压回弹和震动。
+
+### Changed
+
+- **单画布微粒尘埃消散（`ui.js` / `app.css`）**：改为单个 `<canvas>` 绘制 **312 颗**（6 倍）微粒尘埃，尺寸缩至约四分之一，统一当前主题色（`--accent` 微调明暗），动画放缓至约 `1.55s`、列表塌缩补位放缓至 `0.62s`。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.22 公告英文断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.21] - 2026-12-24
 
 ### Changed

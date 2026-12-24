@@ -115,10 +115,21 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.21';
+  const APP_VERSION = '1.56.22';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.22',
+      date: '2026-12-24',
+      title: '修复时间滚轮空白、细腻尘埃消散与提醒按压回弹',
+      items: [
+        '修复展开提醒时间滚轮时因隐藏态提前锁定导致空白的问题，默认定位到当前时间',
+        '删除粒子消散改为单画布微粒尘埃（312 颗、尺寸缩至四分之一、动画放缓至 1.55 秒），保持主题色且更流畅',
+        '补齐提醒条与置顶星标的按压弹簧回弹效果',
+        '底部导航栏重复点击当前页时不再刷新页面，也不触发涟漪、回弹和震动'
+      ]
+    },
     {
       version: '1.56.21',
       date: '2026-12-24',
@@ -5610,6 +5621,8 @@
         const list = scroll.querySelector('.wheel-list');
         if (!list) return;
         const wheel = scroll.closest('.wheel');
+        /* 容器尚未显示（如折叠在 hidden 中）时跳过，等真正展开后再初始化，避免 scrollTop=0 卡在顶部空白 */
+        if (!scroll.clientHeight) return;
         if (list.__wheelInit) return;
         list.__wheelInit = true;
         const items = Array.from(list.querySelectorAll('.wheel-item'));
@@ -5618,7 +5631,8 @@
         const sel = items.find(it => it.classList.contains('is-sel')) || items[0];
         list.style.paddingTop = pad + 'px';
         list.style.paddingBottom = pad + 'px';
-        const pos = () => sel.offsetTop + ITEM / 2 - scroll.clientHeight / 2;
+        scroll.style.scrollBehavior = 'auto';
+        const pos = () => Math.max(0, sel.offsetTop + ITEM / 2 - scroll.clientHeight / 2);
         scroll.scrollTop = pos();
         let raf = null;
         const settle = () => {
@@ -5634,11 +5648,12 @@
             items.forEach(it => it.classList.toggle('is-sel', it === best));
             if (wheel) wheel.dataset.value = best.dataset.v;
             if (wheel && (wheel.dataset.wheel === 'mh' || wheel.dataset.wheel === 'mm')) {
-              const lbl = root.querySelector('#me-time-lbl');
-              const btn = root.querySelector('#me-time-btn');
+              const scope = (root && root.querySelector && root.querySelector('#me-time-lbl')) ? root : document;
+              const lbl = scope.querySelector('#me-time-lbl');
+              const btn = scope.querySelector('#me-time-btn');
               if (lbl && btn && btn.dataset.enabled === '1') {
-                const mh = root.querySelector('[data-wheel="mh"]');
-                const mm = root.querySelector('[data-wheel="mm"]');
+                const mh = scope.querySelector('[data-wheel="mh"]');
+                const mm = scope.querySelector('[data-wheel="mm"]');
                 lbl.textContent = String(mh ? mh.dataset.value : 9).padStart(2, '0') + ':' + String(mm ? mm.dataset.value : 0).padStart(2, '0');
               }
             }
@@ -6164,47 +6179,84 @@
       );
     },
 
-    /* 提醒删除主题色粒子消散（52 颗）+ 顺滑延长塌缩补位（不整页刷新） */
+    /* 提醒删除主题色微粒尘埃消散（单 canvas 312 颗，尺寸缩至四分之一）+ 慢速顺滑塌缩补位 */
     dissolveTodoRow(rowEl, afterMs) {
       if (!rowEl || !rowEl.getBoundingClientRect) { if (afterMs) afterMs(); return; }
       const r = rowEl.getBoundingClientRect();
-      const colors = [
-        'var(--accent)',
-        'color-mix(in srgb, var(--accent) 78%, #fff)',
-        'color-mix(in srgb, var(--accent) 62%, transparent)',
-        'color-mix(in srgb, var(--accent) 88%, #000)'
-      ];
-      const layer = document.createElement('div');
-      layer.className = 'todo-particle-layer';
-      document.body.appendChild(layer);
-      const count = 52;
-      for (let i = 0; i < count; i++) {
-        const p = document.createElement('i');
-        p.className = 'todo-particle';
-        const px = r.left + r.width * (0.04 + Math.random() * 0.92);
-        const py = r.top + r.height * (0.1 + Math.random() * 0.8);
-        const dx = (Math.random() - 0.5) * 120;
-        const dy = -16 - Math.random() * 58;
-        const sz = 2.4 + Math.random() * 4.4;
-        const delay = (Math.random() * 0.14).toFixed(3);
-        p.style.left = px + 'px';
-        p.style.top = py + 'px';
-        p.style.width = sz.toFixed(1) + 'px';
-        p.style.height = sz.toFixed(1) + 'px';
-        p.style.background = colors[i % colors.length];
-        p.style.animationDelay = delay + 's';
-        p.style.setProperty('--dx', dx.toFixed(1) + 'px');
-        p.style.setProperty('--dy', dy.toFixed(1) + 'px');
-        layer.appendChild(p);
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'todo-particle-canvas';
+      canvas.width = Math.max(1, Math.round(vw * dpr));
+      canvas.height = Math.max(1, Math.round(vh * dpr));
+      canvas.style.width = vw + 'px';
+      canvas.style.height = vh + 'px';
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.scale(dpr, dpr);
+        /* 解析当前主题色 --accent，统一使用主题色并仅做明暗微调 */
+        const rawHex = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#e15a95').trim();
+        let br = 225, bg = 90, bb = 149;
+        const mHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(rawHex);
+        if (mHex) {
+          let h = mHex[1];
+          if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+          br = parseInt(h.slice(0, 2), 16);
+          bg = parseInt(h.slice(2, 4), 16);
+          bb = parseInt(h.slice(4, 6), 16);
+        }
+        const count = 312;
+        const particles = new Array(count);
+        for (let i = 0; i < count; i++) {
+          const tint = (Math.random() - 0.35) * 42;
+          const cr = Math.max(0, Math.min(255, Math.round(br + tint)));
+          const cg = Math.max(0, Math.min(255, Math.round(bg + tint)));
+          const cb = Math.max(0, Math.min(255, Math.round(bb + tint)));
+          particles[i] = {
+            x: r.left + r.width * (0.02 + Math.random() * 0.96),
+            y: r.top + r.height * (0.06 + Math.random() * 0.88),
+            dx: (Math.random() - 0.5) * 140,
+            dy: -18 - Math.random() * 72,
+            rad: 0.4 + Math.random() * 0.55,
+            delay: Math.random() * 240,
+            dur: 1180 + Math.random() * 380,
+            alpha: 0.55 + Math.random() * 0.4,
+            rgb: cr + ',' + cg + ',' + cb
+          };
+        }
+        document.body.appendChild(canvas);
+        const t0 = performance.now();
+        const total = 1800;
+        const tick = now => {
+          const elapsed = now - t0;
+          ctx.clearRect(0, 0, vw, vh);
+          for (let i = 0; i < count; i++) {
+            const p = particles[i];
+            const lt = elapsed - p.delay;
+            if (lt < 0 || lt > p.dur) continue;
+            const t = lt / p.dur;
+            const ease = 1 - Math.pow(1 - t, 3);
+            const x = p.x + p.dx * ease;
+            const y = p.y + p.dy * ease + 12 * t * t;
+            const a = p.alpha * (1 - t * t);
+            const rad = Math.max(0.2, p.rad * (1 - t * 0.55));
+            ctx.fillStyle = 'rgba(' + p.rgb + ',' + a.toFixed(3) + ')';
+            ctx.beginPath();
+            ctx.arc(x, y, rad, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (elapsed < total) requestAnimationFrame(tick);
+          else canvas.remove();
+        };
+        requestAnimationFrame(tick);
       }
-      setTimeout(() => layer.remove(), 1050);
       const h = rowEl.offsetHeight;
       rowEl.style.height = h + 'px';
       rowEl.style.overflow = 'hidden';
-      rowEl.style.transition = 'height .42s cubic-bezier(.22,1,.36,1), opacity .34s ease, margin .42s cubic-bezier(.22,1,.36,1), padding .42s cubic-bezier(.22,1,.36,1), transform .34s ease';
+      rowEl.style.transition = 'height .62s cubic-bezier(.22,1,.36,1), opacity .48s ease, margin .62s cubic-bezier(.22,1,.36,1), padding .62s cubic-bezier(.22,1,.36,1), transform .48s ease';
       requestAnimationFrame(() => {
         rowEl.style.opacity = '0';
-        rowEl.style.transform = 'scale(.96)';
+        rowEl.style.transform = 'scale(.97)';
         rowEl.style.height = '0px';
         rowEl.style.marginTop = '0px';
         rowEl.style.marginBottom = '0px';
@@ -6223,7 +6275,7 @@
           list.replaceWith(empty);
         }
         if (typeof afterMs === 'function') afterMs();
-      }, 450);
+      }, 660);
     },
 
     /* 轻量浮动删除确认菜单（类似主界面右上角下拉菜单，不用全屏弹窗） */
@@ -7521,6 +7573,8 @@
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         const hit = e.target.closest('.btn, .icon-btn, .tab, .set-item, .day-row, .block, .tt-row, .memo-pin-star, .pop-menu-item, .mini-card, .exam-card, .ds-quick-btn, .ds-icon-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell, .chip');
         if (!hit || hit.closest('#hue-disc')) return;
+        /* 底部导航已在当前页时：重复点击无任何回弹/涟漪反馈 */
+        if (hit.classList.contains('tab') && hit.dataset.view === self.state.view) return;
         clearPressed();
         if (self.motionOn() && !hit.disabled) {
           pressedEl = hit;
@@ -7559,15 +7613,18 @@
         /* 分级线性马达触感：课程块/导航/开关轻触 tick，主按钮 heavy，危险按钮 error，其余 click */
         const tapped = e.target.closest('button, .set-item, .tab, .seg-tab, .swatch, label.switch, .chip');
         if (tapped && !tapped.closest('#hue-disc')) {
-          let kind = 'click';
-          if (tapped.classList.contains('btn-danger') || tapped.classList.contains('is-danger')) kind = 'error';
-          else if (tapped.classList.contains('btn-primary')) kind = 'heavy';
-          else if (tapped.classList.contains('block') || tapped.classList.contains('set-item') ||
-                   tapped.classList.contains('tab') || tapped.classList.contains('seg-tab') ||
-                   tapped.classList.contains('chip') || tapped.classList.contains('tt-check') ||
-                   tapped.classList.contains('ds-quick-btn') || tapped.closest('label.switch') ||
-                   tapped.closest('.seg')) kind = 'tick';
-          self.tapFeedback(kind);
+          const isSameTab = tapped.classList.contains('tab') && tapped.dataset.view === self.state.view;
+          if (!isSameTab) {
+            let kind = 'click';
+            if (tapped.classList.contains('btn-danger') || tapped.classList.contains('is-danger')) kind = 'error';
+            else if (tapped.classList.contains('btn-primary')) kind = 'heavy';
+            else if (tapped.classList.contains('block') || tapped.classList.contains('set-item') ||
+                     tapped.classList.contains('tab') || tapped.classList.contains('seg-tab') ||
+                     tapped.classList.contains('chip') || tapped.classList.contains('tt-check') ||
+                     tapped.classList.contains('ds-quick-btn') || tapped.closest('label.switch') ||
+                     tapped.closest('.seg')) kind = 'tick';
+            self.tapFeedback(kind);
+          }
         }
         const el = e.target.closest('[data-act]');
         if (!el || el.disabled) return;
@@ -8124,6 +8181,8 @@
       switch (act) {
         case 'nav': {
           const view = el.dataset.view;
+          /* 已在当前页时重复点击底部导航：不刷新、不动、不触发动画 */
+          if (view === this.state.view) break;
           this.closeModal();
           /* 从导入配置流程里跳去别的页面：视为放弃配置，把名称 / 周数落盘后结束流程 */
           if (this.state.importFlow) {
@@ -8795,14 +8854,13 @@
           btn.classList.add('is-time-on');
           if (clr) clr.hidden = false;
           if (willOpen) {
-            requestAnimationFrame(() => {
-              this.initTermWheels(box);
-              const mh = box.querySelector('[data-wheel="mh"]');
-              const mm = box.querySelector('[data-wheel="mm"]');
-              const h = String(mh ? mh.dataset.value : new Date().getHours()).padStart(2, '0');
-              const m = String(mm ? mm.dataset.value : new Date().getMinutes()).padStart(2, '0');
-              if (lbl) lbl.textContent = h + ':' + m;
-            });
+            this.initTermWheels(box);
+            const mh = box.querySelector('[data-wheel="mh"]');
+            const mm = box.querySelector('[data-wheel="mm"]');
+            const h = String(mh ? mh.dataset.value : new Date().getHours()).padStart(2, '0');
+            const m = String(mm ? mm.dataset.value : new Date().getMinutes()).padStart(2, '0');
+            if (lbl) lbl.textContent = h + ':' + m;
+            requestAnimationFrame(() => this.initTermWheels(box));
           }
           this.tapFeedback('tick');
           break;

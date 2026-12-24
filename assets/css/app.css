@@ -4379,25 +4379,16 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), color .16s ease;
 }
 .memo-pin-star.is-pin { color: var(--accent); }
 .pop-menu-item.is-danger,
 .pop-menu-item.is-danger .pop-menu-ico { color: var(--danger, #c64545); }
-.todo-particle-layer {
+.todo-particle-canvas {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 220;
-}
-.todo-particle {
-  position: fixed;
-  border-radius: 50%;
-  opacity: .95;
-  animation: todoParticleBurst .85s cubic-bezier(.16, .84, .34, 1) forwards;
-}
-@keyframes todoParticleBurst {
-  from { opacity: .95; transform: translate(0, 0) scale(1); }
-  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.15); }
 }
 /* v1.56.21 主题色内置迷你日历 */
 .memo-cal-box {
@@ -5423,11 +5414,15 @@ button.mini-card {
 }
 .set-item:active, .set-item.is-pressed,
 .day-row:active, .day-row.is-pressed,
+.tt-row:active, .tt-row.is-pressed,
 .mini-card:active, .mini-card.is-pressed,
 .exam-card:active, .exam-card.is-pressed,
 .palette-btn:active, .palette-btn.is-pressed,
 .sheet-main:active, .sheet-main.is-pressed {
   transform: scale(.975);
+}
+.memo-pin-star:active, .memo-pin-star.is-pressed {
+  transform: scale(.86);
 }
 .week-page .board .block {
   transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s ease, opacity .18s ease;

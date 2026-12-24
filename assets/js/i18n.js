@@ -1638,7 +1638,13 @@
     '主题色粒子消散、修复滚轮初显与主题色日历': 'Accent-colored particles, wheel init fix & themed mini calendar',
     '删除粒子消散增加到 52 颗并统一使用当前主题色，适当延长并优化消散与补位动画曲线': 'Increased dissolve particles to 52 in the current theme accent with a longer, smoother easing curve.',
     '修复新建提醒展开时间滚轮时初始空白的问题，并将默认初始时间设为当前时间': 'Fixed blank initial frame when opening the time wheel and defaulted it to the current local time.',
-    '日期选择改为内置主题色迷你日历（支持切月、今天标圈、清除），不再弹出系统默认日历': 'Replaced the native date picker with a built-in themed mini calendar (month navigation, today ring, clear).'
+    '日期选择改为内置主题色迷你日历（支持切月、今天标圈、清除），不再弹出系统默认日历': 'Replaced the native date picker with a built-in themed mini calendar (month navigation, today ring, clear).',
+    /* v1.56.22 */
+    '修复时间滚轮空白、细腻尘埃消散与提醒按压回弹': 'Time wheel fix, fine dust dissolve & reminder press-spring',
+    '修复展开提醒时间滚轮时因隐藏态提前锁定导致空白的问题，默认定位到当前时间': 'Fixed time wheel staying blank when initialized while hidden; now snaps cleanly to the current time on open.',
+    '删除粒子消散改为单画布微粒尘埃（312 颗、尺寸缩至四分之一、动画放缓至 1.55 秒），保持主题色且更流畅': 'Switched delete dissolve to a single-canvas 312-particle fine dust burst (1/4 size, slower 1.55s curve) in the theme accent color.',
+    '补齐提醒条与置顶星标的按压弹簧回弹效果': 'Added spring press-scale feedback to reminder rows and pin star buttons.',
+    '底部导航栏重复点击当前页时不再刷新页面，也不触发涟漪、回弹和震动': 'Re-tapping the active bottom navigation tab is now a complete no-op with no refresh, ripple, scale, or haptic.'
   };
 
   const W = {
