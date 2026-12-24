@@ -30,7 +30,10 @@
           if (view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
           if (view === 'week') this.state.week = currentWeek(S.activeSchedule());
           this.render();
-          window.scrollTo(0, 0);
+          /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
+          try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
           /* 底部图标点击动画：render 重建后给对应 tab 加 is-anim 触发 CSS 动画 */
           const navView = view;
           requestAnimationFrame(() => {
@@ -364,13 +367,19 @@
             if (this.state.settingsPage === 'timetable') this.state.secDraft = null;
           }
           this.render();
-          window.scrollTo(0, 0);
+          /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
+          try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
           break;
         case 'settings-back':
           if (this.state.importFlow && this.state.importFlow.returnFromTerm) { this.backToImportFlow(); break; }
           this.state.settingsPage = null;
           this.render();
-          window.scrollTo(0, 0);
+          /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
+          try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
           break;
         case 'settings-tab':
           this.state.settingsPage = el.dataset.tab || null;
@@ -815,18 +824,23 @@
           if (nextDone && row) {
             this.tapFeedback('success');
             if (this.motionOn()) {
-              row.style.height = row.offsetHeight + 'px';
+              /* 阶段 1：一笔左→右划掉标题 + 勾选弹出；阶段 2：顺滑收起行高 */
               row.classList.add('is-completing');
-              requestAnimationFrame(() => {
-                row.style.height = '0px';
-                row.style.paddingTop = '0px';
-                row.style.paddingBottom = '0px';
-                row.style.marginTop = '0px';
-                row.style.marginBottom = '0px';
-                row.style.borderTopWidth = '0px';
-                row.style.borderBottomWidth = '0px';
-              });
-              setTimeout(commit, 270);
+              setTimeout(() => {
+                row.style.boxSizing = 'border-box';
+                row.style.height = row.offsetHeight + 'px';
+                requestAnimationFrame(() => {
+                  row.classList.add('is-collapsing');
+                  row.style.height = '0px';
+                  row.style.paddingTop = '0px';
+                  row.style.paddingBottom = '0px';
+                  row.style.marginTop = '0px';
+                  row.style.marginBottom = '0px';
+                  row.style.borderTopWidth = '0px';
+                  row.style.borderBottomWidth = '0px';
+                });
+                setTimeout(commit, 260);
+              }, 220);
             } else {
               commit();
             }
@@ -1926,7 +1940,10 @@
           this.state.view = 'settings';
           this.state.settingsPage = 'ai';
           this.render();
-          window.scrollTo(0, 0);
+          /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
+          try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
           break;
         }
         case 'copy-share': {

@@ -465,7 +465,7 @@
       });
     },
 
-    /* 提醒删除主题色极细粉尘波浪消散 + 慢速顺滑塌缩补位 */
+    /* 提醒删除主题色粉尘消散 + 紧凑无空档平滑塌缩补位 */
     dissolveTodoRow(rowEl, afterMs) {
       if (!rowEl || !rowEl.getBoundingClientRect) { if (typeof afterMs === 'function') afterMs(); return; }
       const finish = () => {
@@ -474,8 +474,11 @@
         if (list && !list.querySelector('.tt-row') && !list.closest('.tt-done-details')) {
           const empty = document.createElement('div');
           empty.className = 'memo-empty-hint';
+          empty.style.opacity = '0';
+          empty.style.transition = 'opacity .22s ease';
           empty.textContent = i18nText('暂无待办，点右上角「新建提醒」，长按条目可删除');
           list.replaceWith(empty);
+          requestAnimationFrame(() => { empty.style.opacity = '1'; });
         }
         if (typeof afterMs === 'function') afterMs();
       };
@@ -483,12 +486,14 @@
       const r = rowEl.getBoundingClientRect();
       this.dissolveRects([{ rect: r, color: 'var(--accent)' }]);
       const h = rowEl.offsetHeight;
+      rowEl.style.boxSizing = 'border-box';
       rowEl.style.height = h + 'px';
       rowEl.style.overflow = 'hidden';
-      rowEl.style.transition = 'height .62s cubic-bezier(.22,1,.36,1), opacity .48s ease, margin .62s cubic-bezier(.22,1,.36,1), padding .62s cubic-bezier(.22,1,.36,1), transform .48s ease';
+      rowEl.style.willChange = 'height, opacity, transform';
+      rowEl.style.transition = 'height .38s cubic-bezier(.22,1,.36,1), opacity .26s ease, margin .38s cubic-bezier(.22,1,.36,1), padding .38s cubic-bezier(.22,1,.36,1), transform .28s cubic-bezier(.22,1,.36,1)';
       requestAnimationFrame(() => {
         rowEl.style.opacity = '0';
-        rowEl.style.transform = 'scale(.97)';
+        rowEl.style.transform = 'translate3d(6px, 0, 0) scale(.98)';
         rowEl.style.height = '0px';
         rowEl.style.marginTop = '0px';
         rowEl.style.marginBottom = '0px';
@@ -497,7 +502,7 @@
         rowEl.style.borderTopWidth = '0px';
         rowEl.style.borderBottomWidth = '0px';
       });
-      setTimeout(finish, 660);
+      setTimeout(finish, 400);
     },
 
     /* 轻量浮动删除确认菜单（类似主界面右上角下拉菜单，不用全屏弹窗） */

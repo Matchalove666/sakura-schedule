@@ -620,13 +620,39 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .tt-row {
   position: relative;
   overflow: hidden;
-  transition: opacity .24s ease, transform .24s cubic-bezier(.22, 1, .36, 1), height .26s cubic-bezier(.22, 1, .36, 1), margin .26s cubic-bezier(.22, 1, .36, 1), padding .26s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .22s ease, transform .22s cubic-bezier(.22, 1, .36, 1), height .26s cubic-bezier(.22, 1, .36, 1), margin .26s cubic-bezier(.22, 1, .36, 1), padding .26s cubic-bezier(.22, 1, .36, 1);
 }
-.tt-row.is-completing {
+/* 一笔划掉：纯 GPU transform: scaleX(0 → 1)，高帧率丝滑从左向右划过标题 */
+.tt-body b {
+  position: relative;
+  display: inline-block;
+  transition: color .2s ease;
+}
+.tt-body b::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  border-radius: 2px;
+  background: var(--ink-3);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.tt-row.is-completing .tt-body b {
+  color: var(--ink-3);
+}
+.tt-row.is-completing .tt-body b::after {
+  transform: scaleX(1);
+}
+.tt-row.is-collapsing {
   opacity: 0;
-  transform: translateX(10px) scale(.985);
+  transform: translate3d(8px, 0, 0) scale(.985);
 }
-.tt-row.is-completing .tt-body b,
 .tt-row.is-done .tt-body b {
   text-decoration: line-through;
   color: var(--ink-3);
@@ -634,8 +660,8 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .tt-row.is-completing .tt-check {
   background: var(--accent);
   border-color: var(--accent);
-  transform: scale(1.08);
-  transition: transform .16s cubic-bezier(.22, 1, .36, 1), background-color .14s ease;
+  transform: scale(1.1);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), background-color .14s ease;
 }
 .tt-pri-dot {
   display: inline-block;

@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.2] - 2026-12-24
+
+### Fixed
+
+- **切页斜向刷新错觉（`ui-actions.js`）**：底部导航切换时将 `window.scrollTo(0, 0)` 改为 `behavior: 'instant'`，彻底消除全局 `scroll-behavior: smooth` 与水平滑页叠加造成的斜向漂移。
+
+### Changed
+
+- **更顺滑的切肤过渡（`ui.js`）**：`switchThemeSmooth` 在非设置页跳过 `this.render(true)` 整页 DOM 重建，直接切换主题变量并播放 `560ms` 圆形揭示。
+- **一笔划掉备忘动画（`features.css` / `ui-actions.js`）**：勾选完成时先以纯 GPU `transform: scaleX(0 → 1)`（`220ms`）从左向右划过标题并微弹勾选框，再顺滑收起行高（`260ms`）。
+- **删除衔接优化（`ui-ai.js`）**：紧凑同步透明度与高度塌缩（`380ms` / `400ms` 移除），消除空档停顿，并给空列表提示加上淡入过渡。
+
 ## [1.58.1] - 2026-12-24
 
 ### Changed

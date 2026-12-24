@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.58.1';
+  const APP_VERSION = '1.58.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -800,12 +800,12 @@
       this.render(true);
     },
 
-    /* 真正的圆形揭示切肤（老主题在外、新主题在内实时扩散，缓速 680ms 保证流畅不掉帧，无右下角残缺） */
+    /* 真正的圆形揭示切肤：非设置页直接切换 CSS 变量（跳过整页 DOM 重建），帧率更稳更顺滑 */
     switchThemeSmooth(next, originEl) {
       const applyNow = () => {
         S.updateSettings({ theme: next });
         this.applyTheme(next);
-        this.render(true);
+        if (this.state.view === 'settings') this.render(true);
       };
       if (!this.motionOn() || typeof document.startViewTransition !== 'function') {
         applyNow();
@@ -820,7 +820,6 @@
           cy = r.top + r.height / 2;
         }
       }
-      /* 半径略放大到 1.08 倍确保完全越过最远角落，杜绝右下角色块残留 */
       const endR = Math.ceil(Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) * 1.08);
       if (this._themeVT && this._themeVT.skipTransition) {
         try { this._themeVT.skipTransition(); } catch (e) { /* ignore */ }
@@ -846,8 +845,8 @@
               ]
             },
             {
-              duration: 680,
-              easing: 'cubic-bezier(.25, .1, .25, 1)',
+              duration: 560,
+              easing: 'cubic-bezier(.4, 0, .2, 1)',
               pseudoElement: '::view-transition-new(root)'
             }
           );

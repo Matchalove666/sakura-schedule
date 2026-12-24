@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.2',
+      date: '2026-12-24',
+      zh: {
+        title: '切肤跳过整页重建、修复斜向切页与一笔划掉备忘动画',
+        items: [
+          '主题切换在非设置页直接切换 CSS 变量，跳过 View Transition 帧内的整页重建，扩散动画更顺滑',
+          '修复底部导航切页时因平滑回顶造成的「往左上/右上刷新」斜向错觉，改为纯水平切换',
+          '今日备忘/待办勾选新增高帧率「一笔从左向右划掉」标题动画（纯 GPU scaleX）及紧凑收起衔接',
+          '优化删除提醒后的塌缩补位衔接（缩短空档并增加空状态淡入）'
+        ]
+      },
+      en: {
+        title: 'Smoother theme reveal, pure horizontal tab slide & ink strike-through',
+        items: [
+          'Skipped redundant full DOM rebuilds inside theme view transitions outside Settings for smoother reveals.',
+          'Fixed diagonal upper-left/right tab switch drift caused by smooth scroll-to-top.',
+          'Added a GPU scaleX left-to-right strike-through stroke animation and smooth collapse when completing todos.',
+          'Tightened reminder delete collapse timing with a soft fade-in for the empty state hint.'
+        ]
+      }
+    },
+    {
       version: '1.58.1',
       date: '2026-12-24',
       zh: {
