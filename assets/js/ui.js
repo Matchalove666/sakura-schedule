@@ -115,10 +115,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.18';
+  const APP_VERSION = '1.56.19';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.19',
+      date: '2026-12-24',
+      title: '备忘详情与编辑弹窗化，取消无谓整页刷新并支持长按删除',
+      items: [
+        '只有点击待办前的圆圈才标记完成，点击本体打开类似课程详情的底抽屉（无临时调整按钮）',
+        '新建与编辑提醒改为独立弹窗（标题/内容/重要等级/快捷日期时间/置顶），移除右侧叉号改为长按条目删除',
+        '优化置顶与等级切换交互：原地更新状态不再触发整页刷新'
+      ]
+    },
     {
       version: '1.56.18',
       date: '2026-12-24',
@@ -2931,7 +2941,6 @@
       const openTasks = allTodo.filter(x => !x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
       const doneTasks = allTodo.filter(x => x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
       const draftPri = Number(this.state.memoPri) || 0;
-      const priLabels = ['普通', '重要', '紧急'];
       const renderTodoRow = (x, isDone) => {
         const it = x.item;
         const isMemo = x.kind === 'memo';
@@ -2946,38 +2955,29 @@
         else metaParts.push('<span>' + i18nText('随手记') + '</span>');
         if (it.due) metaParts.push(esc(it.due.slice(5)));
         if (it.dueTime) metaParts.push(esc(it.dueTime));
-        return '<div class="tt-row' + (isDone ? ' is-done' : '') + '" data-todo-key="' + esc((isMemo ? 'm_' : 't_') + it.id) + '">' +
+        return '<div class="tt-row' + (isDone ? ' is-done' : '') + '" data-todo-kind="' + (isMemo ? 'memo' : 'task') + '" ' + idAttr + '>' +
           '<button type="button" class="tt-check' + (isDone ? ' is-done' : '') + '" data-act="' + actToggle + '" ' + idAttr + ' aria-label="' + esc(isDone ? '恢复待办' : '完成待办') + '"></button>' +
-          (isMemo
-            ? '<div class="tt-body" data-act="' + actToggle + '" ' + idAttr + '><b data-no-i18n>' + priDot + esc(it.text) + '</b><span>' + metaParts.join(' · ') + '</span></div>'
-            : '<button type="button" class="tt-body" data-act="open-detail" data-id="' + x.course.id + '"><b data-no-i18n>' + priDot + esc(it.text) + '</b><span>' + metaParts.join(' · ') + '</span></button>') +
+          '<button type="button" class="tt-body" data-act="open-memo-detail" data-kind="' + (isMemo ? 'memo' : 'task') + '" ' + idAttr + '>' +
+            '<b data-no-i18n>' + priDot + esc(it.text) + '</b>' +
+            '<span>' + metaParts.join(' · ') + '</span>' +
+          '</button>' +
           '<div class="tt-side-btns">' +
             '<button type="button" class="tt-mini-btn' + (it.pinned ? ' is-pin' : '') + '" data-act="' + actPin + '" ' + idAttr + ' aria-label="置顶" title="置顶">' + (it.pinned ? '★' : '☆') + '</button>' +
-            (isMemo ? '<button type="button" class="tt-mini-btn" data-act="del-memo" data-id="' + esc(it.id) + '" aria-label="删除" title="删除">' + ICON.x + '</button>' : '') +
           '</div>' +
         '</div>';
       };
-      const quickBar =
-        '<div class="memo-quick-wrap">' +
-          '<div class="memo-quick-row">' +
-            '<input class="input" id="memo-quick-text" maxlength="120" placeholder="记一条待办或提醒…" value="' + esc(this.state.memoText || '') + '">' +
-            '<button type="button" class="btn btn-sm btn-primary" data-act="add-memo">添加</button>' +
-          '</div>' +
-          '<div class="memo-opts-row">' +
-            '<input class="input" type="date" id="memo-quick-due" value="' + esc(this.state.memoDue || '') + '" aria-label="提醒日期">' +
-            '<input class="input" type="time" id="memo-quick-time" value="' + esc(this.state.memoTime || '') + '" aria-label="提醒时间">' +
-            '<button type="button" class="memo-pri-btn is-p' + draftPri + '" data-act="cycle-memo-pri">' + i18nText(priLabels[draftPri]) + '</button>' +
-          '</div>' +
-        '</div>';
       const doneHtml = doneTasks.length
         ? '<details class="tt-done-details"><summary>已完成（' + doneTasks.length + '）</summary>' +
             '<div class="today-tasks">' + doneTasks.slice(0, 16).map(x => renderTodoRow(x, true)).join('') + '</div>' +
           '</details>'
         : '';
       const tasksHTML =
-        '<div class="section-head"><h2>备忘与提醒</h2><span>' + openTasks.length + ' 项待办</span></div>' +
-        quickBar +
-        (openTasks.length ? '<div class="today-tasks">' + openTasks.slice(0, 16).map(x => renderTodoRow(x, false)).join('') + '</div>' : '') +
+        '<div class="section-head"><h2>备忘与提醒</h2>' +
+          '<button type="button" class="btn btn-sm btn-soft memo-add-btn" data-act="open-memo-edit">' + ICON.plus + ' 新建提醒</button>' +
+        '</div>' +
+        (openTasks.length
+          ? '<div class="today-tasks">' + openTasks.slice(0, 16).map(x => renderTodoRow(x, false)).join('') + '</div>'
+          : '<div class="memo-empty-hint">' + i18nText('暂无待办，点右上角「新建提醒」，长按条目可删除') + '</div>') +
         doneHtml;
 
       return '<div class="hero">' +
@@ -4958,6 +4958,8 @@
       switch (modal.type) {
         case 'course': html = this.courseModal(); break;
         case 'detail': html = this.detailModal(modal.id); break;
+        case 'memo-detail': html = this.memoDetailModal(modal); break;
+        case 'memo-edit': html = this.memoEditModal(modal); break;
         case 'override': html = this.overrideModal(); break;
         case 'week': html = this.weekModal(); break;
         case 'search': html = this.searchModal(); break;
@@ -6093,6 +6095,99 @@
       );
     },
 
+    memoDetailModal(modal) {
+      const isMemo = modal.kind === 'memo';
+      const course = isMemo ? null : S.course(modal.id);
+      const item = isMemo
+        ? (Array.isArray(S.memos) ? S.memos : []).find(x => x.id === modal.id)
+        : (course && Array.isArray(course.tasks) ? course.tasks.find(x => x.id === modal.tid) : null);
+      if (!item) return '';
+      const priNames = ['普通', '重要', '紧急'];
+      const pri = Number(item.priority) || 0;
+      const accent = pri === 2 ? '#c64545' : (pri === 1 ? '#d97706' : (course ? this.paintColor(course.color) : 'var(--accent)'));
+      const timeStr = [item.due, item.dueTime].filter(Boolean).join(' ');
+      const idAttr = isMemo
+        ? 'data-kind="memo" data-id="' + esc(item.id) + '"'
+        : 'data-kind="task" data-id="' + esc(course.id) + '" data-tid="' + esc(item.id) + '"';
+      return this.overlayWrap(
+        '<aside class="detail-sheet memo-detail-sheet" style="--c:' + accent + '">' +
+          '<div class="ds-handle" aria-hidden="true"></div>' +
+          '<div class="ds-scroll">' +
+            '<div class="ds-card">' +
+              '<div class="ds-title"><span class="ds-bar"></span><h2 data-no-i18n>' + esc(item.text) + '</h2>' +
+                '<span class="memo-pri-tag is-p' + pri + '">' + i18nText(priNames[pri]) + '</span>' +
+              '</div>' +
+              '<div class="ds-meta">' +
+                (course ? '<div class="ds-row"><span class="ds-ico">' + ICON.star + '</span><b class="ds-val" data-no-i18n>' + esc(course.name) + '</b></div>' : '') +
+                '<div class="ds-row"><span class="ds-ico">' + ICON.clock + '</span><b class="ds-val">' + esc(timeStr || i18nText('未设置提醒时间')) + '</b></div>' +
+                '<div class="ds-row"><span class="ds-ico">' + ICON.check + '</span><b class="ds-val">' + i18nText(item.done ? '已完成' : '待完成') + (item.pinned ? ' · ' + i18nText('已置顶') : '') + '</b></div>' +
+              '</div>' +
+              (item.note ? '<div class="detail-note" data-no-i18n>' + esc(item.note) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="ds-foot"><div class="ds-foot-row">' +
+            '<button class="btn ds-edit" data-act="open-memo-edit" ' + idAttr + '>' + ICON.edit + ' 编辑</button>' +
+            '<button class="ds-icon-btn' + (item.pinned ? ' is-accent' : '') + '" data-act="' + (isMemo ? 'pin-memo' : 'toggle-task-pin') + '" ' + idAttr + ' aria-label="置顶" title="置顶">' + (item.pinned ? '★' : '☆') + '</button>' +
+            '<button class="ds-icon-btn is-danger" data-act="ask-del-todo" ' + idAttr + ' aria-label="删除" title="删除">' + ICON.trash + '</button>' +
+          '</div></div>' +
+        '</aside>', 'sheet'
+      );
+    },
+
+    memoEditModal(modal) {
+      const isEdit = !!(modal && modal.id);
+      const isTask = !!(modal && modal.kind === 'task');
+      const course = isTask ? S.course(modal.id) : null;
+      const item = isEdit
+        ? (isTask
+            ? (course && Array.isArray(course.tasks) ? course.tasks.find(x => x.id === modal.tid) : null)
+            : (Array.isArray(S.memos) ? S.memos : []).find(x => x.id === modal.id))
+        : null;
+      const text = item ? (item.text || '') : '';
+      const note = item ? (item.note || '') : '';
+      const due = item ? (item.due || '') : '';
+      const dueTime = item ? (item.dueTime || '') : '';
+      const pri = item ? (Number(item.priority) || 0) : 0;
+      const pinned = !!(item && item.pinned);
+      const today = D.ymd(new Date());
+      const tomorrow = D.ymd(D.addDays(new Date(), 1));
+      const after2 = D.ymd(D.addDays(new Date(), 2));
+      const priBtn = (lv, label) =>
+        '<button type="button" class="' + (pri === lv ? 'is-active' : '') + '" data-act="memo-pri-pick" data-pri="' + lv + '">' + i18nText(label) + '</button>';
+      const dateChip = (val, label) =>
+        '<button type="button" class="chip' + (due === val ? ' is-on' : '') + '" data-act="memo-chip-date" data-val="' + esc(val) + '">' + i18nText(label) + '</button>';
+      const timeChip = (val, label) =>
+        '<button type="button" class="chip' + (dueTime === val ? ' is-on' : '') + '" data-act="memo-chip-time" data-val="' + esc(val) + '">' + label + '</button>';
+      return this.overlayWrap(
+        '<div class="modal is-narrow memo-edit-modal">' +
+          '<div class="modal-head"><div><h2>' + i18nText(isEdit ? '编辑提醒' : '新建提醒') + '</h2>' +
+          (course ? '<p data-no-i18n>' + esc(course.name) + '</p>' : '') +
+          '</div><button type="button" class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body"><div class="form">' +
+            '<div class="field"><label>标题</label><input class="input" id="me-text" maxlength="120" value="' + esc(text) + '" placeholder="例如：交高数作业、拿快递"></div>' +
+            '<div class="field"><label>内容</label><textarea class="textarea memo-note-input" id="me-note" maxlength="500" placeholder="可选：补充说明、要求或地点…">' + esc(note) + '</textarea></div>' +
+            '<div class="field"><label>重要等级</label><div class="seg" id="me-pri-seg" data-pri="' + pri + '">' +
+              priBtn(0, '普通') + priBtn(1, '重要') + priBtn(2, '紧急') +
+            '</div></div>' +
+            '<div class="field"><label>提醒日期</label>' +
+              '<div class="memo-chips">' + dateChip(today, '今天') + dateChip(tomorrow, '明天') + dateChip(after2, '后天') + dateChip('', '不限') + '</div>' +
+              '<input class="input" type="date" id="me-due" value="' + esc(due) + '">' +
+            '</div>' +
+            '<div class="field"><label>提醒时间</label>' +
+              '<div class="memo-chips">' + timeChip('09:00', '09:00') + timeChip('14:00', '14:00') + timeChip('19:00', '19:00') + timeChip('20:00', '20:00') + timeChip('22:00', '22:00') + timeChip('', i18nText('不提醒')) + '</div>' +
+              '<input class="input" type="time" id="me-time" value="' + esc(dueTime) + '">' +
+            '</div>' +
+            '<label class="memo-pin-row"><input type="checkbox" id="me-pin"' + (pinned ? ' checked' : '') + '><span>' + i18nText('置顶这条提醒') + '</span></label>' +
+          '</div></div>' +
+          '<div class="modal-foot">' +
+            '<span style="flex:1"></span>' +
+            '<button type="button" class="btn btn-ghost" data-act="close">取消</button>' +
+            '<button type="button" class="btn btn-primary" data-act="save-memo" data-kind="' + (isTask ? 'task' : 'memo') + '" data-id="' + esc(modal.id || '') + '" data-tid="' + esc(modal.tid || '') + '">保存</button>' +
+          '</div>' +
+        '</div>'
+      );
+    },
+
     /* ------------------------- 临时调整这一次 ------------------------- */
 
     upcomingForCourse(course, sem, limit) {
@@ -7074,6 +7169,29 @@
         };
         document.addEventListener('pointerup', e => end(e, false));
         document.addEventListener('pointercancel', e => end(e, true));
+      })();
+
+      /* ---- 今日待办长按删除（500ms） ---- */
+      (function longPressTodo() {
+        let timer = null, x0 = 0, y0 = 0;
+        const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+        document.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const row = e.target.closest('.today-tasks .tt-row[data-todo-kind]');
+          if (!row || e.target.closest('.tt-check, .tt-mini-btn')) return;
+          cancel();
+          x0 = e.clientX; y0 = e.clientY;
+          timer = setTimeout(() => {
+            timer = null;
+            self.tapFeedback('click');
+            self.action('ask-del-todo', { dataset: { kind: row.dataset.todoKind, id: row.dataset.id, tid: row.dataset.tid || '' } });
+          }, 520);
+        });
+        document.addEventListener('pointermove', e => {
+          if (timer && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) cancel();
+        });
+        document.addEventListener('pointerup', cancel);
+        document.addEventListener('pointercancel', cancel);
       })();
 
       /* ---- 长按课程块拖动改上课时间 ---- */
@@ -8407,28 +8525,84 @@
           this.toast('已添加待办');
           break;
         }
-        case 'add-memo': {
-          const tEl = $('#memo-quick-text');
-          const text = ((tEl || {}).value || '').trim();
-          if (!text) { this.shakeEl(tEl); this.tapFeedback('error'); this.toast('先写一点内容吧', true); break; }
-          const due = (($('#memo-quick-due') || {}).value || '').trim();
-          const dueTime = (($('#memo-quick-time') || {}).value || '').trim();
-          const pri = Number(this.state.memoPri) || 0;
-          S.addMemo({ text, due, dueTime, priority: pri, pinned: false });
-          this.state.memoText = ''; this.state.memoDue = ''; this.state.memoTime = ''; this.state.memoPri = 0;
-          this.tapFeedback('success');
-          this.render(true);
-          if (due && dueTime) this.toast('已添加并设置 ' + dueTime + ' 提醒');
-          else this.toast('已添加待办');
+        case 'open-memo-detail': {
+          this.state.modal = { type: 'memo-detail', kind: el.dataset.kind || 'memo', id: el.dataset.id, tid: el.dataset.tid || '' };
+          this.renderModal();
           break;
         }
-        case 'cycle-memo-pri': {
-          this.state.memoText = (($('#memo-quick-text') || {}).value || '');
-          this.state.memoDue = (($('#memo-quick-due') || {}).value || '');
-          this.state.memoTime = (($('#memo-quick-time') || {}).value || '');
-          this.state.memoPri = ((Number(this.state.memoPri) || 0) + 1) % 3;
+        case 'open-memo-edit': {
+          this.state.modal = { type: 'memo-edit', kind: el.dataset.kind || 'memo', id: el.dataset.id || '', tid: el.dataset.tid || '' };
+          this.renderModal();
+          break;
+        }
+        case 'memo-pri-pick': {
+          const seg = $('#me-pri-seg');
+          if (!seg) break;
+          const pri = String(el.dataset.pri || '0');
+          seg.dataset.pri = pri;
+          seg.querySelectorAll('button').forEach(b => b.classList.toggle('is-active', b.dataset.pri === pri));
           this.tapFeedback('tick');
+          break;
+        }
+        case 'memo-chip-date': {
+          const inp = $('#me-due');
+          if (!inp) break;
+          inp.value = el.dataset.val || '';
+          const wrap = el.closest('.memo-chips');
+          if (wrap) wrap.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b === el));
+          this.tapFeedback('tick');
+          break;
+        }
+        case 'memo-chip-time': {
+          const inp = $('#me-time');
+          if (!inp) break;
+          inp.value = el.dataset.val || '';
+          const wrap = el.closest('.memo-chips');
+          if (wrap) wrap.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b === el));
+          this.tapFeedback('tick');
+          break;
+        }
+        case 'save-memo': {
+          const tEl = $('#me-text');
+          const text = ((tEl || {}).value || '').trim();
+          if (!text) { this.shakeEl(tEl); this.tapFeedback('error'); this.toast('先写一点标题吧', true); break; }
+          const note = (($('#me-note') || {}).value || '').trim();
+          const due = (($('#me-due') || {}).value || '').trim();
+          const dueTime = (($('#me-time') || {}).value || '').trim();
+          const priority = Number((($('#me-pri-seg') || {}).dataset || {}).pri) || 0;
+          const pinned = !!(($('#me-pin') || {}).checked);
+          const isTask = el.dataset.kind === 'task';
+          if (isTask && el.dataset.id && el.dataset.tid) {
+            const c = S.course(el.dataset.id);
+            if (c) {
+              const tasks = (c.tasks || []).map(t => t.id === el.dataset.tid ? { ...t, text, note, due, dueTime, priority, pinned } : t);
+              S.upsertCourse({ ...c, tasks });
+            }
+          } else if (el.dataset.id) {
+            S.updateMemo(el.dataset.id, { text, note, due, dueTime, priority, pinned });
+          } else {
+            S.addMemo({ text, note, due, dueTime, priority, pinned });
+          }
+          this.tapFeedback('success');
+          this.closeModal();
           this.render(true);
+          this.toast(el.dataset.id ? '已保存提醒' : (due && dueTime ? '已添加并设置 ' + dueTime + ' 提醒' : '已添加提醒'));
+          break;
+        }
+        case 'ask-del-todo': {
+          const isMemo = el.dataset.kind === 'memo';
+          const id = el.dataset.id, tid = el.dataset.tid || '';
+          const c = isMemo ? null : S.course(id);
+          const target = isMemo
+            ? (Array.isArray(S.memos) ? S.memos : []).find(x => x.id === id)
+            : (c && Array.isArray(c.tasks) ? c.tasks.find(x => x.id === tid) : null);
+          if (!target) break;
+          this.confirm('删除「' + target.text.slice(0, 20) + '」？', '删掉后无法恢复。', () => {
+            if (isMemo) S.deleteMemo(id);
+            else if (c) S.upsertCourse({ ...c, tasks: (c.tasks || []).filter(t => t.id !== tid) });
+            this.render(true);
+            this.toast('已删除');
+          });
           break;
         }
         case 'toggle-memo': {
@@ -8461,26 +8635,35 @@
           const id = el.dataset.id;
           const cur = (Array.isArray(S.memos) ? S.memos : []).find(x => x.id === id);
           if (!cur) break;
-          S.updateMemo(id, { pinned: !cur.pinned });
+          const nextPin = !cur.pinned;
+          S.updateMemo(id, { pinned: nextPin });
+          /* 原地更新星星状态，不整页刷新 */
+          if (el.classList) {
+            el.classList.toggle('is-pin', nextPin);
+            el.classList.toggle('is-accent', nextPin);
+            el.textContent = nextPin ? '★' : '☆';
+          }
           this.tapFeedback('tick');
-          this.render(true);
-          break;
-        }
-        case 'del-memo': {
-          const id = el.dataset.id;
-          S.deleteMemo(id);
-          this.tapFeedback('tick');
-          this.render(true);
           break;
         }
         case 'toggle-task-pin': {
           const c = S.course(el.dataset.id);
           if (!c) break;
           const tid = el.dataset.tid;
-          const tasks = (c.tasks || []).map(t => t.id === tid ? { ...t, pinned: !t.pinned } : t);
+          let nextPin = false;
+          const tasks = (c.tasks || []).map(t => {
+            if (t.id !== tid) return t;
+            nextPin = !t.pinned;
+            return { ...t, pinned: nextPin };
+          });
           S.upsertCourse({ ...c, tasks });
+          /* 原地更新星星状态，不整页刷新 */
+          if (el.classList) {
+            el.classList.toggle('is-pin', nextPin);
+            el.classList.toggle('is-accent', nextPin);
+            el.textContent = nextPin ? '★' : '☆';
+          }
           this.tapFeedback('tick');
-          this.render(true);
           break;
         }
         case 'toggle-task': {

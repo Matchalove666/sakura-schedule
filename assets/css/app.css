@@ -4305,6 +4305,40 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   cursor: pointer;
   font-family: inherit;
 }
+.memo-add-btn { display: inline-flex; align-items: center; gap: 4px; }
+.memo-add-btn svg { width: 14px; height: 14px; }
+.memo-empty-hint {
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.memo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.memo-chips .chip { border-radius: 999px; }
+.memo-note-input { min-height: 76px; resize: vertical; }
+.memo-pin-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.memo-pri-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.memo-pri-tag.is-p1 { color: #b45309; }
+.memo-pri-tag.is-p2 { color: var(--danger, #c64545); }
+.ds-icon-btn.is-accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 /* 备份与恢复二级页卡片排版 */
 .backup-panel-body {
   display: flex;

@@ -1598,7 +1598,32 @@
     '「今日」页升级「备忘与提醒」独立任务栏：支持随手记与课程备忘统一管理，可直接快速添加、置顶及设置普通/重要/紧急优先级': 'Upgraded Today "Memos & reminders" into a unified task bar combining quick memos and course tasks with pin and priority levels.',
     '支持点击划掉动画、底部「已完成」折叠栏与 3.6 秒一键撤销提示': 'Added strikethrough completion animation, collapsible Completed section, and 3.6s Undo toast.',
     '备忘填写日期与具体时间后自动接入安卓系统闹钟，到点弹出通知提醒': 'Memos and tasks with a due date and time now schedule real Android system notification alarms.',
-    '「选择学校」右侧 A–Z 字母索引条改为自适应容器高度，刚好完整显示不滚动不裁切': 'The right-side A–Z index bar in School Picker now scales to fit all 26 letters without scrolling or clipping.'
+    '「选择学校」右侧 A–Z 字母索引条改为自适应容器高度，刚好完整显示不滚动不裁切': 'The right-side A–Z index bar in School Picker now scales to fit all 26 letters without scrolling or clipping.',
+    /* v1.56.19 */
+    '新建提醒': 'New reminder',
+    '编辑提醒': 'Edit reminder',
+    '暂无待办，点右上角「新建提醒」，长按条目可删除': 'No reminders yet — tap New reminder above; long-press an item to delete.',
+    '未设置提醒时间': 'No reminder time set',
+    '已完成': 'Done',
+    '待完成': 'Pending',
+    '已置顶': 'Pinned',
+    '标题': 'Title',
+    '内容': 'Notes',
+    '重要等级': 'Priority',
+    '今天': 'Today',
+    '明天': 'Tomorrow',
+    '后天': 'In 2 days',
+    '不限': 'Any date',
+    '不提醒': 'No time',
+    '置顶这条提醒': 'Pin this reminder',
+    '先写一点标题吧': 'Enter a title first',
+    '已保存提醒': 'Reminder saved',
+    '已添加提醒': 'Reminder added',
+    '已删除': 'Deleted',
+    '备忘详情与编辑弹窗化，取消无谓整页刷新并支持长按删除': 'Memo detail sheet & edit modal, in-place state toggles & long-press delete',
+    '只有点击待办前的圆圈才标记完成，点击本体打开类似课程详情的底抽屉（无临时调整按钮）': 'Only tapping the checkbox completes an item; tapping the body opens a clean bottom-sheet detail view.',
+    '新建与编辑提醒改为独立弹窗（标题/内容/重要等级/快捷日期时间/置顶），移除右侧叉号改为长按条目删除': 'Added a dedicated New/Edit Reminder modal with quick date & time chips; removed the row delete button in favor of long-press delete.',
+    '优化置顶与等级切换交互：原地更新状态不再触发整页刷新': 'Pin and priority controls now update DOM state in place without full-page re-renders.'
   };
 
   const W = {

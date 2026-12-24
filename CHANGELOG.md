@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.19] - 2026-12-24
+
+### Changed
+
+- **备忘与提醒弹窗化 + 原地更新（`store.js` / `ui.js` / `app.css`）**：
+  - 点击待办前圆圈才标记完成（含划掉动画与 3.6s 撤销 Toast）；点击条目本体弹出类似课程详情的底抽屉（无「临时调整」与关闭叉号，支持下拉关闭）。
+  - 新建与编辑提醒改为独立弹窗（标题 / 详情内容 / 重要等级 / 置顶 / 快捷日期时间芯片：`今天/明天/后天` + `09:00/14:00/19:00/20:00/22:00`）。
+  - 置顶星星与重要等级/日期时间切换全部改为原地更新 DOM，不再触发整页刷新。
+  - 移除待办行右侧叉号，只保留星星；删除改为长按条目（520ms）弹出确认框（详情抽屉内也保留删除按钮）。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.19 文案与公告英文断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.18] - 2026-12-24
 
 ### Added

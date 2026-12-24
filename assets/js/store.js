@@ -230,6 +230,7 @@
     return raw.filter(t => t && String(t.text || '').trim()).slice(0, 30).map(t => ({
       id: String(t.id || uid('tsk')),
       text: String(t.text || '').trim().slice(0, 80),
+      note: String(t.note || '').trim().slice(0, 500),
       due: /^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '',
       dueTime: /^\d{2}:\d{2}$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '',
       priority: num(t.priority, 0, 0, 2),
@@ -243,6 +244,7 @@
     return raw.filter(m => m && String(m.text || '').trim()).slice(0, 120).map(m => ({
       id: String(m.id || uid('mem')),
       text: String(m.text || '').trim().slice(0, 120),
+      note: String(m.note || '').trim().slice(0, 500),
       due: /^\d{4}-\d{2}-\d{2}$/.test(String(m.due || '')) ? String(m.due) : '',
       dueTime: /^\d{2}:\d{2}$/.test(String(m.dueTime || '')) ? String(m.dueTime) : '',
       priority: num(m.priority, 0, 0, 2),
@@ -978,6 +980,7 @@
       const item = {
         id: uid('mem'),
         text,
+        note: String((data && data.note) || '').trim().slice(0, 500),
         due: /^\d{4}-\d{2}-\d{2}$/.test(String((data && data.due) || '')) ? String(data.due) : '',
         dueTime: /^\d{2}:\d{2}$/.test(String((data && data.dueTime) || '')) ? String(data.dueTime) : '',
         priority: num(data && data.priority, 0, 0, 2),
@@ -1005,6 +1008,7 @@
       const m = db.memos.find(x => x.id === id);
       if (!m || !patch) return null;
       if (patch.text != null) m.text = String(patch.text).trim().slice(0, 120) || m.text;
+      if (patch.note != null) m.note = String(patch.note).trim().slice(0, 500);
       if (patch.due != null) m.due = /^\d{4}-\d{2}-\d{2}$/.test(String(patch.due)) ? String(patch.due) : '';
       if (patch.dueTime != null) m.dueTime = /^\d{2}:\d{2}$/.test(String(patch.dueTime)) ? String(patch.dueTime) : '';
       if (patch.priority != null) m.priority = num(patch.priority, 0, 0, 2);
