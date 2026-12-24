@@ -1569,7 +1569,12 @@
     '移除主页面右上角「搜索课程」按钮，将导出 / 添加 / 切换课表改为按钮下方的浮动下拉菜单（涵盖分享与导出全部功能）': 'Removed top-right Search button and turned Export, Add, and Schedule Switcher into floating dropdown menus.',
     '精简「外观与显示」：删去「格子尺寸」与「颜色」区块（保留「配色」）': 'Trimmed Appearance & Display by removing Grid Size and Custom Colors panels (keeping Palette).',
     '「备份与恢复」从导入页迁至「个人」页独立入口，移除底部数据备份提醒卡片并与「数据」页去重': 'Moved Backup & Restore from Transfer to a dedicated Profile entry, removed the bottom backup card, and deduplicated the Data panel.',
-    '图片导入「核对识别结果」弹窗新增提示：识别结果可能不准确，请手动核对调整': 'Added an accuracy reminder banner for image-imported schedules inside the review modal.'
+    '图片导入「核对识别结果」弹窗新增提示：识别结果可能不准确，请手动核对调整': 'Added an accuracy reminder banner for image-imported schedules inside the review modal.',
+    /* v1.56.16 */
+    '选择学校去热门与索引滑动，备份卡片对齐': 'School picker drops popular bar & adds index slide, backup card aligned',
+    '「选择学校」移除热门学校栏，右侧字母索引支持按住快速滑动定位；没找到学校可直接手动输入教务处地址': 'Removed the popular-schools bar from the school picker; the right-side index now supports press-and-slide, and you can enter the system URL manually if your school is missing.',
+    '修复「备份与恢复」卡片选择文件的虚线框与文字重叠错位': 'Fixed the dashed file-picker box overlapping its text in the Backup & Restore card.',
+    '修复选择学校全屏弹层四周留白': 'Fixed the extra margin around the fullscreen school picker overlay.'
   };
 
   const W = {
@@ -1847,7 +1852,7 @@
     [/^(\d+) 项待办$/, (m) => m[1] + ' pending'],
     [/^请假 (\d+) · 缺勤 (\d+)\/(\d+)$/, (m) => 'Leave ' + m[1] + ' · Absent ' + m[2] + '/' + m[3]],
     [/^第 (\d+) 周共同空课$/, (m) => 'Week ' + m[1] + ' mutual free slots'],
-    [/^已收录 (\d+) 所高校教务直连地址，选中自动填入；其余可查看官网。$/, (m) => m[1] + ' universities with direct edu URLs auto-fill on tap; others open their official site.'],
+    [/^已收录 (\d+) 所高校教务直连地址，选中自动填入；其余可查看官网。没找到？手动输入教务处地址。$/, (m) => m[1] + ' universities with direct edu URLs auto-fill on tap; others open their official site. Can\'t find yours? Enter the system URL manually.'],
     [/^缺勤 (\d+)\/(\d+)$/, (m) => 'Absent ' + m[1] + '/' + m[2]],
     [/^已标记缺勤（(\d+)\/(\d+)）$/, (m) => 'Marked absent (' + m[1] + '/' + m[2] + ')']
     ];

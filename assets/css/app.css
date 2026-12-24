@@ -4093,7 +4093,7 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .school-prov { display: flex; flex-wrap: nowrap; gap: 6px; margin: 8px 0 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .school-prov::-webkit-scrollbar { display: none; }
 .school-prov .chip { border-radius: 999px; flex: 0 0 auto; }
-.overlay.is-fullscreen { padding: 0; place-items: stretch; }
+.overlay.is-drawer { padding: 0; place-items: stretch; }
 .school-modal.is-fullscreen {
   width: 100%;
   max-width: none;
@@ -4173,6 +4173,25 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   background: var(--accent);
   color: #fff;
 }
+.school-az-bubble {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(15, 24, 28, .72);
+  z-index: 30;
+  pointer-events: none;
+}
+.school-az-bubble.is-show { display: flex; }
 .school-item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px;

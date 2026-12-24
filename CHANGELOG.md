@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.16] - 2026-12-24
+
+### Changed
+
+- **选择学校去热门 + 字母索引快速滑动（`ui.js` / `app.css`）**：移除「热门学校」快捷栏，右侧 A–Z 索引栏支持手指按住快速滑动定位（桌面端可点击跳转）；说明文字追加「没找到？手动输入教务处地址」。
+
+### Fixed
+
+- **备份与恢复卡片错位（`ui.js`）**：修复卡片里选择文件的虚线框文字居中、与其它左对齐控件重叠错位的问题，改为左对齐。
+- **全屏弹层留白（`app.css`）**：修复选择学校全屏时 overlay 边距未清除导致的四周留白。
+
+### Tests
+
+- 逻辑测试 379 → 380（i18n 59 → 60：1.56.16 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.15] - 2026-12-24
 
 ### Added

@@ -1238,12 +1238,13 @@
     U.state.view = 'week'; U.render();
   }
 
-  // 48. 学校选择：热门学校快捷入口
+  // 48. 选择学校：全屏 + A-Z 分组 + 右侧字母索引栏
   {
     U.state.view = 'transfer'; U.render();
     U.action('open-schools', {});
-    ok('学校弹窗有「热门学校」快捷入口', (document.querySelector('#modal-root') || {}).textContent.indexOf('热门学校') >= 0);
-    ok('热门学校有可直接导入的条目', document.querySelectorAll('#modal-root .school-hot-item').length > 0);
+    const m = document.querySelector('#modal-root');
+    ok('学校弹窗为全屏', !!(m && m.querySelector('.school-modal.is-fullscreen')));
+    ok('学校列表按 A-Z 分组且有右侧字母索引栏', (m ? m.querySelectorAll('.school-az-group').length : 0) > 0 && (m ? m.querySelectorAll('#school-az-bar button').length : 0) === 26);
     U.state.modal = null; U.renderModal();
     U.state.view = 'week'; U.render();
   }

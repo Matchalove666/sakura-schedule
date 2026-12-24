@@ -115,10 +115,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.15';
+  const APP_VERSION = '1.56.16';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.16',
+      date: '2026-12-24',
+      title: '选择学校去热门与索引滑动，备份卡片对齐',
+      items: [
+        '「选择学校」移除热门学校栏，右侧字母索引支持按住快速滑动定位；没找到学校可直接手动输入教务处地址',
+        '修复「备份与恢复」卡片选择文件的虚线框与文字重叠错位',
+        '修复选择学校全屏弹层四周留白'
+      ]
+    },
     {
       version: '1.56.15',
       date: '2026-12-24',
@@ -4406,7 +4416,7 @@
       const backupPanel =
         '<section class="panel"><div class="panel-head"><div><h2>完整备份与恢复</h2><p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
         '<div class="tool-foot" style="margin:6px 0 12px"><button class="btn btn-sm btn-primary" data-act="export-json" data-feature-btn="backup">' + ICON.download + ' 导出完整备份</button></div>' +
-        '<div class="drop" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b>.json，或者拖进来</div>' +
+        '<div class="drop" style="text-align:left" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b>.json，或者拖进来</div>' +
         '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
         '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
@@ -4904,6 +4914,14 @@
       if (modal.type === 'school') {
         const input = $('#school-q');
         if (input && !sameModal) setTimeout(() => input.focus(), 40);
+        const azBar = $('#school-az-bar');
+        if (azBar) {
+          const onTouch = (e) => { if (e.cancelable) e.preventDefault(); this._schoolAzFromTouch(e); };
+          const onEnd = () => { const b = $('#school-az-bubble'); if (b) b.classList.remove('is-show'); clearTimeout(this._schoolAzBubbleTimer); };
+          azBar.addEventListener('touchstart', onTouch, { passive: false });
+          azBar.addEventListener('touchmove', onTouch, { passive: false });
+          azBar.addEventListener('touchend', onEnd);
+        }
       }
       /* 其它弹层：聚焦第一个可交互元素，保证键盘可操作 */
       if (!['ai', 'course', 'search', 'school'].includes(modal.type) && !sameModal) {
@@ -6111,19 +6129,6 @@
         const on = st.province === val;
         return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-act="school-province" data-province="' + esc(val) + '">' + esc(p) + '</button>';
       }).join('');
-      /* 热门学校：已核实教务地址（可直接一键导入）的学校，搜索为空时置顶展示 */
-      let hotHtml = '';
-      if (!st.q && !st.province && Ss.hot) {
-        const hot = Ss.hot();
-        if (hot.length) {
-          hotHtml = '<div class="school-hot">' +
-            '<div class="school-hot-title">' + ICON.star + ' 热门学校 · 可直接导入</div>' +
-            '<div class="school-hot-list">' +
-            hot.slice(0, 10).map(s => '<button type="button" class="school-hot-item" data-act="pick-school" data-id="' + esc(s.id) + '">' +
-              '<span data-no-i18n>' + esc(s.name) + '</span><em class="school-tag is-ok">' + esc(Ss.protocolName(s.edu.protocol)) + '</em></button>').join('') +
-            '</div></div>';
-        }
-      }
       const hotCount = Ss.hot ? Ss.hot().length : 0;
       const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
       const azBar = !String(st.q || '').trim()
@@ -6133,7 +6138,7 @@
         : '';
       return this.overlayWrap(
         '<div class="modal school-modal is-fullscreen">' +
-          '<div class="modal-head"><div><h2>选择学校</h2><p>已收录 ' + hotCount + ' 所高校教务直连地址，选中自动填入；其余可查看官网。</p></div>' +
+          '<div class="modal-head"><div><h2>选择学校</h2><p>已收录 ' + hotCount + ' 所高校教务直连地址，选中自动填入；其余可查看官网。没找到？手动输入教务处地址。</p></div>' +
           '<button class="close" data-act="close">' + ICON.x + '</button></div>' +
           '<div class="modal-body school-body-full">' +
             '<div class="school-top-bar">' +
@@ -6142,7 +6147,7 @@
               '<div class="school-prov">' + provChips + '</div>' +
             '</div>' +
             '<div class="school-list-wrap">' +
-              '<div class="result-list school-list" id="school-list">' + hotHtml + this._schoolList() + '</div>' +
+              '<div class="result-list school-list" id="school-list">' + this._schoolList() + '</div>' +
               azBar +
             '</div>' +
           '</div>' +
@@ -6218,6 +6223,41 @@
           items.map(s => this._schoolItemHtml(s, Ss)).join('') +
         '</div>';
       }).join('');
+    },
+
+    _schoolJumpAz(letter) {
+      const list = $('#school-list');
+      const grp = list ? list.querySelector('.school-az-group[data-az="' + letter + '"]') : null;
+      if (!grp || !list) return;
+      list.scrollTo({ top: Math.max(0, grp.offsetTop - list.offsetTop), behavior: 'auto' });
+      $$('#school-az-bar button').forEach(b => b.classList.toggle('is-on', b.dataset.az === letter));
+      this._schoolAzBubble(letter);
+    },
+
+    _schoolAzBubble(letter) {
+      let bubble = $('#school-az-bubble');
+      if (!bubble) {
+        bubble = document.createElement('div');
+        bubble.id = 'school-az-bubble';
+        bubble.className = 'school-az-bubble';
+        document.body.appendChild(bubble);
+      }
+      bubble.textContent = letter;
+      bubble.classList.add('is-show');
+      clearTimeout(this._schoolAzBubbleTimer);
+      this._schoolAzBubbleTimer = setTimeout(() => bubble.classList.remove('is-show'), 650);
+    },
+
+    _schoolAzFromTouch(e) {
+      const bar = $('#school-az-bar');
+      if (!bar || !e.touches || !e.touches.length) return;
+      const rect = bar.getBoundingClientRect();
+      const btns = bar.querySelectorAll('button');
+      if (!btns.length) return;
+      const y = e.touches[0].clientY - rect.top;
+      const h = rect.height / btns.length;
+      const i = Math.max(0, Math.min(btns.length - 1, Math.floor(y / h)));
+      this._schoolJumpAz(btns[i].getAttribute('data-az'));
     },
 
     /* 图片识别需要视觉模型：未配置 AI 时不再硬拦，改成友好引导（去配置 / 改用文件导入） */
@@ -8930,16 +8970,7 @@
           break;
         }
         case 'school-jump-az': {
-          const letter = el.dataset.az;
-          const list = $('#school-list');
-          const grp = list ? list.querySelector('.school-az-group[data-az="' + letter + '"]') : null;
-          if (grp && list) {
-            list.scrollTo({ top: Math.max(0, grp.offsetTop - list.offsetTop), behavior: 'smooth' });
-            $$('#school-az-bar button').forEach(b => b.classList.toggle('is-on', b.dataset.az === letter));
-            this.tapFeedback('tick');
-          } else {
-            this.toast('暂无 ' + letter + ' 开头的学校');
-          }
+          this._schoolJumpAz(el.dataset.az);
           break;
         }
         case 'pick-school': {
