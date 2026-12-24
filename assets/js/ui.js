@@ -114,10 +114,19 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.12';
+  const APP_VERSION = '1.56.13';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.13',
+      date: '2026-12-24',
+      title: '账号同步冲突可合并上传',
+      items: [
+        '上传遇到「另一台设备改过云端」时，新增「合并后上传」：云端与本机的新增都会保留，不用再二选一覆盖丢数据',
+        '冲突弹窗还提供「用本机覆盖云端」「用云端覆盖本机」，按需选择'
+      ]
+    },
     {
       version: '1.56.12',
       date: '2026-12-24',
@@ -4826,6 +4835,7 @@
         case 'schedule-new': html = this.scheduleNewModal(); break;
         case 'confirm-del-schedule': html = this.scheduleDeleteModal(); break;
         case 'confirm': html = this.confirmModal(); break;
+        case 'sync-conflict': html = this.syncConflictModal(); break;
         case 'ai': html = this.aiModal(); break;
         case 'term-date': html = this.termDateModal(); break;
         case 'section-count': html = this.sectionCountModal(); break;
@@ -6383,6 +6393,22 @@
           '<div class="modal-head"><div><h2>' + esc(c.title || '确认一下') + '</h2><p>' + esc(c.text || '') + '</p></div></div>' +
           '<div class="modal-foot"><button class="btn btn-ghost" data-act="close">再想想</button>' +
           '<button class="btn ' + (c.danger ? 'btn-danger' : 'btn-primary') + '" data-act="confirm-action">' + esc(c.label || '确定') + '</button></div>' +
+        '</div>'
+      );
+    },
+
+    /* 同步上传冲突：另一台设备改过云端，给用户三选一，避免二选一覆盖丢数据 */
+    syncConflictModal() {
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><h2>云端有新改动</h2>' +
+          '<p>另一台设备改过云端备份，直接覆盖会丢一边。</p></div></div>' +
+          '<div class="modal-foot" style="flex-direction:column;align-items:stretch;gap:8px">' +
+            '<button class="btn btn-primary" data-act="sync-merge-upload">合并后上传（两边都保留）</button>' +
+            '<button class="btn" data-act="sync-force-upload">用本机覆盖云端</button>' +
+            '<button class="btn btn-ghost" data-act="sync-conflict-download">用云端覆盖本机</button>' +
+            '<button class="btn btn-ghost" data-act="close">再想想</button>' +
+          '</div>' +
         '</div>'
       );
     },
@@ -9096,9 +9122,48 @@
 
         case 'sync-upload':
           this.syncRun(async ui => {
-            const r = await global.SakuraSync.upload();
+            try {
+              const r = await global.SakuraSync.upload();
+              ui.render(true);
+              ui.toast('已上传 · 云端第 ' + r.rev + ' 版');
+            } catch (e) {
+              if (e && e.code === 'conflict') {
+                this.state.modal = { type: 'sync-conflict' };
+                this.renderModal();
+              } else {
+                throw e;
+              }
+            }
+          });
+          break;
+
+        case 'sync-merge-upload':
+          this.closeModal();
+          this.syncRun(async ui => {
+            const r = await global.SakuraSync.mergeUpload();
             ui.render(true);
-            ui.toast('已上传 · 云端第 ' + r.rev + ' 版');
+            const n = Number(r.courses || 0) + Number(r.schedules || 0) + Number(r.overrides || 0);
+            ui.toast('已合并上传 · 云端第 ' + r.rev + ' 版' + (n ? '（补进 ' + n + ' 项）' : ''));
+          });
+          break;
+
+        case 'sync-force-upload':
+          this.closeModal();
+          this.syncRun(async ui => {
+            const r = await global.SakuraSync.upload({ force: true });
+            ui.render(true);
+            ui.toast('已用本机覆盖 · 云端第 ' + r.rev + ' 版');
+          });
+          break;
+
+        case 'sync-conflict-download':
+          this.closeModal();
+          this.confirm('用云端备份覆盖本地课表？', '现在的课表会被云端那份整个替换，撤不回来。', '恢复', true, () => {
+            this.syncRun(async ui => {
+              const r = await global.SakuraSync.download();
+              ui.render(true);
+              ui.toast(r.empty ? '云端还没有备份' : '已从云端恢复');
+            });
           });
           break;
 

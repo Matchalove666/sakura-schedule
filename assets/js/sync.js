@@ -218,6 +218,30 @@
     return { empty: false, rev: st.rev };
   }
 
+  /* 上传冲突（另一台设备改过云端）时：拉云端明文 → 并集合并进本地 → 用云端最新 rev 上传，
+     既不覆盖别人的改动，也不丢本机的新增，双方都保住。 */
+  async function mergeUpload() {
+    if (!signedIn()) throw new Error('登录已过期，请重新登录');
+    const encKey = encKeyOrThrow();
+    const data = await api('/v1/backup', { token: st.token });
+    let stats = { schedules: 0, courses: 0, overrides: 0 };
+    if (data.blob) {
+      const plain = await C.decrypt(encKey, data.blob, st.name);
+      stats = S.mergeRemote(JSON.parse(plain));
+    }
+    const blob = await C.encrypt(encKey, cloudPayload(S.exportJSON()), st.name);
+    const res = await api('/v1/backup', {
+      method: 'PUT',
+      token: st.token,
+      body: { baseRev: Number(data.rev || 0), blob: blob }
+    });
+    st.rev = Number(res.rev || 0);
+    st.lastSync = Date.now();
+    st.lastUpload = st.lastSync;
+    persist();
+    return Object.assign({ rev: st.rev }, stats);
+  }
+
   async function latestRev() {
     const data = await api('/v1/backup', { token: st.token });
     return Number(data.rev || 0);
@@ -291,7 +315,7 @@
     DEFAULT_ENDPOINT,
     status, setEndpoint, signedIn,
     register, login, logout,
-    upload, download, recover, remove,
+    upload, download, mergeUpload, recover, remove,
     describe, cachedKey, cloudPayload
   };
 

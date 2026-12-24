@@ -322,6 +322,40 @@ await t('duplicateCourse 复制课程时不共享/不带走原课程的考试、
   copy.sessions[0].weeks.push(4);
   assert.equal(Store.course(c.id).sessions[0].weeks.length, 3);
 });
+await t('mergeRemote 并集合并：只补本地没有的课程，同 id 本地优先', () => {
+  const sid = Store.activeSchedule().id;
+  const local = Store.upsertCourse({
+    scheduleId: sid, name: '本地课程',
+    sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3] }]
+  });
+  const remote = JSON.parse(JSON.stringify(Store.db));
+  remote.courses.push({
+    id: 'crs-remote-1', scheduleId: sid, name: '远端课程',
+    sessions: [{ id: 'ses-remote-1', day: 2, start: 1, end: 2, weeks: [1, 2] }]
+  });
+  remote.courses.find(c => c.id === local.id).name = '远端改过的名字';
+
+  const stats = Store.mergeRemote({ db: remote });
+  assert.equal(stats.courses, 1);
+  assert.equal(Store.course(local.id).name, '本地课程');
+  assert.ok(Store.course('crs-remote-1'));
+});
+await t('mergeRemote 不动 settings 与当前课表，只并入缺失的调课', () => {
+  const sid = Store.activeSchedule().id;
+  Store.updateSettings({ theme: 'sakura' });
+  Store.db.overrides.push({ id: 'ovr-local', scheduleId: sid, courseId: 'x', sessionId: 'ses-local', date: '2026-09-07', kind: 'cancel', start: '', end: '', location: '', note: '' });
+
+  const remote = JSON.parse(JSON.stringify(Store.db));
+  remote.settings.theme = 'night';
+  remote.activeScheduleId = 'sch-remote';
+  remote.overrides.push({ id: 'ovr-remote', scheduleId: sid, courseId: 'x', sessionId: 'ses-remote', date: '2026-09-08', kind: 'move', start: '10:00', end: '11:00', location: '远', note: '' });
+
+  const stats = Store.mergeRemote({ db: remote });
+  assert.equal(stats.overrides, 1);
+  assert.equal(Store.settings.theme, 'sakura');
+  assert.notEqual(Store.activeSchedule().id, 'sch-remote');
+  assert.equal(Store.overridesOf(sid).length, 2);
+});
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);

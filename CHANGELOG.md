@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.13] - 2026-12-24
+
+### Added
+
+- **账号同步冲突可合并（`store.js` / `sync.js` / `ui.js`）**：上传遇到「另一台设备改过云端」时弹出三选一——「合并后上传」（把云端有而本机没有的课表/课程/调课并入本机再上传，两边都保留）、「用本机覆盖云端」、「用云端覆盖本机」；服务端仍是无状态的乐观锁（`baseRev`），合并在端到端解密的客户端完成。
+
+### Tests
+
+- 逻辑测试 373 → 377（store 21 → 23：`mergeRemote` 并集合并；sync 14 → 15：`mergeUpload` 编排；i18n 56 → 57：1.56.13 公告英文）；UI 冒烟 258 项全通过。
+
 ## [1.56.12] - 2026-12-24
 
 ### Fixed

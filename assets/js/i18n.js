@@ -992,6 +992,11 @@
     '登录已过期，请重新登录': 'Session expired, sign in again',
     '尝试太频繁，等一会儿再试': 'Too many attempts, try again later',
     '另一台设备改过云端备份': 'Another device changed the cloud backup',
+    '云端有新改动': 'New changes in the cloud',
+    '另一台设备改过云端备份，直接覆盖会丢一边。': 'Another device changed the cloud backup. Overwriting would lose one side.',
+    '合并后上传（两边都保留）': 'Merge then upload (keep both)',
+    '用本机覆盖云端': 'Overwrite cloud with this device',
+    '用云端覆盖本机': 'Overwrite this device with cloud',
     '备份太大（上限 256 KB）': 'Backup too large (max 256 KB)',
     '连不上服务器，检查网络和地址': 'Cannot reach the server; check the network and URL',
     '填写的内容不合要求': 'Some fields are not valid',
@@ -1536,7 +1541,11 @@
     /* v1.56.12 */
     '修复视觉网格脏数据与非连续节次误合并': 'Fixed visual-grid dirty data and non-contiguous period merging',
     '修复坐标定位解析在缺失节次信息时把脏数据误解析成周一第 1 节的问题': 'Fixed coordinate-based parsing misreading entries with missing period info as Monday period 1.',
-    '修复小爱/第三方课表把不连续节次（第 1、3、5 节）误合并成连续大块的问题': 'Fixed AISchedule / third-party imports merging non-contiguous periods (e.g. 1, 3, 5) into one continuous block.'
+    '修复小爱/第三方课表把不连续节次（第 1、3、5 节）误合并成连续大块的问题': 'Fixed AISchedule / third-party imports merging non-contiguous periods (e.g. 1, 3, 5) into one continuous block.',
+    /* v1.56.13 */
+    '账号同步冲突可合并上传': 'Account sync conflicts can now be merged on upload',
+    '上传遇到「另一台设备改过云端」时，新增「合并后上传」：云端与本机的新增都会保留，不用再二选一覆盖丢数据': 'When upload hits "another device changed the cloud", the new "merge then upload" keeps additions from both sides instead of overwriting one.',
+    '冲突弹窗还提供「用本机覆盖云端」「用云端覆盖本机」，按需选择': 'The conflict dialog also offers "overwrite cloud with this device" and "overwrite this device with cloud".'
   };
 
   const W = {
@@ -1731,6 +1740,9 @@
     [/^第 (\d+) 版$/, (m) => 'Revision ' + m[1]],
     [/^版本 (v[\d.]+)$/, (m) => 'Version ' + m[1]],
     [/^已上传 · 云端第 (\d+) 版$/, (m) => 'Uploaded · cloud revision ' + m[1]],
+    [/^已合并上传 · 云端第 (\d+) 版（补进 (\d+) 项）$/, (m) => 'Merged & uploaded · cloud revision ' + m[1] + ' (' + m[2] + ' items added)'],
+    [/^已合并上传 · 云端第 (\d+) 版$/, (m) => 'Merged & uploaded · cloud revision ' + m[1]],
+    [/^已用本机覆盖 · 云端第 (\d+) 版$/, (m) => 'Overwrote cloud · revision ' + m[1]],
     [/^已写入 (\d+) 个课表事件到系统日历$/, (m) => 'Wrote ' + m[1] + ' class events to the calendar'],
     [/^日历写入失败：(.+)$/, (m) => 'Calendar write failed: ' + m[1]],
     [/^已保存到「下载 \/ 樱花课程表 \/ (.+)」$/, (m) => 'Saved to Downloads / 樱花课程表 / ' + m[1]],

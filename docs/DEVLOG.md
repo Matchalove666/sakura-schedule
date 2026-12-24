@@ -798,3 +798,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - `edu.js` `parseAiScheduleResult` 与 `importer.js` `parseThirdPartySchedule` 按节次连续性拆成多个时段，`[1, 3, 5]` 不再被误并成连续的第 1–5 节。
 - 补回归测试：edu 52 → 53、importer 43 → 44；i18n 55 → 56（1.56.12 公告英文）。
 - 测试：逻辑 370 → 373，UI 冒烟 258，`npm run build` 通过；版本 v1.56.12（versionCode 175）。
+
+## 72. 账号同步冲突可合并上传（v1.56.13，2026-12-24）
+
+- `store.js` 新增 `mergeRemote`：把远端备份「并集」合并进本地——只补本地没有的课表/课程/调课，本地已有的保持不动（本地优先），settings 与当前选中课表不受影响。
+- `sync.js` 新增 `mergeUpload`：拉云端明文 → `mergeRemote` 合并 → 用云端最新 `rev` 上传，冲突时两边新增都保住；服务端仍是无状态乐观锁（`baseRev`）。
+- `ui.js` 上传冲突弹三选一：合并后上传 / 用本机覆盖云端 / 用云端覆盖本机，替换原来的「只能覆盖或报错」。
+- 确认导出侧已具备：ICS（`D.toICS`）、CSV/XLS、完整 JSON 备份导出按钮均在「分享与导出」页，无需新增。
+- 测试：逻辑 373 → 377（store 23、sync 15、i18n 57），UI 冒烟 258，`npm run build` 通过；版本 v1.56.13（versionCode 176）。

@@ -174,6 +174,53 @@ function ok(v, msg) {
     eq(Sync.cloudPayload('{bad json'), '{bad json');
   });
 
+  await ta('mergeUpload 冲突时拉云端、合并后按最新 rev 上传', async () => {
+    const name = 'alice';
+    const keys = await C.deriveKeys('pw', 'salt-123456');
+    const mem2 = {
+      'sakura.sync.v1': JSON.stringify({
+        name: name, token: 'tok',
+        expiresAt: Math.floor(Date.now() / 1000) + 3600,
+        encKey: C.bytesToB64(keys.encKey),
+        endpoint: 'https://sync.test'
+      })
+    };
+    globalThis.localStorage = {
+      getItem: k => (k in mem2 ? mem2[k] : null),
+      setItem: (k, v) => { mem2[k] = String(v); },
+      removeItem: k => { delete mem2[k]; }
+    };
+
+    const remoteDb = { db: { schedules: [{ id: 's1', name: 'x' }], courses: [{ id: 'crs-remote', scheduleId: 's1', name: '远端' }], overrides: [], settings: {} } };
+    const remoteBlob = await C.encrypt(keys.encKey, JSON.stringify(remoteDb), name);
+
+    let mergedArg = null;
+    globalThis.SakuraStore = {
+      settings: {},
+      mergeRemote(r) { mergedArg = r; return { schedules: 0, courses: 1, overrides: 0 }; },
+      exportJSON() { return JSON.stringify({ db: { schedules: [], courses: [], overrides: [], settings: {} } }); }
+    };
+
+    const methods = [];
+    globalThis.fetch = async (url, opts) => {
+      methods.push((opts && opts.method) || 'GET');
+      if ((opts && opts.method) === 'PUT') return { ok: true, json: async () => ({ rev: 7 }) };
+      return { ok: true, json: async () => ({ rev: 6, blob: remoteBlob, updatedAt: 1 }) };
+    };
+
+    delete require.cache[require.resolve('../assets/js/sync.js')];
+    require('../assets/js/sync.js');
+    const Sync2 = globalThis.SakuraSync;
+
+    const r = await Sync2.mergeUpload();
+    eq(r.rev, 7);
+    eq(r.courses, 1);
+    ok(mergedArg && mergedArg.db && mergedArg.db.courses[0].id === 'crs-remote', '应把云端明文交给 mergeRemote');
+    eq(methods.length, 2);
+    eq(methods[0], 'GET');
+    eq(methods[1], 'PUT');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {

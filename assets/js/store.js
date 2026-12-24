@@ -908,6 +908,34 @@
       return { schedules: db.schedules.length, courses: db.courses.length };
     },
 
+    /* 云端冲突合并：把远端数据「并集」合并进本地——只补本地没有的课表/课程/调课，
+       本地已有的保持不动（本地优先，本机是用户正在操作的设备）；settings 与当前
+       选中课表不动。这样冲突时不会丢任何一边，用户之后可手动删掉不想要的。 */
+    mergeRemote(remote) {
+      const incoming = normalize(remote && remote.db ? remote.db : remote);
+      if (!incoming) throw new Error('云端备份结构不认识');
+      const stats = { schedules: 0, courses: 0, overrides: 0 };
+
+      const schIds = new Set(db.schedules.map(s => s.id));
+      (incoming.schedules || []).forEach(s => {
+        if (!schIds.has(s.id)) { db.schedules.push(s); schIds.add(s.id); stats.schedules++; }
+      });
+
+      const crsIds = new Set(db.courses.map(c => c.id));
+      (incoming.courses || []).forEach(c => {
+        if (!crsIds.has(c.id)) { db.courses.push(c); crsIds.add(c.id); stats.courses++; }
+      });
+
+      const ovrKeys = new Set(db.overrides.map(o => o.sessionId + '|' + o.date));
+      (incoming.overrides || []).forEach(o => {
+        const k = o.sessionId + '|' + o.date;
+        if (!ovrKeys.has(k)) { db.overrides.push(o); ovrKeys.add(k); stats.overrides++; }
+      });
+
+      save();
+      return stats;
+    },
+
     resetAll() {
       db = emptyData();
       save();
