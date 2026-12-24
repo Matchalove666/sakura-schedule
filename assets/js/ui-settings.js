@@ -144,12 +144,14 @@
         '<div class="row-control"><input class="range" type="range" min="0" max="85" step="1" value="' + bgDim + '" data-bg-dim><span class="range-val">' + bgDim + '%</span></div></div>' +
         '</section>';
 
-      const paletteCards = PALETTE_PRESETS.map(p =>
-        '<button type="button" class="palette-btn" data-act="apply-palette" data-palette="' + p.id + '">' +
-        '<b>' + i18nText(p.name) + '</b><div class="palette-dots">' +
+      const activePal = String((st && st.paletteId) || '');
+      const paletteCards = PALETTE_PRESETS.map(p => {
+        const isOn = activePal === p.id;
+        return '<button type="button" class="palette-btn' + (isOn ? ' is-active' : '') + '" data-act="apply-palette" data-palette="' + p.id + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+        '<div class="palette-head"><b>' + i18nText(p.name) + '</b>' + (isOn ? '<span class="palette-badge">✓ ' + i18nText('已选用') + '</span>' : '') + '</div><div class="palette-dots">' +
         p.colors.slice(0, 6).map(c => '<i style="background:' + c + '"></i>').join('') +
-        '</div></button>'
-      ).join('');
+        '</div></button>';
+      }).join('');
       const fontName = String(st.customFontName || '');
       const fontPanel =
         '<section class="panel"><div class="panel-head"><div><h2>自定义字体</h2><p>导入本地 .ttf / .otf 字体文件，立刻应用到整张课表与导出图片。</p></div>' +

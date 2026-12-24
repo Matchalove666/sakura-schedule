@@ -57,17 +57,17 @@ button.mini-card {
 
 /* 底部导航栏：保持原本清爽实底与无色块，克制阻尼切换；当前页重复点击无任何回弹 */
 .tabbar .tab svg {
-  transition: transform .18s cubic-bezier(.2, 0, 0, 1);
+  transition: transform .3s cubic-bezier(.16, 1, .3, 1);
 }
 .tabbar .tab:not(.is-active):active svg {
-  transform: scale(.92);
+  transform: scale(.93);
 }
 .tabbar .tab.is-active svg {
-  animation: tabPop .22s cubic-bezier(.2, 0, 0, 1);
+  animation: tabPop .34s cubic-bezier(.16, 1, .3, 1);
 }
 @keyframes tabPop {
-  0% { transform: scale(.95) translateY(1px); }
-  100% { transform: scale(1) translateY(0); }
+  0% { transform: scale(.93) translateY(2px); opacity: .74; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tabbar .tab.is-active svg { animation: none; }
@@ -111,10 +111,25 @@ button.mini-card {
 .palette-btn {
   display: flex; flex-direction: column; gap: 6px;
   padding: 10px 11px; border-radius: 12px;
-  border: 1px solid var(--line); background: var(--surface-2);
+  border: 1.5px solid var(--line); background: var(--surface-2);
   text-align: left; cursor: pointer; font-family: inherit;
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
 }
-.palette-btn.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.palette-btn.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface-solid));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.palette-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.palette-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex: none;
+}
 .palette-btn b { font-size: 12.5px; color: var(--ink); }
 .palette-dots { display: flex; gap: 4px; }
 .palette-dots i { width: 14px; height: 14px; border-radius: 999px; display: inline-block; }
@@ -441,7 +456,8 @@ button.mini-card {
 
 /* ------------------- 全局触感微动效与极淡柔光涟漪（v1.52.0） ------------------- */
 .btn, .icon-btn, .tab, .set-item, .day-row, .mini-card, .exam-card,
-.ds-quick-btn, .ds-icon-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell, .chip {
+.ds-quick-btn, .ds-icon-btn, .seg button, .seg-tab, .palette-btn, .sheet-main, .week-cell, .chip,
+.pop-menu-item, .tt-row, .memo-pin-star {
   position: relative;
   overflow: hidden;
 }

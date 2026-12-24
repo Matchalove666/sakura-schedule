@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.57.4] - 2026-12-24
+
+### Changed
+
+- **极致细腻粉尘消散（`ui-ai.js`）**：抽离通用 `dissolveRects()`，改用 `Float32Array` + 10 透明度桶 + 按面积自适应 `2,800–6,200` 颗超微粉尘（`0.34–0.72px`），`dpr` 上限调至 `1.75` 保证手机流畅不卡顿。
+- **删除课程同色消散（`ui-actions.js`）**：删除课程时采样周视图中可见的课程块并使用该课程自身颜色播完粉尘消散，同时调用 `settleWeekBoard()` 局部刷新棋盘。
+- **底栏图标柔化（`profile.css` / `polish.css`）**：将底栏 `tabPop` 改为更舒缓的 `cubic-bezier(.16, 1, .3, 1)`（`340ms`）淡入微升。
+- **预设色盘选中高亮（`ui-settings.js` / `ui-actions.js` / `polish.css`）**：记录 `style.paletteId`，当前色盘卡片显示主题色加粗边框、微光外环与「已选用」徽标。
+- **课程块实色混底（`views.css`）**：改为不透明 `color-mix(in srgb, var(--c) var(--course-mix), var(--surface-solid))`，彻底杜绝与「今日」列底色重叠。
+
+### Fixed
+
+- **顶部菜单涟漪逃逸（`polish.css` / `ui.js`）**：补齐 `.pop-menu-item`、`.tt-row`、`.memo-pin-star` 的 `position: relative; overflow: hidden;`，并在 `spawnRipple()` 中拦截 `position: static` 容器。
+
 ## [1.57.3] - 2026-12-24
 
 ### Changed

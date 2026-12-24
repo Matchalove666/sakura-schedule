@@ -252,14 +252,11 @@ body.is-block-drag .block { cursor: grabbing; }
   flex-direction: column;
   gap: 2px;
   padding: 8px 9px 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--c) var(--course-line), transparent);
+  border: 1px solid color-mix(in srgb, var(--c) var(--course-line), var(--surface-solid));
   border-left: 3px solid var(--c);
   border-radius: 9px;
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--c) calc(var(--course-mix) + 3%), transparent),
-      color-mix(in srgb, var(--c) var(--course-mix), transparent)),
-    var(--surface-solid);
+  /* 100% 实色混底，不透出下方「今日」列底色条纹 */
+  background: color-mix(in srgb, var(--c) var(--course-mix), var(--surface-solid));
   color: var(--ink);
   text-align: left;
   overflow: hidden;

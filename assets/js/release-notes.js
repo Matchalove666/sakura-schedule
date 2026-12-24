@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.57.4',
+      date: '2026-12-24',
+      zh: {
+        title: '极致粉尘消散、课程同色消散、涟漪定位修复与实色课程块',
+        items: [
+          '粉尘消散升级为 TypedArray + 10 透明度分桶，按面积自适应 2,800–6,200 颗超微粉尘，更细腻且流畅',
+          '删除课程新增与提醒相同的粉尘消散特效，颜色直接取对应课程块颜色，并局部刷新棋盘不闪屏',
+          '修复选择课表菜单与提醒星标等点击时涟漪逃逸到顶部的问题（补齐定位与裁剪，并加防逃逸守卫）',
+          '柔化底部导航栏图标切换动画曲线；预设课程色盘选中增加高亮边框与「已选用」徽标',
+          '课程块改为 100% 实色混底，不再透出下方「今日」列底色条纹'
+        ]
+      },
+      en: {
+        title: 'Ultra-fine dust dissolve, course-colored burst, ripple fix & solid blocks',
+        items: [
+          'Upgraded dissolve engine to TypedArray + 10-bucket alpha batching (2,800–6,200 ultra-fine particles scaled by area).',
+          'Added matching course-colored dust dissolve on course deletion with flicker-free board refresh.',
+          'Fixed ripples escaping to top ancestors on popup menu items, todo rows, and pin stars.',
+          'Softened bottom navigation icon easing and added clear border + "Selected" badge for active course palettes.',
+          'Switched course blocks to solid opaque tints so the Today column stripe no longer bleeds through.'
+        ]
+      }
+    },
+    {
       version: '1.57.3',
       date: '2026-12-24',
       zh: {

@@ -322,9 +322,8 @@
           list.forEach((c, idx) => {
             S.upsertCourse({ ...c, color: p.colors[idx % p.colors.length] });
           });
-          S.updateStyle({ colorHue: null, colorFollow: 0 });
+          S.updateStyle({ colorHue: null, colorFollow: 0, paletteId: p.id });
           this.render(true);
-          this.toast('已套用「' + p.name + '」色盘');
           break;
         }
         case 'pick-font': {
@@ -483,10 +482,17 @@
           const id = el.dataset.id;
           const c = S.course(id);
           this.confirm('删除「' + (c ? c.name : '这门课') + '」？', '这门课的所有时间段都会一起删掉，撤不回来。', '删除', true, () => {
+            /* 采样该课程在周视图中的所有可见课程块，用课程块自身颜色播放粉尘消散 */
+            const blocks = Array.from(document.querySelectorAll('.week-page .block[data-id="' + id + '"]'));
+            const targets = blocks.map(b => ({
+              rect: b.getBoundingClientRect(),
+              color: (c && c.color) || getComputedStyle(b).borderLeftColor || 'var(--accent)'
+            })).filter(t => t.rect.width > 0 && t.rect.height > 0);
             S.deleteCourse(id);
             this.closeModal();
-            this.render(true);
-            this.toast('删掉了');
+            if (this.state.view === 'week') this.settleWeekBoard();
+            else this.render(true);
+            if (targets.length && this.dissolveRects) this.dissolveRects(targets);
           });
           break;
         }

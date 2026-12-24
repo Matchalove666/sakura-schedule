@@ -256,17 +256,17 @@
   -webkit-tap-highlight-color: transparent;
 }
 .tab svg {
-  transition: transform .18s cubic-bezier(.2, 0, 0, 1), opacity .16s var(--ease);
+  transition: transform .3s cubic-bezier(.16, 1, .3, 1), opacity .24s ease;
 }
-.tab:not(.is-active):active { transform: scale(.95); }
-.tab:not(.is-active):active svg { transform: scale(.9); opacity: .78; }
+.tab:not(.is-active):active { transform: scale(.96); }
+.tab:not(.is-active):active svg { transform: scale(.92); opacity: .82; }
 .tab.is-active svg {
   transform: translateY(-1px) scale(1.02);
   filter: none;
 }
-.tab.is-active svg { animation: tabPop .22s cubic-bezier(.2, 0, 0, 1); }
+.tab.is-active svg { animation: tabPop .34s cubic-bezier(.16, 1, .3, 1); }
 @keyframes tabPop {
-  0% { transform: translateY(1px) scale(.95); opacity: .75; }
+  0% { transform: translateY(2px) scale(.92); opacity: .72; }
   100% { transform: translateY(-1px) scale(1.02); opacity: 1; }
 }
 

@@ -351,10 +351,117 @@
       );
     },
 
-    /* 提醒删除主题色微粒尘埃消散（单 canvas 312 颗，尺寸缩至四分之一）+ 慢速顺滑塌缩补位 */
+    /* 解析任意 CSS 颜色（#hex / rgb / rgba / CSS 变量）为 RGB 对象 */
+    _resolveRgb(colorStr, fallback) {
+      const fb = fallback || { r: 164, g: 94, b: 63 };
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:fixed;left:-9999px;color:' + (colorStr || 'var(--accent)');
+      document.body.appendChild(probe);
+      const computed = getComputedStyle(probe).color || '';
+      probe.remove();
+      const mRgb = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(computed);
+      if (mRgb) return { r: Number(mRgb[1]), g: Number(mRgb[2]), b: Number(mRgb[3]) };
+      const raw = String(colorStr || '').trim();
+      const mHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw);
+      if (mHex) {
+        let h = mHex[1];
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+      }
+      return fb;
+    },
+
+    /* 通用极细粉尘波浪消散（按面积自适应 3200–6500 颗，TypedArray + 10 透明度分桶，零 GC 抖动） */
+    dissolveRects(targets) {
+      if (!this.motionOn() || !targets || !targets.length) return;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'todo-particle-canvas';
+      canvas.width = Math.max(1, Math.round(vw * dpr));
+      canvas.height = Math.max(1, Math.round(vh * dpr));
+      canvas.style.width = vw + 'px';
+      canvas.style.height = vh + 'px';
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(dpr, dpr);
+
+      const BUCKETS = 10;
+      const groups = targets.map(tg => {
+        const r = tg.rect;
+        const rgb = this._resolveRgb(tg.color || 'var(--accent)');
+        const area = Math.max(1, r.width * r.height);
+        const count = Math.max(2800, Math.min(6200, Math.round(area * 0.36)));
+        const rw = Math.max(1, r.width);
+        const px = new Float32Array(count);
+        const py = new Float32Array(count);
+        const pdx = new Float32Array(count);
+        const pdy = new Float32Array(count);
+        const psz = new Float32Array(count);
+        const pdelay = new Float32Array(count);
+        const pdur = new Float32Array(count);
+        const palpha = new Float32Array(count);
+        for (let i = 0; i < count; i++) {
+          const rx = 0.01 + Math.random() * 0.98;
+          px[i] = r.left + rw * rx;
+          py[i] = r.top + r.height * (0.03 + Math.random() * 0.94);
+          const lead = 1 - rx * 0.38;
+          pdx[i] = 16 + lead * 44 + (Math.random() - 0.35) * 92;
+          pdy[i] = (-14 - Math.random() * 76) * (0.8 + lead * 0.35);
+          psz[i] = 0.34 + Math.random() * 0.38;
+          pdelay[i] = rx * 420 + Math.random() * 140;
+          pdur[i] = 1060 + Math.random() * 440;
+          palpha[i] = 0.5 + Math.random() * 0.45;
+        }
+        return {
+          fill: 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')',
+          count, px, py, pdx, pdy, psz, pdelay, pdur, palpha,
+          buckets: Array.from({ length: BUCKETS }, () => [])
+        };
+      });
+
+      document.body.appendChild(canvas);
+      const t0 = performance.now();
+      const total = 2150;
+      const tick = now => {
+        const elapsed = now - t0;
+        ctx.clearRect(0, 0, vw, vh);
+        for (let g = 0; g < groups.length; g++) {
+          const gr = groups[g];
+          const bks = gr.buckets;
+          for (let b = 0; b < BUCKETS; b++) bks[b].length = 0;
+          const n = gr.count;
+          for (let i = 0; i < n; i++) {
+            const lt = elapsed - gr.pdelay[i];
+            if (lt < 0 || lt > gr.pdur[i]) continue;
+            const t = lt / gr.pdur[i];
+            const a = gr.palpha[i] * (1 - t * t);
+            if (a < 0.03) continue;
+            const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+            const sz = Math.max(0.24, gr.psz[i] * (1 - t * 0.45));
+            const bi = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
+            bks[bi].push(gr.px[i] + gr.pdx[i] * ease, gr.py[i] + gr.pdy[i] * ease + 10 * t * t, sz);
+          }
+          ctx.fillStyle = gr.fill;
+          for (let b = 0; b < BUCKETS; b++) {
+            const list = bks[b];
+            if (!list.length) continue;
+            ctx.globalAlpha = (b + 0.5) / BUCKETS;
+            for (let j = 0; j < list.length; j += 3) {
+              ctx.fillRect(list[j], list[j + 1], list[j + 2], list[j + 2]);
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+        if (elapsed < total) requestAnimationFrame(tick);
+        else canvas.remove();
+      };
+      requestAnimationFrame(tick);
+    },
+
+    /* 提醒删除主题色极细粉尘波浪消散 + 慢速顺滑塌缩补位 */
     dissolveTodoRow(rowEl, afterMs) {
       if (!rowEl || !rowEl.getBoundingClientRect) { if (typeof afterMs === 'function') afterMs(); return; }
-      /* 移除条目并在列表清空时补空提示：动画路径与「减少动态效果」无动画路径共用 */
       const finish = () => {
         const list = rowEl.parentElement;
         rowEl.remove();
@@ -366,98 +473,9 @@
         }
         if (typeof afterMs === 'function') afterMs();
       };
-      /* 关闭「动态反馈」或系统开启「减少动态效果」时不播粒子与塌缩动画，直接移除 */
       if (!this.motionOn()) { finish(); return; }
       const r = rowEl.getBoundingClientRect();
-      const vw = window.innerWidth, vh = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const canvas = document.createElement('canvas');
-      canvas.className = 'todo-particle-canvas';
-      canvas.width = Math.max(1, Math.round(vw * dpr));
-      canvas.height = Math.max(1, Math.round(vh * dpr));
-      canvas.style.width = vw + 'px';
-      canvas.style.height = vh + 'px';
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.scale(dpr, dpr);
-        /* 精确解析当前主题色 --accent（兼容 #hex 与 rgb/rgba），统一纯主题色不混杂灰白 */
-        const probe = document.createElement('span');
-        probe.style.cssText = 'position:fixed;left:-9999px;color:var(--accent)';
-        document.body.appendChild(probe);
-        const computed = getComputedStyle(probe).color || '';
-        probe.remove();
-        let br = 164, bg = 94, bb = 63;
-        const mRgb = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(computed);
-        if (mRgb) {
-          br = Number(mRgb[1]); bg = Number(mRgb[2]); bb = Number(mRgb[3]);
-        } else {
-          const rawHex = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#a45e3f').trim();
-          const mHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(rawHex);
-          if (mHex) {
-            let h = mHex[1];
-            if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-            br = parseInt(h.slice(0, 2), 16);
-            bg = parseInt(h.slice(2, 4), 16);
-            bb = parseInt(h.slice(4, 6), 16);
-          }
-        }
-        const accentFill = 'rgb(' + br + ',' + bg + ',' + bb + ')';
-        const count = 2500;
-        const BUCKETS = 8;
-        const buckets = Array.from({ length: BUCKETS }, () => []);
-        const particles = new Array(count);
-        const rw = Math.max(1, r.width);
-        for (let i = 0; i < count; i++) {
-          const rx = 0.01 + Math.random() * 0.98;
-          const x = r.left + rw * rx;
-          const y = r.top + r.height * (0.04 + Math.random() * 0.92);
-          /* 从左到右波浪式先后起飞（模拟微风吹散，先飞出的飘得更高更远） */
-          const delay = rx * 420 + Math.random() * 140;
-          const lead = 1 - rx * 0.35;
-          particles[i] = {
-            x, y,
-            dx: 18 + lead * 42 + (Math.random() - 0.35) * 96,
-            dy: (-14 - Math.random() * 78) * (0.8 + lead * 0.35),
-            sz: 0.44 + Math.random() * 0.52,
-            delay,
-            dur: 1080 + Math.random() * 420,
-            alpha: 0.52 + Math.random() * 0.44
-          };
-        }
-        ctx.fillStyle = accentFill;
-        document.body.appendChild(canvas);
-        const t0 = performance.now();
-        const total = 2150;
-        const tick = now => {
-          const elapsed = now - t0;
-          ctx.clearRect(0, 0, vw, vh);
-          for (let b = 0; b < BUCKETS; b++) buckets[b].length = 0;
-          for (let i = 0; i < count; i++) {
-            const p = particles[i];
-            const lt = elapsed - p.delay;
-            if (lt < 0 || lt > p.dur) continue;
-            const t = lt / p.dur;
-            const a = p.alpha * (1 - t * t);
-            if (a < 0.03) continue;
-            const ease = 1 - Math.pow(1 - t, 3);
-            const sz = Math.max(0.28, p.sz * (1 - t * 0.48));
-            const bi = Math.min(BUCKETS - 1, Math.floor(a * BUCKETS));
-            buckets[bi].push(p.x + p.dx * ease, p.y + p.dy * ease + 10 * t * t, sz);
-          }
-          for (let b = 0; b < BUCKETS; b++) {
-            const list = buckets[b];
-            if (!list.length) continue;
-            ctx.globalAlpha = (b + 0.5) / BUCKETS;
-            for (let j = 0; j < list.length; j += 3) {
-              ctx.fillRect(list[j], list[j + 1], list[j + 2], list[j + 2]);
-            }
-          }
-          ctx.globalAlpha = 1;
-          if (elapsed < total) requestAnimationFrame(tick);
-          else canvas.remove();
-        };
-        requestAnimationFrame(tick);
-      }
+      this.dissolveRects([{ rect: r, color: 'var(--accent)' }]);
       const h = rowEl.offsetHeight;
       rowEl.style.height = h + 'px';
       rowEl.style.overflow = 'hidden';

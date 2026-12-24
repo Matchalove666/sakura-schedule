@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.57.3';
+  const APP_VERSION = '1.57.4';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -518,6 +518,8 @@
     spawnRipple(el, ev) {
       if (!el || !this.motionOn()) return;
       if (el.disabled || el.classList.contains('is-dragging')) return;
+      /* 防止涟漪逃逸到外层祖先（如弹窗/顶部菜单），非定位容器跳过 */
+      if (getComputedStyle(el).position === 'static') return;
       const rect = el.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const old = el.querySelector('.sakura-ripple');
