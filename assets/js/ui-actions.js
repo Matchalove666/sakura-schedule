@@ -805,8 +805,22 @@
           };
           if (nextDone && row) {
             this.tapFeedback('success');
-            row.classList.add('is-completing');
-            setTimeout(commit, 220);
+            if (this.motionOn()) {
+              row.style.height = row.offsetHeight + 'px';
+              row.classList.add('is-completing');
+              requestAnimationFrame(() => {
+                row.style.height = '0px';
+                row.style.paddingTop = '0px';
+                row.style.paddingBottom = '0px';
+                row.style.marginTop = '0px';
+                row.style.marginBottom = '0px';
+                row.style.borderTopWidth = '0px';
+                row.style.borderBottomWidth = '0px';
+              });
+              setTimeout(commit, 270);
+            } else {
+              commit();
+            }
           } else {
             this.tapFeedback('tick');
             commit();

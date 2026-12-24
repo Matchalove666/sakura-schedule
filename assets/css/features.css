@@ -619,11 +619,12 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .memo-pri-btn.is-p2 { color: var(--danger, #c64545); border-color: color-mix(in srgb, var(--danger, #c64545) 45%, transparent); background: color-mix(in srgb, var(--danger, #c64545) 12%, transparent); }
 .tt-row {
   position: relative;
-  transition: opacity .22s ease, transform .22s ease;
+  overflow: hidden;
+  transition: opacity .24s ease, transform .24s cubic-bezier(.22, 1, .36, 1), height .26s cubic-bezier(.22, 1, .36, 1), margin .26s cubic-bezier(.22, 1, .36, 1), padding .26s cubic-bezier(.22, 1, .36, 1);
 }
 .tt-row.is-completing {
-  opacity: .35;
-  transform: translateX(8px);
+  opacity: 0;
+  transform: translateX(10px) scale(.985);
 }
 .tt-row.is-completing .tt-body b,
 .tt-row.is-done .tt-body b {
@@ -633,6 +634,8 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .tt-row.is-completing .tt-check {
   background: var(--accent);
   border-color: var(--accent);
+  transform: scale(1.08);
+  transition: transform .16s cubic-bezier(.22, 1, .36, 1), background-color .14s ease;
 }
 .tt-pri-dot {
   display: inline-block;

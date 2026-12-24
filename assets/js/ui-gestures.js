@@ -975,9 +975,11 @@
           s.vel = s.vel * 0.65 + ((e.clientY - s.lastY) / dt * 1000) * 0.35;
           s.lastY = e.clientY; s.lastT = now;
           const clamped = Math.max(0, dy);
+          /* 超过关闭阈值后施加柔和阻尼，拖感更沉稳 */
+          const damped = clamped <= 76 ? clamped : 76 + (clamped - 76) * 0.62;
           s.dy = clamped;
-          s.sheet.style.transform = 'translateY(' + clamped + 'px)';
-          const fade = Math.max(0.25, 1 - clamped / 360);
+          s.sheet.style.transform = 'translateY(' + damped.toFixed(1) + 'px)';
+          const fade = Math.max(0.25, 1 - damped / 340);
           s.ov.style.opacity = String(fade);
         });
         const end = (e, cancelled) => {

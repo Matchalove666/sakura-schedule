@@ -901,7 +901,16 @@
         sheetOv.style.transition = '';
         sheetOv.style.opacity = '';
         sheetOv.classList.add('is-closing');
-        this._sheetCloseTimer = setTimeout(finishClose, 240);
+        this._sheetCloseTimer = setTimeout(finishClose, 260);
+        return;
+      }
+      /* 普通居中弹窗关闭：播放 140ms 淡出微缩动画（若紧接启动链/权限审计则直接衔接，避免竞态与空档） */
+      const chaining = type === 'permissions' || type === 'changelog' || (type === 'update' && this._auditAfterUpdate);
+      const plainOv = root ? root.querySelector('.overlay') : null;
+      if (plainOv && this.motionOn() && !chaining && !plainOv.classList.contains('is-modal-closing')) {
+        if (this._sheetCloseTimer) clearTimeout(this._sheetCloseTimer);
+        plainOv.classList.add('is-modal-closing');
+        this._sheetCloseTimer = setTimeout(finishClose, 140);
         return;
       }
       finishClose();

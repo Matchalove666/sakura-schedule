@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.57.3] - 2026-12-24
+
+### Changed
+
+- **底栏方向感知滑动（`ui.js` / `base.css`）**：按 Tab 顺序添加 `.is-dir-next` / `.is-dir-prev`，切换视图时左右轻微滑入（`14px`，`260ms`）。
+- **主题扩散柔光环（`ui.js` / `base.css`）**：圆形揭示边缘叠一道极淡主题色柔光环，与 `clip-path` 动画同步扩散。
+- **详情抽屉曲线同步与阻尼（`ui-gestures.js` / `components.css`）**：遮罩与抽屉开合统一 `260ms cubic-bezier(.22, 1, .36, 1)`，下拉超过 `76px` 后施加 `0.62` 系数柔和阻尼。
+- **完成待办收起衔接（`ui-actions.js` / `features.css`）**：勾选完成时先播放打勾微弹、划掉与行高收起（`270ms`），再归入已完成折叠区。
+- **居中弹窗统一进出场（`ui-settings.js` / `components.css`）**：进场 `scale(.97 → 1)`（`200ms`），关闭播放 `140ms` 淡出微缩动画。
+
 ## [1.57.2] - 2026-12-24
 
 ### Added

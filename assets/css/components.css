@@ -11,7 +11,7 @@
   padding: 20px;
   background: color-mix(in srgb, #0A1A20 42%, transparent);
   backdrop-filter: blur(7px);
-  animation: fadeIn .18s var(--ease) both;
+  animation: fadeIn .19s cubic-bezier(.22, 1, .36, 1) both;
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
@@ -25,14 +25,23 @@
   background: var(--surface-solid);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: riseIn .24s var(--ease-out) both;
+  animation: riseIn .2s cubic-bezier(.22, 1, .36, 1) both;
 }
 .modal.is-narrow { width: min(460px, 100%); }
 .modal.is-wide { width: min(920px, 100%); }
 @keyframes riseIn {
-  from { opacity: 0; transform: translateY(14px) scale(.985); }
+  from { opacity: 0; transform: translateY(8px) scale(.97); }
   to { opacity: 1; transform: none; }
 }
+.overlay.is-modal-closing {
+  pointer-events: none;
+  animation: fadeOutModal .14s cubic-bezier(.2, 0, 0, 1) forwards;
+}
+.overlay.is-modal-closing .modal {
+  animation: riseOut .14s cubic-bezier(.2, 0, 0, 1) forwards;
+}
+@keyframes fadeOutModal { to { opacity: 0; } }
+@keyframes riseOut { to { opacity: 0; transform: translateY(6px) scale(.975); } }
 
 .modal-head {
   display: flex;
@@ -181,7 +190,7 @@
   background: var(--surface-solid);
   box-shadow: 0 -24px 70px -34px rgba(18, 36, 43, .5);
   overflow: hidden;
-  animation: sheetUp .3s var(--ease-out) both;
+  animation: sheetUp .26s cubic-bezier(.22, 1, .36, 1) both;
 }
 @keyframes sheetUp {
   from { opacity: 0; transform: translateY(28px); }
@@ -189,10 +198,10 @@
 }
 .overlay.is-sheet.is-closing {
   pointer-events: none;
-  animation: fadeOutSheet .24s cubic-bezier(.32, .72, 0, 1) forwards;
+  animation: fadeOutSheet .26s cubic-bezier(.22, 1, .36, 1) forwards;
 }
 .overlay.is-sheet.is-closing .detail-sheet {
-  animation: sheetDown .24s cubic-bezier(.32, .72, 0, 1) forwards;
+  animation: sheetDown .26s cubic-bezier(.22, 1, .36, 1) forwards;
 }
 @keyframes fadeOutSheet {
   to { opacity: 0; }

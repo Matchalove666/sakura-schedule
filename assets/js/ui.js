@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.57.2';
+  const APP_VERSION = '1.57.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -723,10 +723,19 @@
       const backtop = this.state.view === 'settings'
         ? ''
         : '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
-      /* 视图切换（课表/今日/时钟等）给主容器加轻量淡入，缓解整页重建的闪烁感 */
+      /* 视图切换（课表/今日/时钟等）按 Tab 顺序判断方向，左右轻量滑入 */
+      const NAV_ORDER = ['week', 'today', 'clock', 'transfer', 'settings'];
       const viewChanged = this._lastView !== undefined && this._lastView !== this.state.view;
+      let dirCls = '';
+      if (viewChanged) {
+        const prevIdx = NAV_ORDER.indexOf(this._lastView);
+        const nextIdx = NAV_ORDER.indexOf(this.state.view);
+        if (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx) {
+          dirCls = nextIdx > prevIdx ? ' is-dir-next' : ' is-dir-prev';
+        }
+      }
       this._lastView = this.state.view;
-      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
+      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' + dirCls : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + aiFab + backtop;
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
         const el = $('.block[data-id="' + this.state.flashId + '"]');
@@ -816,11 +825,12 @@
       }).catch(() => {});
       vt.ready.then(() => {
         try {
+          const endR = Math.ceil(maxR);
           document.documentElement.animate(
             {
               clipPath: [
                 'circle(0px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)',
-                'circle(' + Math.ceil(maxR) + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)'
+                'circle(' + endR + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)'
               ]
             },
             {
@@ -829,6 +839,22 @@
               pseudoElement: '::view-transition-new(root)'
             }
           );
+          /* 在扩散边缘叠一道极细的柔光环，衔接更自然 */
+          const ring = document.createElement('div');
+          ring.className = 'theme-ripple-ring';
+          ring.style.left = cx.toFixed(1) + 'px';
+          ring.style.top = cy.toFixed(1) + 'px';
+          document.body.appendChild(ring);
+          const dEnd = endR * 2;
+          const anim = ring.animate(
+            [
+              { width: '0px', height: '0px', opacity: 0.28 },
+              { width: dEnd + 'px', height: dEnd + 'px', opacity: 0 }
+            ],
+            { duration: 560, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+          );
+          anim.onfinish = () => ring.remove();
+          setTimeout(() => { if (ring.parentNode) ring.remove(); }, 650);
         } catch (e) { /* ignore */ }
       }).catch(() => {});
     },

@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.57.3',
+      date: '2026-12-24',
+      zh: {
+        title: '全局动效细节升级：方向感知切页、抽屉阻尼与统一弹窗进出场',
+        items: [
+          '底部导航切换增加方向感知轻微滑入（按 Tab 左右顺序决定滑入方向）',
+          '主题圆形扩散转场边缘叠加极细柔光环，衔接更自然',
+          '课程详情抽屉统一遮罩与位移曲线，下拉超过关闭阈值增加柔和阻尼',
+          '今日页完成待办时增加打勾、划掉与行高收起衔接动画',
+          '所有居中弹窗统一使用无过冲阻尼进出场动画（含 140ms 关闭淡出）'
+        ]
+      },
+      en: {
+        title: 'Motion polish: directional tab transitions, sheet damping & unified modals',
+        items: [
+          'Added subtle directional slide transitions when switching between bottom navigation tabs.',
+          'Added a faint glowing ring along the circular theme reveal edge for a smoother handoff.',
+          'Unified course detail sheet and backdrop easing with gentle drag damping past the dismiss threshold.',
+          'Added checkmark pop, strikethrough, and row-collapse transition when completing Today todos.',
+          'Unified centered modals with no-overshoot enter/exit animations including a 140ms fade-out on close.'
+        ]
+      }
+    },
+    {
       version: '1.57.2',
       date: '2026-12-24',
       zh: {
