@@ -231,7 +231,24 @@
       id: String(t.id || uid('tsk')),
       text: String(t.text || '').trim().slice(0, 80),
       due: /^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '',
+      dueTime: /^\d{2}:\d{2}$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '',
+      priority: num(t.priority, 0, 0, 2),
+      pinned: !!t.pinned,
       done: !!t.done
+    }));
+  }
+
+  function cleanMemos(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(m => m && String(m.text || '').trim()).slice(0, 120).map(m => ({
+      id: String(m.id || uid('mem')),
+      text: String(m.text || '').trim().slice(0, 120),
+      due: /^\d{4}-\d{2}-\d{2}$/.test(String(m.due || '')) ? String(m.due) : '',
+      dueTime: /^\d{2}:\d{2}$/.test(String(m.dueTime || '')) ? String(m.dueTime) : '',
+      priority: num(m.priority, 0, 0, 2),
+      pinned: !!m.pinned,
+      done: !!m.done,
+      createdAt: Number(m.createdAt) || Date.now()
     }));
   }
 
@@ -285,6 +302,7 @@
       schedules: [semester],
       courses: [],
       overrides: [],
+      memos: [],
       settings: { ...DEFAULT_SETTINGS }
     };
   }
@@ -483,7 +501,8 @@
         location: o.location || '',
         note: o.note || ''
       }));
-    return { version: SCHEMA_VERSION, activeScheduleId: active, schedules, courses, overrides, settings };
+    const memos = cleanMemos(raw.memos);
+    return { version: SCHEMA_VERSION, activeScheduleId: active, schedules, courses, overrides, memos, settings };
   }
 
   function save() {
@@ -945,6 +964,62 @@
     clearCourses(scheduleId) {
       db.courses = db.courses.filter(c => c.scheduleId !== (scheduleId || db.activeScheduleId));
       save();
+    },
+
+    get memos() {
+      if (!Array.isArray(db.memos)) db.memos = [];
+      return db.memos;
+    },
+
+    addMemo(data) {
+      if (!Array.isArray(db.memos)) db.memos = [];
+      const text = String((data && data.text) || '').trim().slice(0, 120);
+      if (!text) return null;
+      const item = {
+        id: uid('mem'),
+        text,
+        due: /^\d{4}-\d{2}-\d{2}$/.test(String((data && data.due) || '')) ? String(data.due) : '',
+        dueTime: /^\d{2}:\d{2}$/.test(String((data && data.dueTime) || '')) ? String(data.dueTime) : '',
+        priority: num(data && data.priority, 0, 0, 2),
+        pinned: !!(data && data.pinned),
+        done: false,
+        createdAt: Date.now()
+      };
+      db.memos.unshift(item);
+      if (db.memos.length > 120) db.memos = db.memos.slice(0, 120);
+      save();
+      return item;
+    },
+
+    toggleMemo(id, forceDone) {
+      if (!Array.isArray(db.memos)) return null;
+      const m = db.memos.find(x => x.id === id);
+      if (!m) return null;
+      m.done = typeof forceDone === 'boolean' ? forceDone : !m.done;
+      save();
+      return m;
+    },
+
+    updateMemo(id, patch) {
+      if (!Array.isArray(db.memos)) return null;
+      const m = db.memos.find(x => x.id === id);
+      if (!m || !patch) return null;
+      if (patch.text != null) m.text = String(patch.text).trim().slice(0, 120) || m.text;
+      if (patch.due != null) m.due = /^\d{4}-\d{2}-\d{2}$/.test(String(patch.due)) ? String(patch.due) : '';
+      if (patch.dueTime != null) m.dueTime = /^\d{2}:\d{2}$/.test(String(patch.dueTime)) ? String(patch.dueTime) : '';
+      if (patch.priority != null) m.priority = num(patch.priority, 0, 0, 2);
+      if (patch.pinned != null) m.pinned = !!patch.pinned;
+      if (patch.done != null) m.done = !!patch.done;
+      save();
+      return m;
+    },
+
+    deleteMemo(id) {
+      if (!Array.isArray(db.memos)) return false;
+      const before = db.memos.length;
+      db.memos = db.memos.filter(x => x.id !== id);
+      if (db.memos.length !== before) { save(); return true; }
+      return false;
     },
 
     makeSchedule,

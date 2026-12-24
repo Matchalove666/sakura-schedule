@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.18] - 2026-12-24
+
+### Added
+
+- **「今日」页独立任务栏（`store.js` / `ui.js` / `app.css` / `native.js`）**：
+  - 新增 `memos` 独立随手记存储，与课程备忘合并展示在「今日 → 备忘与提醒」任务栏，支持直接快速添加、删改、置顶（`☆/★`）及三档优先级（`普通 / 重要 / 紧急`）。
+  - 点击圆圈播放划掉淡出动画，沉到底部可折叠的 `已完成（N）` 列表，并弹出 3.6 秒可点击 `撤销` Toast。
+  - 填写截止日期 + 具体时间后自动排入原生 `AlarmScheduler`（`memo|<id>`），到点弹出系统通知。
+
+### Fixed
+
+- **「选择学校」右侧 A–Z 字母索引条自适应高度（`app.css`）**：26 个字母均分容器高度，刚好完整显示不滚动不裁切。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.18 文案与公告英文断言）与 258 项 UI 冒烟全部通过；本地真机测试 APK 已构建并验证。
+
 ## [1.56.17] - 2026-12-24
 
 ### Changed

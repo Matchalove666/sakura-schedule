@@ -115,10 +115,21 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.17';
+  const APP_VERSION = '1.56.18';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.18',
+      date: '2026-12-24',
+      title: '今日页升级独立任务栏，选校字母条自适应显示',
+      items: [
+        '「今日」页升级「备忘与提醒」独立任务栏：支持随手记与课程备忘统一管理，可直接快速添加、置顶及设置普通/重要/紧急优先级',
+        '支持点击划掉动画、底部「已完成」折叠栏与 3.6 秒一键撤销提示',
+        '备忘填写日期与具体时间后自动接入安卓系统闹钟，到点弹出通知提醒',
+        '「选择学校」右侧 A–Z 字母索引条改为自适应容器高度，刚好完整显示不滚动不裁切'
+      ]
+    },
     {
       version: '1.56.17',
       date: '2026-12-24',
@@ -1564,6 +1575,36 @@
       }, 2600);
     },
 
+    toastUndo(msg, onUndo) {
+      const root = $('#toast-root');
+      const el = document.createElement('div');
+      el.className = 'toast has-action';
+      const txt = document.createElement('span');
+      txt.textContent = i18nText(msg);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-undo';
+      btn.textContent = i18nText('撤销');
+      let done = false;
+      const close = () => {
+        if (done) return;
+        done = true;
+        el.style.transition = 'opacity .25s, transform .25s';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 260);
+      };
+      btn.addEventListener('click', () => {
+        if (done) return;
+        try { if (typeof onUndo === 'function') onUndo(); } catch (e) { /* 忽略 */ }
+        close();
+      });
+      el.appendChild(txt);
+      el.appendChild(btn);
+      root.appendChild(el);
+      setTimeout(close, 3600);
+    },
+
     /* 存储接近上限时的分级提示：每个等级只弹一次，避免反复打扰 */
     warnQuota(d) {
       const level = (d && d.level) || 'warn';
@@ -2872,27 +2913,72 @@
           }).join('') + '</div>'
         : '';
 
-      /* 未完成的备忘与提醒 */
-      const openTasks = [];
+      /* 备忘与提醒任务栏：合并独立随手记 + 绑定课程备忘（置顶 > 优先级 > 截止时间） */
+      const allTodo = [];
+      (Array.isArray(S.memos) ? S.memos : []).forEach(m => {
+        allTodo.push({ kind: 'memo', item: m, course: null });
+      });
       courses.forEach(c => {
         (c.tasks || []).forEach(t => {
-          if (!t.done) openTasks.push({ course: c, task: t });
+          allTodo.push({ kind: 'task', item: t, course: c });
         });
       });
-      openTasks.sort((a, b) => (a.task.due || '9999').localeCompare(b.task.due || '9999'));
-      const tasksHTML = openTasks.length
-        ? '<div class="section-head"><h2>备忘与提醒</h2><span>' + openTasks.length + ' 项</span></div>' +
-          '<div class="today-tasks">' + openTasks.slice(0, 8).map(x =>
-            '<div class="tt-row">' +
-              '<button type="button" class="tt-check" data-act="toggle-task" data-id="' + x.course.id + '" data-tid="' + esc(x.task.id) + '" aria-label="完成待办"></button>' +
-              '<button type="button" class="tt-body" data-act="open-detail" data-id="' + x.course.id + '">' +
-                '<b data-no-i18n>' + esc(x.task.text) + '</b>' +
-                '<span><i class="tt-dot" style="--c:' + this.paintColor(x.course.color) + '"></i><span data-no-i18n>' + esc(x.course.name) + '</span>' +
-                  (x.task.due ? ' · ' + esc(x.task.due.slice(5)) : '') + '</span>' +
-              '</button>' +
-            '</div>'
-          ).join('') + '</div>'
+      const sortKey = x => {
+        const it = x.item;
+        const dueKey = (it.due || '9999-99-99') + ' ' + (it.dueTime || '99:99');
+        return (it.pinned ? '0' : '1') + '|' + (2 - (Number(it.priority) || 0)) + '|' + dueKey;
+      };
+      const openTasks = allTodo.filter(x => !x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+      const doneTasks = allTodo.filter(x => x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+      const draftPri = Number(this.state.memoPri) || 0;
+      const priLabels = ['普通', '重要', '紧急'];
+      const renderTodoRow = (x, isDone) => {
+        const it = x.item;
+        const isMemo = x.kind === 'memo';
+        const actToggle = isMemo ? 'toggle-memo' : 'toggle-task';
+        const actPin = isMemo ? 'pin-memo' : 'toggle-task-pin';
+        const idAttr = isMemo
+          ? 'data-id="' + esc(it.id) + '"'
+          : 'data-id="' + esc(x.course.id) + '" data-tid="' + esc(it.id) + '"';
+        const priDot = (!isDone && it.priority > 0) ? '<i class="tt-pri-dot is-p' + it.priority + '"></i>' : '';
+        const metaParts = [];
+        if (x.course) metaParts.push('<i class="tt-dot" style="--c:' + this.paintColor(x.course.color) + '"></i><span data-no-i18n>' + esc(x.course.name) + '</span>');
+        else metaParts.push('<span>' + i18nText('随手记') + '</span>');
+        if (it.due) metaParts.push(esc(it.due.slice(5)));
+        if (it.dueTime) metaParts.push(esc(it.dueTime));
+        return '<div class="tt-row' + (isDone ? ' is-done' : '') + '" data-todo-key="' + esc((isMemo ? 'm_' : 't_') + it.id) + '">' +
+          '<button type="button" class="tt-check' + (isDone ? ' is-done' : '') + '" data-act="' + actToggle + '" ' + idAttr + ' aria-label="' + esc(isDone ? '恢复待办' : '完成待办') + '"></button>' +
+          (isMemo
+            ? '<div class="tt-body" data-act="' + actToggle + '" ' + idAttr + '><b data-no-i18n>' + priDot + esc(it.text) + '</b><span>' + metaParts.join(' · ') + '</span></div>'
+            : '<button type="button" class="tt-body" data-act="open-detail" data-id="' + x.course.id + '"><b data-no-i18n>' + priDot + esc(it.text) + '</b><span>' + metaParts.join(' · ') + '</span></button>') +
+          '<div class="tt-side-btns">' +
+            '<button type="button" class="tt-mini-btn' + (it.pinned ? ' is-pin' : '') + '" data-act="' + actPin + '" ' + idAttr + ' aria-label="置顶" title="置顶">' + (it.pinned ? '★' : '☆') + '</button>' +
+            (isMemo ? '<button type="button" class="tt-mini-btn" data-act="del-memo" data-id="' + esc(it.id) + '" aria-label="删除" title="删除">' + ICON.x + '</button>' : '') +
+          '</div>' +
+        '</div>';
+      };
+      const quickBar =
+        '<div class="memo-quick-wrap">' +
+          '<div class="memo-quick-row">' +
+            '<input class="input" id="memo-quick-text" maxlength="120" placeholder="记一条待办或提醒…" value="' + esc(this.state.memoText || '') + '">' +
+            '<button type="button" class="btn btn-sm btn-primary" data-act="add-memo">添加</button>' +
+          '</div>' +
+          '<div class="memo-opts-row">' +
+            '<input class="input" type="date" id="memo-quick-due" value="' + esc(this.state.memoDue || '') + '" aria-label="提醒日期">' +
+            '<input class="input" type="time" id="memo-quick-time" value="' + esc(this.state.memoTime || '') + '" aria-label="提醒时间">' +
+            '<button type="button" class="memo-pri-btn is-p' + draftPri + '" data-act="cycle-memo-pri">' + i18nText(priLabels[draftPri]) + '</button>' +
+          '</div>' +
+        '</div>';
+      const doneHtml = doneTasks.length
+        ? '<details class="tt-done-details"><summary>已完成（' + doneTasks.length + '）</summary>' +
+            '<div class="today-tasks">' + doneTasks.slice(0, 16).map(x => renderTodoRow(x, true)).join('') + '</div>' +
+          '</details>'
         : '';
+      const tasksHTML =
+        '<div class="section-head"><h2>备忘与提醒</h2><span>' + openTasks.length + ' 项待办</span></div>' +
+        quickBar +
+        (openTasks.length ? '<div class="today-tasks">' + openTasks.slice(0, 16).map(x => renderTodoRow(x, false)).join('') + '</div>' : '') +
+        doneHtml;
 
       return '<div class="hero">' +
         '<div class="hero-left">' +
@@ -8321,24 +8407,118 @@
           this.toast('已添加待办');
           break;
         }
+        case 'add-memo': {
+          const tEl = $('#memo-quick-text');
+          const text = ((tEl || {}).value || '').trim();
+          if (!text) { this.shakeEl(tEl); this.tapFeedback('error'); this.toast('先写一点内容吧', true); break; }
+          const due = (($('#memo-quick-due') || {}).value || '').trim();
+          const dueTime = (($('#memo-quick-time') || {}).value || '').trim();
+          const pri = Number(this.state.memoPri) || 0;
+          S.addMemo({ text, due, dueTime, priority: pri, pinned: false });
+          this.state.memoText = ''; this.state.memoDue = ''; this.state.memoTime = ''; this.state.memoPri = 0;
+          this.tapFeedback('success');
+          this.render(true);
+          if (due && dueTime) this.toast('已添加并设置 ' + dueTime + ' 提醒');
+          else this.toast('已添加待办');
+          break;
+        }
+        case 'cycle-memo-pri': {
+          this.state.memoText = (($('#memo-quick-text') || {}).value || '');
+          this.state.memoDue = (($('#memo-quick-due') || {}).value || '');
+          this.state.memoTime = (($('#memo-quick-time') || {}).value || '');
+          this.state.memoPri = ((Number(this.state.memoPri) || 0) + 1) % 3;
+          this.tapFeedback('tick');
+          this.render(true);
+          break;
+        }
+        case 'toggle-memo': {
+          const id = el.dataset.id;
+          const cur = (Array.isArray(S.memos) ? S.memos : []).find(x => x.id === id);
+          if (!cur) break;
+          const nextDone = !cur.done;
+          const row = el.closest ? el.closest('.tt-row') : null;
+          const commit = () => {
+            S.toggleMemo(id, nextDone);
+            this.render(true);
+            if (nextDone) {
+              this.toastUndo('已划掉「' + cur.text.slice(0, 12) + '」', () => {
+                S.toggleMemo(id, false);
+                this.render(true);
+              });
+            }
+          };
+          if (nextDone && row) {
+            this.tapFeedback('success');
+            row.classList.add('is-completing');
+            setTimeout(commit, 220);
+          } else {
+            this.tapFeedback('tick');
+            commit();
+          }
+          break;
+        }
+        case 'pin-memo': {
+          const id = el.dataset.id;
+          const cur = (Array.isArray(S.memos) ? S.memos : []).find(x => x.id === id);
+          if (!cur) break;
+          S.updateMemo(id, { pinned: !cur.pinned });
+          this.tapFeedback('tick');
+          this.render(true);
+          break;
+        }
+        case 'del-memo': {
+          const id = el.dataset.id;
+          S.deleteMemo(id);
+          this.tapFeedback('tick');
+          this.render(true);
+          break;
+        }
+        case 'toggle-task-pin': {
+          const c = S.course(el.dataset.id);
+          if (!c) break;
+          const tid = el.dataset.tid;
+          const tasks = (c.tasks || []).map(t => t.id === tid ? { ...t, pinned: !t.pinned } : t);
+          S.upsertCourse({ ...c, tasks });
+          this.tapFeedback('tick');
+          this.render(true);
+          break;
+        }
         case 'toggle-task': {
           const c = S.course(el.dataset.id);
           if (!c) break;
           const tid = el.dataset.tid;
-          let becameDone = false;
-          const tasks = (c.tasks || []).map(t => {
-            if (t.id !== tid) return t;
-            becameDone = !t.done;
-            return { ...t, done: !t.done };
-          });
-          S.upsertCourse({ ...c, tasks });
-          if (becameDone) this.tapFeedback('success');
-          if (this.state.modal && this.state.modal.type === 'detail') {
-            this.state.modal.openSec = 'tasks';
-            this.render(true);
-            this.renderModal();
+          const orig = (c.tasks || []).find(t => t.id === tid);
+          if (!orig) break;
+          const nextDone = !orig.done;
+          const row = el.closest ? el.closest('.tt-row') : null;
+          const commit = () => {
+            const cNow = S.course(el.dataset.id);
+            if (!cNow) return;
+            const tasks = (cNow.tasks || []).map(t => t.id === tid ? { ...t, done: nextDone } : t);
+            S.upsertCourse({ ...cNow, tasks });
+            if (this.state.modal && this.state.modal.type === 'detail') {
+              this.state.modal.openSec = 'tasks';
+              this.render(true);
+              this.renderModal();
+            } else {
+              this.render(true);
+              if (nextDone) {
+                this.toastUndo('已划掉「' + orig.text.slice(0, 12) + '」', () => {
+                  const cUndo = S.course(el.dataset.id);
+                  if (!cUndo) return;
+                  S.upsertCourse({ ...cUndo, tasks: (cUndo.tasks || []).map(t => t.id === tid ? { ...t, done: false } : t) });
+                  this.render(true);
+                });
+              }
+            }
+          };
+          if (nextDone && row && !this.state.modal) {
+            this.tapFeedback('success');
+            row.classList.add('is-completing');
+            setTimeout(commit, 220);
           } else {
-            this.render(true);
+            if (nextDone) this.tapFeedback('success');
+            commit();
           }
           break;
         }

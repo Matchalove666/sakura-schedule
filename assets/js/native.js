@@ -155,6 +155,37 @@
         lead: 60, vibrate, persistent: false
       });
     });
+    /* 备忘与提醒到点闹钟（独立备忘 + 绑定课程备忘，仅排未完成且含具体日期与时间的条目） */
+    if (remindOn) {
+      const addMemoAlarm = (id, title, body, due, dueTime) => {
+        if (!due || !dueTime) return;
+        const dd = D.parseYMD(due);
+        const hm = /^(\d{1,2}):(\d{2})$/.exec(String(dueTime).trim());
+        if (!dd || !hm) return;
+        const at = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate(), Number(hm[1]), Number(hm[2])).getTime();
+        if (!isFinite(at) || at <= Date.now() || at > Date.now() + 60 * 86400000) return;
+        list.push({
+          id: 'memo|' + id,
+          at, end: 0, date: due, session: '', course: '',
+          head: tr('备忘与提醒'),
+          title: String(title || '').slice(0, 60),
+          body: String(body || dueTime).slice(0, 80),
+          location: '', lead: 0, vibrate, persistent: false
+        });
+      };
+      (Array.isArray(S.memos) ? S.memos : []).forEach(m => {
+        if (m && !m.done && m.due && m.dueTime) {
+          addMemoAlarm(m.id, m.text, m.due.slice(5) + ' ' + m.dueTime, m.due, m.dueTime);
+        }
+      });
+      (ctx.courses || []).forEach(c => {
+        (c.tasks || []).forEach(t => {
+          if (t && !t.done && t.due && t.dueTime) {
+            addMemoAlarm(c.id + '_' + t.id, t.text, c.name + ' · ' + t.dueTime, t.due, t.dueTime);
+          }
+        });
+      });
+    }
     /* 每日早报：合并连堂课后统计当日真实课程数，推送「今日 N 节课 · 首节 …」 */
     if (remindOn && S.settings.dailyDigest) {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(S.settings.dailyDigestTime || '07:30'));

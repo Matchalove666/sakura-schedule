@@ -1579,7 +1579,26 @@
     '优化选校交互与备份卡片排版': 'Polished school picker scroll tracking & Backup card layout',
     '进入「选择学校」不再自动弹出软键盘；移除列表中的分组字母头，放宽右侧字母索引间距': 'Stopped auto-focusing the search box on opening School Picker; removed inline letter headers and widened A–Z index spacing.',
     '滑动学校列表时，右侧字母索引高亮同步跟随当前首字母': 'The right-side A–Z index highlight now follows the current group as you scroll.',
-    '重新编排「备份与恢复」卡片内边距、说明与按钮布局，视觉更整齐': 'Re-laid out the Backup & Restore card with proper padding, centered dropzone, and aligned restore action.'
+    '重新编排「备份与恢复」卡片内边距、说明与按钮布局，视觉更整齐': 'Re-laid out the Backup & Restore card with proper padding, centered dropzone, and aligned restore action.',
+    '随手记': 'Quick memo',
+    '记一条待办或提醒…': 'Add a to-do or reminder…',
+    '普通': 'Normal',
+    '重要': 'Important',
+    '紧急': 'Urgent',
+    '撤销': 'Undo',
+    '置顶': 'Pin',
+    '提醒日期': 'Reminder date',
+    '提醒时间': 'Reminder time',
+    '恢复待办': 'Restore to-do',
+    '完成待办': 'Complete to-do',
+    '先写一点内容吧': 'Write something first',
+    '已添加待办': 'To-do added',
+    /* v1.56.18 */
+    '今日页升级独立任务栏，选校字母条自适应显示': 'Today view gets standalone task bar & A–Z index bar auto-fits screen',
+    '「今日」页升级「备忘与提醒」独立任务栏：支持随手记与课程备忘统一管理，可直接快速添加、置顶及设置普通/重要/紧急优先级': 'Upgraded Today "Memos & reminders" into a unified task bar combining quick memos and course tasks with pin and priority levels.',
+    '支持点击划掉动画、底部「已完成」折叠栏与 3.6 秒一键撤销提示': 'Added strikethrough completion animation, collapsible Completed section, and 3.6s Undo toast.',
+    '备忘填写日期与具体时间后自动接入安卓系统闹钟，到点弹出通知提醒': 'Memos and tasks with a due date and time now schedule real Android system notification alarms.',
+    '「选择学校」右侧 A–Z 字母索引条改为自适应容器高度，刚好完整显示不滚动不裁切': 'The right-side A–Z index bar in School Picker now scales to fit all 26 letters without scrolling or clipping.'
   };
 
   const W = {
