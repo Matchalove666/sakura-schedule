@@ -115,10 +115,20 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.56.16';
+  const APP_VERSION = '1.56.17';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   const RELEASE_NOTES = [
+    {
+      version: '1.56.17',
+      date: '2026-12-24',
+      title: '优化选校交互与备份卡片排版',
+      items: [
+        '进入「选择学校」不再自动弹出软键盘；移除列表中的分组字母头，放宽右侧字母索引间距',
+        '滑动学校列表时，右侧字母索引高亮同步跟随当前首字母',
+        '重新编排「备份与恢复」卡片内边距、说明与按钮布局，视觉更整齐'
+      ]
+    },
     {
       version: '1.56.16',
       date: '2026-12-24',
@@ -4415,10 +4425,11 @@
         : '存储空间充足';
       const backupPanel =
         '<section class="panel"><div class="panel-head"><div><h2>完整备份与恢复</h2><p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
-        '<div class="tool-foot" style="margin:6px 0 12px"><button class="btn btn-sm btn-primary" data-act="export-json" data-feature-btn="backup">' + ICON.download + ' 导出完整备份</button></div>' +
-        '<div class="drop" style="text-align:left" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b>.json，或者拖进来</div>' +
-        '<div class="code-hint">当前版本 v1 · 仅本地存储</div>' +
-        '<div class="tool-foot"><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
+        '<div class="backup-panel-body">' +
+          '<button class="btn btn-primary backup-export-btn" data-act="export-json" data-feature-btn="backup">' + ICON.download + ' 导出完整备份</button>' +
+          '<div class="drop backup-drop" data-act="pick-file" data-target="json"><b>选择备份文件恢复</b><span>.json，或者拖进来</span></div>' +
+          '<div class="backup-meta-row"><span>当前版本 v1 · 仅本地存储</span><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
+        '</div>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
         '</section>';
 
@@ -4912,15 +4923,34 @@
         if (input && !sameModal) setTimeout(() => input.focus(), 40);
       }
       if (modal.type === 'school') {
-        const input = $('#school-q');
-        if (input && !sameModal) setTimeout(() => input.focus(), 40);
+        /* 不自动聚焦 #school-q，避免一打开选校界面就弹起软键盘遮挡列表 */
         const azBar = $('#school-az-bar');
+        const listEl = $('#school-list');
         if (azBar) {
           const onTouch = (e) => { if (e.cancelable) e.preventDefault(); this._schoolAzFromTouch(e); };
           const onEnd = () => { const b = $('#school-az-bubble'); if (b) b.classList.remove('is-show'); clearTimeout(this._schoolAzBubbleTimer); };
           azBar.addEventListener('touchstart', onTouch, { passive: false });
           azBar.addEventListener('touchmove', onTouch, { passive: false });
           azBar.addEventListener('touchend', onEnd);
+        }
+        if (listEl) {
+          let raf = 0;
+          const syncAz = () => {
+            raf = 0;
+            const grps = listEl.querySelectorAll('.school-az-group[data-az]');
+            if (!grps.length) return;
+            const top = listEl.getBoundingClientRect().top + 28;
+            let cur = grps[0].getAttribute('data-az');
+            for (let i = 0; i < grps.length; i++) {
+              if (grps[i].getBoundingClientRect().top <= top) cur = grps[i].getAttribute('data-az');
+              else break;
+            }
+            $$('#school-az-bar button').forEach(b => b.classList.toggle('is-on', b.dataset.az === cur));
+          };
+          listEl.addEventListener('scroll', () => {
+            if (!raf) raf = requestAnimationFrame(syncAz);
+          }, { passive: true });
+          syncAz();
         }
       }
       /* 其它弹层：聚焦第一个可交互元素，保证键盘可操作 */
@@ -6219,7 +6249,6 @@
       return keys.map(k => {
         const items = groups.get(k).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN'));
         return '<div class="school-az-group" data-az="' + k + '">' +
-          '<div class="school-az-head">' + k + '</div>' +
           items.map(s => this._schoolItemHtml(s, Ss)).join('') +
         '</div>';
       }).join('');

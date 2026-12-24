@@ -1574,7 +1574,12 @@
     '选择学校去热门与索引滑动，备份卡片对齐': 'School picker drops popular bar & adds index slide, backup card aligned',
     '「选择学校」移除热门学校栏，右侧字母索引支持按住快速滑动定位；没找到学校可直接手动输入教务处地址': 'Removed the popular-schools bar from the school picker; the right-side index now supports press-and-slide, and you can enter the system URL manually if your school is missing.',
     '修复「备份与恢复」卡片选择文件的虚线框与文字重叠错位': 'Fixed the dashed file-picker box overlapping its text in the Backup & Restore card.',
-    '修复选择学校全屏弹层四周留白': 'Fixed the extra margin around the fullscreen school picker overlay.'
+    '修复选择学校全屏弹层四周留白': 'Fixed the extra margin around the fullscreen school picker overlay.',
+    /* v1.56.17 */
+    '优化选校交互与备份卡片排版': 'Polished school picker scroll tracking & Backup card layout',
+    '进入「选择学校」不再自动弹出软键盘；移除列表中的分组字母头，放宽右侧字母索引间距': 'Stopped auto-focusing the search box on opening School Picker; removed inline letter headers and widened A–Z index spacing.',
+    '滑动学校列表时，右侧字母索引高亮同步跟随当前首字母': 'The right-side A–Z index highlight now follows the current group as you scroll.',
+    '重新编排「备份与恢复」卡片内边距、说明与按钮布局，视觉更整齐': 'Re-laid out the Backup & Restore card with proper padding, centered dropzone, and aligned restore action.'
   };
 
   const W = {

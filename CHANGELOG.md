@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.56.17] - 2026-12-24
+
+### Changed
+
+- **选择学校体验优化（`ui.js` / `app.css`）**：
+  - 进入「选择学校」不再自动聚焦 `#school-q`（不主动弹出软键盘）。
+  - 移除列表内联字母分组头（`.school-az-head`），放宽右侧 A–Z 索引条宽度与间距。
+  - 列表滚动时通过 `scroll` + `rAF` 同步高亮右侧当前首字母。
+- **备份与恢复卡片排版重整（`ui.js` / `app.css`）**：
+  - 将操作区包裹进 `.backup-panel-body`（独立内边距、整齐竖排），导出按钮铺满宽、选择文件区居中、版本提示与「恢复并覆盖」同行左右对齐。
+
+### Tests
+
+- 逻辑测试（含 `i18n` 1.56.17 公告断言）与 258 项 UI 冒烟全部通过。
+
 ## [1.56.16] - 2026-12-24
 
 ### Changed
