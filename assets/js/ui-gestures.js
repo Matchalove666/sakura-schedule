@@ -1080,8 +1080,7 @@
           session.end = Math.min(maxSec, session.start + span);
           S.upsertCourse({ id: course.id, scheduleId: course.scheduleId, name: course.name, teacher: course.teacher, location: course.location, color: course.color, note: course.note, sessions: course.sessions });
           self.tapFeedback('success');
-          self.render(true);
-          self.toast('已改到 ' + D.WEEKDAYS[session.day - 1] + ' · 第 ' + session.start + '–' + session.end + ' 节');
+          self.settleWeekBoard();
         };
         document.addEventListener('pointerdown', e => {
           if (self.state.view !== 'week') return;

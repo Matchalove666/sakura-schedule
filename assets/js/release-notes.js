@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.57.2',
+      date: '2026-12-24',
+      zh: {
+        title: '主题切换圆形扩散转场、根治同页闪白与波浪微粒消散',
+        items: [
+          '点击右上角切换主题时新增从按钮中心向外圆形扩散的流畅转场动画（基于 View Transition API，老内核与减少动效自动直切）',
+          '根治同页刷新的整屏闪白：viewIn 淡入动画仅在真正切换页面时播放；拖动课程落位改为局部更新棋盘',
+          '删除提醒粒子消散升级为 2,500 颗纯主题色波浪式微粒尘埃（8 透明度分桶批量绘制，更细腻更流畅）',
+          '精简底部黑色轻提示，仅保留报错/警告与带「撤销」按钮的提示；去掉周视图正在上课的额外双层边框高亮'
+        ]
+      },
+      en: {
+        title: 'Circular theme reveal, flicker fix & wave dust dissolve',
+        items: [
+          'Added a smooth circular reveal transition radiating from the theme toggle button (View Transition API with graceful fallback).',
+          'Eliminated same-page full-screen flicker by scoping viewIn animation to actual view switches and settling dragged courses in-place.',
+          'Upgraded reminder delete dissolve to 2,500 pure accent-colored wave dust particles with 8-bucket alpha batching.',
+          'Silenced routine bottom dark toasts (keeping warnings and undo actions) and removed the extra double border on in-session week blocks.'
+        ]
+      }
+    },
+    {
       version: '1.57.1',
       date: '2026-12-24',
       zh: {

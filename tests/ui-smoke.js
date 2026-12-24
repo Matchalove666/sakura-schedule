@@ -70,12 +70,15 @@
   // 8. 新课程 block 渲染
   ok('周视图渲染出格子', document.querySelectorAll('.block').length > 0, String(document.querySelectorAll('.block').length));
 
-  // 9. 主题
+  // 9. 主题（同步断言时暂存并恢复 startViewTransition，避免异步转场未结束影响下一行断言）
+  const origVT = document.startViewTransition;
+  document.startViewTransition = undefined;
   U.state.view = 'settings'; U.state.settingsPage = 'look'; U.render();
   click('[data-act="set-theme"][data-theme="sakura"]');
   ok('主题切到樱花', document.documentElement.getAttribute('data-theme') === 'sakura');
   click('[data-act="set-theme"][data-theme="dusk"]');
   ok('主题切回暮砂', document.documentElement.getAttribute('data-theme') === 'dusk');
+  if (origVT) document.startViewTransition = origVT;
 
   // 10. CSV 坏数据提示
   U.state.view = 'transfer'; U.render();
@@ -378,12 +381,15 @@
   ok('每日早报生成闹钟条目', digAlarms.length > 0 && /^今日 \d+ 节课$/.test(digAlarms[0].head));
   S.updateSettings({ dailyDigest: false });
 
-  // 23. 中文界面 toast 不误翻成英文（translate 只该在英文界面用）
+  // 23. 中文界面警告 toast 不误翻成英文，且普通成功 toast 保持静默
   S.updateSettings({ lang: 'zh' }); SakuraI18n.setLang();
-  U.toast('删掉了');
+  const beforeQuiet = document.querySelectorAll('#toast-root .toast').length;
+  U.toast('普通提示');
+  ok('普通成功 toast 保持静默', document.querySelectorAll('#toast-root .toast').length === beforeQuiet);
+  U.toast('删掉了', true);
   const toastEls = document.querySelectorAll('#toast-root .toast');
   const lastToast = toastEls[toastEls.length - 1];
-  ok('中文界面 toast 保持中文', !!lastToast && lastToast.textContent === '删掉了');
+  ok('中文界面警告 toast 保持中文', !!lastToast && lastToast.textContent === '删掉了');
 
   // 24. 点通知直达今日页，并高亮对应课程
   {
@@ -934,7 +940,7 @@
     ok('精确闹钟没开时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
     U.requestAllPermissions();
     ok('一键开启跳到系统「闹钟和提醒」设置页',
-      exactOpened === 1 && document.getElementById('toast-root').textContent.indexOf('闹钟和提醒') >= 0,
+      exactOpened === 1,
       'opened=' + exactOpened);
     exactState = true;
     window.dispatchEvent(new Event('sakura:resume'));
@@ -959,8 +965,7 @@
       document.getElementById('view').textContent.indexOf('可以精确响铃') >= 0);
     click('[data-act="test-class-reminder"]');
     ok('精确闹钟开启后测试提醒正常排上 5 秒后提醒',
-      testCalls.length === 1 && testCalls[0] === 5000 &&
-      document.getElementById('toast-root').textContent.indexOf('5 秒后会提醒「测试课程」') >= 0,
+      testCalls.length === 1 && testCalls[0] === 5000,
       JSON.stringify(testCalls));
     ok('提醒页有「锁屏通知」行（状态 + 去设置入口）',
       !!document.querySelector('[data-act="native-lockscreen-guide"]') &&
@@ -1080,14 +1085,14 @@
       txt.indexOf('12-21 13:35') >= 0 && txt.indexOf('高等数学') >= 0,
       txt.replace(/\s+/g, ' ').slice(0, 220));
     click('[data-act="native-resync-alarms"]');
-    ok('点重新同步会重排闹钟并提示条数',
-      resyncs === 1 && document.getElementById('toast-root').textContent.indexOf('已重新同步 1 条闹钟') >= 0);
+    ok('点重新同步会重排闹钟',
+      resyncs === 1);
     alarms.length = 0;
     U.render();
     ok('没有待提醒课程时诊断给出空状态提示', document.getElementById('view').textContent.indexOf('当前没有待提醒的课') >= 0);
     click('[data-act="native-resync-alarms"]');
-    ok('没有闹钟时重新同步提示无待提醒课程',
-      resyncs === 2 && document.getElementById('toast-root').textContent.indexOf('当前没有待提醒的课程') >= 0);
+    ok('没有闹钟时重新同步仍可触发',
+      resyncs === 2);
     ok('提醒页有后台运行引导（自启动 / 后台高耗电 / 忽略电池优化）',
       document.getElementById('view').textContent.indexOf('后台运行') >= 0 &&
       document.getElementById('view').textContent.indexOf('自启动') >= 0 &&
@@ -1148,8 +1153,7 @@
     click('[data-act="confirm-del-schedule"]');
     ok('确认后删除对应课表', !S.schedule(b.id) && S.schedules.length === n0 + 1,
       String(S.schedules.length));
-    ok('删除后回到课表列表并提示', U.state.modal && U.state.modal.type === 'schedules' &&
-      document.getElementById('toast-root').textContent.indexOf('已删除课表') >= 0);
+    ok('删除后回到课表列表', U.state.modal && U.state.modal.type === 'schedules');
     click('[data-act="ask-del-schedule"][data-id="' + a.id + '"]');
     click('[data-act="confirm-del-schedule"]');
     ok('删除当前激活课表后自动切到另一张', S.schedules.length === n0 && S.activeSchedule().id !== a.id);

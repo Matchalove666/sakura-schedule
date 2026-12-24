@@ -22,11 +22,9 @@
   font-weight: 700;
   text-decoration: none;
 }
-/* 周视图：正在上的课使用柔和边框高亮 */
+/* 周视图：正在上的课与普通课程保持一致的边框边缘，避免拖拽落位后出现额外双层高亮 */
 .week-page .board .block.is-now {
-  box-shadow:
-    inset 0 0 0 2px color-mix(in srgb, var(--cf) 82%, transparent),
-    0 0 0 3px color-mix(in srgb, var(--cf) 22%, transparent);
+  box-shadow: none;
 }
 .week-page .board .block-meta { opacity: .78; margin-top: 2px; }
 

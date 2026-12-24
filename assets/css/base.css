@@ -70,13 +70,25 @@ html.no-anim .app.is-view-switch { animation: none; }
   margin: 0 auto;
   padding: 26px 32px 84px;
   overflow-x: clip;
-  animation: viewIn .32s var(--ease-out) both;
+}
+/* 仅真正切换页面时播放淡入，同页 render(true) 不再整屏闪白 */
+.app.is-view-switch .view {
+  animation: viewIn .28s var(--ease-out) both;
 }
 
 @keyframes viewIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+
+/* 主题切换圆形扩散转场（View Transition API） */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 
 /* --------------------------------- 品牌 -------------------------------- */
 

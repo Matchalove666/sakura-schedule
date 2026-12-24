@@ -352,16 +352,11 @@
           const cur = S.settings.theme;
           const idx = THEMES.findIndex(t => t.id === cur);
           const next = THEMES[(idx + 1) % THEMES.length].id;
-          S.updateSettings({ theme: next });
-          this.applyTheme(next);
-          this.render(true);
-          this.toast('换成「' + THEMES.find(t => t.id === next).name + '」');
+          this.switchThemeSmooth(next, el);
           break;
         }
         case 'set-theme':
-          S.updateSettings({ theme: el.dataset.theme });
-          this.applyTheme(el.dataset.theme);
-          this.render(true);
+          this.switchThemeSmooth(el.dataset.theme, el);
           break;
         case 'settings-open':
           if (this.state.view === 'settings') {

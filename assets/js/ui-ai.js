@@ -402,38 +402,55 @@
           }
         }
         const accentFill = 'rgb(' + br + ',' + bg + ',' + bb + ')';
-        const count = 1248; /* 312 × 4 */
+        const count = 2500;
+        const BUCKETS = 8;
+        const buckets = Array.from({ length: BUCKETS }, () => []);
         const particles = new Array(count);
+        const rw = Math.max(1, r.width);
         for (let i = 0; i < count; i++) {
+          const rx = 0.01 + Math.random() * 0.98;
+          const x = r.left + rw * rx;
+          const y = r.top + r.height * (0.04 + Math.random() * 0.92);
+          /* 从左到右波浪式先后起飞（模拟微风吹散，先飞出的飘得更高更远） */
+          const delay = rx * 420 + Math.random() * 140;
+          const lead = 1 - rx * 0.35;
           particles[i] = {
-            x: r.left + r.width * (0.01 + Math.random() * 0.98),
-            y: r.top + r.height * (0.04 + Math.random() * 0.92),
-            dx: (Math.random() - 0.5) * 145,
-            dy: -16 - Math.random() * 76,
-            sz: 0.44 + Math.random() * 0.52, /* 面积约原粒子的 1/4（半径减半） */
-            delay: Math.random() * 260,
-            dur: 1180 + Math.random() * 380,
-            alpha: 0.5 + Math.random() * 0.45
+            x, y,
+            dx: 18 + lead * 42 + (Math.random() - 0.35) * 96,
+            dy: (-14 - Math.random() * 78) * (0.8 + lead * 0.35),
+            sz: 0.44 + Math.random() * 0.52,
+            delay,
+            dur: 1080 + Math.random() * 420,
+            alpha: 0.52 + Math.random() * 0.44
           };
         }
         ctx.fillStyle = accentFill;
         document.body.appendChild(canvas);
         const t0 = performance.now();
-        const total = 1850;
+        const total = 2150;
         const tick = now => {
           const elapsed = now - t0;
           ctx.clearRect(0, 0, vw, vh);
+          for (let b = 0; b < BUCKETS; b++) buckets[b].length = 0;
           for (let i = 0; i < count; i++) {
             const p = particles[i];
             const lt = elapsed - p.delay;
             if (lt < 0 || lt > p.dur) continue;
             const t = lt / p.dur;
+            const a = p.alpha * (1 - t * t);
+            if (a < 0.03) continue;
             const ease = 1 - Math.pow(1 - t, 3);
-            const x = p.x + p.dx * ease;
-            const y = p.y + p.dy * ease + 12 * t * t;
-            const sz = Math.max(0.28, p.sz * (1 - t * 0.5));
-            ctx.globalAlpha = p.alpha * (1 - t * t);
-            ctx.fillRect(x, y, sz, sz);
+            const sz = Math.max(0.28, p.sz * (1 - t * 0.48));
+            const bi = Math.min(BUCKETS - 1, Math.floor(a * BUCKETS));
+            buckets[bi].push(p.x + p.dx * ease, p.y + p.dy * ease + 10 * t * t, sz);
+          }
+          for (let b = 0; b < BUCKETS; b++) {
+            const list = buckets[b];
+            if (!list.length) continue;
+            ctx.globalAlpha = (b + 0.5) / BUCKETS;
+            for (let j = 0; j < list.length; j += 3) {
+              ctx.fillRect(list[j], list[j + 1], list[j + 2], list[j + 2]);
+            }
           }
           ctx.globalAlpha = 1;
           if (elapsed < total) requestAnimationFrame(tick);

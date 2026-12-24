@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.57.1';
+  const APP_VERSION = '1.57.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -640,9 +640,11 @@
     },
 
     toast(msg, warn) {
+      /* 仅保留警告/错误提示；普通成功提示静默，撤销类提示走 toastUndo */
+      if (!warn) return;
       const root = $('#toast-root');
       const el = document.createElement('div');
-      el.className = 'toast' + (warn ? ' is-warn' : '');
+      el.className = 'toast is-warn';
       el.textContent = i18nText(msg);
       root.appendChild(el);
       setTimeout(() => {
@@ -775,6 +777,60 @@
 
     renderView() {
       this.render(true);
+    },
+
+    /* 主题切换圆形扩散转场（View Transition API + clip-path 圆圈，老内核/减少动效自动直切） */
+    switchThemeSmooth(next, originEl) {
+      const applyNow = () => {
+        S.updateSettings({ theme: next });
+        this.applyTheme(next);
+        this.render(true);
+      };
+      if (!this.motionOn() || typeof document.startViewTransition !== 'function') {
+        applyNow();
+        return;
+      }
+      const vw = window.innerWidth, vh = window.innerHeight;
+      let cx = vw / 2, cy = 0;
+      if (originEl && originEl.getBoundingClientRect) {
+        const r = originEl.getBoundingClientRect();
+        if (r.width || r.height) {
+          cx = r.left + r.width / 2;
+          cy = r.top + r.height / 2;
+        }
+      }
+      const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy));
+      if (this._themeVT && this._themeVT.skipTransition) {
+        try { this._themeVT.skipTransition(); } catch (e) { /* ignore */ }
+      }
+      let vt;
+      try {
+        vt = document.startViewTransition(applyNow);
+        this._themeVT = vt;
+      } catch (e) {
+        applyNow();
+        return;
+      }
+      vt.finished.finally(() => {
+        if (this._themeVT === vt) this._themeVT = null;
+      }).catch(() => {});
+      vt.ready.then(() => {
+        try {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                'circle(0px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)',
+                'circle(' + Math.ceil(maxR) + 'px at ' + cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px)'
+              ]
+            },
+            {
+              duration: 540,
+              easing: 'cubic-bezier(.22, 1, .36, 1)',
+              pseudoElement: '::view-transition-new(root)'
+            }
+          );
+        } catch (e) { /* ignore */ }
+      }).catch(() => {});
     },
 
     /* 切周后无缝归位：只替换课表区，保留 sidebar/tabbar 与 transform 连续性，避免整页闪烁。

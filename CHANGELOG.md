@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.57.2] - 2026-12-24
+
+### Added
+
+- **主题切换圆形扩散转场（`ui.js` / `ui-actions.js` / `base.css`）**：点击右上角切换主题或选择皮肤时，基于 `document.startViewTransition` 从按钮中心向外 `clip-path: circle()` 平滑扩散揭示新主题（`540ms`）；不支持或开启减少动效时自动直切。
+
+### Changed
+
+- **2,500 颗波浪式微粒尘埃（`ui-ai.js`）**：删除待办粒子增至 `2,500` 颗，增加从左到右微风波浪式先后起飞与速度差，采用 8 透明度桶批量 `fillRect` 绘制，流畅度与质感同步提升。
+- **精简底部黑色 toast（`ui.js` / `ui-actions.js` / `ui-gestures.js`）**：`toast()` 仅保留 `warn=true` 的警告/错误提示，撤销类提示保留 `toastUndo()`，常规成功操作不再弹出黑色胶囊。
+- **统一课程块边缘（`polish.css`）**：移除 `.week-page .board .block.is-now` 额外双层边框与光晕，拖拽课程落入当前时间段后边缘样式与其他课程保持完全一致。
+
+### Fixed
+
+- **根治同页操作闪白（`base.css` / `ui-gestures.js`）**：将 `viewIn` 淡入动画限定为 `.app.is-view-switch .view`，消除同页 `render(true)` 引发的整屏 `opacity: 0 → 1` 闪烁；拖动课程落位改为调用 `settleWeekBoard()` 局部刷新棋盘。
+
 ## [1.57.1] - 2026-12-24
 
 ### Fixed
