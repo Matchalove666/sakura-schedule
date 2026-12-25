@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(bridge, "AndroidSakura");
         /* 点通知冷启动：先把「打开今日页」的请求存到桥里，页面启动后会来取 */
         bridge.handleOpenIntent(getIntent());
+        dispatchShortcut(getIntent());
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
@@ -1011,6 +1012,20 @@ public class MainActivity extends Activity {
         setIntent(intent);
         /* 已在运行时点通知（singleTop）：直接把请求推给页面 */
         if (bridge != null) bridge.handleOpenIntent(intent);
+        dispatchShortcut(intent);
+    }
+
+    private void dispatchShortcut(Intent intent) {
+        if (intent == null || web == null) return;
+        String sc = intent.getStringExtra("sakura_shortcut");
+        if (sc == null || sc.trim().isEmpty()) return;
+        final String safe = sc.replaceAll("[^a-z_]", "");
+        if (safe.isEmpty()) return;
+        web.postDelayed(() -> {
+            try {
+                web.evaluateJavascript("window.sakuraShortcut&&window.sakuraShortcut('" + safe + "');", null);
+            } catch (Throwable ignored) { }
+        }, 450);
     }
 
     @Override

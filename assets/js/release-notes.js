@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.60.0',
+      date: '2026-12-25',
+      zh: {
+        title: '生态升级：WebDAV 多端同步、共同空课对比与桌面快捷方式',
+        items: [
+          '新增 WebDAV 多端同步（支持坚果云 / Alist / 群晖等），在「个人 → 备份与恢复」即可测试连接、上传备份与从云端恢复（密码仅存本机不进备份）',
+          '新增「对比共同空课」弹窗：在「分享与导出」中叠加 2 张以上本地课表，一眼看清本周共同空闲、部分有课与满课分布',
+          '新增 #import= / ?import= 链接分享码识别，打开分享链接自动跳转并预填分享码',
+          'Android 新增桌面图标长按快捷方式：今日课程、新建提醒、导入课表一键直达'
+        ]
+      },
+      en: {
+        title: 'Ecosystem upgrade: WebDAV sync, free-slot comparison & app shortcuts',
+        items: [
+          'Added WebDAV multi-device sync (Jianguoyun / Alist / NAS) inside Settings → Backup & Restore with test, upload, and restore actions.',
+          'Added "Compare free slots" modal in Share & Export to overlay multiple local schedules and highlight shared free periods.',
+          'Added #import= / ?import= share link detection to prefill shared schedule codes automatically.',
+          'Added Android launcher long-press shortcuts for Today, New Reminder, and Import Timetable.'
+        ]
+      }
+    },
+    {
       version: '1.59.5',
       date: '2026-12-25',
       zh: {

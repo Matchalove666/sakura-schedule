@@ -286,6 +286,8 @@
       const usageText = usage.ratio >= 0.92 ? '存储接近上限，请立即导出备份'
         : usage.ratio >= 0.7 ? '数据较大，建议导出备份'
         : '存储空间充足';
+      const wd = (st.webdav && typeof st.webdav === 'object') ? st.webdav : {};
+      const wdPass = (global.SakuraWebDAV && global.SakuraWebDAV.getPassword()) || '';
       const backupPanel =
         '<section class="panel"><div class="panel-head"><div><h2>完整备份与恢复</h2><p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
         '<div class="backup-panel-body">' +
@@ -294,6 +296,17 @@
           '<div class="backup-meta-row"><span>当前版本 v1 · 仅本地存储</span><button class="btn btn-sm btn-danger" data-act="confirm-restore">恢复并覆盖</button></div>' +
         '</div>' +
         '<input type="file" accept=".json,application/json" data-file="json" hidden>' +
+        '</section>' +
+        '<section class="panel"><div class="panel-head"><div><h2>WebDAV 多端同步</h2><p>支持坚果云 / Alist / 群晖等 WebDAV 网盘，手机、平板、电脑三端轻松备份与恢复。密码只存在本机，不进备份文件。</p></div></div>' +
+        row('服务地址', '例如 https://dav.jianguoyun.com/dav/sakura/', '<input class="input" id="wd-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(wd.url || '') + '" placeholder="https://dav.jianguoyun.com/dav/sakura/">') +
+        row('账号', '网盘邮箱或用户名', '<input class="input" id="wd-user" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(wd.username || '') + '" placeholder="user@example.com">') +
+        row('应用密码', '坚果云请使用第三方应用密码', '<input class="input" id="wd-pass" type="password" value="' + esc(wdPass) + '" placeholder="应用专用密码">') +
+        row('备份文件名', '默认 sakura-backup.json', '<input class="input" id="wd-file" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(wd.filename || 'sakura-backup.json') + '" placeholder="sakura-backup.json">') +
+        '<div class="row is-stack"><div class="edu-actions" style="grid-column:1/-1">' +
+          '<button class="btn btn-sm" data-act="webdav-test">测试连接</button>' +
+          '<button class="btn btn-sm btn-primary" data-act="webdav-upload">上传备份</button>' +
+          '<button class="btn btn-sm" data-act="webdav-download">从云端恢复</button>' +
+        '</div><span id="wd-status" style="grid-column:1/-1;font-size:12px;color:var(--ink-3)"></span></div>' +
         '</section>';
 
       const dataPanel =
@@ -770,6 +783,7 @@
         case 'permissions': html = this.permissionsModal(); break;
         case 'update': html = this.updateModal(); break;
         case 'school': html = this.schoolModal(); break;
+        case 'compare': html = this.compareSchedulesModal(); break;
         case 'image-ai-guide': html = this.imageAIGuideModal(); break;
         case 'share-qr': html = this.shareQrModal(); break;
         case 'import-flow': html = this.importFlowModal(); break;
@@ -1080,6 +1094,82 @@
         return;
       }
       this.maybeAuditPermissions();
+    },
+
+    compareSchedulesModal() {
+      const m = this.state.modal || {};
+      const all = S.schedules || [];
+      const selected = Array.isArray(m.ids) && m.ids.length
+        ? m.ids.filter(id => all.some(s => s.id === id))
+        : all.slice(0, 2).map(s => s.id);
+      const activeSem = S.activeSchedule();
+      const week = Math.max(1, Number(m.week) || this.state.week || currentWeek(activeSem));
+      const maxSec = Math.max(10, ...selected.map(id => {
+        const sc = S.schedule(id);
+        return sc && sc.sections ? sc.sections.length : 12;
+      }));
+      const busy = {};
+      selected.forEach(id => {
+        const sc = S.schedule(id);
+        if (!sc) return;
+        const wb = D.weekOccurrences(sc, S.coursesOf(sc.id), week, S.overridesOf(sc.id), { includeAll: false }).list;
+        wb.forEach(occ => {
+          const st = Math.max(1, occ.session.start || 1);
+          const ed = Math.max(st, occ.session.end || st);
+          for (let sec = st; sec <= Math.min(maxSec, ed); sec++) {
+            const k = occ.day + ':' + sec;
+            busy[k] = (busy[k] || 0) + 1;
+          }
+        });
+      });
+      const chips = all.map(s => {
+        const on = selected.indexOf(s.id) >= 0;
+        return '<button type="button" class="btn btn-sm' + (on ? ' btn-primary' : '') + '" data-act="compare-toggle" data-id="' + esc(s.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
+      }).join('');
+      let freeCount = 0;
+      let gridHtml = '';
+      if (selected.length < 2) {
+        gridHtml = '<div class="result-note">至少需要 2 张课表才能对比共同空课。先通过「分享码 / 导入」把室友或同学的课表导进来即可。</div>';
+      } else {
+        const head = '<div class="cmp-cell is-head"></div>' + ['一', '二', '三', '四', '五', '六', '日'].map(d => '<div class="cmp-cell is-head">' + i18nText(d) + '</div>').join('');
+        const rows = [];
+        for (let sec = 1; sec <= maxSec; sec++) {
+          let r = '<div class="cmp-cell is-sec">' + sec + '</div>';
+          for (let day = 1; day <= 7; day++) {
+            const cnt = busy[day + ':' + sec] || 0;
+            if (cnt === 0) {
+              freeCount++;
+              r += '<div class="cmp-cell is-free" title="共同空闲">空</div>';
+            } else if (cnt < selected.length) {
+              r += '<div class="cmp-cell is-part" title="' + cnt + ' 人有课">' + cnt + '</div>';
+            } else {
+              r += '<div class="cmp-cell is-busy" title="都有课">满</div>';
+            }
+          }
+          rows.push(r);
+        }
+        gridHtml = '<div class="cmp-summary">第 ' + week + ' 周 · ' + selected.length + ' 张课表 · 共 <b>' + freeCount + '</b> 节共同空闲</div>' +
+          '<div class="cmp-grid">' + head + rows.join('') + '</div>' +
+          '<div class="cmp-legend"><span><i class="lg-free"></i>共同空闲</span><span><i class="lg-part"></i>部分有课</span><span><i class="lg-busy"></i>都有课</span></div>';
+      }
+      return this.overlayWrap(
+        '<div class="modal cmp-modal">' +
+          '<div class="modal-head"><div><h2>对比共同空课</h2><p>叠加多张本地课表，一眼找到约饭、自习与小组讨论时间</p></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body">' +
+            '<div class="cmp-toolbar">' +
+              '<div class="cmp-chips">' + chips + '</div>' +
+              '<div class="cmp-week">' +
+                '<button type="button" class="btn btn-sm btn-ghost" data-act="compare-week" data-d="-1">上周</button>' +
+                '<span>第 ' + week + ' 周</span>' +
+                '<button type="button" class="btn btn-sm btn-ghost" data-act="compare-week" data-d="1">下周</button>' +
+              '</div>' +
+            '</div>' +
+            gridHtml +
+          '</div>' +
+          '<div class="modal-foot"><button class="btn btn-primary" data-act="close">知道了</button></div>' +
+        '</div>'
+      );
     },
 
     permissionsModal() {

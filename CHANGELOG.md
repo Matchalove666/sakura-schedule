@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.60.0] - 2026-12-25
+
+### Added
+
+- **WebDAV 多端同步（`assets/js/webdav.js` / `ui-settings.js` / `ui-actions.js` / `index.html`）**：支持坚果云、Alist、群晖等 WebDAV 网盘的连通测试（`PROPFIND`）、备份上传（`PUT`）与云端恢复（`GET`）；密码单独存放本机，不写入 JSON 备份文件，上传成功后自动刷新 `lastBackupAt`。
+- **对比共同空课（`ui-settings.js` / `ui-import.js` / `ui-actions.js` / `import.css`）**：在「导入导出 → 分享与导出」新增「对比共同空课」入口，支持多选本地课表并按周切换查看 7 天 × N 节共同空闲网格。
+- **链接分享码识别（`ui.js`）**：启动时识别 `#import=<code>` / `?import=<code>`，自动切到分享页并预填分享码等待确认。
+- **Android 桌面快捷方式（`res/xml/shortcuts.xml` / `AndroidManifest.xml` / `MainActivity.java` / `ui.js`）**：长按图标可直达「今日课程」「新建提醒」「导入课表」。
+
 ## [1.59.5] - 2026-12-25
 
 ### Added

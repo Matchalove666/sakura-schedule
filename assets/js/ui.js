@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.59.5';
+  const APP_VERSION = '1.60.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -398,6 +398,38 @@
           if (req) this.openTodayFromNotification(req);
         } catch (e) { /* 取不到就按默认首页 */ }
       }
+      /* 口令 / 链接导入：支持 #import=<code> 或 ?import=<code> */
+      try {
+        const hash = String(location.hash || '');
+        const search = String(location.search || '');
+        let importCode = '';
+        const hm = hash.match(/[#&]import=([^&]+)/);
+        const sm = search.match(/[?&]import=([^&]+)/);
+        if (hm) importCode = decodeURIComponent(hm[1]);
+        else if (sm) importCode = decodeURIComponent(sm[1]);
+        if (importCode) {
+          this.state.transfer.code = importCode;
+          this.state.transfer.tab = 'share';
+          this.state.view = 'transfer';
+          this.render();
+          this.toast('已填入分享码，点「导入这段码」即可添加');
+        }
+      } catch (e) { /* 忽略链接解析异常 */ }
+      /* 注册桌面快捷方式回调 */
+      window.sakuraShortcut = (act) => {
+        if (act === 'today') {
+          this.state.view = 'today';
+          this.render();
+        } else if (act === 'import') {
+          this.state.view = 'transfer';
+          this.state.transfer.tab = 'import';
+          this.render();
+        } else if (act === 'new_memo') {
+          this.state.view = 'today';
+          this.render();
+          if (this.openMemoEditor) this.openMemoEditor(null);
+        }
+      };
       this.tick();
       /* 冷启动零强制权限弹窗，直接继续启动流程（公告 → 更新检查） */
       this.continueStartupFlow();

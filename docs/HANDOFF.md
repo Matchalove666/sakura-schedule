@@ -1,6 +1,6 @@
 # Handoff · 给下一个 AI / 开发者
 
-> 快照：**v1.59.5，2026-12-25**。这是一个 WIP，不是完整版。
+> 快照：**v1.60.0，2026-12-25**。这是一个 WIP，不是完整版。
 > 先读 `README.md` 的「当前状态」，再按下面的顺序看。
 > 本文档须与代码同步更新：见 `BUILDING.md` §10「文档同步（强制）」。
 
@@ -149,7 +149,7 @@ npm run build:desktop:linux  # Linux AppImage / deb
 ### P2
 
 4. 动态取色（「背景图片」已在 v1.35.0 完成）。
-6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；文档已校准到 v1.59.5，且不再写死测试数量（统一「以实际运行输出为准」），版本号一致性与残留的硬编码计数由 CI 的 `tools/check-docs.mjs` 拦截。
+6. **文档同步**：已列为强制规则（`BUILDING.md` §10 / `CONTRIBUTING.md`）；文档已校准到 v1.60.0，且不再写死测试数量（统一「以实际运行输出为准」），版本号一致性与残留的硬编码计数由 CI 的 `tools/check-docs.mjs` 拦截。
 7. **图片识别**：安卓版未配置 AI 时走本机 ML Kit 中文离线 OCR；桌面端（Electron）通过 `assets/js/node-ocr.js` + `window.electronOcr` 调用系统 OCR（Windows `Windows.Media.Ocr` / macOS Apple Vision / Linux Tesseract），同样不联网、不需要 Key；已配置 AI 仍优先走 `SakuraAI.recognizeImage()`，纯文本模型识别失败会自动回退离线 OCR，也可手动点「离线识别」。纯网页版未配置 AI 时仍弹 `image-ai-guide`（离线识别研发中），识别准确率取决于图片质量，必要时回退 PDF/Excel 或手动录入。
 8. **账号同步**：`server/` 需要自己 `wrangler deploy`；默认 `*.workers.dev` 国内部分网络不稳，长期用建议绑自定义域名。同步冲突时支持「合并后上传」（`mergeRemote` 按 `id` 并集合并课表 / 课程 / 调课：本地没有的才收，同 `id` 本地优先，`memos` 与 `settings` 不参与合并，无字段级合并），仍可手动选择用本机或云端覆盖；云端备份不含本机背景图（`cloudPayload` 剔除，恢复后保留本机那张）。端到端加密下，密码与恢复码同时丢失则云端数据无法恢复。
 

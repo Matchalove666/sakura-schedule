@@ -1650,6 +1650,33 @@
           this.renderModal();
           break;
         }
+        case 'open-compare': {
+          const allIds = (S.schedules || []).slice(0, 2).map(s => s.id);
+          this.state.modal = { type: 'compare', ids: allIds, week: this.state.week || currentWeek(S.activeSchedule()) };
+          this.renderModal();
+          break;
+        }
+        case 'compare-toggle': {
+          const m = this.state.modal;
+          if (!m || m.type !== 'compare') break;
+          const id = el.dataset.id;
+          const list = Array.isArray(m.ids) ? m.ids.slice() : [];
+          const idx = list.indexOf(id);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(id);
+          m.ids = list;
+          this.renderModal();
+          break;
+        }
+        case 'compare-week': {
+          const m = this.state.modal;
+          if (!m || m.type !== 'compare') break;
+          const d = Number(el.dataset.d) || 0;
+          const maxW = Math.max(1, (S.activeSchedule() || {}).totalWeeks || 20);
+          m.week = Math.max(1, Math.min(maxW, (Number(m.week) || 1) + d));
+          this.renderModal();
+          break;
+        }
         case 'school-province': {
           this.state.schools.province = el.dataset.province || '';
           const box = $('#school-list');
@@ -1944,6 +1971,54 @@
           S.updateSettings({ lastBackupAt: Date.now() });
           this.toast('整份备份已下载');
           break;
+        case 'webdav-test':
+        case 'webdav-upload':
+        case 'webdav-download': {
+          const WD = global.SakuraWebDAV;
+          if (!WD) { this.toast('WebDAV 模块未加载', true); break; }
+          const url = String((document.getElementById('wd-url') || {}).value || '').trim();
+          const username = String((document.getElementById('wd-user') || {}).value || '').trim();
+          const password = String((document.getElementById('wd-pass') || {}).value || '');
+          const filename = String((document.getElementById('wd-file') || {}).value || 'sakura-backup.json').trim() || 'sakura-backup.json';
+          S.updateSettings({ webdav: { url, username, filename } });
+          WD.setPassword(password);
+          const statusEl = document.getElementById('wd-status');
+          const setMsg = (m, bad) => {
+            if (statusEl) {
+              statusEl.textContent = i18nText(m);
+              statusEl.style.color = bad ? 'var(--danger, #c64545)' : 'var(--ink-3)';
+            }
+            if (bad) this.toast(m, true);
+          };
+          setMsg(act === 'webdav-test' ? '正在测试连接…' : (act === 'webdav-upload' ? '正在上传备份…' : '正在拉取云端备份…'), false);
+          if (act === 'webdav-test') {
+            WD.testConnection({ url, username, password, filename }).then(r => {
+              setMsg(r.ok ? '连接成功！可以直接上传或恢复备份' : (r.error || '连接失败'), !r.ok);
+            });
+          } else if (act === 'webdav-upload') {
+            WD.uploadBackup({ url, username, password, filename }, S.exportJSON()).then(r => {
+              if (r.ok) {
+                S.updateSettings({ lastBackupAt: Date.now() });
+                setMsg('已上传到 WebDAV（' + filename + '）', false);
+              } else {
+                setMsg(r.error || '上传失败', true);
+              }
+            });
+          } else {
+            WD.downloadBackup({ url, username, password, filename }).then(r => {
+              if (!r.ok) { setMsg(r.error || '拉取失败', true); return; }
+              try {
+                S.importJSON(r.text);
+                this.state.week = currentWeek(S.activeSchedule());
+                this.render();
+                setMsg('已从云端恢复备份', false);
+              } catch (e) {
+                setMsg('云端备份文件格式不对：' + (e && e.message || e), true);
+              }
+            });
+          }
+          break;
+        }
         case 'gen-share': {
           const sem = S.activeSchedule();
           const code = D.encodeShare({ ...sem, courses: S.coursesOf(sem.id) });
