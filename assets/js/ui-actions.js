@@ -818,7 +818,7 @@
           if (nextDone && row) {
             this.tapFeedback('success');
             if (this.motionOn()) {
-              /* 阶段 1：一笔左→右划掉标题 + 勾选弹出；阶段 2：顺滑收起行高 */
+              /* 阶段 1：缓慢柔和的笔尖涂抹划掉（440ms）+ 纸片轻压；阶段 2：顺滑淡出并收起行高（340ms） */
               row.classList.add('is-completing');
               setTimeout(() => {
                 row.style.boxSizing = 'border-box';
@@ -827,8 +827,8 @@
                   row.classList.add('is-collapsing');
                   row.style.height = '0px';
                 });
-                setTimeout(() => requestAnimationFrame(commit), 240);
-              }, 220);
+                setTimeout(() => requestAnimationFrame(commit), 340);
+              }, 440);
             } else {
               commit();
             }

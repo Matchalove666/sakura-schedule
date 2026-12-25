@@ -620,38 +620,43 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .tt-row {
   position: relative;
   overflow: hidden;
-  transition: opacity .22s ease, transform .22s cubic-bezier(.22, 1, .36, 1), height .26s cubic-bezier(.22, 1, .36, 1), margin .26s cubic-bezier(.22, 1, .36, 1), padding .26s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .3s ease, transform .3s cubic-bezier(.22, 1, .36, 1), height .34s cubic-bezier(.22, 1, .36, 1);
 }
-/* 一笔划掉：纯 GPU transform: scaleX(0 → 1)，高帧率丝滑从左向右划过标题 */
+/* 用笔手写涂抹划掉：轻微倾斜加粗笔迹，从左向右柔和缓慢划过（420ms），同时纸片轻微压皱 */
 .tt-body b {
   position: relative;
   display: inline-block;
-  transition: color .2s ease;
+  transition: color .32s ease, transform .32s cubic-bezier(.22, 1, .36, 1);
 }
 .tt-body b::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 52%;
-  height: 1.5px;
-  border-radius: 2px;
-  background: var(--ink-3);
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 2.5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink-3) 82%, var(--accent));
+  opacity: .85;
   transform-origin: left center;
-  transform: scaleX(0);
+  transform: rotate(-0.8deg) scaleX(0);
   will-change: transform;
-  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+  transition: transform .42s cubic-bezier(.25, .1, .25, 1);
   pointer-events: none;
+}
+.tt-row.is-completing {
+  transform: scale(.988) rotate(-0.35deg);
 }
 .tt-row.is-completing .tt-body b {
   color: var(--ink-3);
+  transform: translateY(.5px);
 }
 .tt-row.is-completing .tt-body b::after {
-  transform: scaleX(1);
+  transform: rotate(-0.8deg) scaleX(1);
 }
 .tt-row.is-collapsing {
   opacity: 0;
-  transform: translate3d(8px, 0, 0) scale(.985);
+  transform: translate3d(10px, 0, 0) scale(.975);
 }
 .tt-row.is-done .tt-body b {
   text-decoration: line-through;
@@ -661,7 +666,7 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   background: var(--accent);
   border-color: var(--accent);
   transform: scale(1.1);
-  transition: transform .18s cubic-bezier(.22, 1, .36, 1), background-color .14s ease;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), background-color .18s ease;
 }
 .tt-pri-dot {
   display: inline-block;

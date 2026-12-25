@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.59.1] - 2026-12-25
+
+### Fixed
+
+- **课程详情抽屉关闭闪烁与掉帧（`ui-settings.js` / `components.css`）**：关闭时不再清空 inline `transform`，改为从当前位置直接过渡至 `translateY(100%)`；抽屉遮罩取消实时模糊并启用 `will-change: transform`。
+- **今日「已完成」栏常驻（`ui.js` / `ui-ai.js`）**：无已完成项时常驻显示 `已完成（0）`（展开提示 `还没有已完成的提醒`），消除新增或清空时的突兀跳变。
+
+### Changed
+
+- **手写笔尖涂抹划掉动画（`features.css` / `ui-actions.js`）**：将划掉线条调整为微倾 `2.5px` 柔和笔迹并放慢至 `420ms`，搭配纸片轻微压皱与 `340ms` 平滑收起。
+
 ## [1.59.0] - 2026-12-25
 
 ### Added

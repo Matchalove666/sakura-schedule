@@ -502,7 +502,7 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
   后可安装。`dist/pwa` 是生成副本，不是源。
 - iOS：只有 `dist/ios/AppIcon.appiconset`、启动图与源 SVG；没有 Xcode 工程/原生 App。
 
-### 10.6 当前测试（v1.59.0）
+### 10.6 当前测试（v1.59.1）
 
 - `npm test`：全部通过（14 个套件；数量以实际运行输出为准，文档不写死）。
 - `npm run test:ui`：全部通过（跨平台入口 `tools/ui-test.mjs`，自动起服务与无头 Edge/Chrome；数量以实际输出为准）。

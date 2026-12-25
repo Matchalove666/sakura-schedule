@@ -898,11 +898,16 @@
       };
       if (sheetOv && sheetEl && !sheetOv.classList.contains('is-closing')) {
         if (this._sheetCloseTimer) clearTimeout(this._sheetCloseTimer);
-        sheetEl.style.transition = '';
-        sheetEl.style.transform = '';
-        sheetOv.style.transition = '';
-        sheetOv.style.opacity = '';
+        /* 从当前位移直接过渡到 translateY(100%)，不清空 inline transform，彻底杜绝回缩末尾「弹出来再收回去」 */
         sheetOv.classList.add('is-closing');
+        sheetEl.style.animation = 'none';
+        sheetOv.style.animation = 'none';
+        sheetEl.style.transition = 'transform .24s cubic-bezier(.32, .72, 0, 1)';
+        sheetOv.style.transition = 'opacity .22s ease';
+        requestAnimationFrame(() => {
+          sheetEl.style.transform = 'translateY(100%)';
+          sheetOv.style.opacity = '0';
+        });
         this._sheetCloseTimer = setTimeout(finishClose, 260);
         return;
       }

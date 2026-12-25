@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.59.0';
+  const APP_VERSION = '1.59.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -2134,11 +2134,13 @@
           '</div>' +
         '</div>';
       };
-      const doneHtml = doneTasks.length
-        ? '<details class="tt-done-details"><summary>已完成（' + doneTasks.length + '）</summary>' +
-            '<div class="today-tasks">' + doneTasks.slice(0, 16).map(x => renderTodoRow(x, true)).join('') + '</div>' +
-          '</details>'
-        : '';
+      /* 「已完成」栏常驻显示（为空时显示 已完成（0）），避免完成首条或删空末条时生硬跳变 */
+      const doneHtml =
+        '<details class="tt-done-details"><summary>' + i18nText('已完成（' + doneTasks.length + '）') + '</summary>' +
+          (doneTasks.length
+            ? '<div class="today-tasks">' + doneTasks.slice(0, 16).map(x => renderTodoRow(x, true)).join('') + '</div>'
+            : '<div class="memo-empty-hint">' + i18nText('还没有已完成的提醒') + '</div>') +
+        '</details>';
       const tasksHTML =
         '<div class="section-head"><h2>备忘与提醒</h2>' +
           '<button type="button" class="btn btn-sm btn-soft memo-add-btn" data-act="open-memo-edit">' + ICON.plus + ' 新建提醒</button>' +

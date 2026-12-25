@@ -474,11 +474,13 @@
         rowEl.remove();
         if (doneDetails) {
           const left = doneDetails.querySelectorAll('.tt-row').length;
-          if (left === 0) {
-            doneDetails.remove();
-          } else {
-            const sum = doneDetails.querySelector('summary');
-            if (sum) sum.textContent = i18nText('已完成（' + left + '）');
+          const sum = doneDetails.querySelector('summary');
+          if (sum) sum.textContent = i18nText('已完成（' + left + '）');
+          if (left === 0 && list) {
+            const empty = document.createElement('div');
+            empty.className = 'memo-empty-hint';
+            empty.textContent = i18nText('还没有已完成的提醒');
+            list.replaceWith(empty);
           }
         } else if (list && !list.querySelector('.tt-row')) {
           const empty = document.createElement('div');

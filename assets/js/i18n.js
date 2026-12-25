@@ -1666,7 +1666,8 @@
     '小组件': 'Widget',
     '跳过': 'Skip',
     '手动填写教务处地址': 'Enter school URL manually',
-    '进入网址': 'Open URL'
+    '进入网址': 'Open URL',
+    '还没有已完成的提醒': 'No completed reminders yet'
   };
 
   const W = {

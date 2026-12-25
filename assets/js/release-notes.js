@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.59.1',
+      date: '2026-12-25',
+      zh: {
+        title: '修复课程详情抽屉回弹闪烁、笔尖涂抹划掉动画与常驻已完成栏',
+        items: [
+          '修复课程详情抽屉关闭回缩到最后突然弹出来又收回的闪烁问题，并去掉抽屉遮罩实时模糊以提升开关流畅度',
+          '今日备忘/任务打勾动画改为更柔和缓慢的「手写笔尖涂抹划掉」（轻微倾斜加粗笔迹 + 纸片轻压，420ms）并平滑收起',
+          '「已完成」折叠栏改为常驻显示（为空时显示 已完成（0）），消除首条完成或末条删除时的生硬跳变'
+        ]
+      },
+      en: {
+        title: 'Fixed detail sheet close flash, pen-scribble completion & persistent Completed section',
+        items: [
+          'Fixed the course detail sheet snapping open before closing and removed live backdrop blur on the sheet overlay for smoother drags.',
+          'Slowed and softened todo completion with a hand-drawn angled brush strike-through and subtle card press.',
+          'Made the Completed section permanently visible (showing Completed (0) when empty) to prevent layout jumps.'
+        ]
+      }
+    },
+    {
       version: '1.59.0',
       date: '2026-12-25',
       zh: {
