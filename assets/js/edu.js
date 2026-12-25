@@ -1944,18 +1944,98 @@
     return JSON.stringify({ sanitized: true, capturedCount: cap.length, captured: capSafe, htmlPreview: html }, null, 2);
   }
 
+  /** 兼容小爱课程表 AISchedule 标准解析结果（数组或 { courseInfos: [...] }），正确拆分非连续节次 */
+  function parseAiSchedulePayload(data, maxWeeks) {
+    const limit = Math.max(1, Math.min(60, Number(maxWeeks) || 30));
+    let obj = data;
+    if (typeof data === 'string') {
+      try { obj = JSON.parse(data.replace(/^\uFEFF/, '').trim()); } catch (e) { return null; }
+    }
+    const list = Array.isArray(obj) ? obj
+      : (obj && Array.isArray(obj.courseInfos) ? obj.courseInfos
+      : (obj && Array.isArray(obj.courses) ? obj.courses : null));
+    if (!Array.isArray(list) || !list.length) return null;
+    /* 快速判别是否属于 AISchedule 标准结构 */
+    const looksLikeAi = list.some(it => it && typeof it === 'object' &&
+      (it.name || it.courseName) && (Array.isArray(it.sections) || Array.isArray(it.weeks)) && it.day != null);
+    if (!looksLikeAi) return null;
+    const byKey = new Map();
+    list.forEach(it => {
+      if (!it || typeof it !== 'object') return;
+      const name = cleanText(it.name || it.courseName || '');
+      const day = parseDayValue(it.day);
+      if (!name || !day) return;
+      const rawWeeks = Array.isArray(it.weeks) ? it.weeks : [];
+      const weeks = [...new Set(rawWeeks.map(w => Number(w)).filter(w => isFinite(w) && w >= 1 && w <= limit))].sort((a, b) => a - b);
+      if (!weeks.length) return;
+      const rawSecs = Array.isArray(it.sections) ? it.sections : [];
+      const secNums = [...new Set(rawSecs.map(s => Number(typeof s === 'object' && s ? (s.section != null ? s.section : s.no) : s)).filter(n => isFinite(n) && n >= 1 && n <= 30))].sort((a, b) => a - b);
+      if (!secNums.length) return;
+      /* 仅合并相邻节次，非连续节次拆成多个 session */
+      const ranges = [];
+      let st = secNums[0], ed = secNums[0];
+      for (let i = 1; i < secNums.length; i++) {
+        if (secNums[i] === ed + 1) ed = secNums[i];
+        else { ranges.push({ start: st, end: ed }); st = ed = secNums[i]; }
+      }
+      ranges.push({ start: st, end: ed });
+      const teacher = cleanText(it.teacher || '');
+      const loc = cleanText(it.position || it.location || '');
+      const key = name + '|' + teacher;
+      if (!byKey.has(key)) byKey.set(key, { name, teacher, location: loc, note: '', sessions: [] });
+      const course = byKey.get(key);
+      if (!course.location && loc) course.location = loc;
+      ranges.forEach(r => course.sessions.push({ day, start: r.start, end: r.end, weeks: weeks.slice(), location: loc, teacher }));
+    });
+    const courses = [...byKey.values()].filter(c => c.sessions.length);
+    return courses.length ? { courses, sections: null, term: null, warnings: [], meta: { protocol: 'aischedule', source: 'aischedule' } } : null;
+  }
+
+  /** 检测抓包里是否顺带包含考试安排（不混入日常课表，仅提示） */
+  function parseExamCount(captured) {
+    if (!Array.isArray(captured) || !captured.length) return 0;
+    let count = 0;
+    captured.forEach(c => {
+      const body = c && c.body != null ? c.body : c;
+      if (typeof body !== 'string' || !/kssj|examTime|ksrq|考试时间|考场/i.test(body)) return;
+      try {
+        const obj = JSON.parse(body.replace(/^\uFEFF/, ''));
+        const scan = (node, depth) => {
+          if (depth > 5 || !node) return;
+          if (Array.isArray(node)) {
+            node.forEach(it => {
+              if (it && typeof it === 'object' && (it.kssj || it.KSSJ || it.examTime || it.ksrq || it.KSRQ)) count++;
+            });
+            return;
+          }
+          if (typeof node === 'object') {
+            Object.keys(node).forEach(k => scan(node[k], depth + 1));
+          }
+        };
+        scan(obj, 0);
+      } catch (e) { /* 忽略非 JSON */ }
+    });
+    return count;
+  }
+
   function mergeServiceHallCourses(target, incoming) {
     if (!Array.isArray(incoming) || !incoming.length) return target;
-    const normKey = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+    const normKey = s => String(s || '')
+      .replace(/（/g, '(').replace(/）/g, ')')
+      .replace(/[\[【][^\]】]*[\]】]/g, '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
     incoming.forEach(ic => {
       if (!ic || !ic.name || !Array.isArray(ic.sessions) || !ic.sessions.length) return;
-      const key = normKey(ic.name) + '|' + normKey(ic.teacher);
+      const icNameKey = normKey(ic.name);
+      const icTeacherKey = normKey(ic.teacher);
+      const key = icNameKey + '|' + icTeacherKey;
       let existing = target.find(c => (normKey(c.name) + '|' + normKey(c.teacher)) === key);
-      if (!existing && !ic.teacher) {
-        existing = target.find(c => normKey(c.name) === normKey(ic.name));
+      if (!existing && !icTeacherKey) {
+        existing = target.find(c => normKey(c.name) === icNameKey);
       }
       if (!existing) {
-        existing = target.find(c => normKey(c.name) === normKey(ic.name) && !c.teacher);
+        existing = target.find(c => normKey(c.name) === icNameKey && !normKey(c.teacher));
       }
       if (!existing) {
         target.push({
@@ -1970,14 +2050,18 @@
       if (!existing.teacher && ic.teacher) existing.teacher = ic.teacher;
       if (!existing.location && ic.location) existing.location = ic.location;
       ic.sessions.forEach(s => {
-        const sid = [s.day, s.start, s.end, (s.weeks || []).join(',')].join('|');
-        const hit = existing.sessions.find(es => [es.day, es.start, es.end, (es.weeks || []).join(',')].join('|') === sid);
+        const wks = (s.weeks || []).slice().sort((a, b) => a - b);
+        const sid = [s.day, s.start, s.end, wks.join(',')].join('|');
+        const hit = existing.sessions.find(es => {
+          const ewks = (es.weeks || []).slice().sort((a, b) => a - b);
+          return [es.day, es.start, es.end, ewks.join(',')].join('|') === sid;
+        });
         if (hit) {
           if (!hit.location && s.location) hit.location = s.location;
           if (!hit.teacher && s.teacher) hit.teacher = s.teacher;
           return;
         }
-        existing.sessions.push({ day: s.day, start: s.start, end: s.end, weeks: (s.weeks || []).slice(), location: s.location || '', teacher: s.teacher || '' });
+        existing.sessions.push({ day: s.day, start: s.start, end: s.end, weeks: wks, location: s.location || '', teacher: s.teacher || '' });
       });
     });
     return target;
@@ -2004,7 +2088,7 @@
             term = findTerm(tj);
           } catch (e) { /* 忽略 */ }
         }
-        const parsed = parseServiceHallData(body);
+        const parsed = parseServiceHallData(body) || parseAiSchedulePayload(body);
         if (parsed && parsed.courses && parsed.courses.length) {
           mergeServiceHallCourses(mergedCourses, parsed.courses);
           if (c.url && sourceUrls.indexOf(c.url) < 0) sourceUrls.push(c.url);
@@ -2012,6 +2096,10 @@
           if (parsed.term && !term) term = parsed.term;
           (parsed.warnings || []).forEach(w => { if (mergedWarnings.indexOf(w) < 0) mergedWarnings.push(w); });
         }
+      }
+      const examCount = parseExamCount(captured);
+      if (examCount > 0) {
+        mergedWarnings.push('同时检测到 ' + examCount + ' 条考试安排记录（已避免混入日常课表）。');
       }
       if (mergedCourses.length) {
         enrichCoursesFromDom(mergedCourses, html);
@@ -2185,6 +2273,9 @@
     parseServiceHallData,
     parseServiceHallHtml,
     parseServiceHallCalendar,
+    mergeServiceHallCourses,
+    parseAiSchedulePayload,
+    parseExamCount,
     parseWeeksBitmap,
     parseYPSJDD,
     parseScheduleText,

@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.59.4';
+  const APP_VERSION = '1.59.5';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -1579,25 +1579,28 @@
       t.edu = { protocol: protocol, step: 'fetching', message: '', captured: captured, html: html };
       this.render(true);
       try {
-        let result = null;
+        let sgRes = null;
         if (shiguangData && Edu.parseShiguangResult) {
           try {
-            const sgRes = Edu.parseShiguangResult(shiguangData, S.activeSchedule().totalWeeks || 20);
-            if (sgRes && sgRes.courses && sgRes.courses.length) result = sgRes;
+            const parsedSg = Edu.parseShiguangResult(shiguangData, S.activeSchedule().totalWeeks || 20);
+            if (parsedSg && parsedSg.courses && parsedSg.courses.length) sgRes = parsedSg;
           } catch (e) { /* 专属脚本结果异常，静默回落通用引擎 */ }
         }
-        if (result) {
-          /* 已由开源专属脚本成功解析，跳过通用兜底 */
-        } else if (isHall) {
-          result = await Edu.fetchServiceHallTimetable({ captured: captured, html: html, visualGrid: visualGrid });
-        } else {
-          let primaryErr = null;
+        let genRes = null;
+        let primaryErr = null;
+        if (isHall) {
           try {
-            result = await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
+            genRes = await Edu.fetchServiceHallTimetable({ captured: captured, html: html, visualGrid: visualGrid });
           } catch (e) {
             primaryErr = e;
           }
-          if ((!result || !result.courses || !result.courses.length) && (captured.length || html.length > 50)) {
+        } else {
+          try {
+            genRes = await Edu.fetchTimetable(protocol, norm.base, req => nat.eduRequest(req));
+          } catch (e) {
+            primaryErr = e;
+          }
+          if ((!genRes || !genRes.courses || !genRes.courses.length) && (captured.length || html.length > 50)) {
             let rescued = null;
             if (protocol === 'qz' && html.length > 50) {
               const qp = Edu.parseQiangzhiTimetable(html);
@@ -1612,11 +1615,28 @@
                 if (hp && hp.courses && hp.courses.length) rescued = hp;
               } catch (e2) { /* 忽略兜底失败，保留主错误 */ }
             }
-            if (rescued) result = rescued;
-            else if (primaryErr) throw primaryErr;
-          } else if (primaryErr) {
-            throw primaryErr;
+            if (rescued) genRes = rescued;
           }
+        }
+        /* 双引擎并行合并：专属脚本与内置通用引擎同时运行，以专属脚本为主、通用引擎自动补缺去重 */
+        let result = null;
+        if (sgRes && genRes && genRes.courses && genRes.courses.length && Edu.mergeServiceHallCourses) {
+          const beforeCount = sgRes.courses.length;
+          const beforeSessions = sgRes.courses.reduce((n, c) => n + (c.sessions ? c.sessions.length : 0), 0);
+          Edu.mergeServiceHallCourses(sgRes.courses, genRes.courses);
+          const addedCourses = sgRes.courses.length - beforeCount;
+          const addedSessions = sgRes.courses.reduce((n, c) => n + (c.sessions ? c.sessions.length : 0), 0) - beforeSessions;
+          result = sgRes;
+          if (!result.sections && genRes.sections && genRes.sections.length) result.sections = genRes.sections;
+          if (!result.term && genRes.term) result.term = genRes.term;
+          result.warnings = (sgRes.warnings || []).concat(genRes.warnings || []).filter((w, idx, arr) => arr.indexOf(w) === idx);
+          result.meta = Object.assign({}, genRes.meta || {}, sgRes.meta || {}, { dualMerged: true, addedCourses: addedCourses, addedSessions: addedSessions });
+        } else if (sgRes) {
+          result = sgRes;
+        } else if (genRes && genRes.courses && genRes.courses.length) {
+          result = genRes;
+        } else if (primaryErr) {
+          throw primaryErr;
         }
         if (!result || !result.courses || !result.courses.length) {
           const warn = (result && result.warnings && result.warnings[0]) || '没读到课程，可能这学期没有课或教务系统页面改版了';
@@ -1642,7 +1662,9 @@
         const srcLabel = result.meta && result.meta.source === 'html'
           ? (result.meta.via === 'calendar' ? '课表页面' : '网页表格')
           : (result.meta && result.meta.sourceUrl ? '教务接口' : '');
-        const srcNote = srcLabel ? '（来源：' + srcLabel + '）' : '';
+        const srcNote = result.meta && result.meta.dualMerged && result.meta.addedCourses > 0
+          ? '（双引擎补齐 ' + result.meta.addedCourses + ' 门）'
+          : (srcLabel ? '（来源：' + srcLabel + '）' : '');
         this.toast((result.sections && result.sections.length
           ? '读取到 ' + result.courses.length + ' 门课和逐节作息'
           : '读取到 ' + result.courses.length + ' 门课') + srcNote);

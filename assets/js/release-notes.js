@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.59.5',
+      date: '2026-12-25',
+      zh: {
+        title: '双引擎并行抓取合并、AISchedule 兼容与抓包实时计数',
+        items: [
+          '教务导入升级为双引擎并行合并：开源专属脚本与内置通用引擎同时运行，以专属脚本为主、通用引擎自动补缺去重，并提示补齐门数',
+          '新增小爱课程表 AISchedule 标准解析格式兼容（自动拆分非连续节次），作为第三兜底合并源',
+          'Android 教务登录页工具栏新增「已抓 N 条」实时计数提示，浏览课表加载完成即可放心读取',
+          '抓包时自动识别并提示附带的考试安排记录，避免混入日常课表'
+        ]
+      },
+      en: {
+        title: 'Dual-engine timetable merge, AISchedule support & live capture badge',
+        items: [
+          'Upgraded campus import to run both community adapters and the built-in engine in parallel, merging missing courses with smart deduplication.',
+          'Added AISchedule standard payload support with proper splitting of non-contiguous class sections.',
+          'Added a live "N captured" badge on the Android campus login toolbar so you know when data is ready.',
+          'Detected exam records inside captured responses and kept them out of regular class timetables.'
+        ]
+      }
+    },
+    {
       version: '1.59.4',
       date: '2026-12-25',
       zh: {

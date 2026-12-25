@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.59.5] - 2026-12-25
+
+### Added
+
+- **双引擎并行合并抓取（`ui.js` / `edu.js`）**：教务导入不再在 `shiguangData` 命中后跳过通用引擎，改为同时运行并按归一化课名（统一全半角括号与去掉 `[课程代码]` 前缀）+ 星期/节次/排序周次智能合并去重；`result.meta` 记录补齐门数并在提示中展示。
+- **AISchedule 标准格式兼容（`edu.js`）**：新增 `parseAiSchedulePayload()`，支持数组与 `{ courseInfos }` 结构并正确拆分非连续节次，自动并入 `fetchServiceHallTimetable()`。
+- **登录页实时抓包计数（`MainActivity.java`）**：教务登录覆盖层工具栏新增「已抓 N 条」实时计数角标（每 1.5s 刷新），捕获到接口后变绿提示。
+- **考试记录识别提示（`edu.js`）**：新增 `parseExamCount()`，发现考试数据时写入提示并避免混入常规课表。
+
 ## [1.59.4] - 2026-12-25
 
 ### Fixed

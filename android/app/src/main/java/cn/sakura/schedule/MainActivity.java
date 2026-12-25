@@ -537,8 +537,28 @@ public class MainActivity extends Activity {
             tools.addView(clearCache);
             tools.addView(manualPick);
             tools.addView(openExt);
+            TextView capBadge = new TextView(this);
+            capBadge.setText(Lang.tr(this, "已抓 0 条", "0 captured"));
+            capBadge.setTextColor(Color.parseColor("#FF7B5563"));
+            capBadge.setTextSize(11);
+            capBadge.setPadding(dp(8), dp(2), dp(8), dp(2));
+            tools.addView(capBadge, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             box.addView(tools, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            final Runnable[] capTicker = new Runnable[1];
+            capTicker[0] = () -> {
+                if (eduOverlay == null || eduWeb == null) return;
+                eduWeb.evaluateJavascript("(window.__sakuraCapture&&window.__sakuraCapture.length)||0", val -> {
+                    try {
+                        int n = Integer.parseInt(String.valueOf(val).replace("\"", "").trim());
+                        capBadge.setText(Lang.tr(MainActivity.this, "已抓 " + n + " 条", n + " captured"));
+                        if (n > 0) capBadge.setTextColor(Color.parseColor("#FF15803D"));
+                    } catch (Throwable ignored) { }
+                });
+                probeHandler.postDelayed(capTicker[0], 1500);
+            };
+            probeHandler.postDelayed(capTicker[0], 1500);
 
             /* 顶部实时加载进度条 */
             final android.widget.ProgressBar progressBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
