@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.59.4',
+      date: '2026-12-25',
+      zh: {
+        title: '教务抓包防漏课全面加固与一键导出抓取数据回归',
+        items: [
+          '恢复并增强「导出抓取数据」按钮：成功导入后不再清空原始数据，在导入预览弹窗与导入卡片外层均可一键导出排查',
+          '修复多接口/分页抓包互相覆盖与只取单响应的问题，合并全部命中的课表 JSON 与页面 HTML/日历遗漏课程',
+          '修复已排时间地点（YPSJDD/sjdd）分号/换行被吞、逗号周次误切碎、尾部单双周遗漏及缺字段课程静默跳过等问题',
+          'Android 抓包钩子按 URL+长度+摘要去重，含课表关键词的 JSON 大小上限提升至 1.2 MB'
+        ]
+      },
+      en: {
+        title: 'Hardened campus timetable capture & restored debug export',
+        items: [
+          'Restored and surfaced the "Export captured data" button in both the import preview modal and import card, keeping captured data even after partial success.',
+          'Merged courses across multiple API responses, paginated same-URL calls, and HTML/FullCalendar fallbacks instead of keeping only one payload.',
+          'Fixed YPSJDD/sjdd parsing for newlines/semicolons, comma-separated weeks, trailing odd/even parity, and added skipped course names to warnings.',
+          'Updated Android capture hook deduplication and raised the timetable JSON limit to 1.2 MB.'
+        ]
+      }
+    },
+    {
       version: '1.59.3',
       date: '2026-12-25',
       zh: {

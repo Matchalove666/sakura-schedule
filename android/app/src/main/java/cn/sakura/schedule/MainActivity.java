@@ -59,10 +59,12 @@ public class MainActivity extends Activity {
         "try{var s=(typeof b==='string')?b:JSON.stringify(b);" +
         "if(!s)return;var t=s.trim();" +
         "if(t.charAt(0)!=='{'&&t.charAt(0)!=='[')return;" +
-        "if(t.length>300000)return;" +
-        "for(var i=0;i<top.__sakuraCapture.length;i++){if(top.__sakuraCapture[i].url===u){top.__sakuraCapture.splice(i,1);break;}}" +
-        "top.__sakuraCapture.push({url:u,body:t,ts:Date.now()});" +
-        "if(top.__sakuraCapture.length>150)top.__sakuraCapture.shift();" +
+        "var isKb=/kcmc|KCM|YPSJDD|ypsjdd|courseName|kbList|xskcb|SKZC/i.test(t);" +
+        "if(t.length>(isKb?1200000:300000))return;" +
+        "var sig=String(u||'')+'#'+t.length+'#'+t.slice(0,48);" +
+        "for(var i=0;i<top.__sakuraCapture.length;i++){if(top.__sakuraCapture[i].sig===sig){top.__sakuraCapture.splice(i,1);break;}}" +
+        "top.__sakuraCapture.push({url:u,body:t,sig:sig,ts:Date.now()});" +
+        "if(top.__sakuraCapture.length>200)top.__sakuraCapture.shift();" +
         "}catch(e){}}" +
         "function hook(w){" +
         "try{" +

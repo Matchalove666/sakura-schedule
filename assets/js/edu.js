@@ -151,13 +151,22 @@
       .trim();
     if (!s) return [];
     const limit = Math.max(1, Math.min(60, Number(maxWeeks) || 30));
+    /* 若整段末尾带有统一单双周标注（如 "1-8,10-16周(单)"），提取并作为默认奇偶过滤 */
+    let tailOdd = false, tailEven = false;
+    const tailM = s.match(/(?:周|\))\s*\(?\s*(单|双)\s*\)?\s*$/);
+    if (tailM && !/\(单\)|\(双\)|单周|双周/.test(s.slice(0, tailM.index))) {
+      tailOdd = tailM[1] === '单';
+      tailEven = tailM[1] === '双';
+    }
     const segs = s.split(/[,，、;；]/);
     const set = new Set();
     segs.forEach(seg => {
       seg = seg.trim();
       if (!seg) return;
-      const odd = /单/.test(seg);
-      const even = /双/.test(seg);
+      const segOdd = /单/.test(seg);
+      const segEven = /双/.test(seg);
+      const odd = segOdd || (!segEven && tailOdd);
+      const even = segEven || (!segOdd && tailEven);
       const nums = seg.match(/\d+/g) || [];
       if (!nums.length) return;
       let a = parseInt(nums[0], 10);
@@ -1065,23 +1074,43 @@
     return parseWeeksText(raw, 30);
   }
 
-  /** 解析「已排时间地点」多时段文本：段格式 = 周次 星期X 第A节-第B节 地点 */
+  /** 解析「已排时间地点」多时段文本：正确保留周次内部的逗号（如 2-8,10-16周、3周,5周,7-9周），支持逗号/分号/换行分隔多时段 */
   function parseYPSJDD(text) {
     const segs = [];
-    const s = String(text == null ? '' : text);
+    const s = String(text == null ? '' : text).trim();
     if (!s) return segs;
-    const re = /([\d,、\-–—~～周单双全第]+)\s*星期([一二三四五六日天])\s*第(\d+)\s*节\s*[-–—~～至]\s*第(\d+)\s*节\s*([^,，]*)/g;
-    let m;
-    while ((m = re.exec(s))) {
+    /* 先按分号/换行切分；再仅在「当前累积片段已包含星期」时的逗号处切分，
+       确保 2-8,10-16周(单) 与 3周,5周,7-9周 不会被误切碎 */
+    const rawParts = s.split(/[;；\r\n]+/);
+    const parts = [];
+    rawParts.forEach(chunk => {
+      const tokens = chunk.split(/\s*[,，]\s*/);
+      let cur = '';
+      tokens.forEach(tok => {
+        tok = tok.trim();
+        if (!tok) return;
+        if (cur && /星期[一二三四五六日天]/.test(cur)) {
+          parts.push(cur);
+          cur = tok;
+        } else {
+          cur = cur ? (cur + ',' + tok) : tok;
+        }
+      });
+      if (cur) parts.push(cur);
+    });
+    const re = /^([\d,、\-–—~～周单双全第()（）\s]+?)\s*星期([一二三四五六日天])\s*(?:第\s*(\d+)\s*节\s*[-–—~～至]\s*第\s*(\d+)\s*节|第?\s*(\d+)\s*[-–—~～至]\s*(\d+)\s*节|第\s*(\d+)\s*节)\s*(.*)$/;
+    parts.forEach(part => {
+      const m = part.match(re);
+      if (!m) return;
       const weeks = parseWeeksText(m[1], 30);
       const day = HALL_DAY_ZH[m[2]];
-      const start = Number(m[3]);
-      const end = Number(m[4]);
-      const loc = cleanText(m[5]);
+      const start = Number(m[3] || m[5] || m[7]);
+      const end = Number(m[4] || m[6] || m[7]);
+      const loc = cleanText(m[8]);
       if (weeks.length && day && start >= 1 && end >= start && end <= 30) {
         segs.push({ day: day, start: start, end: end, weeks: weeks, location: loc });
       }
-    }
+    });
     return segs;
   }
 
@@ -1115,12 +1144,17 @@
       .replace(/[－–—~～]/g, '-')
       .replace(/：/g, ':').replace(/，/g, ',').replace(/、/g, ',')
       .replace(/；|;/g, '|').replace(/<br\s*\/?>/gi, '|').replace(/\n+/g, '|');
+    const chunks = s.split('|');
     const dayRe = /(?:星期|周|礼拜)([一二三四五六日天])/g;
-    let m;
-    while ((m = dayRe.exec(s))) {
-      const day = DAY_ZH[m[1]];
-      const pos = m.index;
-      const win = s.slice(Math.max(0, pos - 32), Math.min(s.length, pos + 72));
+    chunks.forEach(chunk => {
+      const c = chunk.trim();
+      if (!c) return;
+      dayRe.lastIndex = 0;
+      let m;
+      while ((m = dayRe.exec(c))) {
+        const day = DAY_ZH[m[1]];
+        const pos = m.index;
+        const win = c.slice(Math.max(0, pos - 40), Math.min(c.length, pos + 80));
       let start = 0, end = 0;
       let sec = win.match(/第\s*(\d+)\s*节\s*[-–—~至]\s*第\s*(\d+)\s*节/);
       if (sec) { start = Number(sec[1]); end = Number(sec[2]); }
@@ -1153,7 +1187,8 @@
       if (end >= start && end <= 30) {
         out.push({ day: day, start: start, end: end, weeks: weeks.slice(), location: loc });
       }
-    }
+      }
+    });
     return out;
   }
 
@@ -1276,6 +1311,7 @@
     }
     const courseMap = new Map();
     let skipped = 0;
+    const skippedNames = [];
     const addSession = (course, day, start, end, weeks, loc, teacher) => {
       const sid = [day, start, end, weeks.join(',')].join('|');
       const exist = course.sessions.find(s => [s.day, s.start, s.end, s.weeks.join(',')].join('|') === sid);
@@ -1293,13 +1329,17 @@
       if (!course) { course = { name: name, teacher: teacher, location: room, note: '', sessions: [] }; courseMap.set(key, course); }
       if (!course.location && room) course.location = room;
 
-      /* 优先「已排时间地点」多时段文本（YPSJDD 精确格式） */
-      const yp = htmlText(pickField(item, ['ypsjdd']) || '');
-      let schedSegs = yp ? parseYPSJDD(yp) : [];
+      /* 优先「已排时间地点」多时段文本（保留换行与 <br> 作为时段分隔，避免被 htmlText 折叠成空格吞掉相邻时段） */
+      const preserveLines = v => decodeEntities(String(v == null ? '' : v).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''));
+      const ypRaw = pickField(item, ['ypsjdd']);
+      let schedSegs = ypRaw != null ? parseYPSJDD(preserveLines(ypRaw)) : [];
       if (!schedSegs.length) {
-        /* 兜底：其他「时间地点」字段，走通用自由文本解析（周次/星期/节次/地点顺序可变） */
         const schedRaw = pickField(item, HALL_SCHEDULE_FIELDS);
-        if (schedRaw != null) schedSegs = parseScheduleText(htmlText(schedRaw));
+        if (schedRaw != null) {
+          const schedText = preserveLines(schedRaw);
+          schedSegs = parseYPSJDD(schedText);
+          if (!schedSegs.length) schedSegs = parseScheduleText(schedText);
+        }
       }
       if (schedSegs.length) {
         schedSegs.forEach(seg => addSession(course, seg.day, seg.start, seg.end, seg.weeks, seg.location || room, teacher));
@@ -1325,12 +1365,15 @@
           return;
         }
         skipped++;
+        if (skippedNames.length < 10 && skippedNames.indexOf(name) < 0) skippedNames.push(name);
         return;
       }
       secs.forEach(sec => addSession(course, day, sec.start, sec.end, weeks, room, teacher));
     });
     const courses = [...courseMap.values()].filter(c => c.sessions.length);
-    if (skipped) warnings.push('有 ' + skipped + ' 条数据缺少星期/节次/周次，已跳过。');
+    if (skipped) {
+      warnings.push('有 ' + skipped + ' 条数据缺少星期/节次/周次，已跳过' + (skippedNames.length ? '（' + skippedNames.join('、') + '）' : '') + '。');
+    }
     if (!courses.length) warnings.push('识别到了课表数据，但没有解析出有效课程。');
     const term = opts.term || findTerm(obj);
     return { courses: courses, sections: sections, term: term, warnings: warnings, meta: { protocol: 'servicehall' } };
@@ -1901,13 +1944,55 @@
     return JSON.stringify({ sanitized: true, capturedCount: cap.length, captured: capSafe, htmlPreview: html }, null, 2);
   }
 
+  function mergeServiceHallCourses(target, incoming) {
+    if (!Array.isArray(incoming) || !incoming.length) return target;
+    const normKey = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+    incoming.forEach(ic => {
+      if (!ic || !ic.name || !Array.isArray(ic.sessions) || !ic.sessions.length) return;
+      const key = normKey(ic.name) + '|' + normKey(ic.teacher);
+      let existing = target.find(c => (normKey(c.name) + '|' + normKey(c.teacher)) === key);
+      if (!existing && !ic.teacher) {
+        existing = target.find(c => normKey(c.name) === normKey(ic.name));
+      }
+      if (!existing) {
+        existing = target.find(c => normKey(c.name) === normKey(ic.name) && !c.teacher);
+      }
+      if (!existing) {
+        target.push({
+          name: ic.name,
+          teacher: ic.teacher || '',
+          location: ic.location || '',
+          note: ic.note || '',
+          sessions: ic.sessions.map(s => ({ day: s.day, start: s.start, end: s.end, weeks: (s.weeks || []).slice(), location: s.location || '', teacher: s.teacher || '' }))
+        });
+        return;
+      }
+      if (!existing.teacher && ic.teacher) existing.teacher = ic.teacher;
+      if (!existing.location && ic.location) existing.location = ic.location;
+      ic.sessions.forEach(s => {
+        const sid = [s.day, s.start, s.end, (s.weeks || []).join(',')].join('|');
+        const hit = existing.sessions.find(es => [es.day, es.start, es.end, (es.weeks || []).join(',')].join('|') === sid);
+        if (hit) {
+          if (!hit.location && s.location) hit.location = s.location;
+          if (!hit.teacher && s.teacher) hit.teacher = s.teacher;
+          return;
+        }
+        existing.sessions.push({ day: s.day, start: s.start, end: s.end, weeks: (s.weeks || []).slice(), location: s.location || '', teacher: s.teacher || '' });
+      });
+    });
+    return target;
+  }
+
   async function fetchServiceHallTimetable(opts) {
     const captured = opts && opts.captured;
     const html = opts && opts.html;
     const visualGrid = opts && opts.visualGrid;
     let term = null;
     if (Array.isArray(captured) && captured.length) {
-      let best = null;
+      const mergedCourses = [];
+      const mergedWarnings = [];
+      const sourceUrls = [];
+      let sections = null;
       for (let i = 0; i < captured.length; i++) {
         const c = captured[i];
         if (!c) continue;
@@ -1921,17 +2006,32 @@
         }
         const parsed = parseServiceHallData(body);
         if (parsed && parsed.courses && parsed.courses.length) {
-          /* 同等或更多课程时优先采用最新的响应（切学期后不再被旧学期缓存覆盖） */
-          if (!best || parsed.courses.length >= best.courses.length) {
-            best = parsed;
-            best.meta = Object.assign({ protocol: 'servicehall', sourceUrl: c.url || '' }, parsed.meta || {});
-          }
+          mergeServiceHallCourses(mergedCourses, parsed.courses);
+          if (c.url && sourceUrls.indexOf(c.url) < 0) sourceUrls.push(c.url);
+          if (!sections && parsed.sections && parsed.sections.length) sections = parsed.sections;
+          if (parsed.term && !term) term = parsed.term;
+          (parsed.warnings || []).forEach(w => { if (mergedWarnings.indexOf(w) < 0) mergedWarnings.push(w); });
         }
       }
-      if (best) {
-        enrichCoursesFromDom(best.courses, html);
-        if (term && !best.term) best.term = term;
-        return best;
+      if (mergedCourses.length) {
+        enrichCoursesFromDom(mergedCourses, html);
+        /* 若 HTML/FullCalendar 页面里还有 JSON 漏掉的课程，补齐进来避免缺课 */
+        if (html && String(html).length > 50) {
+          try {
+            const htmlParsed = parseServiceHallHtml(html);
+            if (htmlParsed && htmlParsed.courses && htmlParsed.courses.length) {
+              mergeServiceHallCourses(mergedCourses, htmlParsed.courses);
+              if (!sections && htmlParsed.sections && htmlParsed.sections.length) sections = htmlParsed.sections;
+            }
+          } catch (e) { /* 忽略 HTML 补齐异常 */ }
+        }
+        return {
+          courses: mergedCourses,
+          sections: sections,
+          term: term,
+          warnings: mergedWarnings,
+          meta: { protocol: 'servicehall', sourceUrl: sourceUrls[sourceUrls.length - 1] || '', sourceUrls: sourceUrls }
+        };
       }
     }
     /* JSON 没抓到课表：退到网页表格 HTML */

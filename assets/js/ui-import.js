@@ -248,6 +248,9 @@
               '<div class="sec-choice-opts sec-opt-list">' + opts.join('') + '</div></details>' +
             '</div>' +
             '<div class="modal-foot">' +
+              (isEdu && t.edu && ((t.edu.captured && t.edu.captured.length) || (t.edu.html && t.edu.html.length))
+                ? '<button type="button" class="btn btn-sm btn-ghost" data-act="edu-debug-export" style="margin-right:auto">导出抓取数据</button>'
+                : '') +
               '<button class="btn btn-ghost" data-act="cancel-image">算了</button>' +
               '<button class="btn" data-act="confirm-image-replace"' + (!img.courses.length ? ' disabled' : '') + '>覆盖当前课表</button>' +
               '<button class="btn btn-primary" data-act="confirm-image"' + (!img.courses.length ? ' disabled' : '') + '>写入新课表</button>' +
@@ -313,6 +316,13 @@
           : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
         : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : eduReport);
       const eduManualOpen = !!(this.state.eduManualOpen || eduUrl || edu.step === 'error');
+      const eduHasDebug = !!((edu.captured && edu.captured.length) || (edu.html && edu.html.length));
+      const eduDebugBar = eduHasDebug
+        ? '<div class="edu-actions">' +
+            (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
+            '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' +
+          '</div>'
+        : '';
       const eduCard = '<section class="tool" data-feature-card="edu">' +
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
         '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期；账号密码只填在学校官方页面里。</p></div></div>' +
@@ -334,11 +344,10 @@
                   : '<div class="edu-detect-note" id="edu-detect-note"></div>') +
                 '<div class="edu-actions">' +
                   '<button class="btn btn-sm btn-primary edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : i18nText('进入网址')) + '</button>' +
-                  (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
-                  (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' : '') +
                 '</div>' +
               '</div>'
             : '') +
+          eduDebugBar +
         '</div>' +
         (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 图片 / CSV 导入，或在安卓 App 里使用。</div>') +
         eduMsg +

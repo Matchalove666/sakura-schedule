@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.59.4] - 2026-12-25
+
+### Fixed
+
+- **教务抓包防漏课加固（`edu.js` / `MainActivity.java`）**：
+  - `fetchServiceHallTimetable` 改为通过 `mergeServiceHallCourses()` 合并全部命中 JSON 响应与 HTML/FullCalendar 遗漏课程，不再只取单份最大响应。
+  - 修复 `parseYPSJDD` 兼容分号/换行、省略「第」、单节写法，保留周次内部逗号（`2-8,10-16周(单)` / `3周,5周,7-9周`），并在 `parseServiceHallData` 中保留换行与 `<br>` 不再被 `htmlText()` 吞并。
+  - 修复 `parseWeeksText` 尾部 `(单)`/`(双)` 统一作用于整段周次；`sjdd`/`sksj`/`timePlace` 优先尝试 `parseYPSJDD`；`parseScheduleText` 按 `|` 分段避免跨时段串号。
+  - `MainActivity.java` 抓包钩子按 `url + length + head` 去重，上限提至 `200` 条，含课表关键词的 JSON 放宽至 `1.2 MB`。
+  - 被跳过的缺字段课程现会在 `warnings` 中列出课程名。
+- **恢复「导出抓取数据」入口（`ui.js` / `ui-import.js`）**：导入成功不再清空 `captured`/`html`，预览弹窗左下角与导入卡片外层均可直接导出。
+
 ## [1.59.3] - 2026-12-25
 
 ### Changed
