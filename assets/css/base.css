@@ -69,7 +69,7 @@ html.no-anim .app.is-view-switch { animation: none; }
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--surface-solid) 55%, transparent) 0%,
     transparent 46%);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(5px);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -405,7 +405,7 @@ html.no-anim .app.is-view-switch { animation: none; }
   height: var(--topbar-h);
   padding: 0 32px;
   background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(5px);
   border-bottom: 1px solid var(--line-2);
 }
 

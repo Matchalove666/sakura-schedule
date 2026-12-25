@@ -90,7 +90,7 @@
   border-bottom: 1px solid var(--line);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
   background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(5px);
   overflow: hidden;
 }
 

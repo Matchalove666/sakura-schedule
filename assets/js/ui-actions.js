@@ -818,16 +818,19 @@
           if (nextDone && row) {
             this.tapFeedback('success');
             if (this.motionOn()) {
-              /* 阶段 1：缓慢柔和的笔尖涂抹划掉（440ms）+ 纸片轻压；阶段 2：顺滑淡出并收起行高（340ms） */
+              /* 阶段 1：缓慢柔和的笔尖涂抹划掉（440ms）+ 纸片轻压；阶段 2：同步收起 height 与 -5px gap（480ms），下方条目丝滑补位零跳动 */
               row.classList.add('is-completing');
               setTimeout(() => {
                 row.style.boxSizing = 'border-box';
                 row.style.height = row.offsetHeight + 'px';
+                row.style.marginBottom = '0px';
+                row.style.transition = 'height .48s cubic-bezier(.22,1,.36,1), margin-bottom .48s cubic-bezier(.22,1,.36,1), opacity .32s ease, transform .36s cubic-bezier(.22,1,.36,1)';
                 requestAnimationFrame(() => {
                   row.classList.add('is-collapsing');
                   row.style.height = '0px';
+                  row.style.marginBottom = '-5px';
                 });
-                setTimeout(() => requestAnimationFrame(commit), 340);
+                setTimeout(() => requestAnimationFrame(commit), 500);
               }, 440);
             } else {
               commit();

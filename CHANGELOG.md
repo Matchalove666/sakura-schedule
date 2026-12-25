@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.59.2] - 2026-12-25
+
+### Changed
+
+- **轻量毛玻璃回归（`components.css` / `base.css` / `views.css` / `features.css`）**：将 `blur(3px)` 提升至柔和的 `blur(5px)`（课程详情抽屉遮罩 `blur(4px)`），并在抽屉滑出关闭瞬间关闭 `backdrop-filter` 保持流畅。
+- **提醒完成/删除零跳动补位（`ui-ai.js` / `ui-actions.js`）**：同步动画 `height: 0px` 与 `margin-bottom: -5px`（精准抵消 `.today-tasks` `gap: 5px`）并放缓至 `480ms`，消除收起末尾的小幅跳动。
+
 ## [1.59.1] - 2026-12-25
 
 ### Fixed

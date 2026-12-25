@@ -8,6 +8,24 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.59.2',
+      date: '2026-12-25',
+      zh: {
+        title: '恢复轻量毛玻璃质感与提醒收起零跳动补位动画',
+        items: [
+          '恢复弹窗、侧栏与抽屉的轻量毛玻璃效果（blur(4px–5px)），抽屉关闭滑出时自动关闭模糊以保持高帧率',
+          '优化今日提醒完成与删除后的收起衔接：同步抵消列表 gap 间距并放缓至 480ms，下方条目丝滑依次补位无末尾跳动'
+        ]
+      },
+      en: {
+        title: 'Light frosted glass restored & zero-snap todo collapse',
+        items: [
+          'Restored soft frosted glass (blur(4px–5px)) across modals, sidebar, and detail sheet while pausing blur during sheet close.',
+          'Synced row height and -5px gap collapse over 480ms so remaining reminders glide up smoothly with zero snap.'
+        ]
+      }
+    },
+    {
       version: '1.59.1',
       date: '2026-12-25',
       zh: {

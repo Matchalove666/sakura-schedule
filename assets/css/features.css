@@ -235,8 +235,8 @@
   background: var(--surface);
   position: sticky;
   bottom: 12px;
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
 }
 .timetable-foot .btn { flex: 1; }
 

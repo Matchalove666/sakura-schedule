@@ -499,14 +499,17 @@
       const h = rowEl.offsetHeight;
       rowEl.style.boxSizing = 'border-box';
       rowEl.style.height = h + 'px';
+      rowEl.style.marginBottom = '0px';
       rowEl.style.overflow = 'hidden';
-      rowEl.style.transition = 'height .32s cubic-bezier(.22,1,.36,1), opacity .22s ease, transform .24s cubic-bezier(.22,1,.36,1)';
+      /* 同步收起 height 与 -5px marginBottom（抵消 .today-tasks gap），让下方条目慢速丝滑补位、末尾零跳动 */
+      rowEl.style.transition = 'height .48s cubic-bezier(.22,1,.36,1), margin-bottom .48s cubic-bezier(.22,1,.36,1), opacity .28s ease, transform .34s cubic-bezier(.22,1,.36,1)';
       requestAnimationFrame(() => {
         rowEl.style.opacity = '0';
         rowEl.style.transform = 'translate3d(6px, 0, 0)';
         rowEl.style.height = '0px';
+        rowEl.style.marginBottom = '-5px';
       });
-      setTimeout(finish, 340);
+      setTimeout(finish, 500);
     },
 
     /* 轻量浮动删除确认菜单（类似主界面右上角下拉菜单，不用全屏弹窗） */

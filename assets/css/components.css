@@ -10,7 +10,7 @@
   place-items: center;
   padding: 20px;
   background: color-mix(in srgb, #0A1A20 42%, transparent);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(5px);
   animation: fadeIn .19s cubic-bezier(.22, 1, .36, 1) both;
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -175,7 +175,7 @@
 }
 
 /* 课程详情：底部卡片弹层（内容贴合不占满，参考底部抽屉布局；保留樱花主题变量） */
-.overlay.is-sheet { place-items: end center; padding: 0; backdrop-filter: none; background: rgba(10, 26, 32, .44); }
+.overlay.is-sheet { place-items: end center; padding: 0; backdrop-filter: blur(4px); background: rgba(10, 26, 32, .42); }
 .detail-sheet {
   position: relative;
   width: min(480px, 100%);
@@ -200,6 +200,7 @@
 }
 .overlay.is-sheet.is-closing {
   pointer-events: none;
+  backdrop-filter: none;
 }
 @keyframes fadeOutSheet {
   to { opacity: 0; }
@@ -945,7 +946,7 @@ html[data-theme="night"] .nav-item.is-active { background: rgba(36, 58, 64, .72)
 /* 遮罩轻一点，别把底下的颜色洗掉 */
 .overlay {
   background: color-mix(in srgb, #0A1A20 30%, transparent);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(5px);
 }
 
 @media (max-width: 640px) {
