@@ -1719,26 +1719,11 @@
       window.addEventListener('scroll', updateBacktop, { passive: true });
       document.addEventListener('scroll', updateBacktop, { passive: true, capture: true });
 
-      /* 提醒页快捷回车新增（不打断心流） */
-      document.addEventListener('submit', e => {
-        const form = e.target && e.target.closest ? e.target.closest('form[data-rem-quick]') : null;
-        if (!form) return;
-        e.preventDefault();
-        const inp = form.querySelector('#rem-quick-input');
-        const text = inp ? String(inp.value || '').trim() : '';
-        if (!text) return;
-        const due = (self.state.remFilter === 'today') ? D.ymd(new Date()) : '';
-        S.addMemo({ text, due, priority: 0 });
-        if (inp) inp.value = '';
-        if (self.tapFeedback) self.tapFeedback('click');
-        self.render(true);
-        self.syncTabBadge();
-      });
-
-      /* 提醒条目左滑露出快捷操作（改明天 / 删除）：锁定在单条 .tt-swipe-wrap 内，
+      /* 任务栏条目左滑仅露出删除（72px）：锁定在单条 .tt-swipe-wrap 内，
          水平位移 > 10px 且明显大于垂直位移才接管，避免误触滚动或切页 */
       let swState = null;
       document.addEventListener('touchstart', e => {
+        if (e.target && e.target.closest && e.target.closest('.tt-due-tag')) return;
         const wrap = e.target && e.target.closest ? e.target.closest('.tt-swipe-wrap') : null;
         if (!wrap) {
           document.querySelectorAll('.tt-swipe-wrap.is-open').forEach(w => w.classList.remove('is-open'));
@@ -1770,11 +1755,11 @@
           swState.locked = true;
           swState.wrap.classList.add('is-dragging');
         }
-        const base = swState.wasOpen ? -128 : 0;
-        const next = Math.max(-144, Math.min(0, base + dx));
+        const base = swState.wasOpen ? -72 : 0;
+        const next = Math.max(-88, Math.min(0, base + dx));
         swState.dx = next;
         swState.row.style.transform = 'translateX(' + next + 'px)';
-        if (!swState.buzzed && next <= -64) {
+        if (!swState.buzzed && next <= -44) {
           swState.buzzed = true;
           if (self.tapFeedback) self.tapFeedback('click');
         }
@@ -1786,7 +1771,7 @@
         if (!locked) return;
         wrap.classList.remove('is-dragging');
         if (row) row.style.transform = '';
-        wrap.classList.toggle('is-open', dx <= -56);
+        wrap.classList.toggle('is-open', dx <= -36);
       };
       document.addEventListener('touchend', endSwipe, { passive: true });
       document.addEventListener('touchcancel', endSwipe, { passive: true });

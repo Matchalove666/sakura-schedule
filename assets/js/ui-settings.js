@@ -798,6 +798,7 @@
         case 'update': html = this.updateModal(); break;
         case 'school': html = this.schoolModal(); break;
         case 'compare': html = this.compareSchedulesModal(); break;
+        case 'memo-import': html = this.memoImportModal(); break;
         case 'image-ai-guide': html = this.imageAIGuideModal(); break;
         case 'share-qr': html = this.shareQrModal(); break;
         case 'import-flow': html = this.importFlowModal(); break;
@@ -1182,6 +1183,24 @@
             gridHtml +
           '</div>' +
           '<div class="modal-foot"><button class="btn btn-primary" data-act="close">知道了</button></div>' +
+        '</div>'
+      );
+    },
+
+    memoImportModal() {
+      return this.overlayWrap(
+        '<div class="modal is-narrow">' +
+          '<div class="modal-head"><div><h2>导入任务 / 日历 / 备忘</h2><p>支持 .ics 日历、.csv（滴答/Todoist/Excel）、.json、.md / .txt 与手机自带备忘文本</p></div>' +
+          '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button></div>' +
+          '<div class="modal-body" style="display:flex;flex-direction:column;gap:10px">' +
+            '<div class="drop" data-act="memo-pick-file"><b>选择文件导入</b><span>.ics .csv .json .md .txt（自动识别格式）</span></div>' +
+            '<textarea class="textarea" id="memo-import-text" rows="4" placeholder="也可以直接粘贴手机备忘录内容、Markdown 任务（- [ ] ...）或 ICS 日历文本"></textarea>' +
+            '<input type="file" id="memo-import-file" accept=".ics,.csv,.json,.md,.markdown,.txt,text/calendar,text/csv,application/json,text/plain" hidden>' +
+          '</div>' +
+          '<div class="modal-foot">' +
+            '<button class="btn btn-ghost" data-act="close">取消</button>' +
+            '<button class="btn btn-primary" data-act="memo-import-paste">识别并导入</button>' +
+          '</div>' +
         '</div>'
       );
     },

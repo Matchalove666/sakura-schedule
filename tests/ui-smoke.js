@@ -1838,12 +1838,12 @@
       WD.joinFileUrl('https://dav.example.com/sakura/', 'sub/backup.json') === 'https://dav.example.com/sakura/sub/backup.json');
   }
 
-  // v1.62.0: 方案 B 底栏 + 独立提醒页 + 正反馈 + 左滑/改期 + 课表星星聚合
+  // v1.63.0: 全局改名任务栏 + 按日分组 + 内嵌已完成 + 表头置顶星星 + ICON.calendar 修复 + 多格式导入
   {
     const prevView = U.state.view;
     const prevFilter = U.state.remFilter;
     const tabs = Array.from(document.querySelectorAll('.tabbar .tab span')).map(el => el.textContent);
-    ok('底栏重构为 课表/今日/提醒/个人', tabs.join(',') === '课表,今日,提醒,个人', tabs.join(','));
+    ok('底栏重构为 课表/今日/任务栏/个人', tabs.join(',') === '课表,今日,任务栏,个人', tabs.join(','));
 
     U.state.view = 'settings'; U.state.settingsPage = null; U.render();
     const firstLabel = (document.querySelector('.set-item .set-label') || {}).textContent || '';
@@ -1852,61 +1852,81 @@
     const todayKey = D.ymd(new Date());
     const tmrD = new Date(); tmrD.setDate(tmrD.getDate() + 1);
     const tmrKey = D.ymd(tmrD);
-    const mToday = S.addMemo({ text: 'v162测试今日待办', due: todayKey, priority: 1 });
-    const mNoDate = S.addMemo({ text: 'v162测试无日期', due: '', priority: 0 });
+    const farD = new Date(); farD.setDate(farD.getDate() + 5);
+    const farKey = D.ymd(farD);
+
+    const mTodayLate = S.addMemo({ text: '晚间任务', due: todayKey, dueTime: '20:00', priority: 1, pinned: false });
+    const mTodayEarly = S.addMemo({ text: '早间任务', due: todayKey, dueTime: '08:00', priority: 0, pinned: false });
+    const mTodayPin = S.addMemo({ text: '置顶紧急', due: todayKey, dueTime: '22:00', priority: 2, pinned: true });
+    const mFar = S.addMemo({ text: '五天后任务', due: farKey, priority: 0, pinned: false });
+
     U.state.view = 'reminders'; U.state.remFilter = 'all'; U.render();
-    ok('提醒页渲染筛选药丸、快捷输入条、今天/无日期/已完成分组',
-      !!document.querySelector('#rem-filters .rem-filter-pill') &&
-      !!document.querySelector('#rem-quick-input') &&
-      !!document.querySelector('.rem-group.is-today') &&
-      !!document.querySelector('.rem-progress svg.rem-ring') &&
-      !!document.querySelector('.rem-week-stat'));
-    ok('提醒 Tab 显示角标=1', (document.querySelector('.tabbar .tab[data-view="reminders"] .tab-badge') || {}).textContent === '1');
+    const headings = Array.from(document.querySelectorAll('.rem-group-head b')).map(b => b.textContent);
+    ok('任务栏包含今天/明天/后天/大后天与五天后纯日期分组',
+      headings.some(h => h.startsWith('今天')) &&
+      headings.some(h => h.startsWith('明天')) &&
+      headings.some(h => h.startsWith('后天')) &&
+      headings.some(h => h.startsWith('大后天')) &&
+      headings.some(h => h === ((farD.getMonth() + 1) + '月' + farD.getDate() + '日')),
+      JSON.stringify(headings));
+    ok('任务栏已移除快捷输入框并显示「新建任务」按钮与右上角导入按钮',
+      !document.querySelector('#rem-quick-input') &&
+      !!document.querySelector('.rem-new-btn') &&
+      !!document.querySelector('[data-act="open-memo-import"]'));
+    ok('滑动条只保留「删除」按钮（无改明天按钮）',
+      document.querySelectorAll('.tt-sw-btn.is-tmr').length === 0 &&
+      document.querySelectorAll('.tt-sw-btn.is-del').length > 0);
+    const todayTitles = Array.from(document.querySelectorAll('.rem-group.is-today .tt-body b')).map(b => b.textContent);
+    ok('当日置顶排最上，其余按时间排序，且标题后带重要程度小字',
+      todayTitles[0].includes('置顶紧急') && todayTitles[0].includes('紧急') &&
+      todayTitles[1].includes('早间任务') && todayTitles[1].includes('普通') &&
+      todayTitles[2].includes('晚间任务') && todayTitles[2].includes('重要'),
+      JSON.stringify(todayTitles));
 
-    // 完成今日待办 -> 记录 doneAt + 进度环满环 + 角标清零 + 周统计更新
-    S.toggleMemo(mToday.id, true);
+    // 筛选「本周」选项存在
+    const fBtns = Array.from(document.querySelectorAll('#rem-filters button')).map(b => b.textContent.trim());
+    ok('顶部筛选药丸为 全部/今天/本周/★ 置顶', fBtns.join(',') === '全部,今天,本周,★ 置顶', fBtns.join(','));
+
+    // 完成今日一项 -> 收在「今天」分组自己的 .tt-day-done 内
+    S.toggleMemo(mTodayEarly.id, true);
     U.render();
-    ok('完成今日待办后显示温柔清空提示且角标清零',
-      !!document.querySelector('.rem-all-done') &&
-      !document.querySelector('.tabbar .tab[data-view="reminders"] .tab-badge') &&
-      /本周已完成 [1-9]\d* 项/.test((document.querySelector('.rem-week-stat') || {}).textContent || ''));
+    ok('已完成收在对应日期小标题内的 .tt-day-done 中',
+      !!document.querySelector('.rem-group.is-today .tt-day-done'));
 
-    // 改明天 -> 移入接下来分组
-    U.action('todo-tomorrow', { dataset: { kind: 'memo', id: mNoDate.id } });
-    ok('一键改明天更新到期日并进入「接下来」分组',
-      S.memos.find(x => x.id === mNoDate.id).due === tmrKey &&
-      Array.from(document.querySelectorAll('.rem-group-head b')).some(b => /接下来/.test(b.textContent)));
+    // 验证编辑提醒弹窗无 undefined 图标（ICON.calendar 修复）
+    U.action('open-memo-edit', { dataset: {} });
+    const meHtml = (document.getElementById('me-date-btn') || {}).innerHTML || '';
+    ok('编辑任务日期按钮图标正常（不含 undefined）', meHtml.includes('<svg') && !meHtml.includes('undefined'), meHtml);
+    U.closeModal();
 
-    // 课表页同时间段多条提醒星星聚合为 1 颗 + 数字角标 2
+    // 验证课表表头置顶星星与右下角数量角标
     const sem = S.activeSchedule();
     const dates = D.weekDates(sem, U.state.week);
     const monKey = D.ymd(dates[0]);
-    const st1 = S.addMemo({ text: '同格星A', due: monKey, dueTime: '08:10' });
-    const st2 = S.addMemo({ text: '同格星B', due: monKey, dueTime: '08:25' });
+    const st1 = S.addMemo({ text: '表头置顶A', due: monKey, pinned: true });
+    const st2 = S.addMemo({ text: '表头置顶B', due: monKey, pinned: true });
     U.state.view = 'week'; U.render();
-    const stars = Array.from(document.querySelectorAll('.week-memo-star.is-multi'));
-    ok('课表时间格同格多条提醒聚合为 1 颗星并显示数字角标 2',
-      stars.length >= 1 && stars.some(s => (s.querySelector('.week-star-cnt') || {}).textContent === '2'),
-      'all=' + document.querySelectorAll('.week-memo-star').length + ', multi=' + stars.length);
+    const whStar = document.querySelector('.board-head .wh-star');
+    ok('课表表头显示置顶任务金星且右下角数量为 2',
+      !!whStar && (whStar.querySelector('.wh-star-cnt') || {}).textContent === '2',
+      whStar ? whStar.innerHTML : 'missing');
+
+    // 验证多格式任务导入（ICS / CSV / Markdown / JSON）
+    const MI = window.SakuraMemoImporter;
+    const icsR = MI.parseAuto('BEGIN:VCALENDAR\nBEGIN:VTODO\nSUMMARY:交高数作业\nDUE:20261228T180000\nPRIORITY:1\nEND:VTODO\nEND:VCALENDAR', 'a.ics');
+    const csvR = MI.parseAuto('标题,截止日期,时间,优先级,置顶\n买电池,2026-12-26,12:00,重要,是', 'b.csv');
+    const mdR = MI.parseAuto('- [ ] 背英语单词 📅 2026-12-27 ⏰ 09:00 🔺\n- [x] 已完成条目', 'c.md');
+    ok('任务导入器支持 ICS / CSV / Markdown 自动识别解析',
+      icsR.items.length === 1 && icsR.items[0].due === '2026-12-28' && icsR.items[0].priority === 2 &&
+      csvR.items.length === 1 && csvR.items[0].pinned === true && csvR.items[0].priority === 1 &&
+      mdR.items.length === 2 && mdR.items[0].due === '2026-12-27' && mdR.items[1].done === true);
 
     // 今日页精简且含「查看全部」跳转入口
     U.state.view = 'today'; U.render();
-    ok('今日页精简并含「查看全部」跳提醒页入口', !!document.querySelector('.today-more-rem[data-view="reminders"]'));
-
-    // 测试快捷回车表单提交真正写入 S.memos
-    U.state.view = 'reminders'; U.render();
-    const qInp = document.getElementById('rem-quick-input');
-    const qForm = qInp && qInp.closest('form');
-    if (qInp && qForm) {
-      qInp.value = '快捷添加测试项';
-      qForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    }
-    const qCreated = S.memos.find(x => x.text === '快捷添加测试项');
-    ok('快捷输入表单提交成功写入 S.memos', !!qCreated);
-    if (qCreated) S.deleteMemo(qCreated.id);
+    ok('今日页精简并含「查看全部」跳任务栏入口', !!document.querySelector('.today-more-rem[data-view="reminders"]'));
 
     // 清理测试数据
-    [mToday, mNoDate, st1, st2].forEach(m => { if (m && m.id) S.deleteMemo(m.id); });
+    [mTodayLate, mTodayEarly, mTodayPin, mFar, st1, st2].forEach(m => { if (m && m.id) S.deleteMemo(m.id); });
     U.state.remFilter = prevFilter || 'all';
     U.state.view = prevView || 'week';
     U.render();

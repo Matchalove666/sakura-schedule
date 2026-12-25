@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.63.0',
+      date: '2026-12-25',
+      zh: {
+        title: '全局升级为「任务栏」、多格式日历/备忘导入、表头置顶星星与多项体验修复',
+        items: [
+          '全局将「提醒」更名为「任务栏」并更换清单勾选图标；顶部筛选改为「全部 / 今天 / 本周 / 置顶」，移除快速输入框改为「新建任务」直达完整编辑弹窗',
+          '任务栏按日固定展示「今天 / 明天 / 后天 / 大后天」并附日期小字，更远日期仅显示月日；置顶任务永远排在当日最上，其余按时间排序；已完成任务收在各自日期小标题内',
+          '任务栏右上角新增导入按钮，支持自动识别 .ics（日历 VTODO/VEVENT）、.csv（滴答/Todoist/Notion/Excel）、.json 与 .md/.txt（Markdown/Obsidian Tasks/手机备忘录文本）',
+          '修复划掉任务透出右滑底色、点击卡片右侧漏红及编辑日期按钮 ICON.calendar 显示 undefined 的问题；右滑仅保留无缝衔接的「删除」按钮，日期标签去掉边框并独立触感反馈，标题后新增对应颜色的重要程度小字',
+          '课表星星移至顶部星期表头，按当天未完成置顶任务数量显示金星与右下角数字角标'
+        ]
+      },
+      en: {
+        title: 'Taskboard rename, universal calendar/memo import, header pinned stars & polish',
+        items: [
+          'Renamed Reminders to Taskboard globally with a new checklist icon; changed filters to All / Today / This Week / Pinned and replaced inline quick-add with a New Task button opening the full editor.',
+          'Grouped Taskboard chronologically with Today / Tomorrow / Day After / In 3 Days subheadings plus date captions; pinned items always stay on top within their day, sorted by time, with completed items nested per day.',
+          'Added an import button in the Taskboard header supporting .ics (calendar VTODO/VEVENT), .csv (TickTick/Todoist/Notion/Excel), .json, and .md/.txt (Markdown/Obsidian Tasks/notes).',
+          'Fixed swipe-action bleed on tap/completion and the undefined date picker icon; simplified swipe reveal to a seamless Delete button, removed due-tag borders with isolated press feedback, and added colored priority labels beside titles.',
+          'Moved golden reminder stars up to the timetable weekday header showing the count of unfinished pinned tasks for that day.'
+        ]
+      }
+    },
+    {
       version: '1.62.0',
       date: '2026-12-25',
       zh: {

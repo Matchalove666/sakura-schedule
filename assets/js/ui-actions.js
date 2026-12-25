@@ -623,6 +623,60 @@
           this.renderModal();
           break;
         }
+        case 'open-memo-import': {
+          this.state.modal = { type: 'memo-import' };
+          this.renderModal();
+          break;
+        }
+        case 'memo-pick-file': {
+          const fi = document.getElementById('memo-import-file');
+          if (fi) {
+            fi.onchange = () => {
+              const f = fi.files && fi.files[0];
+              if (!f) return;
+              const rd = new FileReader();
+              rd.onload = () => {
+                const MI = global.SakuraMemoImporter;
+                const parsed = MI ? MI.parseAuto(String(rd.result || ''), f.name) : { items: [] };
+                if (!parsed.items || !parsed.items.length) {
+                  this.toast(parsed.error || '没在这个文件里识别到任务或提醒', true);
+                  return;
+                }
+                parsed.items.forEach(it => {
+                  const m = S.addMemo({ text: it.text, note: it.note, due: it.due, dueTime: it.dueTime, priority: it.priority, pinned: it.pinned });
+                  if (m && it.done) S.toggleMemo(m.id, true);
+                });
+                this.closeModal();
+                this.render(true);
+                this.syncTabBadge();
+                this.toast('已导入 ' + parsed.items.length + ' 条任务（' + parsed.format.toUpperCase() + '）', true);
+              };
+              rd.readAsText(f, 'utf-8');
+            };
+            fi.click();
+          }
+          break;
+        }
+        case 'memo-import-paste': {
+          const ta = document.getElementById('memo-import-text');
+          const txt = ta ? String(ta.value || '').trim() : '';
+          if (!txt) { this.toast('先粘贴内容或选择文件', true); break; }
+          const MI = global.SakuraMemoImporter;
+          const parsed = MI ? MI.parseAuto(txt, '') : { items: [] };
+          if (!parsed.items || !parsed.items.length) {
+            this.toast(parsed.error || '没有识别出可导入的任务', true);
+            break;
+          }
+          parsed.items.forEach(it => {
+            const m = S.addMemo({ text: it.text, note: it.note, due: it.due, dueTime: it.dueTime, priority: it.priority, pinned: it.pinned });
+            if (m && it.done) S.toggleMemo(m.id, true);
+          });
+          this.closeModal();
+          this.render(true);
+          this.syncTabBadge();
+          this.toast('已导入 ' + parsed.items.length + ' 条任务（' + parsed.format.toUpperCase() + '）', true);
+          break;
+        }
         case 'memo-pri-pick': {
           const seg = $('#me-pri-seg');
           if (!seg) break;

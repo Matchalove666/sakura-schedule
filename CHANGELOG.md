@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.63.0] - 2026-12-25
+
+### Changed
+
+- **全局更名为「任务栏」与图标更新（`ui.js` / `features.css`）**：底栏、侧栏、标题统一改为「任务栏」并换用清单勾选图标 `ICON.task`。
+- **任务栏按日重构（`ui.js` / `features.css`）**：筛选改为 `全部 / 今天 / 本周 / ★ 置顶`；移除快速输入框改为「新建任务」按钮；固定显示 `今天 / 明天 / 后天 / 大后天` + 日期小字，更远仅显示月日；置顶任务恒在当日最上、其余按时间排序；已完成收在对应日期小标题内的 `.tt-day-done`。
+- **课表表头置顶星星（`ui.js` / `features.css`）**：移除时间格星星，改为显示在星期表头右上角，仅统计当天未完成的置顶任务并在星星右下角显示数量小字。
+- **右滑与日期标签精修（`features.css` / `ui-gestures.js`）**：右滑仅保留无缝衔接的「删除」按钮（默认完全隐藏，彻底消除点击漏红与划掉透底）；去掉 `.tt-due-tag` 边框并独立点击反馈；标题后新增带颜色的 `普通 / 重要 / 紧急` 小字。
+
+### Added
+
+- **多格式任务/备忘/日历导入（`assets/js/memo-importer.js` / `ui-settings.js` / `ui-actions.js` / `index.html`）**：任务栏右上角新增导入按钮，支持 `.ics`、`.csv`、`.json`、`.md`、`.txt` 及粘贴手机备忘文本自动分流解析。
+
+### Fixed
+
+- **修复编辑任务日期按钮图标显示 `undefined`（`ui.js`）**：补齐 `ICON.calendar` 图标定义。
+
 ## [1.62.0] - 2026-12-25
 
 ### Added
