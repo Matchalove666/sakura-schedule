@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.8',
+      date: '2026-12-25',
+      zh: {
+        title: '大数据课表导入压测与解析算法修复',
+        items: [
+          '修复周次表达式尾部带单/双周（如「1-8,10-16周(单)」）只作用于最后一段、以及纯「单周」「双周」「全周」「odd/even」识别为空的问题',
+          '修复作息时间识别不支持全角冒号（08：00）以及将「午休 11:40-13:30」误算为一节课的问题',
+          '修复小爱课程表导入时非法星期（day=0）被强制归入周一的问题'
+        ]
+      },
+      en: {
+        title: 'Large-scale timetable import stress-test & parser fixes',
+        items: [
+          'Fixed trailing odd/even parity only applying to the last week range, plus pure odd/even/all-week/English expressions returning empty.',
+          'Fixed section-time detection for full-width colons (08：00) and skipped lunch/dinner break rows.',
+          'Fixed AISchedule import clamping invalid day=0 to Monday instead of dropping it.'
+        ]
+      }
+    },
+    {
       version: '1.58.7',
       date: '2026-12-25',
       zh: {

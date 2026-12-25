@@ -1855,7 +1855,9 @@
     arr.forEach(it => {
       if (!it || !it.name) return;
       const name = String(it.name).trim();
-      const day = Math.max(1, Math.min(7, Number(it.day) || 1));
+      const rawDay = Number(it.day);
+      if (!rawDay || rawDay < 1 || rawDay > 7) return;
+      const day = Math.round(rawDay);
       const secs = (Array.isArray(it.sections) ? it.sections : [])
         .map(x => Number(typeof x === 'object' ? (x.section != null ? x.section : x.node) : x))
         .filter(n => n >= 1 && n <= 30)

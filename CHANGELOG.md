@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.8] - 2026-12-25
+
+### Fixed
+
+- **周次解析增强（`domain.js`）**：支持 `1-8,10-16周(单)` / `1-4,6,8-10(双)` 尾部奇偶限定作用于整句、纯 `单周` / `双周`、`1-16周（全周）` 及英文 `odd` / `even`。
+- **作息识别修复（`importer.js`）**：兼容全角冒号 `：`；跳过 `午休 / 午餐 / 午饭 / 晚餐 / 晚饭 / 休息 / 饭点` 等非上课时间段。
+- **小爱课表脏数据校验（`edu.js`）**：`parseAiScheduleResult()` 在 clamp 之前丢弃非法 `day`（如 `0` / `NaN` / `>7`）。
+
 ## [1.58.7] - 2026-12-25
 
 ### Fixed

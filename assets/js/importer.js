@@ -973,10 +973,13 @@
      至少识别到 5 节才视为有效；否则返回 null（由调用方回退默认或让用户确认）。 */
   function detectSectionTimes(text) {
     const t = String(text || '');
-    const re = /(\d{1,2}):(\d{2})\s*[-–—~～至]\s*(\d{1,2}):(\d{2})/g;
+    const re = /(\d{1,2})[:：](\d{2})\s*[-–—~～至]\s*(\d{1,2})[:：](\d{2})/g;
     const found = [];
     let m;
     while ((m = re.exec(t))) {
+      /* 跳过「午休 / 晚餐 / 休息」等非上课时间段 */
+      const before = t.slice(Math.max(0, m.index - 12), m.index);
+      if (/(午休|午餐|午饭|晚餐|晚饭|休息|饭点)\s*[:：]?\s*$/.test(before)) continue;
       const s = +m[1] * 60 + +m[2];
       const e = +m[3] * 60 + +m[4];
       const dur = e - s;

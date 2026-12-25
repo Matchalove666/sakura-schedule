@@ -263,25 +263,39 @@
     if (typeof input === 'number') return input >= 1 && input <= max ? [input] : [];
 
     let s = String(input == null ? '' : input).trim();
+    s = s.replace(/odd/gi, '单').replace(/even/gi, '双');
     s = s.replace(/第/g, '').replace(/周/g, '').replace(/[（）()【】\[\]]/g, '').replace(/\s+/g, '');
     if (!s) return [];
-    if (s === '全' || s === '全部' || s === '全学期') return Array.from({ length: max }, (_, i) => i + 1);
+    if (s === '全' || s === '全部' || s === '全学期' || s === '全周') return Array.from({ length: max }, (_, i) => i + 1);
 
     const tokens = s.split(/[,，、;；/]/).filter(Boolean);
-    // 形如「1-16,单周」：把只带单双的片段当作整句的奇偶限定
+    // 形如「1-16,单周」或「1-8,10-16(单)」：仅当整句只出现一次奇偶限定且位于末尾/独立片段时，当作整句奇偶限定
     let globalParity = 0;
-    tokens.forEach(tok => {
+    const parityTokens = [];
+    tokens.forEach((tok, idx) => {
       const p = tok.indexOf('单') >= 0 ? 1 : tok.indexOf('双') >= 0 ? 2 : 0;
-      if (p && !tok.replace(/[单双]/g, '')) globalParity = p;
+      if (p) parityTokens.push({ idx, p, pure: !tok.replace(/[单双]/g, '') });
     });
+    if (parityTokens.length === 1 && (parityTokens[0].pure || (tokens.length > 1 && parityTokens[0].idx === tokens.length - 1))) {
+      globalParity = parityTokens[0].p;
+    }
 
     const out = new Set();
     tokens.forEach(tok => {
       let parity = 0;
       if (tok.indexOf('单') >= 0) parity = 1;
       else if (tok.indexOf('双') >= 0) parity = 2;
-      let part = tok.replace(/[单双]/g, '');
-      if (!part) return;
+      let part = tok.replace(/[单双全]/g, '');
+      if (!part) {
+        if (tokens.length === 1 && parity) {
+          for (let n = 1; n <= max; n++) {
+            if (parity === 1 && n % 2 === 0) continue;
+            if (parity === 2 && n % 2 === 1) continue;
+            out.add(n);
+          }
+        }
+        return;
+      }
       if (!parity) parity = globalParity;
 
       const range = part.match(/^(\d+)[-~—–至到](\d+)$/);

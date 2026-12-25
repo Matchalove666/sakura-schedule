@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.58.7，2026-12-25）
+## 5. 当前状态（v1.58.8，2026-12-25）
 
 - 能跑：网页 / PWA / Android（WebView 壳 + 原生桥）/ Electron 桌面壳源码；逻辑测试、UI 冒烟与安卓原生纯逻辑测试（`npm run test:android`，需 JDK）全部通过（数量以 `npm test` / `npm run test:ui` 实际输出为准），`npm run build` 单文件构建通过。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；简中 / 繁中 / English 三语界面（含软件名与桌面图标名）；四套主题（暮砂 / 樱花 / 素雅 / 深色）。
