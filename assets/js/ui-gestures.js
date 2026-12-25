@@ -1008,7 +1008,7 @@
           session.day = Math.min(7, Math.max(1, Number(day) || 1));
           session.start = Math.max(1, Math.min(maxSec, Number(sec) || 1));
           session.end = Math.min(maxSec, session.start + span);
-          S.upsertCourse({ id: course.id, scheduleId: course.scheduleId, name: course.name, teacher: course.teacher, location: course.location, color: course.color, note: course.note, sessions: course.sessions });
+          S.upsertCourse({ ...course, sessions: course.sessions });
           self.tapFeedback('success');
           self.settleWeekBoard();
         };
@@ -1073,6 +1073,9 @@
               if (st.timer) { clearTimeout(st.timer); st.timer = null; }
             }
           };
+          const touchGuard = ev => {
+            if (st.dragging && ev.cancelable) ev.preventDefault();
+          };
           const up = ev => {
             const wasDragging = st.dragging;
             if (st.timer) { clearTimeout(st.timer); st.timer = null; }
@@ -1082,10 +1085,12 @@
             }
             clear();
             document.removeEventListener('pointermove', move);
+            document.removeEventListener('touchmove', touchGuard);
             document.removeEventListener('pointerup', up);
             document.removeEventListener('pointercancel', up);
           };
-          document.addEventListener('pointermove', move);
+          document.addEventListener('pointermove', move, { passive: false });
+          document.addEventListener('touchmove', touchGuard, { passive: false });
           document.addEventListener('pointerup', up);
           document.addEventListener('pointercancel', up);
         });

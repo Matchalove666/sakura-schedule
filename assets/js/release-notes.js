@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.58.7',
+      date: '2026-12-25',
+      zh: {
+        title: '修复长按拖动课程块被滚动中断与字段丢失问题',
+        items: [
+          '为拖拽过程补充 touch-action: none 与非被动 touchmove 拦截，防止原生滚动抢占触发 pointercancel',
+          '拖拽期间让其他课程块穿透点击检测，确保虚线落位框精准吸附目标格子',
+          '修复拖动后保存课程时丢失考勤、考试、待办与停课周次字段的隐患'
+        ]
+      },
+      en: {
+        title: 'Fixed course drag interruption & preserved course metadata on drop',
+        items: [
+          'Added touch-action: none and non-passive touchmove guard during drag so native scrolling no longer cancels the gesture.',
+          'Disabled pointer-events on sibling blocks while dragging for accurate slot hit-testing.',
+          'Preserved attendance, exam, task, and stoppedFrom fields when saving a dragged course.'
+        ]
+      }
+    },
+    {
       version: '1.58.6',
       date: '2026-12-24',
       zh: {

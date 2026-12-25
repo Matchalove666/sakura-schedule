@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.58.7] - 2026-12-25
+
+### Fixed
+
+- **长按拖动课程块中断（`ui-gestures.js` / `polish.css`）**：`pointermove` 与新增的 `touchmove` 监听改为 `{ passive: false }`，拖拽期间启用 `touch-action: none`，防止移除人工滚动拦截后原生滚动抢占并触发 `pointercancel`；同时拖拽期间禁用课程块 `pointer-events`，让 `elementFromPoint` 精准命中目标格子。
+- **拖拽保存丢失扩展字段（`ui-gestures.js`）**：`apply()` 改用 `S.upsertCourse({ ...course, sessions: course.sessions })`，保留考勤、考试、待办与 `stoppedFrom`。
+
 ## [1.58.6] - 2026-12-24
 
 ### Changed

@@ -560,6 +560,13 @@ html[data-theme="night"] .sakura-ripple {
 .block-ghost {
   display: none !important;
 }
+body.is-block-drag .board-scroll,
+body.is-block-drag .block {
+  touch-action: none !important;
+}
+body.is-block-drag .block {
+  pointer-events: none !important;
+}
 .block.is-dragging {
   opacity: .32 !important;
 }
