@@ -1838,6 +1838,80 @@
       WD.joinFileUrl('https://dav.example.com/sakura/', 'sub/backup.json') === 'https://dav.example.com/sakura/sub/backup.json');
   }
 
+  // v1.62.0: 方案 B 底栏 + 独立提醒页 + 正反馈 + 左滑/改期 + 课表星星聚合
+  {
+    const prevView = U.state.view;
+    const prevFilter = U.state.remFilter;
+    const tabs = Array.from(document.querySelectorAll('.tabbar .tab span')).map(el => el.textContent);
+    ok('底栏重构为 课表/今日/提醒/个人', tabs.join(',') === '课表,今日,提醒,个人', tabs.join(','));
+
+    U.state.view = 'settings'; U.state.settingsPage = null; U.render();
+    const firstLabel = (document.querySelector('.set-item .set-label') || {}).textContent || '';
+    ok('个人页顶部第一位为「导入与导出 / 分享码」', firstLabel === '导入与导出 / 分享码', firstLabel);
+
+    const todayKey = D.ymd(new Date());
+    const tmrD = new Date(); tmrD.setDate(tmrD.getDate() + 1);
+    const tmrKey = D.ymd(tmrD);
+    const mToday = S.addMemo({ text: 'v162测试今日待办', due: todayKey, priority: 1 });
+    const mNoDate = S.addMemo({ text: 'v162测试无日期', due: '', priority: 0 });
+    U.state.view = 'reminders'; U.state.remFilter = 'all'; U.render();
+    ok('提醒页渲染筛选药丸、快捷输入条、今天/无日期/已完成分组',
+      !!document.querySelector('#rem-filters .rem-filter-pill') &&
+      !!document.querySelector('#rem-quick-input') &&
+      !!document.querySelector('.rem-group.is-today') &&
+      !!document.querySelector('.rem-progress svg.rem-ring') &&
+      !!document.querySelector('.rem-week-stat'));
+    ok('提醒 Tab 显示角标=1', (document.querySelector('.tabbar .tab[data-view="reminders"] .tab-badge') || {}).textContent === '1');
+
+    // 完成今日待办 -> 记录 doneAt + 进度环满环 + 角标清零 + 周统计更新
+    S.toggleMemo(mToday.id, true);
+    U.render();
+    ok('完成今日待办后显示温柔清空提示且角标清零',
+      !!document.querySelector('.rem-all-done') &&
+      !document.querySelector('.tabbar .tab[data-view="reminders"] .tab-badge') &&
+      /本周已完成 [1-9]\d* 项/.test((document.querySelector('.rem-week-stat') || {}).textContent || ''));
+
+    // 改明天 -> 移入接下来分组
+    U.action('todo-tomorrow', { dataset: { kind: 'memo', id: mNoDate.id } });
+    ok('一键改明天更新到期日并进入「接下来」分组',
+      S.memos.find(x => x.id === mNoDate.id).due === tmrKey &&
+      Array.from(document.querySelectorAll('.rem-group-head b')).some(b => /接下来/.test(b.textContent)));
+
+    // 课表页同时间段多条提醒星星聚合为 1 颗 + 数字角标 2
+    const sem = S.activeSchedule();
+    const dates = D.weekDates(sem, U.state.week);
+    const monKey = D.ymd(dates[0]);
+    const st1 = S.addMemo({ text: '同格星A', due: monKey, dueTime: '08:10' });
+    const st2 = S.addMemo({ text: '同格星B', due: monKey, dueTime: '08:25' });
+    U.state.view = 'week'; U.render();
+    const stars = Array.from(document.querySelectorAll('.week-memo-star.is-multi'));
+    ok('课表时间格同格多条提醒聚合为 1 颗星并显示数字角标 2',
+      stars.length >= 1 && stars.some(s => (s.querySelector('.week-star-cnt') || {}).textContent === '2'),
+      'all=' + document.querySelectorAll('.week-memo-star').length + ', multi=' + stars.length);
+
+    // 今日页精简且含「查看全部」跳转入口
+    U.state.view = 'today'; U.render();
+    ok('今日页精简并含「查看全部」跳提醒页入口', !!document.querySelector('.today-more-rem[data-view="reminders"]'));
+
+    // 测试快捷回车表单提交真正写入 S.memos
+    U.state.view = 'reminders'; U.render();
+    const qInp = document.getElementById('rem-quick-input');
+    const qForm = qInp && qInp.closest('form');
+    if (qInp && qForm) {
+      qInp.value = '快捷添加测试项';
+      qForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    }
+    const qCreated = S.memos.find(x => x.text === '快捷添加测试项');
+    ok('快捷输入表单提交成功写入 S.memos', !!qCreated);
+    if (qCreated) S.deleteMemo(qCreated.id);
+
+    // 清理测试数据
+    [mToday, mNoDate, st1, st2].forEach(m => { if (m && m.id) S.deleteMemo(m.id); });
+    U.state.remFilter = prevFilter || 'all';
+    U.state.view = prevView || 'week';
+    U.render();
+  }
+
   const failed = results.filter(r => !r.pass);
   return JSON.stringify({ total: results.length, failed: failed.length, results }, null, 1);
 })()

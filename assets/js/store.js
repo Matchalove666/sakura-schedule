@@ -1012,6 +1012,7 @@
       const m = db.memos.find(x => x.id === id);
       if (!m) return null;
       m.done = typeof forceDone === 'boolean' ? forceDone : !m.done;
+      m.doneAt = m.done ? Date.now() : 0;
       save();
       return m;
     },

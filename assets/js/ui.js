@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.61.1';
+  const APP_VERSION = '1.62.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -328,6 +328,8 @@
       settingsTab: 'look',
       settingsPage: null,
       setQuery: '',
+      remFilter: 'all',
+      remQuery: '',
       flashId: null,
       todayHighlight: null,
       weather: null,
@@ -753,7 +755,43 @@
       if (v === 'today') {
         return '<button class="icon-btn mobile-only" data-act="menu-schedules" aria-label="切换课表">' + ICON.list + '</button>';
       }
+      if (v === 'reminders') {
+        return '<button class="icon-btn" data-act="open-memo-edit" aria-label="新建提醒">' + ICON.plus + '</button>';
+      }
       return '';
+    },
+
+    /* 收集全部待办（独立随手记 + 绑定课程备忘），供提醒页、今日预览与 Tab 角标共用 */
+    collectAllTodos(sem) {
+      const courses = sem ? S.coursesOf(sem.id) : [];
+      const all = [];
+      (Array.isArray(S.memos) ? S.memos : []).forEach(m => all.push({ kind: 'memo', item: m, course: null }));
+      courses.forEach(c => {
+        (c.tasks || []).forEach(t => all.push({ kind: 'task', item: t, course: c }));
+      });
+      return all;
+    },
+
+    /* 待办角标数：仅统计已过期或今天到期的未完成事项 */
+    pendingReminderCount(sem) {
+      const todayKey = D.ymd(new Date());
+      return this.collectAllTodos(sem || S.activeSchedule()).filter(x => !x.item.done && x.item.due && x.item.due <= todayKey).length;
+    },
+
+    syncTabBadge() {
+      const tab = document.querySelector('.tabbar .tab[data-view="reminders"]');
+      if (!tab) return;
+      const badge = tab.querySelector('.tab-badge');
+      const n = this.pendingReminderCount();
+      if (n <= 0) { if (badge) badge.remove(); return; }
+      const txt = n > 99 ? '99+' : String(n);
+      if (badge) badge.textContent = txt;
+      else {
+        const el = document.createElement('i');
+        el.className = 'tab-badge';
+        el.textContent = txt;
+        tab.appendChild(el);
+      }
     },
 
     viewCacheKey(view, sem) {
@@ -765,6 +803,7 @@
         sem ? sem.id : '',
         view === 'week' ? this.state.week : '',
         view === 'settings' ? (this.state.settingsPage || '') : '',
+        view === 'reminders' ? (this.state.remFilter || 'all') + ':' + (this.state.remQuery || '') : '',
         view === 'transfer' ? (tr.tab || 'import') + ':' + (this.state.eduManualOpen ? 1 : 0) : '',
         st.theme || '',
         st.lang || '',
@@ -795,8 +834,8 @@
       const backtop = this.state.view === 'settings'
         ? ''
         : '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
-      /* 视图切换（课表/今日/时钟等）按 Tab 顺序判断方向，左右轻量滑入 */
-      const NAV_ORDER = ['week', 'today', 'clock', 'transfer', 'settings'];
+      /* 视图切换（课表/今日/提醒/个人等）按 Tab 顺序判断方向，左右轻量滑入 */
+      const NAV_ORDER = ['week', 'today', 'reminders', 'clock', 'transfer', 'settings'];
       const prevView = this._lastView;
       const viewChanged = prevView !== undefined && prevView !== this.state.view;
       let dirCls = '';
@@ -1001,12 +1040,13 @@
       const navDefs = [
         ['week', '课表', ICON.week],
         ['today', '今日', ICON.today],
+        ['reminders', '提醒', ICON.bell],
         ['clock', '时钟', ICON.clock],
         ['transfer', '导入导出', ICON.transfer],
         ['settings', '个人', ICON.user]
       ];
       const items = navDefs
-        .filter(([id]) => id === 'week' || id === 'settings' || this.feat(id))
+        .filter(([id]) => id === 'week' || id === 'reminders' || id === 'settings' || this.feat(id))
         .map(([id, label, icon]) =>
           '<button class="nav-item' + (this.state.view === id ? ' is-active' : '') + '" data-act="nav" data-view="' + id + '">' +
           icon + '<span>' + label + '</span></button>'
@@ -1760,21 +1800,29 @@
         transfer: '',
         settings: esc(sem.name)
       }[this.state.view] || '';
-      const title = { today: '今日', transfer: '导入导出', settings: '个人' }[this.state.view] || '';
+      const title = { today: '今日', reminders: '提醒', transfer: '导入导出', settings: '个人' }[this.state.view] || '';
+      if (this.state.view === 'transfer') {
+        return '<div class="page-title is-sub">' +
+          '<button class="icon-btn" data-act="nav" data-view="week" aria-label="返回课表">' + ICON.left + '</button>' +
+          '<h1>导入导出</h1>' +
+          '</div>';
+      }
       return '<div class="page-title"><h1>' + title + '</h1>' + (meta ? '<span>' + meta + '</span>' : '') + '</div>';
     },
 
     tabbar() {
+      const remBadgeCount = this.pendingReminderCount();
+      const remBadge = remBadgeCount > 0 ? '<i class="tab-badge">' + (remBadgeCount > 99 ? '99+' : remBadgeCount) + '</i>' : '';
       const items = [
         ['week', '课表', ICON.week],
         ['today', '今日', ICON.today],
-        ['transfer', '导入', ICON.transfer],
+        ['reminders', '提醒', ICON.bell],
         ['settings', '个人', ICON.user]
       ]
-        .filter(([id]) => id === 'week' || id === 'settings' || this.feat(id))
+        .filter(([id]) => id === 'week' || id === 'reminders' || id === 'settings' || this.feat(id))
         .map(([id, label, icon]) =>
           '<button class="tab' + (this.state.view === id ? ' is-active' : '') + '" data-act="nav" data-view="' + id + '">' +
-          icon + '<span>' + label + '</span></button>'
+          icon + '<span>' + label + '</span>' + (id === 'reminders' ? remBadge : '') + '</button>'
         ).join('');
       return '<nav class="tabbar">' + items + '</nav>';
     },
@@ -1784,6 +1832,7 @@
     viewBody(sem) {
       switch (this.state.view) {
         case 'today': return this.todayView(sem);
+        case 'reminders': return this.remindersView(sem);
         case 'transfer': return this.transferView(sem);
         case 'settings': return this.settingsView(sem);
         default: return this.weekView(sem);
@@ -1891,10 +1940,19 @@
           let starsHtml = '';
           if (datesW && timedReminders.length) {
             const ymdD = D.ymd(datesW[d - 1]);
+            const buckets = new Map();
             timedReminders.filter(rm => rm.due === ymdD).forEach(rm => {
               const topPx = timeToPx(rm.dueTime);
               if (topPx == null) return;
-              starsHtml += '<button type="button" class="week-memo-star" style="top:' + topPx + 'px" data-act="open-memo-from-week" data-kind="' + rm.kind + '" data-id="' + esc(rm.id) + '" data-tid="' + esc(rm.tid) + '" title="' + esc(rm.dueTime + ' ' + rm.text) + '" aria-label="' + esc(rm.text) + '">★</button>';
+              const bKey = Math.floor(topPx / Math.max(24, Number(style.itemHeight) || 48));
+              if (!buckets.has(bKey)) buckets.set(bKey, { topPx, list: [] });
+              buckets.get(bKey).list.push(rm);
+            });
+            buckets.forEach(bk => {
+              const first = bk.list[0];
+              const cnt = bk.list.length;
+              const tip = bk.list.map(x => x.dueTime + ' ' + x.text).join('；');
+              starsHtml += '<button type="button" class="week-memo-star' + (cnt > 1 ? ' is-multi' : '') + '" style="top:' + bk.topPx + 'px" data-act="open-memo-from-week" data-kind="' + first.kind + '" data-id="' + esc(first.id) + '" data-tid="' + esc(first.tid) + '" title="' + esc(tip) + '" aria-label="' + esc(first.text) + '">★' + (cnt > 1 ? '<em class="week-star-cnt">' + cnt + '</em>' : '') + '</button>';
             });
           }
           cols += '<div class="day-col' + (d >= 6 ? ' is-weekend' : '') + (isTodayW ? ' is-today' : '') + '">' +
@@ -2125,6 +2183,196 @@
         '</button>';
     },
 
+    /* ----------------------------- 提醒页（设计一：时间轴清单） ----------------------------- */
+
+    remindersView(sem) {
+      const now = new Date();
+      const todayKey = D.ymd(now);
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const weekStart = new Date(todayMid);
+      weekStart.setDate(weekStart.getDate() - ((todayMid.getDay() + 6) % 7));
+      const weekStartKey = D.ymd(weekStart);
+
+      const filter = this.state.remFilter || 'all';
+      const query = String(this.state.remQuery || '').trim().toLowerCase();
+      const allTodo = this.collectAllTodos(sem);
+
+      const sortKey = x => {
+        const it = x.item;
+        const dueKey = (it.due || '9999-99-99') + ' ' + (it.dueTime || '99:99');
+        return (it.pinned ? '0' : '1') + '|' + (2 - (Number(it.priority) || 0)) + '|' + dueKey;
+      };
+      const daysUntilDue = it => {
+        if (!it.due) return null;
+        const dt = D.parseYMD(it.due);
+        return dt ? Math.round((dt - todayMid) / 86400000) : null;
+      };
+      const dueTagOf = (it, isDone, idAttr, kind) => {
+        if (isDone) return '';
+        if (!it.due) return '<button type="button" class="tt-due-tag is-none" data-act="quick-due-pick" data-kind="' + kind + '" ' + idAttr + '>' + i18nText('设日期') + '</button>';
+        const diff = daysUntilDue(it);
+        if (diff == null) return '';
+        let cls = 'is-future', txt = diff + ' 天后';
+        if (diff < 0) { cls = 'is-overdue'; txt = '已过期'; }
+        else if (diff === 0) { cls = 'is-today'; txt = '今天'; }
+        else if (diff === 1) { cls = 'is-soon'; txt = '明天'; }
+        else if (diff === 2) { cls = 'is-soon'; txt = '后天'; }
+        return '<button type="button" class="tt-due-tag ' + cls + '" data-act="quick-due-pick" data-kind="' + kind + '" ' + idAttr + '>' + i18nText(txt) + '</button>';
+      };
+
+      const renderRow = (x, isDone) => {
+        const it = x.item;
+        const isMemo = x.kind === 'memo';
+        const kind = isMemo ? 'memo' : 'task';
+        const actToggle = isMemo ? 'toggle-memo' : 'toggle-task';
+        const actPin = isMemo ? 'pin-memo' : 'toggle-task-pin';
+        const idAttr = isMemo
+          ? 'data-id="' + esc(it.id) + '"'
+          : 'data-id="' + esc(x.course.id) + '" data-tid="' + esc(it.id) + '"';
+        const priDot = (!isDone && it.priority > 0) ? '<i class="tt-pri-dot is-p' + it.priority + '"></i>' : '';
+        const dueTag = dueTagOf(it, isDone, idAttr, kind);
+        const metaParts = [];
+        if (x.course) metaParts.push('<i class="tt-dot" style="--c:' + this.paintColor(x.course.color) + '"></i><span data-no-i18n>' + esc(x.course.name) + '</span>');
+        else metaParts.push('<span>' + i18nText('随手记') + '</span>');
+        if (it.due) metaParts.push(esc(it.due.slice(5)));
+        if (it.dueTime) metaParts.push(esc(it.dueTime));
+        const swipeActs = isDone ? '' : (
+          '<div class="tt-swipe-acts">' +
+            '<button type="button" class="tt-sw-btn is-tmr" data-act="todo-tomorrow" data-kind="' + kind + '" ' + idAttr + '>' + i18nText('改明天') + '</button>' +
+            '<button type="button" class="tt-sw-btn is-del" data-act="todo-swipe-del" data-kind="' + kind + '" ' + idAttr + '>' + i18nText('删除') + '</button>' +
+          '</div>'
+        );
+        const rowInner =
+          '<div class="tt-row' + (isDone ? ' is-done' : '') + (it.pinned || it.priority >= 1 ? ' is-key-task' : '') + '" data-todo-kind="' + kind + '" ' + idAttr + '>' +
+            '<button type="button" class="tt-check' + (isDone ? ' is-done' : '') + '" data-act="' + actToggle + '" ' + idAttr + ' aria-label="' + esc(isDone ? '恢复待办' : '完成待办') + '"></button>' +
+            '<button type="button" class="tt-body" data-act="open-memo-detail" data-kind="' + kind + '" ' + idAttr + '>' +
+              '<b data-no-i18n>' + priDot + esc(it.text) + '</b>' +
+              '<span>' + metaParts.join(' · ') + '</span>' +
+            '</button>' +
+            '<div class="tt-side-btns">' +
+              dueTag +
+              '<button type="button" class="tt-mini-btn' + (it.pinned ? ' is-pin' : '') + '" data-act="' + actPin + '" ' + idAttr + ' aria-label="置顶" title="置顶">' + (it.pinned ? '★' : '☆') + '</button>' +
+            '</div>' +
+          '</div>';
+        return isDone ? rowInner : ('<div class="tt-swipe-wrap">' + swipeActs + rowInner + '</div>');
+      };
+
+      const matchQuery = x => {
+        if (!query) return true;
+        const it = x.item;
+        const hay = ((it.text || '') + ' ' + (it.note || '') + ' ' + (x.course ? x.course.name : '')).toLowerCase();
+        return hay.indexOf(query) >= 0;
+      };
+
+      const filteredAll = allTodo.filter(matchQuery);
+      const openAll = filteredAll.filter(x => !x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+      const doneAll = filteredAll.filter(x => x.item.done).sort((a, b) => (b.item.doneAt || 0) - (a.item.doneAt || 0));
+
+      const applyFilter = x => {
+        const d = daysUntilDue(x.item);
+        if (filter === 'today') return d != null && d <= 0;
+        if (filter === 'upcoming') return d != null && d >= 1;
+        if (filter === 'pinned') return !!x.item.pinned;
+        return true;
+      };
+      const openList = openAll.filter(applyFilter);
+
+      const overdueList = openList.filter(x => { const d = daysUntilDue(x.item); return d != null && d < 0; });
+      const todayList = openList.filter(x => daysUntilDue(x.item) === 0);
+      const upcomingList = openList.filter(x => { const d = daysUntilDue(x.item); return d != null && d >= 1; });
+      const noDateList = openList.filter(x => daysUntilDue(x.item) == null);
+
+      /* 今日进度环数据（不受筛选影响） */
+      const todayTotalDone = allTodo.filter(x => x.item.done && x.item.due === todayKey).length;
+      const todayTotalOpen = allTodo.filter(x => !x.item.done && x.item.due === todayKey).length;
+      const todayTotal = todayTotalDone + todayTotalOpen;
+      const todayPct = todayTotal > 0 ? Math.min(1, todayTotalDone / todayTotal) : 0;
+      const r = 9, circ = 2 * Math.PI * r;
+      const dashOffset = (circ * (1 - todayPct)).toFixed(2);
+      const ringSvg = '<svg class="rem-ring' + (todayTotal > 0 && todayTotalOpen === 0 ? ' is-full' : '') + '" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="2.6"/>' +
+        '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 12 12)"/>' +
+      '</svg>';
+
+      const tomorrowCount = allTodo.filter(x => !x.item.done && daysUntilDue(x.item) === 1).length;
+      const weekDoneCount = allTodo.filter(x => x.item.done && x.item.doneAt && D.ymd(new Date(x.item.doneAt)) >= weekStartKey).length;
+      const todayDoneAny = allTodo.filter(x => x.item.done && x.item.doneAt && D.ymd(new Date(x.item.doneAt)) === todayKey).length;
+
+      const filters = [
+        ['all', '全部'],
+        ['today', '今天'],
+        ['upcoming', '接下来'],
+        ['pinned', '★ 置顶']
+      ];
+      const fIdx = Math.max(0, filters.findIndex(f => f[0] === filter));
+      const filterBar = '<div class="seg rem-filters" id="rem-filters">' +
+        '<i class="rem-filter-pill" style="transform:translateX(' + (fIdx * 100) + '%)"></i>' +
+        filters.map(([id, lbl]) =>
+          '<button type="button" class="' + (filter === id ? 'is-active' : '') + '" data-act="rem-filter" data-filter="' + id + '">' + i18nText(lbl) + '</button>'
+        ).join('') +
+      '</div>';
+
+      const quickAdd = '<form class="rem-quick-add" data-rem-quick="1">' +
+        '<input class="input" id="rem-quick-input" type="text" placeholder="' + esc(i18nText('记一件事…回车快速添加')) + '" autocomplete="off">' +
+        '<button type="submit" class="btn btn-sm btn-primary">' + i18nText('添加') + '</button>' +
+      '</form>';
+
+      const sections = [];
+      if (overdueList.length) {
+        sections.push(
+          '<section class="rem-group is-overdue">' +
+            '<div class="rem-group-head"><b>' + i18nText('已过期') + ' · ' + overdueList.length + '</b></div>' +
+            '<div class="today-tasks">' + overdueList.map(x => renderRow(x, false)).join('') + '</div>' +
+          '</section>'
+        );
+      }
+      if (filter === 'all' || filter === 'today') {
+        const todayBody = todayList.length
+          ? '<div class="today-tasks">' + todayList.map(x => renderRow(x, false)).join('') + '</div>'
+          : (todayTotal > 0 && todayTotalOpen === 0
+            ? '<div class="rem-all-done"><b>' + i18nText('今日待办已全部完成，去休息一下吧') + '</b>' +
+              (tomorrowCount ? '<span>' + i18nText('明天有 ' + tomorrowCount + ' 项待办') + '</span>' : '') + '</div>'
+            : (filter === 'today' ? '<div class="memo-empty-hint">' + i18nText('今天没有待办') + (tomorrowCount ? ' · ' + i18nText('明天有 ' + tomorrowCount + ' 项') : '') + '</div>' : ''));
+        if (todayBody) {
+          sections.push(
+            '<section class="rem-group is-today">' +
+              '<div class="rem-group-head"><b>' + i18nText('今天') + ' · ' + todayList.length + '</b>' +
+                (todayTotal > 0 ? '<div class="rem-progress"><span>' + todayTotalDone + ' / ' + todayTotal + '</span>' + ringSvg + '</div>' : '') +
+              '</div>' + todayBody +
+            '</section>'
+          );
+        }
+      }
+      if (upcomingList.length) {
+        sections.push(
+          '<section class="rem-group">' +
+            '<div class="rem-group-head"><b>' + i18nText('接下来') + ' · ' + upcomingList.length + '</b></div>' +
+            '<div class="today-tasks">' + upcomingList.map(x => renderRow(x, false)).join('') + '</div>' +
+          '</section>'
+        );
+      }
+      if (noDateList.length && (filter === 'all' || filter === 'pinned')) {
+        sections.push(
+          '<details class="tt-done-details rem-fold" open><summary>' + i18nText('无日期') + ' · ' + noDateList.length + '</summary>' +
+            '<div class="today-tasks">' + noDateList.map(x => renderRow(x, false)).join('') + '</div>' +
+          '</details>'
+        );
+      }
+      if (!sections.length) {
+        sections.push('<div class="memo-empty-hint">' + i18nText('这里还没有待办，在上方输入回车或点右上角「+」新建') + '</div>');
+      }
+
+      const doneHtml =
+        '<details class="tt-done-details rem-fold"><summary>' + i18nText('已完成（' + doneAll.length + '）') + '</summary>' +
+          '<div class="rem-week-stat">' + i18nText('本周已完成 ' + weekDoneCount + ' 项 · 今日 ' + todayDoneAny + ' 项') + '</div>' +
+          (doneAll.length
+            ? '<div class="today-tasks">' + doneAll.slice(0, 40).map(x => renderRow(x, true)).join('') + '</div>'
+            : '<div class="memo-empty-hint">' + i18nText('还没有已完成的提醒') + '</div>') +
+        '</details>';
+
+      return '<div class="reminders-page">' + filterBar + quickAdd + sections.join('') + doneHtml + '</div>';
+    },
+
     /* ----------------------------- 今日 ----------------------------- */
 
     todayView(sem) {
@@ -2323,13 +2571,13 @@
         '</details>';
       const tasksHTML =
         '<div class="section-head"><h2>备忘与提醒</h2>' +
-          '<button type="button" class="btn btn-sm btn-soft memo-add-btn" data-act="open-memo-edit">' + ICON.plus + ' 新建提醒</button>' +
+          '<button type="button" class="btn btn-sm btn-ghost today-more-rem" data-act="nav" data-view="reminders">' + i18nText('查看全部') + ' ' + ICON.right + '</button>' +
         '</div>' +
         (openNear.length
-          ? '<div class="today-tasks">' + openNear.slice(0, 30).map(x => renderTodoRow(x, false)).join('') + '</div>'
-          : (!openFuture.length ? '<div class="memo-empty-hint">' + i18nText('暂无待办，点右上角「新建提醒」，长按条目可删除') + '</div>' : '')) +
-        futureHtml +
-        doneHtml;
+          ? '<div class="today-tasks">' + openNear.slice(0, 3).map(x => renderTodoRow(x, false)).join('') + '</div>'
+          : (openFuture.length
+            ? '<div class="memo-empty-hint">' + i18nText('今日暂无待办 · 接下来还有 ' + openFuture.length + ' 项') + '</div>'
+            : '<div class="memo-empty-hint">' + i18nText('暂无待办，去「提醒」页记一件事吧') + '</div>'));
 
       return '<div class="hero">' +
         '<div class="hero-left">' +

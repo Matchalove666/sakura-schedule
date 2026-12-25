@@ -814,7 +814,14 @@
           const commit = () => {
             S.toggleMemo(id, nextDone);
             this.render(true);
+            this.syncTabBadge();
           };
+          if (nextDone && this.tapFeedback) {
+            this.tapFeedback((cur.pinned || cur.priority >= 1) ? 'success' : 'click');
+          }
+          if (nextDone && row && (cur.pinned || cur.priority >= 1) && row.classList) {
+            row.classList.add('is-glow-done');
+          }
           if (nextDone && row) {
             this.tapFeedback('success');
             if (this.motionOn()) {
@@ -931,7 +938,7 @@
           const commit = () => {
             const cNow = S.course(el.dataset.id);
             if (!cNow) return;
-            const tasks = (cNow.tasks || []).map(t => t.id === tid ? { ...t, done: nextDone } : t);
+            const tasks = (cNow.tasks || []).map(t => t.id === tid ? { ...t, done: nextDone, doneAt: nextDone ? Date.now() : 0 } : t);
             S.upsertCourse({ ...cNow, tasks });
             if (this.state.modal && this.state.modal.type === 'detail') {
               this.state.modal.openSec = 'tasks';
@@ -940,7 +947,14 @@
             } else {
               this.render(true);
             }
+            this.syncTabBadge();
           };
+          if (nextDone && this.tapFeedback) {
+            this.tapFeedback((orig.pinned || orig.priority >= 1) ? 'success' : 'click');
+          }
+          if (nextDone && row && (orig.pinned || orig.priority >= 1) && row.classList) {
+            row.classList.add('is-glow-done');
+          }
           if (nextDone && row && !this.state.modal) {
             this.tapFeedback('success');
             row.classList.add('is-completing');
@@ -1648,6 +1662,89 @@
           this.state.schools = { q: '', province: '' };
           this.state.modal = { type: 'school' };
           this.renderModal();
+          break;
+        }
+        case 'rem-filter': {
+          const next = el.dataset.filter || 'all';
+          if (next === (this.state.remFilter || 'all')) break;
+          this.state.remFilter = next;
+          if (this.tapFeedback) this.tapFeedback('click');
+          this.render(true);
+          break;
+        }
+        case 'todo-tomorrow': {
+          const tmr = new Date();
+          tmr.setDate(tmr.getDate() + 1);
+          const due = D.ymd(tmr);
+          const kind = el.dataset.kind;
+          if (kind === 'memo') {
+            S.updateMemo(el.dataset.id, { due });
+          } else {
+            const c = S.course(el.dataset.id);
+            if (c) S.upsertCourse({ ...c, tasks: (c.tasks || []).map(t => t.id === el.dataset.tid ? { ...t, due } : t) });
+          }
+          if (this.tapFeedback) this.tapFeedback('click');
+          this.render(true);
+          this.syncTabBadge();
+          break;
+        }
+        case 'todo-swipe-del': {
+          const kind = el.dataset.kind;
+          const wrap = el.closest ? el.closest('.tt-swipe-wrap') : null;
+          const row = wrap ? wrap.querySelector('.tt-row') : null;
+          const doDel = () => {
+            if (kind === 'memo') S.deleteMemo(el.dataset.id);
+            else {
+              const c = S.course(el.dataset.id);
+              if (c) S.upsertCourse({ ...c, tasks: (c.tasks || []).filter(t => t.id !== el.dataset.tid) });
+            }
+            this.render(true);
+            this.syncTabBadge();
+          };
+          if (this.tapFeedback) this.tapFeedback('warn');
+          if (row && this.dissolveTodoRow) {
+            this.dissolveTodoRow(row, doDel);
+          } else {
+            doDel();
+          }
+          break;
+        }
+        case 'quick-due-pick': {
+          const kind = el.dataset.kind;
+          const id = el.dataset.id;
+          const tid = el.dataset.tid || '';
+          const mkDate = offsetDays => {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            return D.ymd(d);
+          };
+          const nowD = new Date();
+          const daysToNextMon = ((8 - (nowD.getDay() || 7)) % 7) || 7;
+          const attr = 'data-kind="' + esc(kind) + '" data-id="' + esc(id) + '"' + (tid ? ' data-tid="' + esc(tid) + '"' : '');
+          this.openPopMenu(el, [{
+            title: '快捷改期',
+            items: [
+              { label: '今天', act: 'quick-due-set', attrs: attr + ' data-due="' + mkDate(0) + '"' },
+              { label: '明天', act: 'quick-due-set', attrs: attr + ' data-due="' + mkDate(1) + '"' },
+              { label: '后天', act: 'quick-due-set', attrs: attr + ' data-due="' + mkDate(2) + '"' },
+              { label: '下周一', act: 'quick-due-set', attrs: attr + ' data-due="' + mkDate(daysToNextMon) + '"' },
+              { label: '清除日期', act: 'quick-due-set', attrs: attr + ' data-due=""' }
+            ]
+          }]);
+          break;
+        }
+        case 'quick-due-set': {
+          const kind = el.dataset.kind;
+          const due = el.dataset.due || '';
+          if (kind === 'memo') {
+            S.updateMemo(el.dataset.id, { due });
+          } else {
+            const c = S.course(el.dataset.id);
+            if (c) S.upsertCourse({ ...c, tasks: (c.tasks || []).map(t => t.id === el.dataset.tid ? { ...t, due } : t) });
+          }
+          if (this.tapFeedback) this.tapFeedback('click');
+          this.render(true);
+          this.syncTabBadge();
           break;
         }
         case 'open-compare-multi': {

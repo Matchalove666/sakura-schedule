@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.62.0] - 2026-12-25
+
+### Added
+
+- **独立「提醒」页与底栏重构（`ui.js` / `features.css` / `ui-actions.js` / `ui-gestures.js`）**：
+  - 底栏重构为 `课表 | 今日 | 提醒 | 个人`，并在 `提醒` Tab 图标上显示过期与今日未完成角标。
+  - 将「导入与导出 / 分享码」入口放在「个人 → 常用设置」顶部（并保留课表 `+` 菜单与空课表入口）。
+  - 独立提醒页支持滑动药丸筛选（全部 / 今天 / 接下来 / 置顶）、回车快速添加、按时间轴分组、今日进度环、完成微光、明日待办预览、本周已完成统计（`store.js` 记录 `doneAt`）。
+  - 新增单条左滑快捷操作（改明天 / 删除，防误触滚动/切页）、日期标签快捷改期菜单与分层触感反馈。
+- **课表时间格星星聚合（`ui.js` / `features.css`）**：同一时间段最多显示 1 颗金色星星，多条合并显示数字角标。
+- **Android 最高刷新率申请（`MainActivity.java`）**：启动时自动选择同分辨率最高刷新率显示模式（90/120Hz）。
+
+### Changed
+
+- **精简「今日」页（`ui.js`）**：今日页仅保留今日课程、倒计时、天气、考试倒计时与最多 3 条置顶/近期提醒预览，并提供「查看全部」跳至提醒页。
+
 ## [1.61.1] - 2026-12-25
 
 ### Fixed

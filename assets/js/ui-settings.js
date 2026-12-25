@@ -364,6 +364,7 @@
       const backupBaseAt = lastBackupAt || Number(st.backupHintSince) || 0;
       const backupDue = !!(hasCourses && backupBaseAt > 0 && (nowMs - backupBaseAt > DAYS_30));
       const entries = [
+        { group: '常用设置', act: 'nav', view: 'transfer', label: '导入与导出 / 分享码', hint: '教务 / 文件 / 分享码', kw: '导入 导出 教务 分享码 课表 二维码 对比 空课 csv ics' },
         { group: '常用设置', page: 'term', hint: sem.name, kw: '学期 开学 日期 周数 课表 名称' },
         { group: '常用设置', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节', kw: '课程 时间 节次 上课 下课 作息' },
         { group: '常用设置', page: 'look', hint: curTheme, kw: '外观 显示 主题 颜色 配色 字体 背景 周末 范围 色盘' },
@@ -392,6 +393,13 @@
             html += '<p class="set-group-label">' + e.group + '</p><div class="set-card">';
             last = e.group;
             cardOpen = true;
+          }
+          if (e.act === 'nav') {
+            html += '<button class="set-item" data-act="nav" data-view="' + esc(e.view) + '">' +
+              '<span class="set-label">' + esc(e.label) + '</span>' +
+              (e.hint ? '<span class="set-value">' + esc(e.hint) + '</span>' : '') +
+              '<i class="set-chev">' + ICON.right + '</i></button>';
+            return;
           }
           html += '<button class="set-item" data-act="settings-open" data-page="' + e.page + '">' +
             '<span class="set-label">' + SETTINGS_PAGES[e.page] + '</span>' +

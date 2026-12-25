@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.62.0',
+      date: '2026-12-25',
+      zh: {
+        title: '独立提醒页上线：底栏重构、进度环正反馈、左滑快捷操作与高刷申请',
+        items: [
+          '底部导航重构为「课表 | 今日 | 提醒 | 个人」，新增独立「提醒」Tab 角标提示今日与已过期未完成数量；导入导出入口移至「个人」常用设置顶部、课表右上角 + 菜单与空课表大按钮',
+          '全新独立「提醒」页采用时间轴清单布局：滑动药丸筛选（全部 / 今天 / 接下来 / 置顶）、快捷回车新增、已过期 / 今天 / 接下来 / 无日期 / 已完成分组',
+          '完成正反馈升级：今日进度圆环与清空提示、明日待办轻预览、本周已完成累计统计、重要/置顶任务完成微光与星星弹跳动画',
+          '手感细节升级：单条左滑露出「改明天 / 删除」（不误触滚动或切页）、点日期标签快捷改期、分层触感反馈',
+          '课表时间格星星聚合显示（同时间段最多 1 颗星，多条显示数字角标）；Android 原生主动申请设备最高刷新率（90/120Hz）'
+        ]
+      },
+      en: {
+        title: 'Dedicated Reminders tab, progress ring feedback, swipe actions & high refresh rate',
+        items: [
+          'Reorganized bottom navigation to Timetable, Today, Reminders, and Profile with a live overdue/today badge on Reminders; moved Import & Export to the top of Profile, the Timetable + menu, and empty states.',
+          'Added a timeline-based Reminders page with a sliding filter pill (All, Today, Upcoming, Pinned), inline quick-add bar, and clear chronological groups.',
+          'Added positive completion feedback: Today progress ring, gentle all-done message with tomorrow preview, weekly completion summary, glow ring for key tasks, and star bounce animation.',
+          'Added damped left-swipe actions (Move to Tomorrow / Delete) scoped to individual rows, quick due-date picker popover, and tiered haptic feedback.',
+          'Aggregated timed reminder stars per timetable slot (max 1 star with count badge) and requested the highest supported display refresh rate (90/120Hz) on Android.'
+        ]
+      }
+    },
+    {
       version: '1.61.1',
       date: '2026-12-25',
       zh: {

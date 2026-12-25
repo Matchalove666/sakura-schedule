@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        requestMaxRefreshRate();
         Notifications.ensureChannel(this);
         int startBg = setupBars();
 
@@ -984,6 +985,28 @@ public class MainActivity extends Activity {
                         Lang.tr(this, "没有可用的浏览器", "No browser available"), android.widget.Toast.LENGTH_SHORT).show();
             } catch (Throwable ignored2) { }
         }
+    }
+
+    private void requestMaxRefreshRate() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            android.view.Display display = getWindowManager().getDefaultDisplay();
+            if (display == null) return;
+            android.view.Display.Mode cur = display.getMode();
+            android.view.Display.Mode best = cur;
+            for (android.view.Display.Mode m : display.getSupportedModes()) {
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth()
+                        && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) {
+                    best = m;
+                }
+            }
+            if (best != null && best.getModeId() != cur.getModeId()) {
+                android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(lp);
+            }
+        } catch (Throwable ignored) { }
     }
 
     private int setupBars() {
