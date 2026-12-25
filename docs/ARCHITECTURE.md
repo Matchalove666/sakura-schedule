@@ -892,3 +892,4 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **离线 OCR 双引擎**：`importer.js` 的 `ocrNormDigits` / `ocrClean` 归一化 WinRT 把连字符认成「一」的误识，同列聚块阈值放宽至 2.4 倍行高；`node-ocr.js` 的 macOS 可用性检测验证 Vision 可编译、`ocrAvailable()` 只缓存成功、输出解析取最后一行合法 JSON。
 - **对比弹窗去重**：`compare-pair`（双人空课对比 `compareModal`）与 `compare`（多课表对比 `compareSchedulesModal`）分流，`open-compare` 与 `open-compare-multi` 对应两个入口，补 `data-cmp` change 处理。
 - **WebDAV 安全与反馈**：密码经 `SakuraSecret.getWebdav/setWebdav` 走 Keystore / safeStorage / sessionStorage 独立槽并迁移清除旧明文；文件名防 `../` 路径穿越；`setMsg` 动态取状态节点；`sw.js` 补 `webdav.js` 且 `tools/check-docs.mjs` 校验离线资源清单完整性。
+- **Android 快捷方式资源**：`shortcuts.xml` 的 `shortcutShortLabel` / `shortcutLongLabel` 必须是 `@string/...` 资源引用，不能直接写中文字面量（aapt2 会报 incompatible with attribute reference）。

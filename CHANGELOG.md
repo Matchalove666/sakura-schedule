@@ -12,6 +12,7 @@ All notable changes to this project are recorded here. The format follows
 - **空课对比双入口互不遮蔽（`ui-actions.js` / `ui-settings.js` / `ui-gestures.js` / `ui-import.js`）**：拆分重复的 `case 'compare'` 与 `case 'open-compare'`，双人对比改用 `compare-pair` + `open-compare`，多课表对比保留 `compare` + `open-compare-multi`，并为双人对比下拉补 `data-cmp` change 处理与节次循环钳制。
 - **WebDAV 云端恢复反馈（`ui-actions.js`）**：`setMsg` 改为每次按 id 重新获取 `#wd-status`，不再写入 `render()` 前的旧 DOM 节点，恢复成功或格式错误提示均可见。
 - **PWA 离线缓存（`sw.js` / `tools/check-docs.mjs`）**：补入 `assets/js/webdav.js`，`check-docs.mjs` 新增「index.html 本地脚本/样式全部在 sw.js ASSETS 中」校验，防止再次遗漏。
+- **Android 桌面快捷方式资源（`res/xml/shortcuts.xml` / `res/values/strings.xml`）**：v1.60.0 将中文直接写进 `shortcutShortLabel` / `shortcutLongLabel`，aapt2 要求资源引用导致 APK 构建失败；改为 `@string/shortcut_*` 并补齐字符串资源。
 
 ### Security
 
