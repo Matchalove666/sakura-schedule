@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.58.8';
+  const APP_VERSION = '1.59.0';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -1678,9 +1678,37 @@
       const days = D.reorderDays(dayFrom, dayTo, Number(style.weekStart) || 1);
       const night = this.effectiveTheme(settings.theme) === 'night' && style.darkCover !== false;
 
+      /* 收集当前课表中定有日期与时间的未完成备忘/任务，用于在课表对应位置显示星星标记 */
+      const timedReminders = [];
+      (Array.isArray(S.memos) ? S.memos : []).forEach(m => {
+        if (!m || m.done || !m.due || !m.dueTime) return;
+        if (m.scheduleId && m.scheduleId !== sem.id) return;
+        timedReminders.push({ kind: 'memo', id: m.id, tid: '', text: m.text || '提醒', due: m.due, dueTime: m.dueTime });
+      });
+      courses.forEach(c => {
+        (Array.isArray(c.tasks) ? c.tasks : []).forEach(t => {
+          if (!t || t.done || !t.due || !t.dueTime) return;
+          timedReminders.push({ kind: 'task', id: c.id, tid: t.id, text: t.text || '任务', due: t.due, dueTime: t.dueTime });
+        });
+      });
+      const timeToPx = hm => {
+        const mm = D.hmToMin(hm);
+        if (mm == null || !visibleSections.length) return null;
+        for (let i = 0; i < visibleSections.length; i++) {
+          const s0 = D.hmToMin(visibleSections[i].start);
+          const s1 = D.hmToMin(visibleSections[i].end);
+          if (s0 != null && s1 != null && mm >= s0 && mm <= s1) {
+            const frac = s1 > s0 ? (mm - s0) / (s1 - s0) : 0;
+            return Math.max(2, Math.round((i + frac) * rowH - 11));
+          }
+          if (s0 != null && mm < s0) return Math.max(2, Math.round(i * rowH - 11));
+        }
+        return Math.max(2, Math.round(rows * rowH - 24));
+      };
+
       const todayDow = D.weekdayOf(today);
       /* 渲染某一周的课程列 */
-      const renderDayCols = (occW, conflictsW, isCurW) => {
+      const renderDayCols = (occW, conflictsW, isCurW, wNum) => {
         const bl = [];
         occW.list.forEach(b => {
           if (days.indexOf(b.day) < 0) return;
@@ -1691,6 +1719,7 @@
         });
         D.layoutOccurrences(bl);
         const cf = conflictsW || (feat('conflict') ? D.occurrenceConflicts(bl) : new Set());
+        const datesW = (wNum && D.weekDates) ? D.weekDates(sem, wNum) : null;
         let cols = '';
         days.forEach(d => {
           const isTodayW = isCurW && d === todayDow;
@@ -1704,8 +1733,17 @@
           }
           const dayBlocks = bl.filter(b => b.day === d)
             .map(b => this.blockHTML(b, sem, cf, style, feat, night, phone, isTodayW, minsNow)).join('');
+          let starsHtml = '';
+          if (datesW && timedReminders.length) {
+            const ymdD = D.ymd(datesW[d - 1]);
+            timedReminders.filter(rm => rm.due === ymdD).forEach(rm => {
+              const topPx = timeToPx(rm.dueTime);
+              if (topPx == null) return;
+              starsHtml += '<button type="button" class="week-memo-star" style="top:' + topPx + 'px" data-act="open-memo-from-week" data-kind="' + rm.kind + '" data-id="' + esc(rm.id) + '" data-tid="' + esc(rm.tid) + '" title="' + esc(rm.dueTime + ' ' + rm.text) + '" aria-label="' + esc(rm.text) + '">★</button>';
+            });
+          }
           cols += '<div class="day-col' + (d >= 6 ? ' is-weekend' : '') + (isTodayW ? ' is-today' : '') + '">' +
-            slots + dayBlocks + '</div>';
+            slots + dayBlocks + starsHtml + '</div>';
         });
         return cols;
       };
@@ -1755,7 +1793,7 @@
         const occW = D.weekOccurrences(sem, courses, w, overrides, { includeAll: dim });
         return '<div class="board-pane ' + cls + '" data-week="' + w + '">' +
           '<div class="days-wrap" style="--rows:' + rows + ';grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))">' +
-            renderDayCols(occW, null, w === realCur) +
+            renderDayCols(occW, null, w === realCur, w) +
           '</div></div>';
       };
 

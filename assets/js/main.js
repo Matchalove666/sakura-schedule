@@ -127,7 +127,7 @@
       return;
     }
 
-    setInterval(() => UI.tick(), 1000);
+    setInterval(() => { if (!document.hidden) UI.tick(); }, 1000);
     setInterval(checkReminder, 20000);
     setTimeout(checkReminder, 1500);
     registerSW();

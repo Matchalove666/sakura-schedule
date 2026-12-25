@@ -312,31 +312,33 @@
           ? '已打开教务登录页：登录成功后，请打开课表页面、等它加载出来，再点右上角「完成登录，读取课表」。'
           : '已打开教务系统登录页：在学校页面登录成功后，点右上角「完成登录，读取课表」。') + '</div>'
         : (edu.step === 'fetching' ? '<div class="result-note">正在读取教务系统课表和作息时间…</div>' : eduReport);
-      const eduAdvOpen = !!(eduUrl || edu.step === 'error');
+      const eduManualOpen = !!(this.state.eduManualOpen || eduUrl || edu.step === 'error');
       const eduCard = '<section class="tool" data-feature-card="edu">' +
         '<div class="tool-head"><div class="tool-ico">' + ICON.week + '</div><div><h3>从教务系统导入</h3>' +
         '<p>在 App 里登录学校教务系统，直接读取课表、节次时间和开学日期；账号密码只填在学校官方页面里。</p></div></div>' +
         '<div class="edu-form">' +
           '<button type="button" class="btn btn-sm btn-primary school-pick-btn" data-act="open-schools">' + ICON.search + ' 选择学校（自动填地址）</button>' +
-          '<details class="edu-adv"' + (eduAdvOpen ? ' open' : '') + '><summary>找不到学校？手动填网址与系统类型</summary>' +
-            '<div class="edu-proto">' +
-              EDU_PROTO_OPTIONS
-                .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduActiveProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduActiveProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
-            '</div>' +
-            '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn（服务大厅）或 https://jw.xxx.edu.cn/jwglxt/xtgl/login_slogin.html（正方）">' +
-            (eduDetected
-              ? '<div class="edu-detect-note is-ok" id="edu-detect-note">' + i18nText('已识别为') + '：' + i18nText(eduProtoLabel(eduDetected)) + '</div>'
-              : '<div class="edu-detect-note" id="edu-detect-note"></div>') +
-          '</details>' +
-          '<div class="edu-actions">' +
-            '<button class="btn btn-sm' + (eduUrl ? ' btn-primary' : '') + ' edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : '打开教务系统登录') + '</button>' +
-            (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
-            (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' : '') +
-          '</div>' +
+          '<button type="button" class="btn btn-sm edu-manual-toggle" data-act="edu-toggle-manual" aria-expanded="' + (eduManualOpen ? 'true' : 'false') + '">' + i18nText('手动填写教务处地址') + '</button>' +
+          (eduManualOpen
+            ? '<div class="edu-manual-panel">' +
+                '<div class="edu-proto">' +
+                  EDU_PROTO_OPTIONS
+                    .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduActiveProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduActiveProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
+                '</div>' +
+                '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn">' +
+                (eduDetected
+                  ? '<div class="edu-detect-note is-ok" id="edu-detect-note">' + i18nText('已识别为') + '：' + i18nText(eduProtoLabel(eduDetected)) + '</div>'
+                  : '<div class="edu-detect-note" id="edu-detect-note"></div>') +
+                '<div class="edu-actions">' +
+                  '<button class="btn btn-sm btn-primary edu-login-btn" data-act="edu-login"' + (!eduOk || eduBusy ? ' disabled' : '') + '>' + ICON.upload + ' ' + (edu.step === 'fetching' ? '正在读取…' : i18nText('进入网址')) + '</button>' +
+                  (edu.step === 'error' ? '<button class="btn btn-sm" data-act="edu-clear">清除登录状态</button>' : '') +
+                  (edu.step === 'error' && ((edu.captured && edu.captured.length) || (edu.html && edu.html.length)) ? '<button class="btn btn-sm" data-act="edu-debug-export">导出抓取数据</button>' : '') +
+                '</div>' +
+              '</div>'
+            : '') +
         '</div>' +
         (eduOk ? '' : '<div class="tool-hint">网页版受浏览器跨域限制，暂不支持直连；请用下面的文件 / 图片 / CSV 导入，或在安卓 App 里使用。</div>') +
         eduMsg +
-        '<div class="tool-foot"><span class="tool-hint">登录成功后自动读取当前学期的课表和作息，确认后再写入课表。</span></div>' +
         '</section>';
 
       const smartCard = '<section class="tool" data-feature-card="smart">' +

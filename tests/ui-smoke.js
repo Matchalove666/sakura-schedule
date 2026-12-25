@@ -431,10 +431,12 @@
 
   // 25a. 选择学校：弹窗 + 搜索 + 选中自动回填教务地址与协议
   {
-    U.state.view = 'transfer'; U.render();
+    U.state.view = 'transfer'; U.state.eduManualOpen = false; U.render();
     ok('导入页有「选择学校」入口', !!document.querySelector('[data-act="open-schools"]'));
+    click('[data-act="edu-toggle-manual"]');
     ok('导入页有七种教务协议可选', ['qz', 'zf_new', 'servicehall', 'wisedu', 'urp', 'kingo', 'chaoxing']
       .every(p => !!document.querySelector('[data-act="edu-protocol"][data-protocol="' + p + '"]')));
+    click('[data-act="edu-toggle-manual"]');
     U.action('open-schools', {});
     ok('学校弹窗打开且有列表', !!(U.state.modal && U.state.modal.type === 'school') &&
       document.querySelectorAll('#school-list .school-item').length > 0,
@@ -480,7 +482,9 @@
     U.state.transfer.eduUrl = 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html';
     U.state.transfer.eduProtocol = 'zf_new';
     U.state.view = 'transfer'; U.render();
-    ok('导入页有从教务系统导入入口', !!document.querySelector('[data-feature-card="edu"] [data-act="edu-login"]') && !!document.querySelector('[data-tr="eduUrl"]'));
+    ok('导入页有从教务系统导入入口', !!document.querySelector('[data-feature-card="edu"] [data-act="edu-toggle-manual"]'));
+    click('[data-act="edu-toggle-manual"]');
+    ok('点击手动填写后展开网址与进入网址按钮', !!document.querySelector('[data-feature-card="edu"] [data-act="edu-login"]') && !!document.querySelector('[data-tr="eduUrl"]'));
     await U.eduStartImport();
     ok('教务登录打开的是学校官方登录页', loginUrl === 'https://jw.abc.edu.cn/jwglxt/xtgl/login_slogin.html', loginUrl);
     const pEdu = U.state.transfer.imagePending;

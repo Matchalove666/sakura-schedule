@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.59.0] - 2026-12-25
+
+### Added
+
+- **黄色星标置顶与课表提醒联动（`ui.js` / `ui-actions.js` / `features.css` / `polish.css`）**：提醒/任务星标统一为黄色 `#F5B301`，点击置顶后原地移至列表顶部；同时设有日期与时间的未完成提醒会在周视图对应日期与时间位置显示金色星星标记，点击直达今日页并打开该任务详情。
+
+### Changed
+
+- **精简教务导入卡片（`ui-import.js` / `ui-actions.js` / `import.css`）**：移除「找不到学校？…」「打开教务系统登录」与底部小字；保留「选择学校」+「手动填写教务处地址」按钮，点击后再展开教务系统选择、网址输入框与「进入网址」。
+- **全面流畅度优化（`base.css` / `components.css` / `features.css` / `views.css` / `tokens.css` / `main.js` / `MainActivity.java`）**：毛玻璃模糊半径统一降至 `blur(3px)`，精简多层大扩散阴影，后台时暂停 `UI.tick()`，长列表启用 `content-visibility: auto`，Android WebView 显式开启 `LAYER_TYPE_HARDWARE`。
+
 ## [1.58.8] - 2026-12-25
 
 ### Fixed

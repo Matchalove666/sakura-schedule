@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
         setupBars();
 
         web = new WebView(this);
+        web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
         web.setBackgroundColor(Color.parseColor("#FFF4F1E9"));
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);

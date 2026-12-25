@@ -844,11 +844,14 @@
           if (!cur) break;
           const nextPin = !cur.pinned;
           S.updateMemo(id, { pinned: nextPin });
-          /* 原地更新星星状态，不整页刷新 */
+          /* 原地更新黄色星标并在置顶时立即移至列表最上方 */
           if (el.classList) {
             el.classList.toggle('is-pin', nextPin);
-            el.classList.toggle('is-accent', nextPin);
             el.textContent = nextPin ? '★' : '☆';
+          }
+          const rowEl = el.closest ? el.closest('.tt-row') : null;
+          if (nextPin && rowEl && rowEl.parentElement) {
+            rowEl.parentElement.prepend(rowEl);
           }
           this.tapFeedback('tick');
           break;
@@ -864,13 +867,31 @@
             return { ...t, pinned: nextPin };
           });
           S.upsertCourse({ ...c, tasks });
-          /* 原地更新星星状态，不整页刷新 */
+          /* 原地更新黄色星标并在置顶时立即移至列表最上方 */
           if (el.classList) {
             el.classList.toggle('is-pin', nextPin);
-            el.classList.toggle('is-accent', nextPin);
             el.textContent = nextPin ? '★' : '☆';
           }
+          const rowEl = el.closest ? el.closest('.tt-row') : null;
+          if (nextPin && rowEl && rowEl.parentElement) {
+            rowEl.parentElement.prepend(rowEl);
+          }
           this.tapFeedback('tick');
+          break;
+        }
+        case 'open-memo-from-week': {
+          const kind = el.dataset.kind || 'memo';
+          const id = el.dataset.id || '';
+          const tid = el.dataset.tid || '';
+          this.state.view = 'today';
+          this.render();
+          this.state.modal = { type: 'memo-detail', kind, id, tid };
+          this.renderModal();
+          break;
+        }
+        case 'edu-toggle-manual': {
+          this.state.eduManualOpen = !this.state.eduManualOpen;
+          this.render(true);
           break;
         }
         case 'toggle-task': {

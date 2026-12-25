@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.59.0',
+      date: '2026-12-25',
+      zh: {
+        title: '黄色置顶星标与课表联动、精简教务卡片与全面流畅度优化',
+        items: [
+          '每日提醒/任务星标统一改为黄色，点击后自动在列表置顶',
+          '定有日期和时间的提醒在课表对应日期与时段显示金色星星标记，点击直达今日页该任务详情',
+          '精简「从教务系统导入」卡片为「选择学校」+「手动填写教务处地址」，点击后再展开系统类型、网址框与「进入网址」',
+          '全局毛玻璃模糊半径降至 blur(3px)，精简弹窗大扩散阴影，保留磨砂质感同时显著降低 GPU 负载',
+          'UI.tick() 仅在前台可见时运行；显式开启 Android WebView 硬件加速，长列表启用 content-visibility: auto 按需渲染'
+        ]
+      },
+      en: {
+        title: 'Yellow pin stars & timetable links, streamlined edu import & performance boost',
+        items: [
+          'Unified pinned reminder stars to gold-yellow and automatically moved newly pinned items to the top.',
+          'Reminders with both date and time now show a golden star on the week grid that jumps straight to their detail sheet on Today.',
+          'Streamlined the campus-system import card down to school picker + a single "Enter school URL manually" button.',
+          'Lowered backdrop-filter blur to 3px and simplified large shadows to keep the frosted feel with lower GPU cost.',
+          'Paused UI.tick() while backgrounded, forced hardware layer acceleration on Android WebView, and enabled content-visibility: auto on long lists.'
+        ]
+      }
+    },
+    {
       version: '1.58.8',
       date: '2026-12-25',
       zh: {

@@ -134,6 +134,28 @@ button.mini-card {
 .palette-dots { display: flex; gap: 4px; }
 .palette-dots i { width: 14px; height: 14px; border-radius: 999px; display: inline-block; }
 
+/* 课表上定有日期与时间的提醒星星标记 */
+.week-memo-star {
+  position: absolute;
+  right: 3px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(245, 179, 1, .45);
+  border-radius: 999px;
+  background: var(--surface-solid);
+  color: #F5B301;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(18, 22, 28, .12);
+  cursor: pointer;
+}
+.week-memo-star:active { transform: scale(.92); }
+
 /* 课表块待办小红点 */
 .block .task-dot {
   position: absolute;

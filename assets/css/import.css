@@ -144,6 +144,21 @@
   font-weight: 600;
 }
 
+.ocr-prev-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 64px;
+}
+.edu-manual-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+.edu-manual-toggle {
+  width: 100%;
+  justify-content: center;
+}
+
 /* 导入预览：缩略周课表、异常优先折叠、快捷周次与合并按钮 */
 .prev-mini-wrap {
   margin-bottom: 10px;

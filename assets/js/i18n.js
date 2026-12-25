@@ -1664,7 +1664,9 @@
     '课表已就绪': 'Schedule ready',
     '开启提醒': 'Enable reminders',
     '小组件': 'Widget',
-    '跳过': 'Skip'
+    '跳过': 'Skip',
+    '手动填写教务处地址': 'Enter school URL manually',
+    '进入网址': 'Open URL'
   };
 
   const W = {

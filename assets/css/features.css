@@ -235,8 +235,8 @@
   background: var(--surface);
   position: sticky;
   bottom: 12px;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 .timetable-foot .btn { flex: 1; }
 
@@ -693,7 +693,7 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   justify-content: center;
   cursor: pointer;
 }
-.tt-mini-btn.is-pin { color: var(--accent); }
+.tt-mini-btn.is-pin { color: #F5B301; }
 .tt-mini-btn:active { background: var(--surface-2); transform: scale(.92); }
 .tt-done-details {
   margin-top: 8px;
@@ -802,7 +802,11 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   cursor: pointer;
   transition: transform .18s cubic-bezier(.2, 0, 0, 1), color .16s ease;
 }
-.memo-pin-star.is-pin { color: var(--accent); }
+.school-item {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 58px;
+}
+.memo-pin-star.is-pin { color: #F5B301; }
 .pop-menu-item.is-danger,
 .pop-menu-item.is-danger .pop-menu-ico { color: var(--danger, #c64545); }
 .todo-particle-canvas {
