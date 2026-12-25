@@ -1704,7 +1704,7 @@
     const s2 = S.createSchedule('室友课表', { copySections: true });
     U.action('open-compare', {});
     ok('拥有两张课表时可打开双人空课对比弹窗并渲染网格',
-      U.state.modal && U.state.modal.type === 'compare' && document.querySelectorAll('#modal-root .cmp-cell.is-free').length > 0);
+      U.state.modal && U.state.modal.type === 'compare-pair' && document.querySelectorAll('#modal-root .cmp-cell.is-free').length > 0);
     U.closeModal();
     S.setActive(sem.id);
     S.deleteSchedule(s2.id);
@@ -1778,6 +1778,64 @@
     ok('英文界面更新公告直接显示内置英文条目', !!firstLi && /[A-Za-z]/.test(txt) && !/[\u4e00-\u9fff]/.test(txt), txt.slice(0, 40));
     U.state.modal = null; U.renderModal();
     S.updateSettings({ lang: origLang || 'auto', lastSeenVersion: origSeen || U.version });
+  }
+
+  // 两个空课对比入口互不遮蔽：双人对比（open-compare）与多课表对比（open-compare-multi）
+  {
+    const origSchedules = S.db.schedules;
+    if (S.schedules.length < 2) {
+      const first = S.activeSchedule();
+      S.db.schedules.push(Object.assign({}, first, { id: 'audit-pair', name: '对比课表B', courses: [] }));
+    }
+    U.action('open-compare', {});
+    ok('双人空课对比打开 compareModal（不再被重复 case 遮蔽）',
+      U.state.modal && U.state.modal.type === 'compare-pair' && !!document.querySelector('#modal-root [data-cmp="a"]'));
+    const selA = document.querySelector('#modal-root [data-cmp="a"]');
+    const other = S.schedules.find(s => s.id !== U.state.compare.a);
+    if (selA && other) {
+      selA.value = other.id;
+      selA.dispatchEvent(new Event('change', { bubbles: true }));
+      ok('双人空课对比 A/B 下拉切换生效', U.state.compare.a === other.id);
+    }
+    U.action('open-compare-multi', {});
+    ok('多课表空课对比仍正常打开',
+      U.state.modal && U.state.modal.type === 'compare' && !!document.querySelector('#modal-root [data-act="compare-toggle"]'));
+    U.state.modal = null; U.renderModal();
+    S.db.schedules = origSchedules;
+  }
+
+  // WebDAV 云端恢复后状态提示写入重建后的 DOM
+  {
+    const origFetch = window.fetch;
+    const backup = S.exportJSON();
+    window.fetch = () => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(backup) });
+    U.state.view = 'settings'; U.state.settingsPage = 'backup'; U.render();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('wd-url', 'https://dav.example.com/sakura/');
+    set('wd-user', 'demo');
+    set('wd-pass', 'secret');
+    U.action('webdav-download', {});
+    await new Promise(r => setTimeout(r, 200));
+    const txt = (document.getElementById('wd-status') || {}).textContent || '';
+    ok('WebDAV 云端恢复后提示仍在页面上可见', /已从云端恢复备份/.test(txt), txt);
+    window.fetch = origFetch;
+  }
+
+  // P2: WebDAV 密码不明文落 localStorage + 文件名防路径穿越
+  {
+    const WD = window.SakuraWebDAV;
+    await WD.setPassword('');
+    localStorage.setItem('sakura.webdav.pass.v1', 'legacy-pass');
+    await WD.loadPassword();
+    ok('WebDAV 旧明文密码迁移到安全后端并清除 localStorage',
+      WD.getPassword() === 'legacy-pass' && !localStorage.getItem('sakura.webdav.pass.v1'));
+    await WD.setPassword('new-pass');
+    ok('WebDAV 新密码不写入 localStorage',
+      WD.getPassword() === 'new-pass' && !localStorage.getItem('sakura.webdav.pass.v1') &&
+      sessionStorage.getItem('sakura.webdav.pass') === 'new-pass');
+    ok('WebDAV 文件名阻止 ../ 路径穿越',
+      WD.joinFileUrl('https://dav.example.com/sakura/', '../escape.json') === 'https://dav.example.com/sakura/sakura-backup.json' &&
+      WD.joinFileUrl('https://dav.example.com/sakura/', 'sub/backup.json') === 'https://dav.example.com/sakura/sub/backup.json');
   }
 
   const failed = results.filter(r => !r.pass);

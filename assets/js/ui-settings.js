@@ -288,6 +288,12 @@
         : '存储空间充足';
       const wd = (st.webdav && typeof st.webdav === 'object') ? st.webdav : {};
       const wdPass = (global.SakuraWebDAV && global.SakuraWebDAV.getPassword()) || '';
+      if (global.SakuraWebDAV && global.SakuraWebDAV.loadPassword && this.state.settingsPage === 'backup') {
+        global.SakuraWebDAV.loadPassword().then(p => {
+          const el = document.getElementById('wd-pass');
+          if (el && !el.value && p) el.value = p;
+        }).catch(() => {});
+      }
       const backupPanel =
         '<section class="panel"><div class="panel-head"><div><h2>完整备份与恢复</h2><p>JSON 备份包含所有课表、节次与外观设置；换设备时先导出，再在新设备恢复（恢复会覆盖本地数据）。</p></div></div>' +
         '<div class="backup-panel-body">' +
@@ -790,7 +796,7 @@
         case 'import-preview': html = this.importPreviewModal(); break;
         case 'import-feedback': html = this.importFeedbackModal(); break;
         case 'export-image': html = this.exportImageModal(); break;
-        case 'compare': html = this.compareModal(); break;
+        case 'compare-pair': html = this.compareModal(); break;
       }
       root.innerHTML = html;
       root.dataset.modalType = modal.type;

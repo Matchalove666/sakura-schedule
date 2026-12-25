@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.61.0',
+      date: '2026-12-25',
+      zh: {
+        title: '稳定性与安全修复：离线 OCR 双引擎兼容、空课对比与 WebDAV 加固',
+        items: [
+          '修复 Windows 桌面离线图片识别把连字符认成「一」导致节次、周次与教室解析错乱的问题，Windows OCR 与安卓 ML Kit 均能正确还原课表',
+          '修复「双人空课对比」入口被重复定义遮蔽的问题，双人对比与多课表对比现可分别打开，并支持下拉切换课表与周次',
+          'WebDAV 应用密码改为系统钥匙串 / 密钥库安全存储（网页端仅会话级），不再明文写入 localStorage；备份文件名拦截 ../ 路径穿越',
+          '修复 PWA 离线缓存漏掉 WebDAV 脚本、云端恢复后状态提示不显示，以及桌面 OCR 可用性误判与异常提示'
+        ]
+      },
+      en: {
+        title: 'Stability & security fixes: offline OCR, free-slot compare & WebDAV hardening',
+        items: [
+          'Fixed Windows desktop offline OCR misreading hyphens as a Chinese numeral, which broke period, week and room parsing; both Windows OCR and Android ML Kit now restore timetables correctly.',
+          'Fixed the two-person free-slot comparison entry being shadowed by duplicate cases; pair comparison and multi-schedule comparison now open separately, with working dropdowns.',
+          'WebDAV passwords now use the system keychain / Keystore (sessionStorage on the web) instead of plaintext localStorage; backup filenames reject ../ path traversal.',
+          'Fixed PWA offline cache missing webdav.js, missing status feedback after cloud restore, and desktop OCR availability / error handling.'
+        ]
+      }
+    },
+    {
       version: '1.60.0',
       date: '2026-12-25',
       zh: {

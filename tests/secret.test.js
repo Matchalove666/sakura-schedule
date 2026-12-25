@@ -69,6 +69,33 @@ async function t(name, fn) {
     assert.equal(Secret.getKey(), '');
   });
 
+  console.log('\nWebDAV 应用密码独立槽');
+  delete global.AndroidSakura;
+  await t('Web 后端 WebDAV 密码存 sessionStorage，独立于 AI Key', async () => {
+    await Secret.setWebdav('wd-pass-1');
+    assert.equal(mem['sakura.webdav.pass'], 'wd-pass-1');
+    assert.equal(await Secret.getWebdav(), 'wd-pass-1');
+    await Secret.setKey('sk-keep');
+    assert.equal(await Secret.getWebdav(), 'wd-pass-1');
+    assert.equal(Secret.getKey(), 'sk-keep');
+  });
+  let wdStored = '';
+  global.AndroidSakura = {
+    secretGet: () => stored,
+    secretSet: v => { stored = String(v == null ? '' : v); },
+    secretDelete: () => { stored = ''; },
+    webdavSecretGet: () => wdStored,
+    webdavSecretSet: v => { wdStored = String(v == null ? '' : v); }
+  };
+  await t('Android 后端 WebDAV 密码走独立 Keystore 槽，不覆盖 AI Key', async () => {
+    await Secret.setWebdav('wd-android');
+    assert.equal(wdStored, 'wd-android');
+    assert.equal(await Secret.getWebdav(), 'wd-android');
+    await Secret.setKey('sk-android-3');
+    assert.equal(wdStored, 'wd-android');
+    assert.equal(stored, 'sk-android-3');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exitCode = fail ? 1 : 0;
 })();

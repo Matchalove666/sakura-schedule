@@ -154,6 +154,16 @@ public class SakuraBridge {
     }
 
     @JavascriptInterface
+    public String webdavSecretGet() {
+        return SecretStore.getSlot(activity, "webdav");
+    }
+
+    @JavascriptInterface
+    public void webdavSecretSet(String value) {
+        SecretStore.setSlot(activity, "webdav", value);
+    }
+
+    @JavascriptInterface
     public void requestNotifications() {
         activity.runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= 33 &&

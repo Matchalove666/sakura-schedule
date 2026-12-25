@@ -80,25 +80,25 @@ ipcMain.handle('ai-request', async (event, payload) => {
   }
 });
 
-/* AI Key 保险箱：用系统钥匙串（safeStorage）加密后落盘，不写进网页 localStorage */
-const keyFile = () => path.join(app.getPath('userData'), 'sakura-key.bin');
+/* 敏感信息保险箱（AI Key / WebDAV 应用密码）：用系统钥匙串（safeStorage）加密后落盘，不写进网页 localStorage */
+const keyFile = slot => path.join(app.getPath('userData'), slot === 'webdav' ? 'sakura-webdav-key.bin' : 'sakura-key.bin');
 
-ipcMain.handle('sakura-keychain-get', () => {
+function readKey(slot) {
   try {
     if (!safeStorage.isEncryptionAvailable()) return '';
-    const p = keyFile();
+    const p = keyFile(slot);
     if (!fs.existsSync(p)) return '';
     return safeStorage.decryptString(fs.readFileSync(p));
   } catch (e) {
     return '';
   }
-});
+}
 
-ipcMain.handle('sakura-keychain-set', (event, payload) => {
+function writeKey(slot, payload) {
   try {
     if (!safeStorage.isEncryptionAvailable()) return false;
     const value = String((payload && payload.value) || '');
-    const p = keyFile();
+    const p = keyFile(slot);
     if (!value) {
       if (fs.existsSync(p)) fs.unlinkSync(p);
       return true;
@@ -108,17 +108,23 @@ ipcMain.handle('sakura-keychain-set', (event, payload) => {
   } catch (e) {
     return false;
   }
-});
+}
 
-ipcMain.handle('sakura-keychain-delete', () => {
+function deleteKey(slot) {
   try {
-    const p = keyFile();
+    const p = keyFile(slot);
     if (fs.existsSync(p)) fs.unlinkSync(p);
     return true;
   } catch (e) {
     return false;
   }
-});
+}
+
+ipcMain.handle('sakura-keychain-get', () => readKey('ai'));
+ipcMain.handle('sakura-keychain-set', (event, payload) => writeKey('ai', payload));
+ipcMain.handle('sakura-keychain-delete', () => deleteKey('ai'));
+ipcMain.handle('sakura-webdav-keychain-get', () => readKey('webdav'));
+ipcMain.handle('sakura-webdav-keychain-set', (event, payload) => writeKey('webdav', payload));
 
 /* 本机离线图片 OCR（Windows WinRT / macOS Vision / Linux Tesseract，零联网） */
 ipcMain.handle('ocr-available', async () => {

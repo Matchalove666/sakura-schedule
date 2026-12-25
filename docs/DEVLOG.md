@@ -117,7 +117,7 @@
 
 ---
 
-## 5. 当前状态（v1.60.0，2026-12-25）
+## 5. 当前状态（v1.61.0，2026-12-25）
 
 - 能跑：网页 / PWA / Android（WebView 壳 + 原生桥）/ Electron 桌面壳源码；逻辑测试、UI 冒烟与安卓原生纯逻辑测试（`npm run test:android`，需 JDK）全部通过（数量以 `npm test` / `npm run test:ui` 实际输出为准），`npm run build` 单文件构建通过。
 - 已统一：品牌、包名 `cn.sakura.schedule`、存储键 `sakura.db.v1`、分享码 `SAKURA1-`；简中 / 繁中 / English 三语界面（含软件名与桌面图标名）；四套主题（暮砂 / 樱花 / 素雅 / 深色）。
@@ -835,3 +835,11 @@ CSV 导入（好 / 坏）、JSON 备份与恢复（好 / 坏）、导出 CSV / I
 - 前端模块拆分：`ui.js`（原约 1 万行）拆为 `ui.js` 核心（状态/渲染/侧栏/顶栏/周视图/今日 + `SakuraUI` / `SakuraUIKit` 导出）与 `ui-import.js`（导入导出/配置流程/课程时间滚轮/账号同步）、`ui-settings.js`（设置页/弹层/权限自检/版本检测与公告）、`ui-ai.js`、`ui-gestures.js`（事件/手势/拖动/临时调整）、`ui-actions.js`（动作分发/配置与同步动作/定时），子文件用 `Object.assign(K.UI, {...})` 挂回同一命名空间；`app.css`（原约 5200 行）按章节拆为 `base.css`、`views.css`、`components.css`、`timetable.css`、`profile.css`、`features.css`、`import.css`、`polish.css`（`index.html` 加载顺序即层叠顺序，内容与拆分前一致）；`index.html` 脚本与样式引用、`sw.js` 预缓存清单同步更新；`checkVersion()` 增加请求序号守卫修复启动时版本检测竞态。
 - 安卓原生纯逻辑单测：新增 `NativeLogic.java`（`parseContentRangeTotal` / `isZipMagic` / `sanitizeFilename` / `alarmRequestCode`，不依赖 Android 框架），`SakuraBridge` 与 `AlarmScheduler` 对应方法改为委托调用；新增 `NativeLogicTest.java`（纯 `main` + 自写断言，23 项）与 `tools/android-test.mjs`（自动查找 JAVA_HOME / `.android-build/jdk` / PATH 的 `javac`、`java`，`-encoding UTF-8` 编译运行，失败非零退出）；`package.json` 新增 `test:android` 脚本，CI `build-android` job 在 JDK 17 之后增加运行步骤。
 - 实测：`npm test`、`npm run test:ui`（含新增 3 项：关闭动态反馈删除待办不建粒子画布、开启动态反馈仍生成粒子画布、英文公告显示内置英文条目）、`npm run test:android`（23 通过）、`npm run build` 全部通过；版本 v1.57.0（versionCode 188）。
+
+## 51. 全量体检后的七项修复（v1.61.0，2026-12-25）
+
+- 现象：对 v1.60.0 做只读全量体检（392 项逻辑 / 263 项 UI 冒烟 / 文档校验 / 无头 Edge 模拟 100+ 步）发现 7 项问题，全部修复并补回归测试。
+- P0：Windows WinRT 中文 OCR 把连字符识别为汉字「一」，导致 `parseOcrTimetable` 节次列失效、周次/教室错乱（标准截图解析出 11 门错课）。`ocrNormDigits` 归一「数字/字母 + 一 + 数字」、`ocrClean` 接入归一化、同列聚块阈值放宽到 2.4 倍行高以容忍漏识教师行；真实 Windows OCR 与 Android ML Kit 样本均恢复为 9 门课、warnings 为空。
+- P1：拆分 `ui-settings.js` 重复 `case 'compare'` 与 `ui-actions.js` 重复 `case 'open-compare'`（双人对比 `compare-pair` / `open-compare`，多课表对比 `compare` / `open-compare-multi`），补 `data-cmp` change 处理与节次钳制；`sw.js` 补 `webdav.js` 且 `check-docs.mjs` 加资源覆盖校验；WebDAV `setMsg` 动态取 `#wd-status`，恢复后提示不再丢失。
+- P2：WebDAV 密码走 `SakuraSecret.getWebdav/setWebdav`（Android Keystore 独立槽 / Electron safeStorage 独立文件 / Web sessionStorage），旧明文迁移后清除；`joinFileUrl` 拦截 `../`；`node-ocr.js` 的 macOS Vision 编译探测、成功才缓存、输出取最后一行合法 JSON。
+- 测试：逻辑 392 → 395（importer 44 → 45、secret 8 → 10），UI 冒烟 263 → 270；`node tools/check-docs.mjs` 通过；README / README.en / HANDOFF / ARCHITECTURE / BUILDING / CHANGELOG / release-notes 同步。版本 v1.61.0（versionCode 210）。

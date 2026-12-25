@@ -886,3 +886,9 @@ v1.1 的分区页在 v1.5 改成「搜索 + 分组列表 + 二级详情」：
 - **界面回调**：底部导航栏恢复清爽实底（去除毛玻璃与选中选项胶囊色块，保留 4 图标弹性动画）；课程块课名移除过重加粗恢复原状；个人页顶部恢复设置搜索框（`#set-q`）与关键词过滤。
 - **主流课表软件导入**：`importer.js` 新增 `parseThirdPartySchedule`，自动识别 WakeUp（`.wakeup_schedule`）、拾光课程表、小爱课程表、超级/纯纯/嘎嘎课程表（`.json`）与通用日历（`.ics`）；导入页新增「从主流课程表软件导入」专属卡片。
 - 版本 v1.55.0（versionCode 159）；逻辑 348 → 350（importer 43、i18n 40），UI 冒烟 250 → 251。
+
+### 10.45 全量体检修复：OCR 双引擎兼容、空课对比入口与 WebDAV 加固（v1.61.0）
+
+- **离线 OCR 双引擎**：`importer.js` 的 `ocrNormDigits` / `ocrClean` 归一化 WinRT 把连字符认成「一」的误识，同列聚块阈值放宽至 2.4 倍行高；`node-ocr.js` 的 macOS 可用性检测验证 Vision 可编译、`ocrAvailable()` 只缓存成功、输出解析取最后一行合法 JSON。
+- **对比弹窗去重**：`compare-pair`（双人空课对比 `compareModal`）与 `compare`（多课表对比 `compareSchedulesModal`）分流，`open-compare` 与 `open-compare-multi` 对应两个入口，补 `data-cmp` change 处理。
+- **WebDAV 安全与反馈**：密码经 `SakuraSecret.getWebdav/setWebdav` 走 Keystore / safeStorage / sessionStorage 独立槽并迁移清除旧明文；文件名防 `../` 路径穿越；`setMsg` 动态取状态节点；`sw.js` 补 `webdav.js` 且 `tools/check-docs.mjs` 校验离线资源清单完整性。

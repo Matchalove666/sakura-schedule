@@ -240,7 +240,7 @@ CI 跑语法检查、逻辑测试、单文件构建、UI 冒烟（`windows-lates
 
 ### 10.3 提交前自检
 
-1. 跑 `node tools/check-docs.mjs`（CI 的 `test` job 也跑，不通过直接挂）：校验全部版本号标记一致，并拦截活文档（`README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/USER_GUIDE.md`、`docs/HANDOFF.md` 的「已完成」之前、`docs/ARCHITECTURE.md` §10.8 之前、`docs/DEVLOG.md` §5「当前状态」）里写死的测试数量。
+1. 跑 `node tools/check-docs.mjs`（CI 的 `test` job 也跑，不通过直接挂）：校验全部版本号标记一致、index.html 本地资源全部在 sw.js ASSETS 中，并拦截活文档（`README.md`、`README.en.md`、`CONTRIBUTING.md`、`docs/USER_GUIDE.md`、`docs/HANDOFF.md` 的「已完成」之前、`docs/ARCHITECTURE.md` §10.8 之前、`docs/DEVLOG.md` §5「当前状态」）里写死的测试数量。
 2. `README.md` 与 `README.en.md` 的状态、数字、功能清单逐条对照，中英必须一致；活文档里只写「以实际输出为准」，不写具体测试数量。
 3. `CHANGELOG.md` 有对应版本条目，底部链接定义指向该版本。
 4. 截图放在 `docs/screenshots/`，不要夹带真实课程数据（演示课表是虚构的）。

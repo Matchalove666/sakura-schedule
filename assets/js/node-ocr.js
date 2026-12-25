@@ -103,6 +103,8 @@ async function checkWindowsOcr() {
 async function checkDarwinOcr() {
   try {
     if (!fs.existsSync('/usr/bin/swift')) return false;
+    /* 仅检查 swift 存在不够：还要确认 Vision 框架可编译，否则 ocrAvailable 误报 true */
+    await execAsync('/usr/bin/swift', ['-e', 'import Foundation; import Vision; import AppKit'], { timeout: 20000 });
     return true;
   } catch (e) {
     return false;
@@ -119,12 +121,24 @@ async function checkLinuxOcr() {
 }
 
 async function ocrAvailable() {
-  if (availCache !== null) return availCache;
-  if (process.platform === 'win32') availCache = await checkWindowsOcr();
-  else if (process.platform === 'darwin') availCache = await checkDarwinOcr();
-  else if (process.platform === 'linux') availCache = await checkLinuxOcr();
-  else availCache = false;
-  return availCache;
+  if (availCache === true) return true;
+  let ok = false;
+  if (process.platform === 'win32') ok = await checkWindowsOcr();
+  else if (process.platform === 'darwin') ok = await checkDarwinOcr();
+  else if (process.platform === 'linux') ok = await checkLinuxOcr();
+  /* 只缓存成功结果：首次检测因临时故障失败时不永久锁死，下次可重试 */
+  if (ok) availCache = true;
+  return ok;
+}
+
+/* PowerShell / Swift 输出可能夹杂进度或编译告警，取最后一行合法 JSON */
+function parseOcrJson(stdout, label) {
+  const lines = String(stdout || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].charAt(0) !== '{' || lines[i].slice(-1) !== '}') continue;
+    try { return JSON.parse(lines[i]); } catch (e) { /* 继续向前找 */ }
+  }
+  throw new Error(label + '返回了无法解析的结果');
 }
 
 function decodeDataUrl(dataUrl) {
@@ -210,7 +224,7 @@ async function runWindowsOcr(imgPath) {
 
   const env = Object.assign({}, process.env, { SAKURA_OCR_PATH: imgPath });
   const { stdout } = await execAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', psEncoded(script)], { env });
-  const parsed = JSON.parse(stdout.trim());
+  const parsed = parseOcrJson(stdout, 'Windows 离线 OCR');
   const lines = (parsed.lines || []).map(ln => {
     const els = Array.isArray(ln.els) ? ln.els : [];
     const smartText = els.length ? joinOcrElements(els) : String(ln.t || '').trim();
@@ -242,7 +256,9 @@ async function runDarwinOcr(imgPath) {
     'req.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]',
     'req.usesLanguageCorrection = true',
     'let handler = VNImageRequestHandler(cgImage: cg, options: [:])',
-    'try handler.perform([req])',
+    'do { try handler.perform([req]) } catch {',
+    '  print("{\\"ok\\":false,\\"error\\":\\"识别失败\\"}"); exit(0)',
+    '}',
     'var lines: [[String: Any]] = []',
     'for obs in (req.results ?? []) {',
     '  guard let top = obs.topCandidates(1).first else { continue }',
@@ -259,7 +275,7 @@ async function runDarwinOcr(imgPath) {
   ].join('\n');
   const env = Object.assign({}, process.env, { SAKURA_OCR_PATH: imgPath });
   const { stdout } = await execAsync('/usr/bin/swift', ['-e', swiftCode], { env });
-  const parsed = JSON.parse(stdout.trim());
+  const parsed = parseOcrJson(stdout, 'macOS 离线 OCR');
   if (!parsed || parsed.ok === false) throw new Error((parsed && parsed.error) || '识别失败');
   return parsed;
 }

@@ -1238,12 +1238,15 @@
   function ocrNormDigits(s) {
     return String(s || '')
       .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFF10 + 48))
-      .replace(/節/g, '节');
+      .replace(/節/g, '节')
+      /* Windows WinRT 中文 OCR 常把连字符「-」认成汉字「一」：第1一2节 / 1一16周 / 教B一302。
+         仅归一化「数字或字母 + 一 + 数字」，避免误伤「大一」「第一二节」等正常中文。 */
+      .replace(/([0-9A-Za-z])\s*一\s*(?=[0-9])/g, '$1-');
   }
 
   /* 清理 OCR 行两端的竖线、货币符号等噪声，并把「1-16 周」里的空格去掉 */
   function ocrClean(s) {
-    return String(s || '').replace(/\s+/g, ' ').trim()
+    return ocrNormDigits(String(s || '').replace(/\s+/g, ' ').trim())
       .replace(/^[|｜丨¦$¢£¥'"“”‘’`~_=+*•·\-\s]+/, '')
       .replace(/[|｜丨¦/\\,，;；:：~_=+*•·\-\s]+$/, '')
       .replace(/(\d)\s*周/g, '$1周')
@@ -2187,7 +2190,9 @@
       let cur = [];
       loose.forEach(l => {
         const last = cur[cur.length - 1];
-        if (last && (l.y - (last.y + last.h)) > medH * 0.9) {
+        /* 单元格内可能因 OCR 漏识某行（如教师名）出现较大空档，放宽到 2.4 倍行高；
+           相邻节次行间距远大于此值，不会把不同行带粘在一起 */
+        if (last && (l.y - (last.y + last.h)) > medH * 2.4) {
           emitBlockParts(col.day, cur, null);
           cur = [];
         }

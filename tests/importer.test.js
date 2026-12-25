@@ -685,6 +685,78 @@ t('繁体表头、中文连续节次（第一二节/第九十节）与跨列同�
   assert.equal(b.sessions[0].weeks.length, 12);
 });
 
+console.log('\nWindows 离线 OCR（WinRT 连字符误识为「一」）');
+
+t('WinRT 把连字符认成「一」时仍能解析节次、周次与教室', () => {
+  /* 真实 Windows WinRT 中文 OCR 输出：第1一2节 / 1一15周 / 教A一101 / 5一12周 */
+  const lines = [
+    ocrLine("2026·2027学年第一学期个人课表", 25, 30, 406, 26),
+    ocrLine("星期四", 568, 87, 53, 17),
+    ocrLine("数据结构", 535, 283, 75, 19),
+    ocrLine("1一12周", 536, 337, 50, 14),
+    ocrLine("星期五", 700, 87, 53, 17),
+    ocrLine("线性代数", 667, 148, 76, 19),
+    ocrLine("1一8周", 668, 202, 40, 14),
+    ocrLine("教B一302", 667, 225, 60, 15),
+    ocrLine("星期六", 831, 87, 54, 17),
+    ocrLine("星期日", 963, 87, 52, 17),
+    ocrLine("第1一2节", 48, 147, 62, 17),
+    ocrLine("第3一4节", 48, 282, 62, 17),
+    ocrLine("第5一6节", 48, 417, 62, 17),
+    ocrLine("第7一8节", 48, 563, 62, 17),
+    ocrLine("第9一1 0节", 43, 698, 71, 17),
+    ocrLine("第11一12节", 39, 833, 80, 17),
+    ocrLine("星期一", 173, 87, 53, 17),
+    ocrLine("高等数学A", 140, 148, 90, 19),
+    ocrLine("张伟", 140, 177, 31, 15),
+    ocrLine("1一15周", 142, 202, 48, 14),
+    ocrLine("教A一101", 140, 225, 59, 15),
+    ocrLine("体育（篮球）", 140, 418, 90, 19),
+    ocrLine("1一16周（单）", 141, 471, 76, 16),
+    ocrLine("大学物理", 272, 283, 76, 19),
+    ocrLine("刘洋", 272, 312, 32, 15),
+    ocrLine("1一16周", 273, 337, 49, 14),
+    ocrLine("理科楼C105", 272, 360, 86, 15),
+    ocrLine("形势与政策", 272, 699, 95, 19),
+    ocrLine("吴敏", 272, 727, 32, 15),
+    ocrLine("5一12周", 273, 753, 49, 14),
+    ocrLine("教A一403", 272, 776, 61, 15),
+    ocrLine("星期三", 436, 87, 54, 17),
+    ocrLine("大学英语（三", 404, 148, 102, 19),
+    ocrLine("1一16周", 405, 202, 49, 14),
+    ocrLine("外语楼B203", 404, 224, 85, 16),
+    ocrLine("程序设计基础", 404, 564, 113, 19),
+    ocrLine("周涛", 404, 593, 31, 15),
+    ocrLine("1一16周", 405, 618, 49, 14),
+    ocrLine("信息楼机房205", 404, 641, 107, 15),
+    ocrLine("信楼机房301", 535, 360, 105, 15),
+    ocrLine("中国近现代史", 668, 418, 112, 19),
+    ocrLine("纲要", 667, 447, 38, 19),
+    ocrLine("孙丽", 667, 475, 32, 14),
+    ocrLine("1一16周", 668, 500, 49, 14),
+    ocrLine("教C一201", 667, 523, 59, 15),
+  ];
+  const out = T.parseOcrTimetable(ocrOf(lines, 1080, 880), 18);
+  assert.equal(out.courses.length, 9, '应解析出 9 门课，实际 ' + out.courses.length);
+  assert.deepEqual(out.warnings, []);
+  const by = n => out.courses.find(c => c.name === n);
+  const math = by('高等数学A');
+  assert.ok(math && math.teacher === '张伟' && math.location === '教A-101');
+  assert.equal(math.sessions[0].day, 1);
+  assert.equal(math.sessions[0].start, 1);
+  assert.equal(math.sessions[0].end, 2);
+  assert.equal(math.sessions[0].weeks.length, 15);
+  const pe = by('体育（篮球）');
+  assert.ok(pe && pe.sessions[0].day === 1 && pe.sessions[0].start === 5 && pe.sessions[0].end === 6);
+  assert.deepEqual(pe.sessions[0].weeks, [1, 3, 5, 7, 9, 11, 13, 15]);
+  const policy = by('形势与政策');
+  assert.ok(policy && policy.location === '教A-403' && policy.teacher === '吴敏');
+  assert.deepEqual(policy.sessions[0].weeks, [5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(by('大学英语（三').location, '外语楼B203');
+  assert.equal(by('数据结构').location, '信楼机房301');
+  assert.equal(by('线性代数').location, '教B-302');
+});
+
 t('桌面离线 OCR 驱动词距拼接 joinOcrElements 与 dataUrl 解码', () => {
   const nodeOcr = require('../assets/js/node-ocr');
   const joined = nodeOcr.joinOcrElements([

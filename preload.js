@@ -10,11 +10,15 @@ contextBridge.exposeInMainWorld('electronAi', {
   request: (payload) => ipcRenderer.invoke('ai-request', payload)
 });
 
-/* AI Key 走系统钥匙串（safeStorage：Windows DPAPI / macOS Keychain / Linux 密钥环） */
+/* AI Key 与 WebDAV 应用密码走系统钥匙串（safeStorage：Windows DPAPI / macOS Keychain / Linux 密钥环） */
 contextBridge.exposeInMainWorld('sakuraKeychain', {
   get: () => ipcRenderer.invoke('sakura-keychain-get'),
   set: (value) => ipcRenderer.invoke('sakura-keychain-set', { value }),
   delete: () => ipcRenderer.invoke('sakura-keychain-delete')
+});
+contextBridge.exposeInMainWorld('sakuraWebdavKeychain', {
+  get: () => ipcRenderer.invoke('sakura-webdav-keychain-get'),
+  set: (value) => ipcRenderer.invoke('sakura-webdav-keychain-set', { value })
 });
 
 /* 本机离线图片文字识别（不联网、不需要 API Key） */

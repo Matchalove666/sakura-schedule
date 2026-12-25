@@ -10,6 +10,7 @@
   'use strict';
 
   const WEB_KEY = 'sakura.ai.key';
+  const WEBDAV_KEY = 'sakura.webdav.pass';
   let cached = '';       // 内存缓存的解密结果
   let loaded = false;
 
@@ -75,12 +76,45 @@
     }
   }
 
+  /* WebDAV 应用密码独立槽：与 AI Key 同样走系统钥匙串 / Keystore，网页端只存 sessionStorage，
+     不写进 localStorage 或 JSON 备份。 */
+  async function getWebdav() {
+    const b = backend();
+    try {
+      if (b === 'android') return (global.AndroidSakura.webdavSecretGet && global.AndroidSakura.webdavSecretGet()) || '';
+      if (b === 'electron') return (global.sakuraWebdavKeychain && (await global.sakuraWebdavKeychain.get())) || '';
+      return global.sessionStorage ? (global.sessionStorage.getItem(WEBDAV_KEY) || '') : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async function setWebdav(v) {
+    const val = String(v == null ? '' : v);
+    const b = backend();
+    try {
+      if (b === 'android') {
+        if (global.AndroidSakura.webdavSecretSet) global.AndroidSakura.webdavSecretSet(val);
+      } else if (b === 'electron') {
+        if (global.sakuraWebdavKeychain) await global.sakuraWebdavKeychain.set(val);
+      } else if (global.sessionStorage) {
+        if (val) global.sessionStorage.setItem(WEBDAV_KEY, val);
+        else global.sessionStorage.removeItem(WEBDAV_KEY);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   global.SakuraSecret = {
     backend,
     load,
     getKey,
     setKey,
     deleteKey,
+    getWebdav,
+    setWebdav,
     hasLoaded,
     hasSecure() { return backend() !== 'web'; }
   };

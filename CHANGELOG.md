@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.61.0] - 2026-12-25
+
+### Fixed
+
+- **Windows 桌面离线 OCR 与课表解析器兼容（`assets/js/importer.js` / `assets/js/node-ocr.js`）**：WinRT 中文 OCR 会把连字符「-」误识为汉字「一」（`第1一2节`、`1一16周`、`教A一101`），`ocrNormDigits` 与 `ocrClean` 现在仅在「数字或字母 + 一 + 数字」场景归一化为连字符，并放宽同列行距阈值以容忍 OCR 漏识教师行；真实截图实测 Windows OCR 与 Android ML Kit 均解析出 9 门课且无警告。另：macOS Vision 可用性改为验证框架可编译、`ocrAvailable()` 只缓存成功结果、Swift/PowerShell 输出改为取最后一行合法 JSON。
+- **空课对比双入口互不遮蔽（`ui-actions.js` / `ui-settings.js` / `ui-gestures.js` / `ui-import.js`）**：拆分重复的 `case 'compare'` 与 `case 'open-compare'`，双人对比改用 `compare-pair` + `open-compare`，多课表对比保留 `compare` + `open-compare-multi`，并为双人对比下拉补 `data-cmp` change 处理与节次循环钳制。
+- **WebDAV 云端恢复反馈（`ui-actions.js`）**：`setMsg` 改为每次按 id 重新获取 `#wd-status`，不再写入 `render()` 前的旧 DOM 节点，恢复成功或格式错误提示均可见。
+- **PWA 离线缓存（`sw.js` / `tools/check-docs.mjs`）**：补入 `assets/js/webdav.js`，`check-docs.mjs` 新增「index.html 本地脚本/样式全部在 sw.js ASSETS 中」校验，防止再次遗漏。
+
+### Security
+
+- **WebDAV 应用密码安全存储（`secret.js` / `webdav.js` / `main.js` / `preload.js` / `SakuraBridge.java` / `SecretStore.java`）**：由明文 `localStorage` 迁移到 Android Keystore（独立 `webdav` 槽）、Electron safeStorage（`sakura-webdav-key.bin`）与网页端 `sessionStorage`，旧明文读取后自动清除，不进入 JSON 备份；文件名增加 `../` 路径穿越拦截。
+
+### Tests
+
+- 逻辑 392 → 395（importer 44 → 45：WinRT 真实 OCR 回归；secret 8 → 10：WebDAV 独立槽）；UI 冒烟 263 → 270（两个对比入口、data-cmp 切换、WebDAV 恢复反馈、密码迁移与路径穿越）。
+
 ## [1.60.0] - 2026-12-25
 
 ### Added
@@ -2121,7 +2138,7 @@ UI 冒烟 +6 项断言。）
 - One-off temporary overrides (`move`/`cancel`) keyed by session + date.
 - Domain and browser smoke tests.
 
-[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.56.2...HEAD
+[Unreleased]: https://github.com/Matchalove666/sakura-schedule/compare/v1.61.0...HEAD
 [1.56.2]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.2
 [1.56.1]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.1
 [1.56.0]: https://github.com/Matchalove666/sakura-schedule/releases/tag/v1.56.0

@@ -380,7 +380,7 @@
         '<button class="btn btn-sm" data-act="gen-qr">' + ICON.qr + ' 二维码</button>' +
         '<button class="btn btn-sm" data-act="copy-share">复制</button>' +
         '<button class="btn btn-sm btn-primary" data-act="import-share">导入这段码</button>' +
-        '<button class="btn btn-sm" data-act="open-compare">对比共同空课</button></div>' +
+        '<button class="btn btn-sm" data-act="open-compare-multi">对比共同空课</button></div>' +
       '</section>';
 
       const exportCard = '<section class="tool" data-feature-card="export">' +

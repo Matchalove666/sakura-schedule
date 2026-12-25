@@ -119,6 +119,19 @@ for (const doc of LIVE_DOCS) {
   }
 }
 
+/* ---------- 3. PWA 离线缓存清单覆盖 index.html 的本地脚本/样式 ---------- */
+
+const html = read('index.html');
+const sw = read('sw.js');
+const swAssets = new Set([...sw.matchAll(/'(\.\/[^']+)'/g)].map(m => m[1].replace(/^\.\//, '')));
+const localRefs = [
+  ...[...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]),
+  ...[...html.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map(m => m[1])
+].filter(x => !/^https?:\/\//i.test(x));
+for (const ref of localRefs) {
+  if (!swAssets.has(ref)) fail('sw.js', 0, `ASSETS 漏掉 index.html 引用的本地资源 ${ref}（离线时该资源不可用）`);
+}
+
 /* ---------- 输出 ---------- */
 
 if (problems.length) {

@@ -429,11 +429,11 @@
       const busyB = new Set();
       occA.forEach(b => {
         if (b.dim || b.stopped) return;
-        for (let s = b.session.start; s <= b.session.end; s++) busyA.add(b.day + ':' + s);
+        for (let s = Math.max(1, b.session.start); s <= Math.min(maxSec, b.session.end); s++) busyA.add(b.day + ':' + s);
       });
       occB.forEach(b => {
         if (b.dim || b.stopped) return;
-        for (let s = b.session.start; s <= b.session.end; s++) busyB.add(b.day + ':' + s);
+        for (let s = Math.max(1, b.session.start); s <= Math.min(maxSec, b.session.end); s++) busyB.add(b.day + ':' + s);
       });
       let freeCount = 0;
       const head = '<div class="cmp-cell is-head"></div>' +
@@ -1271,6 +1271,13 @@
 
       document.addEventListener('change', e => {
         const t = e.target;
+        if (t.dataset.cmp) {
+          const cmp = self.state.compare;
+          if (!cmp) return;
+          cmp[t.dataset.cmp] = t.dataset.cmp === 'week' ? Math.max(1, Number(t.value) || 1) : t.value;
+          self.renderModal();
+          return;
+        }
         if (t.id === 'bg-file') { self.setBgFromFile(t.files && t.files[0]); return; }
         if (t.id === 'font-file') { self.setCustomFontFromFile(t.files && t.files[0]); t.value = ''; return; }
         if (t.dataset.expOpt && self.state.exportImg) {

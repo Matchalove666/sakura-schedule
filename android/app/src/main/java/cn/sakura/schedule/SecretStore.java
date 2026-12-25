@@ -14,17 +14,27 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** AI API Key 的安全存储：用 Android Keystore 的 AES/GCM 加密后存 SharedPreferences。
- *  密钥本身留在系统密钥库（不可导出），密文 + IV 落 SharedPreferences。 */
+/** 敏感信息的安全存储（AI API Key / WebDAV 应用密码）：用 Android Keystore 的 AES/GCM 加密后存 SharedPreferences。
+ *  密钥本身留在系统密钥库（不可导出），密文 + IV 落 SharedPreferences；不同 slot 用不同偏好文件与键。 */
 public final class SecretStore {
 
     private static final String ANDROID_KEYSTORE = "AndroidKeyStore";
     private static final String ALIAS = "sakura_ai_key";
     private static final String PREFS = "sakura_secret";
-    private static final String PREF_IV = "iv";
-    private static final String PREF_CT = "ct";
 
     private SecretStore() {
+    }
+
+    private static String prefsOf(String slot) {
+        return "ai".equals(slot) ? PREFS : PREFS + "_" + slot;
+    }
+
+    private static String ivKey(String slot) {
+        return "ai".equals(slot) ? "iv" : slot + "_iv";
+    }
+
+    private static String ctKey(String slot) {
+        return "ai".equals(slot) ? "ct" : slot + "_ct";
     }
 
     private static SecretKey getOrCreateKey() throws Exception {
@@ -42,10 +52,15 @@ public final class SecretStore {
     }
 
     public static String get(Context ctx) {
+        return getSlot(ctx, "ai");
+    }
+
+    public static String getSlot(Context ctx, String slot) {
         try {
-            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            String iv = sp.getString(PREF_IV, null);
-            String ct = sp.getString(PREF_CT, null);
+            if (slot == null || slot.isEmpty()) slot = "ai";
+            SharedPreferences sp = ctx.getSharedPreferences(prefsOf(slot), Context.MODE_PRIVATE);
+            String iv = sp.getString(ivKey(slot), null);
+            String ct = sp.getString(ctKey(slot), null);
             if (iv == null || ct == null) return "";
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
@@ -56,18 +71,23 @@ public final class SecretStore {
     }
 
     public static boolean set(Context ctx, String plaintext) {
+        return setSlot(ctx, "ai", plaintext);
+    }
+
+    public static boolean setSlot(Context ctx, String slot, String plaintext) {
         try {
-            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (slot == null || slot.isEmpty()) slot = "ai";
+            SharedPreferences sp = ctx.getSharedPreferences(prefsOf(slot), Context.MODE_PRIVATE);
             if (plaintext == null || plaintext.length() == 0) {
-                sp.edit().remove(PREF_IV).remove(PREF_CT).apply();
+                sp.edit().remove(ivKey(slot)).remove(ctKey(slot)).apply();
                 return true;
             }
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
             byte[] ct = c.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
             sp.edit()
-                    .putString(PREF_IV, Base64.encodeToString(c.getIV(), Base64.NO_WRAP))
-                    .putString(PREF_CT, Base64.encodeToString(ct, Base64.NO_WRAP))
+                    .putString(ivKey(slot), Base64.encodeToString(c.getIV(), Base64.NO_WRAP))
+                    .putString(ctKey(slot), Base64.encodeToString(ct, Base64.NO_WRAP))
                     .apply();
             return true;
         } catch (Throwable e) {
@@ -76,9 +96,14 @@ public final class SecretStore {
     }
 
     public static void delete(Context ctx) {
+        deleteSlot(ctx, "ai");
+    }
+
+    public static void deleteSlot(Context ctx, String slot) {
         try {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().remove(PREF_IV).remove(PREF_CT).apply();
+            if (slot == null || slot.isEmpty()) slot = "ai";
+            ctx.getSharedPreferences(prefsOf(slot), Context.MODE_PRIVATE)
+                    .edit().remove(ivKey(slot)).remove(ctKey(slot)).apply();
         } catch (Throwable ignored) {
         }
     }

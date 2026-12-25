@@ -1074,7 +1074,7 @@
           const active = S.activeSchedule();
           const other = S.schedules.find(x => x.id !== active.id) || S.schedules[0];
           this.state.compare = { a: active.id, b: other.id, week: currentWeek(active) };
-          this.state.modal = { type: 'compare' };
+          this.state.modal = { type: 'compare-pair' };
           this.renderModal();
           break;
         }
@@ -1650,7 +1650,7 @@
           this.renderModal();
           break;
         }
-        case 'open-compare': {
+        case 'open-compare-multi': {
           const allIds = (S.schedules || []).slice(0, 2).map(s => s.id);
           this.state.modal = { type: 'compare', ids: allIds, week: this.state.week || currentWeek(S.activeSchedule()) };
           this.renderModal();
@@ -1982,8 +1982,9 @@
           const filename = String((document.getElementById('wd-file') || {}).value || 'sakura-backup.json').trim() || 'sakura-backup.json';
           S.updateSettings({ webdav: { url, username, filename } });
           WD.setPassword(password);
-          const statusEl = document.getElementById('wd-status');
+          /* 每次按 id 重新取状态节点：恢复备份后会 render() 重建设置页，旧引用会脱离 DOM */
           const setMsg = (m, bad) => {
+            const statusEl = document.getElementById('wd-status');
             if (statusEl) {
               statusEl.textContent = i18nText(m);
               statusEl.style.color = bad ? 'var(--danger, #c64545)' : 'var(--ink-3)';

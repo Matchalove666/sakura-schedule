@@ -6,7 +6,8 @@
 (function (global) {
   'use strict';
 
-  const PASS_KEY = 'sakura.webdav.pass.v1';
+  const PASS_KEY = 'sakura.webdav.pass.v1'; /* 旧版明文键：仅用于一次性迁移清除 */
+  let passCache = '';
 
   function normalizeBaseUrl(raw) {
     let s = String(raw || '').trim().replace(/[\r\n\t]/g, '');
@@ -18,7 +19,9 @@
   function joinFileUrl(baseUrl, filename) {
     const base = normalizeBaseUrl(baseUrl);
     if (!base) return '';
-    const file = String(filename || 'sakura-backup.json').trim().replace(/^\/+/, '') || 'sakura-backup.json';
+    let file = String(filename || 'sakura-backup.json').trim().replace(/\\/g, '/').replace(/^\/+/, '');
+    /* 防路径穿越：禁止 .. 目录段与控制字符，保留安全的单层或子目录文件名 */
+    if (!file || /(^|\/)\.\.(\/|$)/.test(file) || /[\r\n\0]/.test(file)) file = 'sakura-backup.json';
     return base + encodeURIComponent(file).replace(/%2F/g, '/');
   }
 
@@ -31,15 +34,40 @@
   }
 
   function getPassword() {
-    try { return localStorage.getItem(PASS_KEY) || ''; } catch (e) { return ''; }
+    return passCache;
   }
 
-  function setPassword(val) {
+  /* 从安全后端（Android Keystore / Electron safeStorage / Web sessionStorage）加载密码，
+     并把旧版明文 localStorage 密码迁移后清除，避免凭据长期留在 localStorage。 */
+  async function loadPassword() {
+    const sec = global.SakuraSecret;
     try {
-      const v = String(val || '');
-      if (v) localStorage.setItem(PASS_KEY, v);
-      else localStorage.removeItem(PASS_KEY);
+      passCache = sec && sec.getWebdav ? (await sec.getWebdav()) : '';
+    } catch (e) {
+      passCache = '';
+    }
+    try {
+      const legacy = localStorage.getItem(PASS_KEY);
+      if (legacy) {
+        if (!passCache) {
+          passCache = legacy;
+          if (sec && sec.setWebdav) await sec.setWebdav(legacy);
+        }
+        localStorage.removeItem(PASS_KEY);
+      }
     } catch (e) { /* 忽略存储异常 */ }
+    return passCache;
+  }
+
+  async function setPassword(val) {
+    const v = String(val == null ? '' : val);
+    passCache = v;
+    try { localStorage.removeItem(PASS_KEY); } catch (e) { /* 忽略 */ }
+    const sec = global.SakuraSecret;
+    if (sec && sec.setWebdav) {
+      try { await sec.setWebdav(v); } catch (e) { /* 忽略存储异常 */ }
+    }
+    return passCache;
   }
 
   function mkFetch(fetchFn) {
@@ -130,6 +158,7 @@
     joinFileUrl,
     authHeader,
     getPassword,
+    loadPassword,
     setPassword,
     testConnection,
     uploadBackup,
