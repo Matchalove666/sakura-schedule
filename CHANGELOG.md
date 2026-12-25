@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.61.1] - 2026-12-25
+
+### Fixed
+
+- **285 所高校适配脚本全量审计加固（`edu.js`）**：
+  - 补全缺失包裹键：`courses`、`courseInfo`、`Data`、`kcb`、`scheduleList`。
+  - 补全缺失字段别名：`zcstr`、`building`、`classTime`、`weekStr`、`weeksStr`。
+  - 修复 `fetchServiceHallTimetable()` 中 `parseServiceHallData(body) || parseAiSchedulePayload(body)` 因真值错误对象短路导致 `AISchedule` 格式未执行的问题。
+  - 修复 `parseWeeksText()` 在混合周次（如 `1-4周,6-12周(双)`）时把末尾 `(双)` 误应用到已带 `周` 的前段的问题。
+
+### Added
+
+- **未来提醒「接下来」分组与相对标签（`ui.js` / `features.css`）**：今日页备忘与提醒新增 `已过期 / 今天 / 明天 / 后天 / N 天后` 标签，并将后天及更远的提醒归入默认展开的 `接下来（N）` 分组。
+- **教务登录页动态步骤引导（`MainActivity.java` / `ui-actions.js`）**：按当前 URL 动态提示「第 1 步登录 → 第 2 步进入课表页 → 第 3 步点完成」；导出脱敏样本后给出可直接附带反馈的提示。
+
 ## [1.61.0] - 2026-12-25
 
 ### Fixed

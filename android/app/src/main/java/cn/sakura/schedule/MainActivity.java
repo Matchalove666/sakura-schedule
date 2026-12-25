@@ -547,9 +547,26 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             box.addView(tools, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            /* 动态步骤引导条：按当前 URL 提示「登录 → 进入课表页 → 点右上角完成」 */
+            final TextView eduStepHint = new TextView(this);
+            eduStepHint.setText(Lang.tr(this, "第 1 步：输入学号密码登录学校账号", "Step 1: Sign in to your campus account"));
+            eduStepHint.setTextColor(Color.parseColor("#FF5A3E4C"));
+            eduStepHint.setTextSize(11);
+            eduStepHint.setBackgroundColor(Color.parseColor("#FFF8EFF3"));
+            eduStepHint.setPadding(pad, dp(4), pad, dp(4));
+            box.addView(eduStepHint, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             final Runnable[] capTicker = new Runnable[1];
             capTicker[0] = () -> {
                 if (eduOverlay == null || eduWeb == null) return;
+                String u = String.valueOf(eduWeb.getUrl() == null ? "" : eduWeb.getUrl()).toLowerCase(java.util.Locale.ROOT);
+                if (u.contains("login") || u.contains("cas") || u.contains("authserver")) {
+                    eduStepHint.setText(Lang.tr(MainActivity.this, "第 1 步：输入学号密码登录学校账号", "Step 1: Sign in to your campus account"));
+                } else if (u.contains("wdkb") || u.contains("kcb") || u.contains("schedule") || u.contains("timetable") || u.contains("kb")) {
+                    eduStepHint.setText(Lang.tr(MainActivity.this, "第 3 步：确认课表加载出来后，点右上角「完成登录，读取课表」", "Step 3: Once your timetable loads, tap Finish above"));
+                } else if (!u.isEmpty()) {
+                    eduStepHint.setText(Lang.tr(MainActivity.this, "第 2 步：登录成功后，请点进「我的课表」页面", "Step 2: Open your timetable page after signing in"));
+                }
                 eduWeb.evaluateJavascript("(window.__sakuraCapture&&window.__sakuraCapture.length)||0", val -> {
                     try {
                         int n = Integer.parseInt(String.valueOf(val).replace("\"", "").trim());

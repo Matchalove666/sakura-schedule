@@ -1739,7 +1739,7 @@
             ? Edu.sanitizeEduDebugSample({ captured: edu.captured, html: edu.html })
             : JSON.stringify({ app: APP_VERSION, protocol: edu.protocol || '', captured: edu.captured || [], html: edu.html || '' }, null, 2);
           download('樱花课程表-脱敏样本.json', payload, 'application/json;charset=utf-8');
-          this.toast('已导出本地脱敏样本（学号/Cookie 已自动抹除）');
+          this.toast('已导出脱敏样本（学号/Cookie 已抹除），反馈缺课时直接附上即可', true);
           break;
         }
         /* ---------------------- 导入后的新课表配置流程 ---------------------- */

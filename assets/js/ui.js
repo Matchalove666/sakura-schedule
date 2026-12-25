@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.61.0';
+  const APP_VERSION = '1.61.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -2264,6 +2264,24 @@
       const openTasks = allTodo.filter(x => !x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
       const doneTasks = allTodo.filter(x => x.item.done).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
       const draftPri = Number(this.state.memoPri) || 0;
+      const dueTagOf = (it, isDone) => {
+        if (isDone || !it.due) return '';
+        const dt = D.parseYMD(it.due);
+        if (!dt) return '';
+        const diff = Math.round((dt - todayMid) / 86400000);
+        if (diff < 0) return '<i class="tt-due-tag is-overdue">' + i18nText('已过期') + '</i>';
+        if (diff === 0) return '<i class="tt-due-tag is-today">' + i18nText('今天') + '</i>';
+        if (diff === 1) return '<i class="tt-due-tag is-soon">' + i18nText('明天') + '</i>';
+        if (diff === 2) return '<i class="tt-due-tag is-soon">' + i18nText('后天') + '</i>';
+        return '<i class="tt-due-tag is-future">' + i18nText(diff + ' 天后') + '</i>';
+      };
+      const daysUntilDue = it => {
+        if (!it.due) return -1;
+        const dt = D.parseYMD(it.due);
+        return dt ? Math.round((dt - todayMid) / 86400000) : -1;
+      };
+      const openNear = openTasks.filter(x => daysUntilDue(x.item) <= 1);
+      const openFuture = openTasks.filter(x => daysUntilDue(x.item) >= 2);
       const renderTodoRow = (x, isDone) => {
         const it = x.item;
         const isMemo = x.kind === 'memo';
@@ -2273,6 +2291,7 @@
           ? 'data-id="' + esc(it.id) + '"'
           : 'data-id="' + esc(x.course.id) + '" data-tid="' + esc(it.id) + '"';
         const priDot = (!isDone && it.priority > 0) ? '<i class="tt-pri-dot is-p' + it.priority + '"></i>' : '';
+        const dueTag = dueTagOf(it, isDone);
         const metaParts = [];
         if (x.course) metaParts.push('<i class="tt-dot" style="--c:' + this.paintColor(x.course.color) + '"></i><span data-no-i18n>' + esc(x.course.name) + '</span>');
         else metaParts.push('<span>' + i18nText('随手记') + '</span>');
@@ -2281,7 +2300,7 @@
         return '<div class="tt-row' + (isDone ? ' is-done' : '') + '" data-todo-kind="' + (isMemo ? 'memo' : 'task') + '" ' + idAttr + '>' +
           '<button type="button" class="tt-check' + (isDone ? ' is-done' : '') + '" data-act="' + actToggle + '" ' + idAttr + ' aria-label="' + esc(isDone ? '恢复待办' : '完成待办') + '"></button>' +
           '<button type="button" class="tt-body" data-act="open-memo-detail" data-kind="' + (isMemo ? 'memo' : 'task') + '" ' + idAttr + '>' +
-            '<b data-no-i18n>' + priDot + esc(it.text) + '</b>' +
+            '<b data-no-i18n>' + priDot + esc(it.text) + dueTag + '</b>' +
             '<span>' + metaParts.join(' · ') + '</span>' +
           '</button>' +
           '<div class="tt-side-btns">' +
@@ -2289,20 +2308,27 @@
           '</div>' +
         '</div>';
       };
+      /* 未来提醒分组（后天及更远）：默认展开，让过几天的提醒一眼可见 */
+      const futureHtml = openFuture.length
+        ? '<details class="tt-done-details tt-upcoming-details" open><summary>' + i18nText('接下来（' + openFuture.length + '）') + '</summary>' +
+            '<div class="today-tasks">' + openFuture.slice(0, 30).map(x => renderTodoRow(x, false)).join('') + '</div>' +
+          '</details>'
+        : '';
       /* 「已完成」栏常驻显示（为空时显示 已完成（0）），避免完成首条或删空末条时生硬跳变 */
       const doneHtml =
         '<details class="tt-done-details"><summary>' + i18nText('已完成（' + doneTasks.length + '）') + '</summary>' +
           (doneTasks.length
-            ? '<div class="today-tasks">' + doneTasks.slice(0, 16).map(x => renderTodoRow(x, true)).join('') + '</div>'
+            ? '<div class="today-tasks">' + doneTasks.slice(0, 30).map(x => renderTodoRow(x, true)).join('') + '</div>'
             : '<div class="memo-empty-hint">' + i18nText('还没有已完成的提醒') + '</div>') +
         '</details>';
       const tasksHTML =
         '<div class="section-head"><h2>备忘与提醒</h2>' +
           '<button type="button" class="btn btn-sm btn-soft memo-add-btn" data-act="open-memo-edit">' + ICON.plus + ' 新建提醒</button>' +
         '</div>' +
-        (openTasks.length
-          ? '<div class="today-tasks">' + openTasks.slice(0, 16).map(x => renderTodoRow(x, false)).join('') + '</div>'
-          : '<div class="memo-empty-hint">' + i18nText('暂无待办，点右上角「新建提醒」，长按条目可删除') + '</div>') +
+        (openNear.length
+          ? '<div class="today-tasks">' + openNear.slice(0, 30).map(x => renderTodoRow(x, false)).join('') + '</div>'
+          : (!openFuture.length ? '<div class="memo-empty-hint">' + i18nText('暂无待办，点右上角「新建提醒」，长按条目可删除') + '</div>' : '')) +
+        futureHtml +
         doneHtml;
 
       return '<div class="hero">' +

@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.61.1',
+      date: '2026-12-25',
+      zh: {
+        title: '285 所高校字段全量加固、未来提醒「接下来」分组与登录步骤引导',
+        items: [
+          '全量审计 285 所真实高校适配脚本，补全缺失包裹键（courses / courseInfo / Data / kcb / scheduleList）与字段别名（zcstr / building / classTime / weekStr / weeksStr）',
+          '修复 AISchedule 标准格式被空错误对象短路未解析的问题，以及混合周次（如 1-4周,6-12周(双)）末尾单双周误伤前段的问题',
+          '今日「备忘与提醒」新增相对时间标签（已过期 / 今天 / 明天 / 后天 / N 天后）与默认展开的「接下来（N）」分组，过几天的提醒一眼可见',
+          'Android 教务登录页新增动态步骤引导条（登录 → 进入课表页 → 点完成），导出脱敏样本后提示可直接附带反馈'
+        ]
+      },
+      en: {
+        title: '285-school field audit fixes, upcoming reminders group & step-by-step login guide',
+        items: [
+          'Audited 285 real university adapters and added missing wrappers (courses, courseInfo, Data, kcb, scheduleList) and fields (zcstr, building, classTime, weekStr, weeksStr).',
+          'Fixed AISchedule fallback short-circuiting and mixed week expressions (e.g. 1-4, 6-12 even) applying trailing parity to earlier ranges.',
+          'Added relative due tags (Overdue / Today / Tomorrow / In N days) and an expanded Upcoming section in Today reminders.',
+          'Added a live step-by-step URL hint bar inside the Android campus login overlay and clearer export feedback guidance.'
+        ]
+      }
+    },
+    {
       version: '1.61.0',
       date: '2026-12-25',
       zh: {

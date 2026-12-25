@@ -154,7 +154,7 @@
     /* 若整段末尾带有统一单双周标注（如 "1-8,10-16周(单)"），提取并作为默认奇偶过滤 */
     let tailOdd = false, tailEven = false;
     const tailM = s.match(/(?:周|\))\s*\(?\s*(单|双)\s*\)?\s*$/);
-    if (tailM && !/\(单\)|\(双\)|单周|双周/.test(s.slice(0, tailM.index))) {
+    if (tailM && !/周/.test(s.slice(0, tailM.index)) && !/\(单\)|\(双\)|单周|双周/.test(s.slice(0, tailM.index))) {
       tailOdd = tailM[1] === '单';
       tailEven = tailM[1] === '双';
     }
@@ -1000,13 +1000,13 @@
   const HALL_FIELDS = {
     name: ['kcmc', 'courseName', 'course_name', 'coursename', 'coureName', 'name', 'course', 'title', 'className', 'classname', 'kc', 'mc', 'courseNameZh', 'kcName', 'kc_name', 'kcm', 'kcname'],
     teacher: ['xm', 'jsxm', 'jsmc', 'teacher', 'teachers', 'teacherName', 'teacher_name', 'teachername', 'instructor', 'renyuan', 'skjs', 'zjs', 'ls', 'jsh', 'zjjs', 'skjsxm', 'teacherNames', 'rkjs', 'attendClassTeacher'],
-    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc', 'roomno', 'jxlh', 'jwdm', 'classroomno', 'skddmc', 'teachingBuildingName'],
+    room: ['cdmc', 'cd', 'room', 'classroom', 'roomName', 'room_name', 'location', 'address', 'place', 'jxl', 'js', 'classroomName', 'ddmc', 'dd', 'skdd', 'roomNo', 'jasmc', 'roomno', 'jxlh', 'jwdm', 'classroomno', 'skddmc', 'teachingBuildingName', 'building'],
     day: ['xqj', 'xq', 'day', 'weekday', 'dayOfWeek', 'day_of_week', 'week', 'zhou', 'xingqi', 'weekdayNo', 'dayNo', 'xqjNum', 'xqbh', 'skxq', 'weekNo', 'classDay'],
     section: ['jcs', 'jc', 'section', 'sections', 'jcdm', 'kcsj', 'jcStart', 'jcEnd', 'startSection', 'endSection', 'ksjc', 'jsjc', 'jcsStart', 'jcsEnd', 'startJc', 'endJc', 'jcRange', 'skjc', 'jcdm2', 'startUnit', 'endUnit', 'classSessions'],
-    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc', 'weekNums', 'weekNumbers', 'classWeek', 'vaildWeeks', 'validWeeks']
+    weeks: ['zcd', 'zc', 'weeks', 'week', 'zhouci', 'weekList', 'week_list', 'weeksList', 'weeksText', 'weekStr', 'weeksStr', 'zcstr', 'zz', 'zcdm', 'weekRange', 'zcs', 'skzc', 'weekNums', 'weekNumbers', 'classWeek', 'vaildWeeks', 'validWeeks']
   };
   /* 「时间地点」可能写成一整句的字段名候选（顺序不固定，走通用 parseScheduleText） */
-  const HALL_SCHEDULE_FIELDS = ['ypsjdd', 'sksj', 'sjdd', 'sjkcdd', 'skdd', 'timePlace', 'timeplace', 'scheduleText', 'schedule', 'kcsjdd', 'rksjdd', 'jxbdd', 'timeAndPlace', 'sjxx'];
+  const HALL_SCHEDULE_FIELDS = ['ypsjdd', 'sksj', 'sjdd', 'sjkcdd', 'skdd', 'classTime', 'timePlace', 'timeplace', 'scheduleText', 'schedule', 'kcsjdd', 'rksjdd', 'jxbdd', 'timeAndPlace', 'sjxx'];
 
   /** 节次字段 → [{start,end}]：兼容 "3-4节"/"0102"/3、{start,end} 对象、起止分开的字段对 */
   function numOf(v) {
@@ -1258,7 +1258,7 @@
       return null;
     }
     if (typeof obj === 'object') {
-      const wraps = ['kbList', 'kblist', 'list', 'data', 'rows', 'items', 'records', 'result', 'content', 'body', 'dataList', 'courseList', 'listData', 'table', 'datas', 'recordsList', 'kbcxList', 'resultList', 'rowsList', 'listResult', 'jxbList', 'xskcb', 'kbxx', 'courseInfoList', 'kcList'];
+      const wraps = ['kbList', 'kblist', 'list', 'data', 'Data', 'rows', 'items', 'records', 'result', 'content', 'body', 'dataList', 'courseList', 'courses', 'courseInfo', 'scheduleList', 'listData', 'table', 'datas', 'recordsList', 'kbcxList', 'resultList', 'rowsList', 'listResult', 'jxbList', 'xskcb', 'kcb', 'kbxx', 'courseInfoList', 'kcList'];
       for (let i = 0; i < wraps.length; i++) {
         const k = wraps[i];
         const wv = obj[k];
@@ -2088,7 +2088,10 @@
             term = findTerm(tj);
           } catch (e) { /* 忽略 */ }
         }
-        const parsed = parseServiceHallData(body) || parseAiSchedulePayload(body);
+        let parsed = parseServiceHallData(body);
+        if (!parsed || !parsed.courses || !parsed.courses.length) {
+          parsed = parseAiSchedulePayload(body) || parsed;
+        }
         if (parsed && parsed.courses && parsed.courses.length) {
           mergeServiceHallCourses(mergedCourses, parsed.courses);
           if (c.url && sourceUrls.indexOf(c.url) < 0) sourceUrls.push(c.url);

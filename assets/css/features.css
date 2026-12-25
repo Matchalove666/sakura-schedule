@@ -678,6 +678,21 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 }
 .tt-pri-dot.is-p1 { background: #f59e0b; }
 .tt-pri-dot.is-p2 { background: var(--danger, #c64545); }
+.tt-due-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.tt-due-tag.is-overdue { background: color-mix(in srgb, #dc2626 14%, transparent); color: #dc2626; }
+.tt-due-tag.is-today { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.tt-due-tag.is-soon { background: color-mix(in srgb, #d97706 15%, transparent); color: #b45309; }
+.tt-due-tag.is-future { background: color-mix(in srgb, var(--ink-3) 12%, transparent); color: var(--ink-2); }
+.tt-upcoming-details { margin-top: 8px; }
 .tt-side-btns {
   display: flex;
   align-items: center;
