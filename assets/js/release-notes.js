@@ -8,6 +8,30 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.59.3',
+      date: '2026-12-25',
+      zh: {
+        title: '按需权限改造、四视图常驻缓存、冷启动主题对齐与多项体验补全',
+        items: [
+          '冷启动不再弹出强制权限墙；日历权限移出强制项改为按需申请，保留通知、精确闹钟与锁屏悬浮为开启提醒时的强制项',
+          '新增四主视图常驻 DOM 缓存，纯切页复用已渲染节点并保留丝滑方向滑入，零重复重建',
+          'Android 壳持久化上次主题色，冷启动首帧即对齐状态栏、导航栏与窗口底色，消除闪白/闪米色',
+          '教务处手动输入栏新增一键「粘贴」按钮，自动清理换行空白并补全 https:// 与协议识别',
+          '个人 → 备份与恢复新增 30 天未备份低调圆点轻提示，不打扰日常使用'
+        ]
+      },
+      en: {
+        title: 'Just-in-time permissions, cached views, themed cold start & UX polish',
+        items: [
+          'Removed mandatory permission wall on cold start; moved Calendar to optional just-in-time while keeping Notifications, Exact Alarm, and Lock Screen required when enabling reminders.',
+          'Added persistent DOM caching across main views so tab switches reuse live nodes with smooth directional slide transitions.',
+          'Persisted active theme background color in Android SharedPreferences so the first frame matches your theme with no flash.',
+          'Added one-tap Paste button for manual academic portal URLs with whitespace cleanup and automatic https:// prefixing.',
+          'Added a subtle 30-day backup reminder dot on Settings → Backup & Restore with zero popup interruption.'
+        ]
+      }
+    },
+    {
       version: '1.59.2',
       date: '2026-12-25',
       zh: {

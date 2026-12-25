@@ -89,6 +89,15 @@ button.mini-card {
   background: color-mix(in srgb, var(--danger, #c64545) 14%, transparent);
   color: var(--danger, #c64545);
 }
+.set-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent, #e15a95);
+  flex: 0 0 auto;
+}
 
 /* 课表壁纸导出预览 + 色盘选择器 */
 .exp-img-preview {

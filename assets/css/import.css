@@ -158,6 +158,19 @@
   width: 100%;
   justify-content: center;
 }
+.edu-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edu-url-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.edu-paste-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 
 /* 导入预览：缩略周课表、异常优先折叠、快捷周次与合并按钮 */
 .prev-mini-wrap {

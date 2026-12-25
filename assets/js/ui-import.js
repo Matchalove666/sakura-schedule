@@ -325,7 +325,10 @@
                   EDU_PROTO_OPTIONS
                     .map(p => '<button type="button" class="btn btn-sm edu-proto-btn' + (eduActiveProto === p[0] ? ' is-on' : '') + '" data-act="edu-protocol" data-protocol="' + p[0] + '" aria-pressed="' + (eduActiveProto === p[0] ? 'true' : 'false') + '">' + p[1] + '</button>').join('') +
                 '</div>' +
-                '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn">' +
+                '<div class="edu-url-row">' +
+                  '<input class="input" data-tr="eduUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(eduUrl) + '" placeholder="教务系统地址，例如 https://jw.jnu.edu.cn">' +
+                  '<button type="button" class="btn btn-sm edu-paste-btn" data-act="edu-paste-url">' + i18nText('粘贴') + '</button>' +
+                '</div>' +
                 (eduDetected
                   ? '<div class="edu-detect-note is-ok" id="edu-detect-note">' + i18nText('已识别为') + '：' + i18nText(eduProtoLabel(eduDetected)) + '</div>'
                   : '<div class="edu-detect-note" id="edu-detect-note"></div>') +

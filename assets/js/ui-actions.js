@@ -29,7 +29,7 @@
           this.state.view = view;
           if (view === 'settings') { this.state.settingsPage = null; this.state.setQuery = ''; }
           if (view === 'week') this.state.week = currentWeek(S.activeSchedule());
-          this.render();
+          this.render(false, { useCache: true });
           /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
           try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
           document.documentElement.scrollTop = 0;
@@ -366,7 +366,7 @@
             /* 每次从列表进入课程时间都从当前课表重建草稿，避免显示上一次没保存的改动 */
             if (this.state.settingsPage === 'timetable') this.state.secDraft = null;
           }
-          this.render();
+          this.render(false, { useCache: true });
           /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
           try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
           document.documentElement.scrollTop = 0;
@@ -375,7 +375,7 @@
         case 'settings-back':
           if (this.state.importFlow && this.state.importFlow.returnFromTerm) { this.backToImportFlow(); break; }
           this.state.settingsPage = null;
-          this.render();
+          this.render(false, { useCache: true });
           /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
           try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
           document.documentElement.scrollTop = 0;
@@ -895,6 +895,29 @@
         case 'edu-toggle-manual': {
           this.state.eduManualOpen = !this.state.eduManualOpen;
           this.render(true);
+          break;
+        }
+        case 'edu-paste-url': {
+          const applyUrl = (raw) => {
+            let cleaned = String(raw || '').replace(/[\r\n\t\s\u3000]+/g, '').trim();
+            if (!cleaned) { this.toast('剪贴板里没有网址', true); return; }
+            if (!/^https?:\/\//i.test(cleaned) && /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(cleaned)) {
+              cleaned = 'https://' + cleaned;
+            }
+            this.state.transfer.eduUrl = cleaned;
+            this.state.eduManualOpen = true;
+            const inp = document.querySelector('[data-tr="eduUrl"]');
+            if (inp) inp.value = cleaned;
+            if (this.applyEduDetect) this.applyEduDetect(cleaned);
+            this.toast('已填入网址');
+          };
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(applyUrl, () => {
+              this.toast('无法读取剪贴板，请长按输入框粘贴', true);
+            });
+          } else {
+            this.toast('当前环境不支持读取剪贴板，请长按输入框粘贴', true);
+          }
           break;
         }
         case 'toggle-task': {
@@ -1798,8 +1821,9 @@
         }
         case 'import-done-remind': {
           this.state.importDoneCard = null;
-          if (this.requestAllPermissions && window.SakuraNative && window.SakuraNative.available) {
-            this.requestAllPermissions();
+          if (this.showPermissions && window.SakuraNative && window.SakuraNative.available) {
+            this.render(true);
+            this.showPermissions();
           } else {
             this.state.view = 'settings';
             this.state.settingsPage = 'remind';
@@ -1943,7 +1967,7 @@
           this.closeModal();
           this.state.view = 'settings';
           this.state.settingsPage = 'ai';
-          this.render();
+          this.render(false, { useCache: true });
           /* 立即重置滚动到顶部，避免被全局 scroll-behavior: smooth 拖成斜向「往左上/右上刷新」 */
           try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) { window.scrollTo(0, 0); }
           document.documentElement.scrollTop = 0;

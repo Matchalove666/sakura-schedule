@@ -93,11 +93,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Notifications.ensureChannel(this);
-        setupBars();
+        int startBg = setupBars();
 
         web = new WebView(this);
         web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
-        web.setBackgroundColor(Color.parseColor("#FFF4F1E9"));
+        web.setBackgroundColor(startBg);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         WebSettings s = web.getSettings();
@@ -175,6 +175,7 @@ public class MainActivity extends Activity {
             }
         });
         root = new FrameLayout(this);
+        root.setBackgroundColor(startBg);
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -945,13 +946,20 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setupBars() {
+    private int setupBars() {
+        android.content.SharedPreferences prefs = getSharedPreferences("sakura_prefs", MODE_PRIVATE);
+        String savedBg = prefs.getString("last_bar_bg", "#FFF4F1E9");
+        boolean lightIcons = prefs.getBoolean("last_light_icons", true);
+        int bgColor;
+        try { bgColor = Color.parseColor(savedBg); } catch (Exception e) { bgColor = Color.parseColor("#FFF4F1E9"); }
         Window w = getWindow();
-        w.setStatusBarColor(Color.WHITE);
-        w.setNavigationBarColor(Color.WHITE);
-        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgColor));
+        w.setStatusBarColor(bgColor);
+        w.setNavigationBarColor(bgColor);
+        int flags = lightIcons ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
+        if (Build.VERSION.SDK_INT >= 26 && lightIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         w.getDecorView().setSystemUiVisibility(flags);
+        return bgColor;
     }
 
     private String mime(String path) {

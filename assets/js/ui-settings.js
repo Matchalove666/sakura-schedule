@@ -335,6 +335,15 @@
       const curTheme = (THEMES.find(t => t.id === st.theme) || THEMES[0]).name;
       const syncReady = global.SakuraSync ? global.SakuraSync.status() : null;
       const remindWarn = !!(nat && ps && (!ps.notifications || !ps.exact || !ps.lockScreen));
+      const hasCourses = !!(sem && S.coursesOf && S.coursesOf(sem.id).length > 0);
+      const nowMs = Date.now();
+      const lastBackupAt = Number(st.lastBackupAt) || 0;
+      const DAYS_30 = 30 * 24 * 60 * 60 * 1000;
+      if (hasCourses && !lastBackupAt && !st.backupHintSince) {
+        S.updateSettings({ backupHintSince: nowMs });
+      }
+      const backupBaseAt = lastBackupAt || Number(st.backupHintSince) || 0;
+      const backupDue = !!(hasCourses && backupBaseAt > 0 && (nowMs - backupBaseAt > DAYS_30));
       const entries = [
         { group: '常用设置', page: 'term', hint: sem.name, kw: '学期 开学 日期 周数 课表 名称' },
         { group: '常用设置', page: 'timetable', hint: '一天 ' + sem.sections.length + ' 节', kw: '课程 时间 节次 上课 下课 作息' },
@@ -344,7 +353,7 @@
         { group: '更多', page: 'lang', hint: st.timeFormat === '12' ? '12 小时' : '24 小时', kw: '语言 中文 英文 时间 格式 12 24' },
         { group: '更多', page: 'account', hint: syncReady && syncReady.signedIn ? syncReady.name : '未登录', kw: '账号 同步 登录 云端 密码 恢复码' },
         { group: '更多', page: 'ai', tag: '实验功能', hint: (global.SakuraAI && global.SakuraAI.configured()) ? '已配置' : '未配置', kw: 'ai 助手 大模型 api key deepseek' },
-        { group: '更多', page: 'backup', hint: '', kw: '备份 恢复 json 导出 导入 换设备' },
+        { group: '更多', page: 'backup', hint: backupDue ? '建议备份' : '', dot: backupDue, kw: '备份 恢复 json 导出 导入 换设备' },
         { group: '更多', page: 'data', hint: '', kw: '存储 清空 数据' }
       ];
 
@@ -367,6 +376,7 @@
           }
           html += '<button class="set-item" data-act="settings-open" data-page="' + e.page + '">' +
             '<span class="set-label">' + SETTINGS_PAGES[e.page] + '</span>' +
+            (e.dot ? '<i class="set-dot" aria-label="建议备份"></i>' : '') +
             (e.tag ? '<span class="set-tag">' + esc(e.tag) + '</span>' : '') +
             (e.badge ? '<span class="set-badge' + (e.badgeWarn ? ' is-warn' : '') + '">' + esc(e.badge) + '</span>' : '') +
             (e.hint ? '<span class="set-value">' + esc(e.hint) + '</span>' : '') +
@@ -862,7 +872,7 @@
       }
       if (type === 'permissions') {
         const ps = this.permissionState();
-        /* 原生：通知 / 精确闹钟 / 锁屏通知 / 日历必须开启，没开齐不允许关闭 */
+        /* 原生：通知 / 精确闹钟 / 锁屏通知必须开启，没开齐不允许关闭（日历按需） */
         if (ps.native && this.missingMandatory(ps).length) return;
         /* 网页版：跳过一次就不再自动弹 */
         this._permSkipped = true;
@@ -1016,19 +1026,18 @@
       };
     },
 
-    /* 还没开齐的必须权限：通知 + 精确闹钟 + 锁屏通知 + 日历（网页版只有通知） */
+    /* 还没开齐的必须权限：通知 + 精确闹钟 + 锁屏通知（日历改为按需申请，不强制） */
     missingMandatory(ps) {
       ps = ps || this.permissionState();
       const miss = [];
       if (!ps.notifications) miss.push('notifications');
       if (ps.native && !ps.exact) miss.push('exact');
       if (ps.native && !ps.lockScreen) miss.push('lockscreen');
-      if (ps.native && !ps.calendar) miss.push('calendar');
       return miss;
     },
 
-    /* 启动自动检查：通知、精确闹钟、锁屏通知和日历必须开启，缺一个就弹强制引导（不能跳过）；
-       网页版通知未开只给一次可跳过的引导 */
+    /* 按需触发权限检查：通知、精确闹钟和锁屏通知为强制项，缺一个不允许关闭；
+       日历、电池优化、未知来源等保持按需申请；网页版通知未开只给一次可跳过的引导 */
     showPermissions() {
       const ps = this.permissionState();
       const missing = this.missingMandatory(ps);
@@ -1119,12 +1128,12 @@
           ps.lockScreen ? '已开启' : '未开启', ps.lockScreen, lAction, nat && !audit));
       }
 
-      /* 日历（原生才有） */
+      /* 日历（原生才有）：按需申请，非强制项 */
       if (nat) {
         const cAction = ps.calendar ? '' :
-          '<button class="btn btn-sm' + (!audit ? ' btn-primary' : '') + '" data-act="native-calendar">' + (audit ? '去开启' : '开启') + '</button>';
-        rows.push(permRow(ICON.week, '日历', '把课表写进系统日历，并带提前 10 分钟的日历提醒',
-          ps.calendar ? '已授权' : '未授权', ps.calendar, cAction, !audit));
+          '<button class="btn btn-sm" data-act="native-calendar">按需开启</button>';
+        rows.push(permRow(ICON.week, '日历', '同步课表到系统日历时才需要，可先跳过',
+          ps.calendar ? '已授权' : '按需', ps.calendar, cAction, false));
       }
 
       /* 其他权限：每次版本更新后检查一次 */
@@ -1137,10 +1146,10 @@
 
       const head = audit
         ? '<div class="modal-head"><div><b>权限检查</b><span>每次更新后把全部权限检查一遍</span></div></div>'
-        : '<div class="modal-head"><div><b>开启必要权限</b><span>通知、精确闹钟、锁屏通知和日历必须开启，否则无法正常提醒和同步课表</span></div>' +
+        : '<div class="modal-head"><div><b>开启提醒必要权限</b><span>通知、精确闹钟和锁屏通知必须开启，才能准时提醒上课；日历等权限可按需开启</span></div>' +
           (nat ? '' : '<button class="close" data-act="close" aria-label="关闭">' + ICON.x + '</button>') + '</div>';
 
-      const anyMissing = !ps.notifications || (nat && (!ps.exact || !ps.lockScreen || !ps.calendar || !ps.installUnknown));
+      const anyMissing = !ps.notifications || (nat && (!ps.exact || !ps.lockScreen || (audit && !ps.installUnknown)));
       let foot;
       if (audit) {
         const needMust = nat && (!ps.exact || !ps.lockScreen);

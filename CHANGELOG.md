@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.59.3] - 2026-12-25
+
+### Changed
+
+- **按需权限改造（`ui.js` / `ui-settings.js` / `ui-actions.js`）**：冷启动取消开屏强制权限弹窗（0 权限直接进课表/导入）；将日历权限移出 `missingMandatory()` 改为按需开启；保留通知、精确闹钟与锁屏/悬浮通知为强制项（仅开启提醒时触发）。
+- **四主视图常驻缓存（`ui.js`）**：纯切页时复用已挂载的 `.view` DOM 节点并局部更新顶栏/侧栏/底栏状态，消除重复 `innerHTML` 重建；数据变更时自动失效缓存防止脏数据。
+- **Android 冷启动主题对齐（`MainActivity.java` / `SakuraBridge.java`）**：持久化 `last_bar_bg` 与 `last_light_icons`，首帧即同步窗口背景、WebView 底色与系统栏颜色。
+- **教务处网址一键粘贴与规范化（`ui-import.js` / `ui-actions.js` / `ui-gestures.js` / `ui.js` / `import.css`）**：手动填地址栏新增「粘贴」按钮，自动去除空白/换行并补全 `https://` 前缀与协议识别。
+- **本地备份轻提示（`ui-settings.js` / `polish.css`）**：超过 30 天未导出备份时，在「个人 → 备份与恢复」旁显示低调小圆点与「建议备份」提示，不弹窗打扰。
+
 ## [1.59.2] - 2026-12-25
 
 ### Changed

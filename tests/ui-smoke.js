@@ -622,8 +622,8 @@
     // 26. 缺通知 + 锁屏通知 + 日历：强制引导，关不掉；一键开启按顺序引导，开齐自动放行
     U.showPermissions();
     ok('缺通知/锁屏通知/日历弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
-    ok('四项都标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 4 &&
-      document.querySelectorAll('#modal-root .perm-tag').length === 4 && !document.querySelector('#modal-root [data-act="close"]'));
+    ok('三项必须权限且日历为按需、没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 4 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 3 && !document.querySelector('#modal-root [data-act="close"]'));
     U.closeModal();
     ok('必须权限没开齐时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));
     U.requestAllPermissions();
@@ -634,9 +634,7 @@
     ok('通知开好后自动接着引导锁屏通知', permCalls.join(',') === 'notify,openNotifySettings');
     window.dispatchEvent(new Event('sakura:resume'));   /* 从系统通知管理返回 */
     await sleep(900);
-    ok('锁屏通知引导完成后自动接着申请日历', permCalls.join(',') === 'notify,openNotifySettings,calendar');
-    pst.calendar = true;
-    window.sakuraNative.onPermission('calendar', true);
+    ok('锁屏通知引导完成后即算开启必须权限（日历按需不强制）', permCalls.join(',') === 'notify,openNotifySettings');
     ok('必须权限都开齐后自动关闭引导', !U.state.modal);
 
     // 27. 通知权限在但系统总开关被关：状态识别 + 去系统设置，回前台自动复查放行
@@ -937,7 +935,7 @@
     U.showPermissions();
     ok('缺精确闹钟弹出强制权限引导', !!(U.state.modal && U.state.modal.type === 'permissions' && !U.state.modal.audit));
     ok('精确闹钟标为必须且没有跳过按钮', document.querySelectorAll('#modal-root .perm-row').length === 4 &&
-      document.querySelectorAll('#modal-root .perm-tag').length === 4 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 3 &&
       !!document.querySelector('#modal-root [data-act="perm-request"][data-perm="exact"]') &&
       !document.querySelector('#modal-root [data-act="close"]'));
     U.closeModal();
@@ -1002,7 +1000,7 @@
     ok('缺锁屏通知弹出强制引导且关不掉',
       !!(U.state.modal && U.state.modal.type === 'permissions') &&
       document.querySelectorAll('#modal-root .perm-row').length === 4 &&
-      document.querySelectorAll('#modal-root .perm-tag').length === 4 &&
+      document.querySelectorAll('#modal-root .perm-tag').length === 3 &&
       !!document.querySelector('#modal-root [data-act="perm-request"][data-perm="lockscreen"]'));
     U.closeModal();
     ok('锁屏通知没完成时关不掉引导', !!(U.state.modal && U.state.modal.type === 'permissions'));

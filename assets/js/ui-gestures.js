@@ -1236,8 +1236,11 @@
             if (global.SakuraI18n) global.SakuraI18n.apply(box);
           }
         } else if (t.dataset.tr) {
-          self.state.transfer[t.dataset.tr] = t.value;
-          if (t.dataset.tr === 'eduUrl') self.applyEduDetect(t.value);
+          const val = t.dataset.tr === 'eduUrl'
+            ? String(t.value || '').replace(/[\r\n\t\u3000]+/g, '').trim()
+            : t.value;
+          self.state.transfer[t.dataset.tr] = val;
+          if (t.dataset.tr === 'eduUrl') self.applyEduDetect(val);
         } else if (t.dataset.styleRange) {
           self.previewStyle(t.dataset.styleRange, t.value);
           const out = t.parentElement.querySelector('.range-val');

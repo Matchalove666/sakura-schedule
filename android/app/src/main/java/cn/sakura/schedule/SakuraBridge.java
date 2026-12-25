@@ -353,6 +353,13 @@ public class SakuraBridge {
     /** 主题切换时同步状态栏 / 导航栏底色，lightIcons=true 表示用深色图标 */
     @JavascriptInterface
     public void setBars(final String bg, final boolean lightIcons) {
+        try {
+            activity.getSharedPreferences("sakura_prefs", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_bar_bg", bg)
+                    .putBoolean("last_light_icons", lightIcons)
+                    .apply();
+        } catch (Exception ignored) { }
         activity.runOnUiThread(() -> {
             try {
                 Window w = activity.getWindow();

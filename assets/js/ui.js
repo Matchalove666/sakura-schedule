@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.59.2';
+  const APP_VERSION = '1.59.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -399,7 +399,8 @@
         } catch (e) { /* 取不到就按默认首页 */ }
       }
       this.tick();
-      this.showPermissions();
+      /* 冷启动零强制权限弹窗，直接继续启动流程（公告 → 更新检查） */
+      this.continueStartupFlow();
       this.loadWeather();
       /* 启动时自动检测更新与异步热更新学校规则 */
       this.checkVersion(true);
@@ -709,7 +710,44 @@
       return f[key] !== false;
     },
 
-    render(keepScroll) {
+    topActions() {
+      const v = this.state.view;
+      if (v === 'week') {
+        return '<button class="icon-btn" data-act="menu-export" aria-label="分享与导出">' + ICON.share + '</button>' +
+          '<button class="icon-btn mobile-only" data-act="menu-schedules" aria-label="切换课表">' + ICON.list + '</button>' +
+          (this.feat('themeToggle') ? '<button class="icon-btn" data-act="cycle-theme" aria-label="切换主题">' + ICON.palette + '</button>' : '') +
+          (this.feat('addCourse') ? '<button class="icon-btn" data-act="menu-add" aria-label="添加课程">' + ICON.plus + '</button>' : '');
+      }
+      if (v === 'today') {
+        return '<button class="icon-btn mobile-only" data-act="menu-schedules" aria-label="切换课表">' + ICON.list + '</button>';
+      }
+      return '';
+    },
+
+    viewCacheKey(view, sem) {
+      const st = S.settings || {};
+      const tr = this.state.transfer || {};
+      const f = st.features || {};
+      return [
+        view,
+        sem ? sem.id : '',
+        view === 'week' ? this.state.week : '',
+        view === 'settings' ? (this.state.settingsPage || '') : '',
+        view === 'transfer' ? (tr.tab || 'import') + ':' + (this.state.eduManualOpen ? 1 : 0) : '',
+        st.theme || '',
+        st.lang || '',
+        f.today !== false ? 1 : 0,
+        f.clock !== false ? 1 : 0,
+        f.transfer !== false ? 1 : 0,
+        f.ai !== false ? 1 : 0,
+        f.addCourse !== false ? 1 : 0,
+        f.themeToggle !== false ? 1 : 0,
+        st.lastBackupAt || 0
+      ].join('|');
+    },
+
+    render(keepScroll, opts) {
+      const useCache = !!(opts && opts.useCache);
       const y = window.scrollY;
       const sem = S.activeSchedule();
       if (['today', 'clock', 'transfer'].includes(this.state.view) && !this.feat(this.state.view)) {
@@ -727,16 +765,73 @@
         : '<button class="backtop" data-act="backtop" aria-label="回到顶部">' + ICON.up + '</button>';
       /* 视图切换（课表/今日/时钟等）按 Tab 顺序判断方向，左右轻量滑入 */
       const NAV_ORDER = ['week', 'today', 'clock', 'transfer', 'settings'];
-      const viewChanged = this._lastView !== undefined && this._lastView !== this.state.view;
+      const prevView = this._lastView;
+      const viewChanged = prevView !== undefined && prevView !== this.state.view;
       let dirCls = '';
       if (viewChanged) {
-        const prevIdx = NAV_ORDER.indexOf(this._lastView);
+        const prevIdx = NAV_ORDER.indexOf(prevView);
         const nextIdx = NAV_ORDER.indexOf(this.state.view);
         if (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx) {
           dirCls = nextIdx > prevIdx ? ' is-dir-next' : ' is-dir-prev';
         }
       }
       this._lastView = this.state.view;
+      if (!this._viewCache) this._viewCache = Object.create(null);
+      const cacheKey = this.viewCacheKey(this.state.view, sem);
+      const appEl = $('#app');
+      /* 常驻视图缓存：仅在纯底部导航切页（useCache:true）且该视图缓存未失效时直接复用 DOM 节点（零 innerHTML 重建） */
+      if (useCache && viewChanged && appEl && typeof appEl.querySelector === 'function') {
+        const curApp = appEl.querySelector('.app');
+        const curViewEl = appEl.querySelector('#view');
+        const cached = this._viewCache[this.state.view];
+        if (curApp && curViewEl && cached && cached.key === cacheKey && cached.node && curViewEl.parentNode && typeof curViewEl.parentNode.replaceChild === 'function') {
+          /* 保存离开页的 DOM 节点 */
+          const prevKey = this._lastViewKey;
+          if (prevView && prevKey) {
+            this._viewCache[prevView] = { key: prevKey, node: curViewEl };
+          }
+          /* 更新外层切换方向动画类 */
+          curApp.className = 'app';
+          void curApp.offsetWidth;
+          curApp.className = 'app is-view-switch' + dirCls;
+          /* 交换主视图节点 */
+          curViewEl.parentNode.replaceChild(cached.node, curViewEl);
+          this._lastViewKey = cacheKey;
+          /* 局部同步顶栏、侧边栏、底栏高亮与浮钮 */
+          const slot = appEl.querySelector('#topbar-slot');
+          if (slot) slot.innerHTML = this.topbarLeft(sem);
+          const acts = appEl.querySelector('.top-actions');
+          if (acts) acts.innerHTML = this.topActions();
+          appEl.querySelectorAll('.nav-item').forEach(el => {
+            el.classList.toggle('is-active', el.dataset.view === this.state.view);
+          });
+          appEl.querySelectorAll('.tabbar .tab').forEach(el => {
+            const active = el.dataset.view === this.state.view;
+            el.classList.toggle('is-active', active);
+            el.setAttribute('aria-current', active ? 'page' : 'false');
+          });
+          const oldBack = appEl.querySelector('.backtop');
+          if (this.state.view === 'settings') {
+            if (oldBack) oldBack.remove();
+          } else if (!oldBack && backtop) {
+            appEl.insertAdjacentHTML('beforeend', backtop);
+          }
+          const oldAi = appEl.querySelector('.ai-fab');
+          if (oldAi) oldAi.remove();
+          if (aiFab) appEl.insertAdjacentHTML('beforeend', aiFab);
+          if (keepScroll) window.scrollTo(0, y);
+          if (global.SakuraI18n) global.SakuraI18n.apply(appEl);
+          if (this.state.view === 'settings' && !this.state.settingsPage) this.checkVersion();
+          return;
+        }
+        /* 若要离开的页面有有效 DOM，先缓存在表里供下次秒切 */
+        if (prevView && this._lastViewKey && curViewEl) {
+          this._viewCache[prevView] = { key: this._lastViewKey, node: curViewEl };
+        }
+      } else if (!useCache) {
+        /* 数据/状态主动重绘：清空视图缓存，确保切到其他页时不会显示过期数据 */
+        this._viewCache = Object.create(null);
+      }
       const doneCard = (this.state.view === 'week' && this.state.importDoneCard)
         ? '<div class="import-done-card">' +
             '<div class="idc-copy"><b>' + i18nText('课表已就绪') + '</b><span>' + i18nText('共 ' + this.state.importDoneCard.count + ' 门课程，可以顺手开启提醒') + '</span></div>' +
@@ -747,7 +842,10 @@
             '</div>' +
           '</div>'
         : '';
-      $('#app').innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' + dirCls : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + doneCard + aiFab + backtop;
+      appEl.innerHTML = '<div class="app' + (viewChanged ? ' is-view-switch' + dirCls : '') + '">' + this.sidebar(sem) + this.main(sem) + '</div>' + this.tabbar() + doneCard + aiFab + backtop;
+      this._lastViewKey = cacheKey;
+      const mountedView = appEl.querySelector ? appEl.querySelector('#view') : null;
+      if (mountedView) this._viewCache[this.state.view] = { key: cacheKey, node: mountedView };
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
         const el = $('.block[data-id="' + this.state.flashId + '"]');
@@ -757,7 +855,7 @@
         }
         this.state.flashId = null;
       }
-      if (global.SakuraI18n) global.SakuraI18n.apply($('#app'));
+      if (global.SakuraI18n) global.SakuraI18n.apply(appEl);
       if (this.state.view === 'transfer') this.pruneTransfer();
       if (this.state.view === 'settings' && !this.state.settingsPage) this.checkVersion();
     },
@@ -1431,12 +1529,15 @@
       const nat = global.SakuraNative;
       const input = document.querySelector('[data-tr="eduUrl"]');
       const last = S.settings.eduLast || {};
-      const rawUrl = String((input && input.value) || t.eduUrl || last.url || '').trim();
+      let rawUrl = String((input && input.value) || t.eduUrl || last.url || '').replace(/[\r\n\t\s\u3000]+/g, '').trim();
       if (!Edu || !nat || !nat.eduAvailable || !nat.eduAvailable()) {
         this.toast('教务系统导入目前只在安卓 App 里可用', true);
         return;
       }
       if (!rawUrl) { this.toast('先填教务系统地址', true); return; }
+      if (!/^https?:\/\//i.test(rawUrl) && /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(rawUrl)) {
+        rawUrl = 'https://' + rawUrl;
+      }
       const picked = t.eduProtocol || last.protocol || 'qz';
       const protocol = Edu.detectProtocol(rawUrl) || picked;
       const norm = Edu.normalizeEduUrl(protocol, rawUrl);
