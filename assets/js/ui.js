@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.63.2';
+  const APP_VERSION = '1.63.3';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -330,7 +330,7 @@
       settingsTab: 'look',
       settingsPage: null,
       setQuery: '',
-      remFilter: 'all',
+      remFilter: 'today',
       remQuery: '',
       flashId: null,
       todayHighlight: null,
@@ -826,7 +826,7 @@
         sem ? sem.id : '',
         view === 'week' ? this.state.week : '',
         view === 'settings' ? (this.state.settingsPage || '') : '',
-        view === 'reminders' ? (this.state.remFilter || 'all') + ':' + (this.state.remQuery || '') : '',
+        view === 'reminders' ? (this.state.remFilter || 'today') + ':' + (this.state.remQuery || '') : '',
         view === 'transfer' ? (tr.tab || 'import') + ':' + (this.state.eduManualOpen ? 1 : 0) : '',
         st.theme || '',
         st.lang || '',
@@ -2217,7 +2217,7 @@
       const weekStartKey = D.ymd(weekStart);
       const weekEndKey = D.ymd(weekEnd);
 
-      const filter = this.state.remFilter || 'all';
+      const filter = this.state.remFilter || 'today';
       const query = String(this.state.remQuery || '').trim().toLowerCase();
       const allTodo = this.collectAllTodos(sem);
 
@@ -2302,7 +2302,7 @@
       };
       const matchFilter = x => {
         const it = x.item;
-        if (filter === 'today') return it.due === todayKey;
+        if (filter === 'today') return !!(it.due && it.due <= todayKey);
         if (filter === 'week') return !!(it.due && it.due >= weekStartKey && it.due <= weekEndKey);
         if (filter === 'pinned') return !!it.pinned;
         return true;
@@ -2328,11 +2328,11 @@
         (it.done ? dayBuckets.get(it.due).done : dayBuckets.get(it.due).open).push(x);
       });
 
-      /* 筛选器：全部 / 今天 / 本周 / ★ 置顶 */
+      /* 筛选器：今天 / 本周 / 全部 / ★ 置顶（默认今天） */
       const filters = [
-        ['all', '全部'],
         ['today', '今天'],
         ['week', '本周'],
+        ['all', '全部'],
         ['pinned', '★ 置顶']
       ];
       const fIdx = Math.max(0, filters.findIndex(f => f[0] === filter));
@@ -2426,8 +2426,8 @@
         );
       }
 
-      /* 已过期分组不再置顶：统一放在列表最底部，按日期与时间排序 */
-      if (overdueOpen.length || overdueDone.length) {
+      /* 已过期分组不再置顶：仅当存在未完成过期任务时显示在列表最底部，按日期与时间排序 */
+      if (overdueOpen.length) {
         overdueOpen.sort((a, b) => {
           const da = (a.item.due || '') + ' ' + (a.item.dueTime || '99:99');
           const db = (b.item.due || '') + ' ' + (b.item.dueTime || '99:99');
@@ -2436,7 +2436,7 @@
         sections.push(
           '<section class="rem-group is-overdue">' +
             '<div class="rem-group-head"><b>' + i18nText('已过期') + ' · ' + overdueOpen.length + '</b></div>' +
-            (overdueOpen.length ? '<div class="today-tasks">' + overdueOpen.map(x => renderRow(x, false)).join('') + '</div>' : '') +
+            '<div class="today-tasks">' + overdueOpen.map(x => renderRow(x, false)).join('') + '</div>' +
             renderDayDone(overdueDone) +
           '</section>'
         );

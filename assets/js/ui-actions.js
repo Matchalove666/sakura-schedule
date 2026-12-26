@@ -1731,8 +1731,8 @@
           break;
         }
         case 'rem-filter': {
-          const next = el.dataset.filter || 'all';
-          if (next === (this.state.remFilter || 'all')) break;
+          const next = el.dataset.filter || 'today';
+          if (next === (this.state.remFilter || 'today')) break;
           this.state.remFilter = next;
           if (this.tapFeedback) this.tapFeedback('click');
           this.render(true);

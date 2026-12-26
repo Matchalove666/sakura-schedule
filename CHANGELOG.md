@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.63.3] - 2026-12-26
+
+### Changed
+
+- **任务栏筛选顺序与默认页（`ui.js` / `ui-actions.js`）**：筛选栏改为 `今天 / 本周 / 全部 / ★ 置顶`，「全部」移到「本周」后，默认进入 `今天`。
+- **任务栏「今日」接入已过期与按需隐藏（`ui.js`）**：`today` 筛选包含 `due <= todayKey`，有未完成过期任务时在底部显示「已过期」分组，没有则不显示小标题。
+- **课表表头置顶星星放大（`features.css` / `profile.css`）**：`.wh-star` 调大至 `17px`（`top: -9px; right: -4px`），角标调为 `11px × 11px` / `7px`，顶部留白增至 `9px`。
+
 ## [1.63.2] - 2026-12-26
 
 ### Fixed

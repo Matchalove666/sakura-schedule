@@ -416,5 +416,5 @@ button, .tab, .nav-item, .set-item, .seg-tab, .chip, .week-chip, .week-cell,
   .week-page .week-changes,
   .week-page .tip-bar,
   .week-page > p { display: none; }
-  .week-page .board-scroll { overflow-x: hidden; overflow-y: visible; padding-top: 6px; }
+  .week-page .board-scroll { overflow-x: hidden; overflow-y: visible; padding-top: 9px; }
 }

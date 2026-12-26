@@ -1883,9 +1883,21 @@
       todayTitles[2].includes('晚间任务') && todayTitles[2].includes('重要'),
       JSON.stringify(todayTitles));
 
-    // 筛选「本周」选项存在
+    // 筛选顺序：今天 / 本周 / 全部 / ★ 置顶（默认今天）
     const fBtns = Array.from(document.querySelectorAll('#rem-filters button')).map(b => b.textContent.trim());
-    ok('顶部筛选药丸为 全部/今天/本周/★ 置顶', fBtns.join(',') === '全部,今天,本周,★ 置顶', fBtns.join(','));
+    ok('顶部筛选药丸为 今天/本周/全部/★ 置顶', fBtns.join(',') === '今天,本周,全部,★ 置顶', fBtns.join(','));
+
+    // 今日筛选下：无过期任务时不显示「已过期」；有过期任务时在底部显示
+    U.state.remFilter = 'today'; U.render();
+    ok('无过期任务时任务栏今日页不显示已过期标题', !document.querySelector('.rem-group.is-overdue'));
+    const yestD = new Date(); yestD.setDate(yestD.getDate() - 1);
+    const mOver = S.addMemo({ text: '昨日未完成', due: D.ymd(yestD), priority: 1, pinned: false });
+    U.render();
+    ok('有过期任务时任务栏今日页显示已过期分组',
+      !!document.querySelector('.rem-group.is-overdue') &&
+      document.querySelector('.rem-group.is-overdue').textContent.includes('昨日未完成'));
+    S.deleteMemo(mOver.id);
+    U.state.remFilter = 'all'; U.render();
 
     // 完成今日一项 -> 收在「今天」分组自己的 .tt-day-done 内
     S.toggleMemo(mTodayEarly.id, true);

@@ -8,6 +8,26 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.63.3',
+      date: '2026-12-26',
+      zh: {
+        title: '任务栏默认今日、筛选重排、已过期按需显示与表头星星放大',
+        items: [
+          '任务栏筛选顺序调整为「今天 / 本周 / 全部 / ★ 置顶」，并默认选中「今天」',
+          '任务栏「今天」页接入「已过期」分组，且仅当存在未完成的过期任务时才显示「已过期」小标题',
+          '调大课表表头置顶金星尺寸并同步微调角标与顶部留白，避免裁切'
+        ]
+      },
+      en: {
+        title: 'Taskboard defaults to Today, reordered filters, conditional Overdue & larger header stars',
+        items: [
+          'Reordered Taskboard filters to "Today / This Week / All / ★ Pinned" and defaulted to "Today".',
+          'Added the Overdue section to the Taskboard Today view and hid the Overdue heading when there are no open overdue tasks.',
+          'Enlarged timetable header pinned stars with adjusted badge sizing and top padding to prevent clipping.'
+        ]
+      }
+    },
+    {
       version: '1.63.2',
       date: '2026-12-26',
       zh: {
