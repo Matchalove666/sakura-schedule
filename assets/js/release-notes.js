@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.63.1',
+      date: '2026-12-26',
+      zh: {
+        title: '切换课表弹窗分组、表头星星精修、过期任务置底与命名统一',
+        items: [
+          '「切换课表」弹窗新增「切换课表」「管理与工具」小标题分组，与导出弹窗视觉层次保持一致',
+          '统一「共同空课对比」命名并合并至同一多课表对比网格弹窗；导入文件名课表时自动美化英文/默认导出名',
+          '课表表头置顶金星外移至表格上边框外沿并缩小角标数字，修复切换课表时跨课表串星的问题',
+          '任务栏「已过期」分组移至列表底部且不再置顶，组内按日期、时间与重要程度排序'
+        ]
+      },
+      en: {
+        title: 'Schedule menu headers, refined header stars, bottom overdue group & naming polish',
+        items: [
+          'Added "Switch Schedule" and "Manage & Tools" section headers to the schedule menu to match the export menu.',
+          'Unified "Compare Free Slots" naming and entry into the shared multi-schedule modal; automatically prettified ugly default export filenames on import.',
+          'Moved timetable header pinned stars cleanly onto the top border with a smaller count badge, and fixed cross-schedule star leaking.',
+          'Moved the Overdue section to the bottom of Taskboard without pinning, sorted chronologically.'
+        ]
+      }
+    },
+    {
       version: '1.63.0',
       date: '2026-12-25',
       zh: {

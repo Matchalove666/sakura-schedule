@@ -306,8 +306,11 @@
             attrs: 'data-id="' + esc(sc.id) + '"'
           }));
           const manageItems = [{ label: '新建 / 管理课表', icon: ICON.edit, act: 'open-schedules' }];
-          if (S.schedules.length >= 2) manageItems.push({ label: '双人空课对比', icon: ICON.list, act: 'open-compare' });
-          this.openPopMenu(el, [{ items: schedItems }, { items: manageItems }]);
+          if (S.schedules.length >= 2) manageItems.push({ label: '共同空课对比', icon: ICON.list, act: 'open-compare-multi' });
+          this.openPopMenu(el, [
+            { title: '切换课表', items: schedItems },
+            { title: '管理与工具', items: manageItems }
+          ]);
           break;
         }
         case 'exp-img-mode':
@@ -1202,7 +1205,13 @@
             };
             S.coursesOf(sem.id).slice().forEach(c => S.deleteCourse(c.id));
           } else {
-            const schTitle = isEdu ? '教务导入课表' : (isFile ? (p.fileName || '导入课表') : '图片识别课表');
+            const rawFileTitle = String(p.fileName || '').replace(/\.[^.]+$/, '').trim();
+            const isUglyFileName = !rawFileTitle || /^(timetable|schedule|export|download|kb|kcb|course|table|untitled|index)/i.test(rawFileTitle) || /^[a-z0-9_\-\s()]+$/i.test(rawFileTitle);
+            const nowD = new Date();
+            const prettyFileTitle = isUglyFileName
+              ? ('新课表 ' + (nowD.getMonth() + 1) + '-' + nowD.getDate())
+              : rawFileTitle;
+            const schTitle = isEdu ? '教务导入课表' : (isFile ? prettyFileTitle : '图片识别课表');
             sem = S.createSchedule(schTitle, { copySections: !secs });
             this.state.lastImportUndo = { mode: 'create', prevScheduleId: prevSem.id, createdScheduleId: sem.id };
           }

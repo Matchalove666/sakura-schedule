@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.63.1] - 2026-12-26
+
+### Changed
+
+- **「切换课表」弹窗小标题分组（`ui-actions.js`）**：补充 `切换课表` / `管理与工具` 小标题，对齐导出弹窗视觉层次。
+- **统一「共同空课对比」入口与命名（`ui-actions.js` / `ui-import.js`）**：统一使用 `共同空课对比` 并直达 `open-compare-multi` 多课表网格弹窗。
+- **导入文件名课表自动美化（`ui-actions.js`）**：识别 `timeTableForStu*` / `schedule*` / 纯英文默认导出文件名时，自动命名为 `新课表 M-D`。
+- **课表表头星星精修（`features.css`）**：星星外移搭在表格上边框（`top: -7px; right: -2px`），角标缩至 `9px × 9px` / `6.5px`。
+- **任务栏「已过期」放底部（`ui.js`）**：不再置顶，统一放至列表最底部并按日期/时间/重要程度排序。
+
+### Fixed
+
+- **跨课表串星修复（`ui.js`）**：`collectAllTodos(sem)` 严格按 `scheduleId` 过滤当前课表，避免其他课表置顶任务出现在当前课表表头。
+
 ## [1.63.0] - 2026-12-25
 
 ### Changed

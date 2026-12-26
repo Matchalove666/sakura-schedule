@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.63.0';
+  const APP_VERSION = '1.63.1';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -764,11 +764,16 @@
       return '';
     },
 
-    /* 收集全部待办（独立随手记 + 绑定课程备忘），供提醒页、今日预览与 Tab 角标共用 */
+    /* 收集当前课表全部待办（独立随手记 + 绑定课程备忘），严格按 scheduleId 隔离 */
     collectAllTodos(sem) {
-      const courses = sem ? S.coursesOf(sem.id) : [];
+      const sid = sem ? sem.id : '';
+      const courses = sem ? S.coursesOf(sid) : [];
       const all = [];
-      (Array.isArray(S.memos) ? S.memos : []).forEach(m => all.push({ kind: 'memo', item: m, course: null }));
+      (Array.isArray(S.memos) ? S.memos : []).forEach(m => {
+        if (!m) return;
+        if (sid && m.scheduleId && m.scheduleId !== sid) return;
+        all.push({ kind: 'memo', item: m, course: null });
+      });
       courses.forEach(c => {
         (c.tasks || []).forEach(t => all.push({ kind: 'task', item: t, course: c }));
       });
@@ -2323,17 +2328,6 @@
       const addDaysKey = n => { const d = new Date(todayMid); d.setDate(d.getDate() + n); return D.ymd(d); };
       const sections = [];
 
-      if (overdueOpen.length || overdueDone.length) {
-        overdueOpen.sort(sortInDay);
-        sections.push(
-          '<section class="rem-group is-overdue">' +
-            '<div class="rem-group-head"><b>' + i18nText('已过期') + ' · ' + overdueOpen.length + '</b></div>' +
-            (overdueOpen.length ? '<div class="today-tasks">' + overdueOpen.map(x => renderRow(x, false)).join('') + '</div>' : '') +
-            renderDayDone(overdueDone) +
-          '</section>'
-        );
-      }
-
       /* 固定显示 今天 / 明天 / 后天 / 大后天 四个小标题（全部/本周筛选下） */
       const FIXED_DAYS = (filter === 'today')
         ? [{ offset: 0, label: '今天' }]
@@ -2396,6 +2390,22 @@
             '<div class="rem-group-head"><b>' + i18nText('无日期') + ' · ' + noDateOpen.length + '</b></div>' +
             (noDateOpen.length ? '<div class="today-tasks">' + noDateOpen.map(x => renderRow(x, false)).join('') + '</div>' : '') +
             renderDayDone(noDateDone) +
+          '</section>'
+        );
+      }
+
+      /* 已过期分组不再置顶：统一放在列表最底部，按日期与时间排序 */
+      if (overdueOpen.length || overdueDone.length) {
+        overdueOpen.sort((a, b) => {
+          const da = (a.item.due || '') + ' ' + (a.item.dueTime || '99:99');
+          const db = (b.item.due || '') + ' ' + (b.item.dueTime || '99:99');
+          return da.localeCompare(db) || ((Number(b.item.priority) || 0) - (Number(a.item.priority) || 0));
+        });
+        sections.push(
+          '<section class="rem-group is-overdue">' +
+            '<div class="rem-group-head"><b>' + i18nText('已过期') + ' · ' + overdueOpen.length + '</b></div>' +
+            (overdueOpen.length ? '<div class="today-tasks">' + overdueOpen.map(x => renderRow(x, false)).join('') + '</div>' : '') +
+            renderDayDone(overdueDone) +
           '</section>'
         );
       }
