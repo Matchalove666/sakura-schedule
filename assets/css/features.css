@@ -713,8 +713,9 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
 .tt-due-tag.is-none { background: color-mix(in srgb, var(--ink-3) 9%, transparent); color: var(--ink-3); border: 0; }
 .tt-upcoming-details { margin-top: 8px; }
 
-/* 课表表头置顶任务金星 + 右下角数量小字（搭在表格上边框，不挤表头文字） */
+/* 课表表头置顶任务金星 + 右下角数量小字（搭在表格上边框，不挤表头文字，预留顶部余量防裁切） */
 .board, .board-head { overflow: visible; }
+.week-page .board-scroll { padding-top: 6px; }
 .head-cell { position: relative; }
 .wh-star {
   position: absolute;
@@ -1164,7 +1165,7 @@ html[data-theme="night"] .edu-proto-btn.is-on { color: #08171A; }
   font-weight: 700;
   color: #fff;
   background: rgba(15, 24, 28, .72);
-  z-index: 30;
+  z-index: 150;
   pointer-events: none;
 }
 .school-az-bubble.is-show { display: flex; }

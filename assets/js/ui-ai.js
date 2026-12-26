@@ -468,10 +468,12 @@
     /* 提醒删除主题色粉尘消散 + 紧凑无空档平滑塌缩补位 */
     dissolveTodoRow(rowEl, afterMs) {
       if (!rowEl || !rowEl.getBoundingClientRect) { if (typeof afterMs === 'function') afterMs(); return; }
+      const wrap = rowEl.closest ? rowEl.closest('.tt-swipe-wrap') : null;
+      const targetEl = wrap || rowEl;
       const finish = () => {
-        const list = rowEl.parentElement;
-        const doneDetails = list && list.closest ? list.closest('.tt-done-details') : null;
-        rowEl.remove();
+        const list = targetEl.parentElement;
+        const doneDetails = list && list.closest ? list.closest('.tt-done-details, .tt-day-done') : null;
+        targetEl.remove();
         if (doneDetails) {
           const left = doneDetails.querySelectorAll('.tt-row').length;
           const sum = doneDetails.querySelector('summary');
@@ -482,7 +484,7 @@
             empty.textContent = i18nText('还没有已完成的提醒');
             list.replaceWith(empty);
           }
-        } else if (list && !list.querySelector('.tt-row')) {
+        } else if (list && !list.querySelector('.tt-row') && typeof afterMs !== 'function') {
           const empty = document.createElement('div');
           empty.className = 'memo-empty-hint';
           empty.style.opacity = '0';
@@ -493,21 +495,25 @@
         }
         if (typeof afterMs === 'function') afterMs();
       };
+      if (wrap) {
+        wrap.classList.remove('is-open');
+        rowEl.style.transform = '';
+      }
       if (!this.motionOn()) { finish(); return; }
-      const r = rowEl.getBoundingClientRect();
+      const r = targetEl.getBoundingClientRect();
       this.dissolveRects([{ rect: r, color: 'var(--accent)' }]);
-      const h = rowEl.offsetHeight;
-      rowEl.style.boxSizing = 'border-box';
-      rowEl.style.height = h + 'px';
-      rowEl.style.marginBottom = '0px';
-      rowEl.style.overflow = 'hidden';
-      /* 同步收起 height 与 -5px marginBottom（抵消 .today-tasks gap），让下方条目慢速丝滑补位、末尾零跳动 */
-      rowEl.style.transition = 'height .48s cubic-bezier(.22,1,.36,1), margin-bottom .48s cubic-bezier(.22,1,.36,1), opacity .28s ease, transform .34s cubic-bezier(.22,1,.36,1)';
+      const h = targetEl.offsetHeight;
+      targetEl.style.boxSizing = 'border-box';
+      targetEl.style.height = h + 'px';
+      targetEl.style.marginBottom = '0px';
+      targetEl.style.overflow = 'hidden';
+      /* 同步收起外层容器 height 与 -5px marginBottom（抵消 .today-tasks gap），避免露红与中间残留空提示 */
+      targetEl.style.transition = 'height .48s cubic-bezier(.22,1,.36,1), margin-bottom .48s cubic-bezier(.22,1,.36,1), opacity .28s ease, transform .34s cubic-bezier(.22,1,.36,1)';
       requestAnimationFrame(() => {
-        rowEl.style.opacity = '0';
-        rowEl.style.transform = 'translate3d(6px, 0, 0)';
-        rowEl.style.height = '0px';
-        rowEl.style.marginBottom = '-5px';
+        targetEl.style.opacity = '0';
+        targetEl.style.transform = 'translate3d(6px, 0, 0)';
+        targetEl.style.height = '0px';
+        targetEl.style.marginBottom = '-5px';
       });
       setTimeout(finish, 500);
     },
@@ -538,6 +544,7 @@
       if (below) menu.style.top = Math.round(r.bottom + 6) + 'px';
       else menu.style.top = Math.max(12, Math.round(r.top - 126)) + 'px';
       mask.addEventListener('click', e => {
+        e.stopPropagation();
         if (e.target === mask) { this.closePopMenu(); return; }
         const btn = e.target.closest('button[data-pop]');
         if (!btn) return;

@@ -7,7 +7,7 @@
 
   const K = global.SakuraUIKit;
   const {
-    D, S, $, $$, esc, SETTINGS_PAGES, THEMES, PALETTE_PRESETS, APP_VERSION, RELEASE_NOTES, ICON, sakuraMark, WEATHER_ICONS, weatherMeta, fmtSize, i18nText, download
+    D, S, $, $$, esc, SETTINGS_PAGES, THEMES, PALETTE_PRESETS, APP_VERSION, RELEASE_NOTES, ICON, sakuraMark, WEATHER_ICONS, weatherMeta, fmtSize, currentWeek, i18nText, download
   } = K;
 
   Object.assign(K.UI, {
@@ -144,7 +144,7 @@
         '<div class="row-control"><input class="range" type="range" min="0" max="85" step="1" value="' + bgDim + '" data-bg-dim><span class="range-val">' + bgDim + '%</span></div></div>' +
         '</section>';
 
-      const activePal = String((st && st.paletteId) || '');
+      const activePal = String((style && style.paletteId) || '');
       const paletteCards = PALETTE_PRESETS.map(p => {
         const isOn = activePal === p.id;
         return '<button type="button" class="palette-btn' + (isOn ? ' is-active' : '') + '" data-act="apply-palette" data-palette="' + p.id + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
@@ -464,12 +464,19 @@
       }).join('');
       mask.appendChild(menu);
       document.body.appendChild(mask);
-      const r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { right: window.innerWidth - 12, bottom: 56 };
-      const top = Math.min(window.innerHeight - 20, Math.round(r.bottom + 8));
+      const r = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { top: 48, right: window.innerWidth - 12, bottom: 56 };
       const right = Math.max(10, Math.round(window.innerWidth - r.right));
-      menu.style.top = top + 'px';
       menu.style.right = right + 'px';
+      const menuH = menu.offsetHeight || 180;
+      let top = Math.round(r.bottom + 8);
+      if (top + menuH > window.innerHeight - 12 && r.top - 8 - menuH >= 12) {
+        top = Math.round(r.top - 8 - menuH);
+      } else {
+        top = Math.max(12, Math.min(window.innerHeight - menuH - 12, top));
+      }
+      menu.style.top = top + 'px';
       mask.addEventListener('click', e => {
+        e.stopPropagation();
         if (e.target === mask) { this.closePopMenu(); return; }
         const btn = e.target.closest('button[data-act]');
         if (!btn) return;
@@ -1114,7 +1121,7 @@
     compareSchedulesModal() {
       const m = this.state.modal || {};
       const all = S.schedules || [];
-      const selected = Array.isArray(m.ids) && m.ids.length
+      const selected = Array.isArray(m.ids)
         ? m.ids.filter(id => all.some(s => s.id === id))
         : all.slice(0, 2).map(s => s.id);
       const activeSem = S.activeSchedule();
@@ -1128,14 +1135,16 @@
         const sc = S.schedule(id);
         if (!sc) return;
         const wb = D.weekOccurrences(sc, S.coursesOf(sc.id), week, S.overridesOf(sc.id), { includeAll: false }).list;
+        const perSch = new Set();
         wb.forEach(occ => {
-          const st = Math.max(1, occ.session.start || 1);
-          const ed = Math.max(st, occ.session.end || st);
+          if (occ.dim || occ.stopped) return;
+          const st = occ.moved && occ.posStart != null ? Math.max(1, Math.floor(occ.posStart) + 1) : Math.max(1, occ.session.start || 1);
+          const ed = occ.moved && occ.posEnd != null ? Math.max(st, Math.ceil(occ.posEnd)) : Math.max(st, occ.session.end || st);
           for (let sec = st; sec <= Math.min(maxSec, ed); sec++) {
-            const k = occ.day + ':' + sec;
-            busy[k] = (busy[k] || 0) + 1;
+            perSch.add(occ.day + ':' + sec);
           }
         });
+        perSch.forEach(k => { busy[k] = (busy[k] || 0) + 1; });
       });
       const chips = all.map(s => {
         const on = selected.indexOf(s.id) >= 0;
@@ -1412,11 +1421,7 @@
         }
         return;
       }
-      if (ps.native && missing.length && !modal) {
-        this._permAuto = false;
-        this.state.modal = { type: 'permissions' };
-        this.renderModal();
-      }
+      /* 仅当权限弹窗已打开时才推进/刷新；返回前台时不再无故强弹无法关闭的权限拦截框 */
     },
 
     /* 天气：IP 定位 + Open-Meteo（免费无 key），结果缓存 1 小时 */

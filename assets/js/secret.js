@@ -53,9 +53,14 @@
     const val = String(v == null ? '' : v).trim();
     const b = backend();
     try {
-      if (b === 'android') global.AndroidSakura.secretSet(val);
-      else if (b === 'electron') await global.sakuraKeychain.set(val);
-      else writeWeb(val);
+      if (b === 'android') {
+        const res = global.AndroidSakura.secretSet(val);
+        if (res === false) return false;
+      } else if (b === 'electron') {
+        await global.sakuraKeychain.set(val);
+      } else {
+        if (!writeWeb(val)) return false;
+      }
       cached = val;
       return true;
     } catch (e) {
@@ -94,7 +99,10 @@
     const b = backend();
     try {
       if (b === 'android') {
-        if (global.AndroidSakura.webdavSecretSet) global.AndroidSakura.webdavSecretSet(val);
+        if (global.AndroidSakura.webdavSecretSet) {
+          const res = global.AndroidSakura.webdavSecretSet(val);
+          if (res === false) return false;
+        }
       } else if (b === 'electron') {
         if (global.sakuraWebdavKeychain) await global.sakuraWebdavKeychain.set(val);
       } else if (global.sessionStorage) {

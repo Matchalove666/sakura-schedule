@@ -50,11 +50,14 @@ public class SakuraBridge {
     private final WebView web;
     private static final int REQ_NOTIFICATION = 3001;
     private static final int REQ_CALENDAR = 3002;
-    /* 点通知打开「今日」页：冷启动先存着，页面启动后调用 consumeOpenRequest() 取走 */
+    /* 点通知打开「今日」页 & 桌面快捷方式：冷启动先存着，页面启动后取走 */
     private String pendingOpen = null;
+    private String pendingShortcut = null;
     private boolean pageReady = false;
     private volatile int updateDownloadSeq = 0;
     private volatile boolean updateCancelled = false;
+    private final java.util.concurrent.ExecutorService alarmExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
 
     SakuraBridge(Activity activity, WebView web) {
         this.activity = activity;
@@ -144,8 +147,8 @@ public class SakuraBridge {
     }
 
     @JavascriptInterface
-    public void secretSet(String value) {
-        SecretStore.set(activity, value);
+    public boolean secretSet(String value) {
+        return SecretStore.set(activity, value);
     }
 
     @JavascriptInterface
@@ -159,8 +162,8 @@ public class SakuraBridge {
     }
 
     @JavascriptInterface
-    public void webdavSecretSet(String value) {
-        SecretStore.setSlot(activity, "webdav", value);
+    public boolean webdavSecretSet(String value) {
+        return SecretStore.setSlot(activity, "webdav", value);
     }
 
     @JavascriptInterface
@@ -168,6 +171,8 @@ public class SakuraBridge {
         activity.runOnUiThread(() -> {
             if (Build.VERSION.SDK_INT >= 33 &&
                     activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                activity.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE)
+                        .edit().putBoolean("notif_asked", true).apply();
                 activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
             } else {
                 /* 权限有了，但通知总开关或提醒渠道被系统关掉：直接去通知设置页，并回报未开启 */
@@ -301,8 +306,8 @@ public class SakuraBridge {
     }
 
     @JavascriptInterface
-    public void syncAlarms(String json) {
-        AlarmScheduler.sync(activity, json);
+    public void syncAlarms(final String json) {
+        alarmExecutor.execute(() -> AlarmScheduler.sync(activity, json));
     }
 
     @JavascriptInterface
@@ -503,76 +508,80 @@ public class SakuraBridge {
                 if (headersJson != null && headersJson.trim().startsWith("{")) {
                     try { hdr = new org.json.JSONObject(headersJson); } catch (Throwable ignored) { }
                 }
-                String ua = null;
-                try { ua = android.webkit.WebSettings.getDefaultUserAgent(activity); } catch (Throwable ignored) { }
+                String ua = (activity instanceof MainActivity)
+                        ? ((MainActivity) activity).getEduUserAgent()
+                        : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
                 for (int hop = 0; hop < 6; hop++) {
-                    HttpURLConnection c = (HttpURLConnection) current.openConnection();
-                    c.setInstanceFollowRedirects(false);
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(30000);
-                    c.setRequestMethod(curMethod);
-                    c.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
-                    if (ua != null && ua.length() > 0) c.setRequestProperty("User-Agent", ua);
-                    if (hdr != null) {
-                        java.util.Iterator<String> keys = hdr.keys();
-                        while (keys.hasNext()) {
-                            String k = keys.next();
-                            String v = hdr.optString(k, null);
-                            if (k != null && v != null && !"Cookie".equalsIgnoreCase(k) && !"Host".equalsIgnoreCase(k)) {
-                                c.setRequestProperty(k, v);
-                            }
-                        }
-                    }
-                    String cookie = android.webkit.CookieManager.getInstance().getCookie(current.toString());
-                    if (cookie != null && cookie.length() > 0) c.setRequestProperty("Cookie", cookie);
-                    if (("POST".equals(curMethod) || "PUT".equals(curMethod)) && curBody != null) {
-                        c.setDoOutput(true);
-                        byte[] outBytes = curBody.getBytes(StandardCharsets.UTF_8);
-                        c.setFixedLengthStreamingMode(outBytes.length);
-                        OutputStream os = c.getOutputStream();
-                        os.write(outBytes);
-                        os.flush();
-                        os.close();
-                    }
-                    int code = c.getResponseCode();
-                    java.util.Map<String, java.util.List<String>> hs = c.getHeaderFields();
-                    if (hs != null) {
-                        for (java.util.Map.Entry<String, java.util.List<String>> e : hs.entrySet()) {
-                            if (e.getKey() != null && "Set-Cookie".equalsIgnoreCase(e.getKey()) && e.getValue() != null) {
-                                for (String sc : e.getValue()) {
-                                    try {
-                                        android.webkit.CookieManager.getInstance().setCookie(current.toString(), sc);
-                                    } catch (Throwable ignored) { }
+                    HttpURLConnection c = null;
+                    try {
+                        c = (HttpURLConnection) current.openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(30000);
+                        c.setRequestMethod(curMethod);
+                        c.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
+                        if (ua != null && ua.length() > 0) c.setRequestProperty("User-Agent", ua);
+                        if (hdr != null) {
+                            java.util.Iterator<String> keys = hdr.keys();
+                            while (keys.hasNext()) {
+                                String k = keys.next();
+                                String v = hdr.optString(k, null);
+                                if (k != null && v != null && !"Cookie".equalsIgnoreCase(k) && !"Host".equalsIgnoreCase(k)) {
+                                    c.setRequestProperty(k, v);
                                 }
                             }
                         }
+                        String cookie = android.webkit.CookieManager.getInstance().getCookie(current.toString());
+                        if (cookie != null && cookie.length() > 0) c.setRequestProperty("Cookie", cookie);
+                        if (("POST".equals(curMethod) || "PUT".equals(curMethod)) && curBody != null) {
+                            c.setDoOutput(true);
+                            byte[] outBytes = curBody.getBytes(StandardCharsets.UTF_8);
+                            c.setFixedLengthStreamingMode(outBytes.length);
+                            try (OutputStream os = c.getOutputStream()) {
+                                os.write(outBytes);
+                                os.flush();
+                            }
+                        }
+                        int code = c.getResponseCode();
+                        java.util.Map<String, java.util.List<String>> hs = c.getHeaderFields();
+                        if (hs != null) {
+                            for (java.util.Map.Entry<String, java.util.List<String>> e : hs.entrySet()) {
+                                if (e.getKey() != null && "Set-Cookie".equalsIgnoreCase(e.getKey()) && e.getValue() != null) {
+                                    for (String sc : e.getValue()) {
+                                        try {
+                                            android.webkit.CookieManager.getInstance().setCookie(current.toString(), sc);
+                                        } catch (Throwable ignored) { }
+                                    }
+                                }
+                            }
+                        }
+                        boolean redirect = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+                        String loc = c.getHeaderField("Location");
+                        if (redirect && loc != null && loc.length() > 0 && hop < 5) {
+                            java.net.URL next = new java.net.URL(current, loc);
+                            if (code != 307 && code != 308) { curMethod = "GET"; curBody = ""; }
+                            current = next;
+                            continue;
+                        }
+                        status = code;
+                        finalUrl = current.toString();
+                        ctype = c.getContentType() == null ? "" : c.getContentType();
+                        try (InputStream is = (code >= 400) ? c.getErrorStream() : c.getInputStream()) {
+                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                            byte[] buf = new byte[8192];
+                            int n;
+                            int total = 0;
+                            while (is != null && (n = is.read(buf)) != -1) {
+                                total += n;
+                                if (total > 6 * 1024 * 1024) break;
+                                bos.write(buf, 0, n);
+                            }
+                            text = decodeEduBody(bos.toByteArray(), ctype);
+                        }
+                        break;
+                    } finally {
+                        if (c != null) { try { c.disconnect(); } catch (Throwable ignored) { } }
                     }
-                    boolean redirect = code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
-                    String loc = c.getHeaderField("Location");
-                    if (redirect && loc != null && loc.length() > 0 && hop < 5) {
-                        java.net.URL next = new java.net.URL(current, loc);
-                        if (code != 307 && code != 308) { curMethod = "GET"; curBody = ""; }
-                        current = next;
-                        try { c.disconnect(); } catch (Throwable ignored) { }
-                        continue;
-                    }
-                    status = code;
-                    finalUrl = current.toString();
-                    ctype = c.getContentType() == null ? "" : c.getContentType();
-                    InputStream is = (code >= 400) ? c.getErrorStream() : c.getInputStream();
-                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    int total = 0;
-                    while (is != null && (n = is.read(buf)) != -1) {
-                        total += n;
-                        if (total > 6 * 1024 * 1024) break;
-                        bos.write(buf, 0, n);
-                    }
-                    if (is != null) { try { is.close(); } catch (Throwable ignored) { } }
-                    text = decodeEduBody(bos.toByteArray(), ctype);
-                    try { c.disconnect(); } catch (Throwable ignored) { }
-                    break;
                 }
                 try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) { }
             } catch (Throwable e) {
@@ -629,31 +638,125 @@ public class SakuraBridge {
         } catch (Throwable ignored) { }
     }
 
+    /** 透传 WebDAV 请求（绕开 WebView CORS，支持 PROPFIND→OPTIONS 回退、PUT、GET），回灌 SakuraWebDAV.onNativeResult */
+    @JavascriptInterface
+    public void webdavRequest(final String id, final String method, final String url, final String headersJson, final String body) {
+        new Thread(() -> {
+            boolean ok = false;
+            int status = 0;
+            String respBody = "";
+            String err = "";
+            HttpURLConnection c = null;
+            try {
+                if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
+                    throw new Exception("bad url");
+                }
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(25000);
+                c.setInstanceFollowRedirects(true);
+                String m = (method == null || method.trim().isEmpty()) ? "GET" : method.trim().toUpperCase(java.util.Locale.ROOT);
+                try {
+                    c.setRequestMethod(m);
+                } catch (java.net.ProtocolException pe) {
+                    /* Android HttpURLConnection 不接受 WebDAV 的 PROPFIND，回退到标准 OPTIONS 探测目录与鉴权 */
+                    c.setRequestMethod("PROPFIND".equals(m) ? "OPTIONS" : "GET");
+                }
+                if (headersJson != null && headersJson.trim().startsWith("{")) {
+                    org.json.JSONObject hdr = new org.json.JSONObject(headersJson);
+                    java.util.Iterator<String> keys = hdr.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        String v = hdr.optString(k, null);
+                        if (k != null && v != null && !"Host".equalsIgnoreCase(k)) {
+                            c.setRequestProperty(k, v);
+                        }
+                    }
+                }
+                if ("PUT".equals(m) || "POST".equals(m)) {
+                    c.setDoOutput(true);
+                    byte[] outBytes = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
+                    c.setFixedLengthStreamingMode(outBytes.length);
+                    try (OutputStream os = c.getOutputStream()) {
+                        os.write(outBytes);
+                        os.flush();
+                    }
+                }
+                status = c.getResponseCode();
+                ok = status >= 200 && status < 300;
+                try (InputStream is = (status >= 400) ? c.getErrorStream() : c.getInputStream()) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n, total = 0;
+                    while (is != null && (n = is.read(buf)) != -1) {
+                        total += n;
+                        if (total > 8 * 1024 * 1024) break;
+                        bos.write(buf, 0, n);
+                    }
+                    respBody = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                }
+            } catch (Throwable e) {
+                err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            } finally {
+                if (c != null) { try { c.disconnect(); } catch (Throwable ignored) { } }
+            }
+            final boolean fOk = ok;
+            final int fStatus = status;
+            final String fBody = respBody;
+            final String fErr = err;
+            activity.runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript(
+                            "window.SakuraWebDAV&&window.SakuraWebDAV.onNativeResult(" +
+                                    JSONObject.quote(id == null ? "" : id) + "," +
+                                    fOk + "," + fStatus + "," +
+                                    JSONObject.quote(fBody) + "," +
+                                    JSONObject.quote(fErr) + ");", null);
+                }
+            });
+        }).start();
+    }
+
     /** 透传 AI 聊天请求：后台线程发 POST，结果回灌给 window.SakuraAI.onResult(id, json) */
     @JavascriptInterface
     public void aiRequest(final String id, final String url, final String body, final String authHeader) {
         new Thread(() -> {
             String result;
+            HttpURLConnection c = null;
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
+                    throw new Exception("bad url");
+                }
+                c = (HttpURLConnection) new URL(url).openConnection();
                 c.setRequestMethod("POST");
                 c.setConnectTimeout(30000);
                 c.setReadTimeout(120000);
                 c.setRequestProperty("Content-Type", "application/json");
                 if (authHeader != null && authHeader.length() > 0) c.setRequestProperty("Authorization", authHeader);
                 c.setDoOutput(true);
-                byte[] payload = body.getBytes("UTF-8");
-                c.getOutputStream().write(payload);
+                byte[] payload = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(payload);
+                    os.flush();
+                }
                 int code = c.getResponseCode();
-                InputStream is = (code >= 400) ? c.getErrorStream() : c.getInputStream();
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                int n;
-                while (is != null && (n = is.read(buf)) != -1) bos.write(buf, 0, n);
-                String raw = new String(bos.toByteArray(), "UTF-8");
+                String raw;
+                try (InputStream is = (code >= 400) ? c.getErrorStream() : c.getInputStream()) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n, total = 0;
+                    while (is != null && (n = is.read(buf)) != -1) {
+                        total += n;
+                        if (total > 8 * 1024 * 1024) break;
+                        bos.write(buf, 0, n);
+                    }
+                    raw = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                }
                 result = "{\"ok\":true,\"status\":" + code + ",\"body\":" + JSONObject.quote(raw) + "}";
             } catch (Throwable e) {
                 result = "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+            } finally {
+                if (c != null) { try { c.disconnect(); } catch (Throwable ignored) { } }
             }
             final String r = result;
             activity.runOnUiThread(() -> {
@@ -841,18 +944,21 @@ public class SakuraBridge {
                     cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/樱花课程表");
                     Uri uri = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                     if (uri == null) throw new Exception(Lang.tr(activity, "系统没有返回文件位置", "The system returned no file location"));
-                    OutputStream out = activity.getContentResolver().openOutputStream(uri);
-                    if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
-                    out.write(bytes);
-                    out.close();
+                    try (OutputStream out = activity.getContentResolver().openOutputStream(uri)) {
+                        if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
+                        out.write(bytes);
+                    } catch (Exception writeErr) {
+                        try { activity.getContentResolver().delete(uri, null, null); } catch (Throwable ignored) { }
+                        throw writeErr;
+                    }
                     where = Lang.tr(activity, "已保存到「下载 / 樱花课程表 / " + safeName + "」", "Saved to Downloads / 樱花课程表 / " + safeName);
                 } else {
                     File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "樱花课程表");
                     if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建目录", "Cannot create folder"));
                     File file = new File(dir, safeName);
-                    FileOutputStream out = new FileOutputStream(file);
-                    out.write(bytes);
-                    out.close();
+                    try (FileOutputStream out = new FileOutputStream(file)) {
+                        out.write(bytes);
+                    }
                     where = Lang.tr(activity, "已保存到 ", "Saved to ") + file.getAbsolutePath();
                 }
                 final String message = where;
@@ -873,27 +979,33 @@ public class SakuraBridge {
             try {
                 int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
                 if (comma < 0) throw new Exception(Lang.tr(activity, "图片数据不对", "Bad image data"));
+                String headMeta = dataUrl.substring(0, comma).toLowerCase(java.util.Locale.ROOT);
+                String imgMime = headMeta.contains("image/jpeg") || headMeta.contains("image/jpg") ? "image/jpeg"
+                        : headMeta.contains("image/webp") ? "image/webp" : "image/png";
                 byte[] bytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT);
                 String where;
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
-                    cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    cv.put(MediaStore.Images.Media.MIME_TYPE, imgMime);
                     cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/樱花课程表");
                     Uri uri = activity.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
                     if (uri == null) throw new Exception(Lang.tr(activity, "系统没有返回文件位置", "The system returned no file location"));
-                    OutputStream out = activity.getContentResolver().openOutputStream(uri);
-                    if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
-                    out.write(bytes);
-                    out.close();
+                    try (OutputStream out = activity.getContentResolver().openOutputStream(uri)) {
+                        if (out == null) throw new Exception(Lang.tr(activity, "无法写入", "Cannot write"));
+                        out.write(bytes);
+                    } catch (Exception writeErr) {
+                        try { activity.getContentResolver().delete(uri, null, null); } catch (Throwable ignored) { }
+                        throw writeErr;
+                    }
                     where = Lang.tr(activity, "已保存到「图库 / 樱花课程表 / " + safeName + "」", "Saved to Pictures / 樱花课程表 / " + safeName);
                 } else {
                     File dir = new File(activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "樱花课程表");
                     if (!dir.exists() && !dir.mkdirs()) throw new Exception(Lang.tr(activity, "无法创建目录", "Cannot create folder"));
                     File file = new File(dir, safeName);
-                    FileOutputStream out = new FileOutputStream(file);
-                    out.write(bytes);
-                    out.close();
+                    try (FileOutputStream out = new FileOutputStream(file)) {
+                        out.write(bytes);
+                    }
                     where = Lang.tr(activity, "已保存到 ", "Saved to ") + file.getAbsolutePath();
                 }
                 final String message = where;
@@ -1047,6 +1159,10 @@ public class SakuraBridge {
                             long total = -1;
                             boolean append = false;
                             if (code == HttpURLConnection.HTTP_PARTIAL) {
+                                String ct = conn.getContentType();
+                                if (ct != null && ct.toLowerCase(java.util.Locale.ROOT).contains("text/html")) {
+                                    throw new Exception(Lang.tr(activity, "镜像返回了网页", "Mirror returned an HTML page"));
+                                }
                                 append = true;
                                 total = parseContentRangeTotal(conn.getHeaderField("Content-Range"));
                                 long cl = conn.getContentLengthLong();
@@ -1084,7 +1200,8 @@ public class SakuraBridge {
                             byte[] headBuf = new byte[4];
                             int headLen = 0;
 
-                            while ((n = in.read(buf)) > 0) {
+                            while ((n = in.read(buf)) != -1) {
+                                if (n == 0) continue;
                                 if (updateCancelled || seq != updateDownloadSeq) return;
                                 if (!verifiedHead) {
                                     int take = Math.min(4 - headLen, n);
@@ -1397,6 +1514,41 @@ public class SakuraBridge {
             pendingOpen = null;
         }
         return payload == null ? "" : payload;
+    }
+
+    /** 处理桌面快捷方式 Intent：冷启动先缓存，温启动页面已就绪则立即派发，并消费 extra */
+    void handleShortcutIntent(Intent intent) {
+        if (intent == null) return;
+        String sc = intent.getStringExtra("sakura_shortcut");
+        if (sc == null || sc.trim().isEmpty()) return;
+        intent.removeExtra("sakura_shortcut");
+        final String safe = sc.replaceAll("[^a-z_]", "");
+        if (safe.isEmpty()) return;
+        String immediate = null;
+        synchronized (this) {
+            if (pageReady) {
+                immediate = safe;
+            } else {
+                pendingShortcut = safe;
+            }
+        }
+        if (immediate != null) {
+            final String act = immediate;
+            web.post(() -> web.evaluateJavascript(
+                    "window.sakuraShortcut&&window.sakuraShortcut(" + JSONObject.quote(act) + ");", null));
+        }
+    }
+
+    /** JS 启动后调用：取走冷启动缓存的桌面快捷方式动作 */
+    @JavascriptInterface
+    public String consumeShortcut() {
+        String act;
+        synchronized (this) {
+            pageReady = true;
+            act = pendingShortcut;
+            pendingShortcut = null;
+        }
+        return act == null ? "" : act;
     }
 
     private static String safeStr(String s) {

@@ -119,9 +119,10 @@
       console.error('[sakura] 启动失败', err);
       const app = document.getElementById('app');
       if (app) {
+        const msg = String(err && err.message || err).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         app.innerHTML = '<div style="padding:60px 24px;text-align:center;font-family:system-ui">' +
           '<div style="font-size:15px;margin-bottom:8px">课表没排出来</div>' +
-          '<div style="font-size:12px;color:#8B9BA3;line-height:1.7">' + String(err && err.message || err) + '</div>' +
+          '<div style="font-size:12px;color:#8B9BA3;line-height:1.7">' + msg + '</div>' +
           '<div style="font-size:12px;color:#8B9BA3;margin-top:12px">刷新一下试试；如果一直这样，把这段信息告诉开发者。</div></div>';
       }
       return;

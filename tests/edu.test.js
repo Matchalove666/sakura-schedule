@@ -847,6 +847,39 @@ console.log('\n请求编排（模拟 request）');
     assert.ok(okJs && okJs.includes('valid adapter'));
   });
 
+  await t('全量体检回归：晚间 11-17 单节不误拆、多时段文本不串格、教师分隔符统一去重与嵌套 table 兼容', () => {
+    assert.deepEqual(Edu.parseSectionSpec('第11节'), [{ start: 11, end: 11 }]);
+    assert.deepEqual(Edu.parseSectionSpec('第12节'), [{ start: 12, end: 12 }]);
+    assert.deepEqual(Edu.parseSectionSpec('13'), [{ start: 13, end: 13 }]);
+
+    const multi = Edu.parseScheduleText('1-8周 星期一 第1-2节 教A101, 9-16周 星期三 第3-4节 教B202');
+    assert.equal(multi.length, 2);
+    assert.equal(multi[0].day, 1);
+    assert.deepEqual([multi[0].start, multi[0].end], [1, 2]);
+    assert.equal(multi[0].location, '教A101');
+    assert.equal(multi[1].day, 3);
+    assert.deepEqual([multi[1].start, multi[1].end], [3, 4]);
+    assert.deepEqual(multi[1].weeks, [9, 10, 11, 12, 13, 14, 15, 16]);
+    assert.equal(multi[1].location, '教B202');
+
+    const merged = [{
+      name: '大学物理', teacher: '张三,李四', location: '教101',
+      sessions: [{ day: 1, start: 1, end: 2, weeks: [1, 2, 3, 4], location: '教101', teacher: '张三,李四' }]
+    }];
+    Edu.mergeServiceHallCourses(merged, [{
+      name: '大学物理', teacher: '张三、李四', location: '教101',
+      sessions: [{ day: 1, start: 1, end: 2, weeks: [1], location: '教101', teacher: '张三、李四' }]
+    }]);
+    assert.equal(merged.length, 1, '逗号与顿号教师名应归并同一门课');
+    assert.equal(merged[0].sessions.length, 1, '子集周次时段不应重复追加');
+
+    const nestedHtml = '<table><tr><th>节次</th><th>星期一</th><th>星期二</th><th>星期三</th><th>星期四</th><th>星期五</th></tr>' +
+      '<tr><td>第1-2节</td><td><table><tr><td>内嵌提示</td></tr></table>高等数学<br>1-16周<br>教A101</td><td></td><td></td><td></td><td></td></tr>' +
+      '<tr><td>第3-4节</td><td>大学英语<br>1-16周<br>教B202</td><td></td><td></td><td></td><td></td></tr></table>';
+    const parsedHtml = Edu.parseServiceHallHtml(nestedHtml);
+    assert.equal(parsedHtml.courses.length, 2, '嵌套子 table 不应截断外层课表');
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

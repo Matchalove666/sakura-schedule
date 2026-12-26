@@ -8,12 +8,64 @@
 
   const PASS_KEY = 'sakura.webdav.pass.v1'; /* 旧版明文键：仅用于一次性迁移清除 */
   let passCache = '';
+  const pendingNative = new Map();
+  let nativeSeq = 0;
+
+  function onNativeResult(id, ok, status, body, error) {
+    const p = pendingNative.get(String(id));
+    if (!p) return;
+    pendingNative.delete(String(id));
+    clearTimeout(p.timer);
+    if (!ok && !status) {
+      p.reject(new Error(error || '网络请求失败'));
+      return;
+    }
+    const st = Number(status) || 0;
+    p.resolve({
+      ok: st >= 200 && st < 300,
+      status: st,
+      text: async () => String(body || '')
+    });
+  }
+
+  function nativeFetch(url, opts) {
+    const br = global.AndroidSakura;
+    if (!br || typeof br.webdavRequest !== 'function') return null;
+    return new Promise((resolve, reject) => {
+      const id = 'wd_' + (++nativeSeq) + '_' + Date.now();
+      const timer = setTimeout(() => {
+        pendingNative.delete(id);
+        reject(new Error('请求超时'));
+      }, 25000);
+      pendingNative.set(id, { resolve, reject, timer });
+      try {
+        br.webdavRequest(
+          id,
+          String((opts && opts.method) || 'GET'),
+          String(url),
+          JSON.stringify((opts && opts.headers) || {}),
+          opts && opts.body != null ? String(opts.body) : ''
+        );
+      } catch (e) {
+        pendingNative.delete(id);
+        clearTimeout(timer);
+        reject(e);
+      }
+    });
+  }
 
   function normalizeBaseUrl(raw) {
     let s = String(raw || '').trim().replace(/[\r\n\t]/g, '');
     if (!s) return '';
-    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
-    return s.replace(/\/+$/, '') + '/';
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+      if (!u.hostname) return '';
+      return u.href.replace(/\/+$/, '') + '/';
+    } catch (e) {
+      return '';
+    }
   }
 
   function joinFileUrl(baseUrl, filename) {
@@ -49,11 +101,15 @@
     try {
       const legacy = localStorage.getItem(PASS_KEY);
       if (legacy) {
+        let migrated = !!passCache;
         if (!passCache) {
           passCache = legacy;
-          if (sec && sec.setWebdav) await sec.setWebdav(legacy);
+          if (sec && sec.setWebdav) {
+            const r = await sec.setWebdav(legacy);
+            migrated = r !== false;
+          }
         }
-        localStorage.removeItem(PASS_KEY);
+        if (migrated) localStorage.removeItem(PASS_KEY);
       }
     } catch (e) { /* 忽略存储异常 */ }
     return passCache;
@@ -71,9 +127,18 @@
   }
 
   function mkFetch(fetchFn) {
-    const fn = fetchFn || global.fetch;
+    if (typeof fetchFn === 'function') return fetchFn;
+    if (global.AndroidSakura && typeof global.AndroidSakura.webdavRequest === 'function') {
+      return (url, opts) => nativeFetch(url, opts);
+    }
+    const fn = global.fetch;
     if (typeof fn !== 'function') throw new Error('当前环境不支持网络请求');
-    return fn;
+    return (url, opts) => {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 25000) : null;
+      const p = fn(url, Object.assign({}, opts, ctl ? { signal: ctl.signal } : null));
+      return Promise.resolve(p).finally(() => { if (timer) clearTimeout(timer); });
+    };
   }
 
   async function testConnection(cfg, fetchFn) {
@@ -162,7 +227,8 @@
     setPassword,
     testConnection,
     uploadBackup,
-    downloadBackup
+    downloadBackup,
+    onNativeResult
   };
 
   global.SakuraWebDAV = API;

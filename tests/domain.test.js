@@ -580,6 +580,30 @@ t('stoppedFrom：从指定周起停课（周视图虚化保留，提醒/今日�
   }];
   const w4Odd = D.weekOccurrences(sem, oddCourse, 4, [], { includeAll: true });
   assert.equal(w4Odd.list.length, 0, '单双周停课前一周不应再残留淡化预告块');
+
+  /* toICS 不导出已停课的周次 */
+  const ics = D.toICS(sem, oddCourse, new Date('2026-03-02T00:00:00Z'), []);
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2, '停课前仅第 1/3 周应导出 ICS');
+});
+
+t('全量体检回归：parseYMD 非法日期、混合周次奇偶、边界节次分道、分享码教室与尾随文本', () => {
+  assert.equal(D.parseYMD('2026-02-30'), null, '2 月 30 日应判非法返回 null');
+  assert.deepEqual(D.parseWeeks('1-8周,9-16周(单)', 18), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 15]);
+  const wb = D.weekBlocks([
+    { id: 'a', name: 'A', sessions: [{ id: 'sa', day: 1, start: 1, end: 2, weeks: [1] }] },
+    { id: 'b', name: 'B', sessions: [{ id: 'sb', day: 1, start: 2, end: 3, weeks: [1] }] }
+  ], 1);
+  assert.equal(wb.length, 2);
+  assert.equal(wb[0].lanes, 2, '共享第 2 节的两门课应分成 2 道');
+  assert.equal(wb[1].lanes, 2);
+  assert.notEqual(wb[0].lane, wb[1].lane);
+
+  const code = D.encodeShare({
+    name: '测试', startDate: '2026-03-02', totalWeeks: 18,
+    courses: [{ name: '高数', location: '教101', sessions: [{ day: 1, start: 1, end: 2, weeks: [1], location: '' }] }]
+  });
+  const dec = D.decodeShare('这是我的课表：' + code + ' 快导入吧！');
+  assert.equal(dec.courses[0].sessions[0].location, '教101', '分享码应回落携带课程级教室');
 });
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');

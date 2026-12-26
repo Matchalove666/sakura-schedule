@@ -429,11 +429,15 @@
       const busyB = new Set();
       occA.forEach(b => {
         if (b.dim || b.stopped) return;
-        for (let s = Math.max(1, b.session.start); s <= Math.min(maxSec, b.session.end); s++) busyA.add(b.day + ':' + s);
+        const st = b.moved && b.posStart != null ? Math.max(1, Math.floor(b.posStart) + 1) : Math.max(1, b.session.start);
+        const ed = b.moved && b.posEnd != null ? Math.max(st, Math.ceil(b.posEnd)) : Math.max(st, b.session.end);
+        for (let s = st; s <= Math.min(maxSec, ed); s++) busyA.add(b.day + ':' + s);
       });
       occB.forEach(b => {
         if (b.dim || b.stopped) return;
-        for (let s = Math.max(1, b.session.start); s <= Math.min(maxSec, b.session.end); s++) busyB.add(b.day + ':' + s);
+        const st = b.moved && b.posStart != null ? Math.max(1, Math.floor(b.posStart) + 1) : Math.max(1, b.session.start);
+        const ed = b.moved && b.posEnd != null ? Math.max(st, Math.ceil(b.posEnd)) : Math.max(st, b.session.end);
+        for (let s = st; s <= Math.min(maxSec, ed); s++) busyB.add(b.day + ':' + s);
       });
       let freeCount = 0;
       const head = '<div class="cmp-cell is-head"></div>' +
@@ -599,50 +603,8 @@
         document.addEventListener('pointerup', up);
       });
 
-      /* 使用系统原生 1:1 滚动与物理惯性（参考微信跟手度），不再用 JS preventDefault 人工限速拦截 */
-
-      /* ---- 课程详情底部抽屉跟手下拉关闭 ---- */
-      (function swipeDetailSheet() {
-        let sheet = null, y0 = 0, dy = 0, t0 = 0, dragging = false;
-        document.addEventListener('touchstart', e => {
-          if (e.touches.length !== 1) return;
-          const el = e.target.closest && e.target.closest('.detail-sheet');
-          if (!el) return;
-          const sc = el.querySelector('.ds-scroll');
-          if (sc && sc.scrollTop > 2 && !e.target.closest('.ds-handle')) return;
-          sheet = el; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
-        }, { passive: true });
-        document.addEventListener('touchmove', e => {
-          if (!sheet || e.touches.length !== 1) return;
-          const diff = e.touches[0].clientY - y0;
-          if (!dragging) {
-            if (diff > 10) { dragging = true; sheet.style.transition = 'none'; }
-            else if (diff < -10) { sheet = null; return; }
-            else return;
-          }
-          dy = Math.max(0, diff);
-          sheet.style.transform = 'translateY(' + dy + 'px)';
-        }, { passive: true });
-        const finish = () => {
-          if (!sheet) return;
-          const el = sheet; sheet = null;
-          if (!dragging) return;
-          const dt = Math.max(1, Date.now() - t0);
-          const vel = dy / dt;
-          if (dy > 75 || (dy > 32 && vel > 0.45)) {
-            el.style.transition = 'transform .18s ease-out';
-            el.style.transform = 'translateY(100%)';
-            setTimeout(() => self.closeModal(), 160);
-          } else {
-            el.style.transition = 'transform .22s cubic-bezier(.22,1,.36,1)';
-            el.style.transform = 'translateY(0)';
-            setTimeout(() => { if (el) { el.style.transition = ''; el.style.transform = ''; } }, 230);
-          }
-          dragging = false;
-        };
-        document.addEventListener('touchend', finish, { passive: true });
-        document.addEventListener('touchcancel', finish, { passive: true });
-      })();
+      /* 使用系统原生 1:1 滚动与物理惯性（参考微信跟手度），不再用 JS preventDefault 人工限速拦截；
+         课程详情底部抽屉由下方统一的 sheetDrag（pointer 事件）负责下拉关闭，避免双监听器冲突 */
 
       /* ---- 课表左右滑动切换周数（带衔接动效）---- */
       (function swipeWeek() {
@@ -1328,7 +1290,8 @@
                 delete p.courses[ci]._inferredWeeks;
               }
             }
-            self.render(true);
+            if (self.state.modal && self.state.modal.type === 'import-preview') self.renderModal();
+            else self.render(true);
           }
           return;
         }
@@ -1373,7 +1336,8 @@
           if (key === 'lang') {
             /* 语言切换需要重新生成整页文字，其余设置项只存值、不整页刷新 */
             if (global.SakuraI18n) global.SakuraI18n.setLang(val);
-            self.render(true);
+            if (self.state.modal && self.state.modal.type === 'import-preview') self.renderModal();
+            else self.render(true);
           }
           return;
         }
@@ -1588,7 +1552,8 @@
         file.text().then(text => {
           if (drop.dataset.target === 'csv') {
             self.state.transfer.csv = text;
-            self.render(true);
+            if (self.state.modal && self.state.modal.type === 'import-preview') self.renderModal();
+            else self.render(true);
             self.toast('已读入 ' + file.name);
           } else {
             self.importJSONText(text);

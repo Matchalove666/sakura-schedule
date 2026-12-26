@@ -23,6 +23,8 @@ t('默认所有开关均为 false（不擅自运行）', () => {
 t('inspectClipboard 识别分享码与教务网址', () => {
   const sc = C.inspectClipboard('SAKURA:abcd1234EFGH5678');
   assert.equal(sc && sc.type, 'share-code');
+  const sc1 = C.inspectClipboard('SAKURA1-eyJ2IjoxLCJuIjoiVGVzdCJ9');
+  assert.equal(sc1 && sc1.type, 'share-code');
   const edu = C.inspectClipboard('https://jwglxt.example.edu.cn/xtgl/login_slogin.html');
   assert.equal(edu && edu.type, 'edu-url');
   assert.equal(C.inspectClipboard('今天天气真不错'), null);
@@ -37,6 +39,9 @@ t('parseNotice 识别停课 / 调课 / 换教室 / 考试并提取提示', () =>
   const room = C.parseNotice('大学物理教室变更，改到 教A-401');
   assert.ok(room && room.kinds.includes('room'));
   assert.equal(room.roomHint, '教A-401');
+
+  const move = C.parseNotice('因调课，本周五的高数改到下周一上课');
+  assert.equal(move && move.roomHint, '', '时间短语不应被误识别成教室名');
 
   const exam = C.parseNotice('线性代数期末考试安排在 12月28日 09:00-11:00');
   assert.equal(exam && exam.kind, 'exam');

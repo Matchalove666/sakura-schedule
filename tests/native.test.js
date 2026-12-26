@@ -343,6 +343,49 @@ async function ta(name, fn) {
     }
   });
 
+  await t('上课进行中刷新闹钟仍保留 |mute_off 与非持久 |end，避免一直卡在勿扰模式', () => {
+    const origCourses = store.coursesOf;
+    const origActive = store.activeSchedule;
+    const origRemind = store.settings.reminder;
+    const origMute = store.settings.autoMuteInClass;
+    const origEnd = store.settings.endReminder;
+    const origPersist = store.settings.notifyPersistent;
+    const now = new Date();
+    const pad2 = n => String(n).padStart(2, '0');
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins >= 20 && mins <= 23 * 60 + 20) {
+      const sMin = mins - 15, eMin = mins + 25;
+      const hm = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+      const wd = ((now.getDay() + 6) % 7) + 1;
+      const baseSem = origActive();
+      const curW = D.weekOf(baseSem, now);
+      store.activeSchedule = () => ({ ...baseSem, sections: [{ no: 1, start: hm(sMin), end: hm(eMin) }] });
+      store.coursesOf = () => [{
+        id: 'c-ongoing', name: '正在上的课', teacher: '', location: '教201',
+        sessions: [{ id: 's-ongoing', day: wd, start: 1, end: 1, weeks: [curW], location: '教201' }]
+      }];
+      try {
+        store.settings.reminder = true;
+        store.settings.autoMuteInClass = true;
+        store.settings.endReminder = true;
+        store.settings.notifyPersistent = true;
+        const list = global.SakuraNative.alarmList();
+        const muteOff = list.find(a => a.id.endsWith('|mute_off') && a.course === 'c-ongoing');
+        const endAl = list.find(a => a.id.endsWith('|end') && a.course === 'c-ongoing');
+        assert.ok(muteOff, '正在进行的课必须保留 |mute_off 闹钟以恢复勿扰');
+        assert.ok(endAl, '正在进行的课必须保留 |end 下课提醒');
+        assert.equal(endAl.persistent, false, '下课通知不应为不可滑掉的常驻通知');
+      } finally {
+        store.coursesOf = origCourses;
+        store.activeSchedule = origActive;
+        store.settings.reminder = origRemind;
+        store.settings.autoMuteInClass = origMute;
+        store.settings.endReminder = origEnd;
+        store.settings.notifyPersistent = origPersist;
+      }
+    }
+  });
+
   console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败\n');
   process.exit(fail ? 1 : 0);
 })().catch(e => {

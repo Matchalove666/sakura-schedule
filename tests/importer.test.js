@@ -932,5 +932,58 @@ t('第三方课表非连续节次拆成多个时段', () => {
   assert.deepEqual(t2.courses[0].sessions.map(s => [s.start, s.end]), [[1, 1], [3, 3], [5, 5]]);
 });
 
+t('全量体检回归：WakeUp 过滤 00:00 占位与 8 位色、樱花备份 JSON 解包、备忘多格式导入修复', () => {
+  const wkText = [
+    JSON.stringify({ courseLen: 45 }),
+    JSON.stringify([
+      { node: 1, startTime: '08:00', endTime: '08:45' },
+      { node: 2, startTime: '08:55', endTime: '09:40' },
+      { node: 3, startTime: '00:00', endTime: '00:00' }
+    ]),
+    JSON.stringify({ startDate: '2026-09-07', maxWeek: 18 }),
+    JSON.stringify([{ id: 1, courseName: '高数', color: '#ff3f7da3' }]),
+    JSON.stringify([{ id: 1, day: 1, startNode: 1, step: 2, startWeek: 1, endWeek: 16, type: 0, room: '教101', teacher: '王' }])
+  ].join('\n');
+  const wk = T.parseWakeUpSchedule(wkText, 18);
+  assert.equal(wk.sections.length, 2, '应剔除 00:00-00:00 占位节次');
+  assert.equal(wk.courses[0].color, '#3f7da3', '应支持 #AARRGGBB 8 位色');
+
+  const sakuraBackup = JSON.stringify({
+    app: 'sakura-schedule',
+    db: {
+      activeScheduleId: 's1',
+      schedules: [{ id: 's1', name: '备份表', startDate: '2026-09-07', totalWeeks: 18, sections: [{ no: 1, start: '08:00', end: '08:45' }] }],
+      courses: [{ id: 'c1', scheduleId: 's1', name: '线代', sessions: [{ day: 2, start: 1, end: 2, weeks: [1, 2] }] }]
+    }
+  });
+  const s3 = T.parseThirdPartySchedule(sakuraBackup, 18);
+  assert.equal(s3.courses.length, 1);
+  assert.equal(s3.courses[0].name, '线代');
+
+  const MI = require('../assets/js/memo-importer.js');
+  const mdRes = MI.parseText('- [ ] 📝 写作业');
+  assert.equal(mdRes.items[0].text, '📝 写作业', '普通 emoji 不应被非 Unicode 字符类破坏');
+  assert.equal(mdRes.items[0].priority, 0, '普通 emoji 不应误标为紧急');
+
+  const tdJson = MI.parseJSON(JSON.stringify([{ content: '提交报告', priority: 4, due: { date: '2026-05-01', datetime: '2026-05-01T10:30:00' } }]));
+  assert.equal(tdJson.items[0].due, '2026-05-01');
+  assert.equal(tdJson.items[0].dueTime, '10:30');
+  assert.equal(tdJson.items[0].priority, 2);
+
+  const tdCsv = MI.parseCSV('TYPE,CONTENT,DESCRIPTION,PRIORITY,DATE\nsection,分组名,,,\ntask,写论文,第一章,4,2026-05-02');
+  assert.equal(tdCsv.items.length, 1);
+  assert.equal(tdCsv.items[0].text, '写论文');
+  assert.equal(tdCsv.items[0].note, '第一章');
+  assert.equal(tdCsv.items[0].priority, 0, 'Todoist p4 应映射为普通优先级');
+
+  const icsRes = MI.parseICS('BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nSUMMARY:Test\\\\nPath\r\nDUE:20260501T163000Z\r\nBEGIN:VALARM\r\nDESCRIPTION:Alarm text\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR');
+  assert.equal(icsRes.items[0].text, 'Test\\nPath', 'RFC5545 双反斜杠 + n 应还原为字面 \\n');
+  assert.equal(icsRes.items[0].note, '', 'VALARM 内 DESCRIPTION 不应泄漏到主任务备注');
+  const expLocal = new Date('2026-05-01T16:30:00Z');
+  const pad2 = n => String(n).padStart(2, '0');
+  assert.equal(icsRes.items[0].due, expLocal.getFullYear() + '-' + pad2(expLocal.getMonth() + 1) + '-' + pad2(expLocal.getDate()));
+  assert.equal(icsRes.items[0].dueTime, pad2(expLocal.getHours()) + ':' + pad2(expLocal.getMinutes()));
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

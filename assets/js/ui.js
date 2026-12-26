@@ -115,7 +115,7 @@
 
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  const APP_VERSION = '1.63.1';
+  const APP_VERSION = '1.63.2';
 
   /* 版本更新说明：新版本在此追加一条（version 与 APP_VERSION 对齐），首次进入会弹公告 */
   /* 版本更新公告：中英双语数据独立在 release-notes.js（global.SakuraReleaseNotes） */
@@ -429,11 +429,24 @@
           this.state.transfer.tab = 'import';
           this.render();
         } else if (act === 'new_memo') {
-          this.state.view = 'today';
+          this.state.view = 'reminders';
           this.render();
-          if (this.openMemoEditor) this.openMemoEditor(null);
+          this.state.modal = { type: 'memo-edit', kind: 'memo', id: '', tid: '' };
+          this.renderModal();
         }
       };
+      /* 冷启动桌面快捷方式兜底：取走原生在 WebView 加载前缓存的快捷方式指令 */
+      if (global.SakuraNative && global.SakuraNative.available && global.SakuraNative.consumeShortcut) {
+        try {
+          const scAct = global.SakuraNative.consumeShortcut();
+          if (scAct) window.sakuraShortcut(scAct);
+        } catch (e) { /* 忽略 */ }
+      }
+      /* 数据层任意变更时失效视图缓存，防止切页时命中脏 DOM */
+      if (!this._storeCacheBound) {
+        this._storeCacheBound = true;
+        window.addEventListener('sakura:store', () => { this._viewCache = Object.create(null); });
+      }
       this.tick();
       /* 冷启动零强制权限弹窗，直接继续启动流程（公告 → 更新检查） */
       this.continueStartupFlow();
@@ -808,6 +821,8 @@
       const f = st.features || {};
       return [
         view,
+        S.rev || 0,
+        D.ymd(new Date()),
         sem ? sem.id : '',
         view === 'week' ? this.state.week : '',
         view === 'settings' ? (this.state.settingsPage || '') : '',
@@ -898,6 +913,8 @@
           const oldAi = appEl.querySelector('.ai-fab');
           if (oldAi) oldAi.remove();
           if (aiFab) appEl.insertAdjacentHTML('beforeend', aiFab);
+          const oldDoneCard = appEl.querySelector('.import-done-card');
+          if (oldDoneCard && this.state.view !== 'week') oldDoneCard.remove();
           if (keepScroll) window.scrollTo(0, y);
           if (global.SakuraI18n) global.SakuraI18n.apply(appEl);
           if (this.state.view === 'settings' && !this.state.settingsPage) this.checkVersion();
@@ -927,7 +944,7 @@
       if (mountedView) this._viewCache[this.state.view] = { key: cacheKey, node: mountedView };
       if (keepScroll) window.scrollTo(0, y);
       if (this.state.flashId) {
-        const el = $('.block[data-id="' + this.state.flashId + '"]');
+        const el = $('.board-pane.is-current .block[data-id="' + this.state.flashId + '"]') || $('.block[data-id="' + this.state.flashId + '"]');
         if (el) {
           el.classList.add('is-flash');
           setTimeout(() => el.classList.remove('is-flash'), 1600);
@@ -1028,6 +1045,11 @@
       const fresh = tmp.querySelector('.week-page');
       if (!page || !fresh) { this.render(true); return; }
       page.replaceWith(fresh);
+      this._lastViewKey = this.viewCacheKey('week', sem);
+      if (this._viewCache) {
+        const curViewEl = $('#view');
+        if (curViewEl) this._viewCache.week = { key: this._lastViewKey, node: curViewEl };
+      }
       /* 同步顶部周导航（第几周 / 日期 / 箭头禁用态），否则切周后周数不会变化 */
       const slot = $('#topbar-slot');
       if (slot) slot.innerHTML = this.topbarLeft(sem);
@@ -1708,7 +1730,15 @@
           const addedSessions = sgRes.courses.reduce((n, c) => n + (c.sessions ? c.sessions.length : 0), 0) - beforeSessions;
           result = sgRes;
           if (!result.sections && genRes.sections && genRes.sections.length) result.sections = genRes.sections;
-          if (!result.term && genRes.term) result.term = genRes.term;
+          if (!result.term && genRes.term) {
+            result.term = genRes.term;
+          } else if (result.term && genRes.term) {
+            result.term = {
+              start: result.term.start || genRes.term.start || '',
+              end: result.term.end || genRes.term.end || null,
+              totalWeeks: result.term.totalWeeks || genRes.term.totalWeeks || result.term.weeks || genRes.term.weeks || 0
+            };
+          }
           result.warnings = (sgRes.warnings || []).concat(genRes.warnings || []).filter((w, idx, arr) => arr.indexOf(w) === idx);
           result.meta = Object.assign({}, genRes.meta || {}, sgRes.meta || {}, { dualMerged: true, addedCourses: addedCourses, addedSessions: addedSessions });
         } else if (sgRes) {
@@ -1986,7 +2016,7 @@
         const isNow = isCurrent && todayDow >= dayFrom && todayDow <= dayTo &&
           minsNow >= (D.hmToMin(s.start) || 0) && minsNow < (D.hmToMin(s.end) || 0);
         rail += '<div class="time-cell' + (isNow ? ' is-now' : '') + '">' +
-          '<b>' + no + '</b><span>' + s.start + '</span><i>' + s.end + '</i></div>';
+          '<b>' + no + '</b><span>' + esc(s.start) + '</span><i>' + esc(s.end) + '</i></div>';
       });
 
       /* 三个周的面板：上一周 / 当前周 / 下一周（日期栏与节次栏固定，仅课程块横向滑动） */
@@ -2099,10 +2129,12 @@
         }
       }
 
+      const minDay = Math.min(...days);
+      const maxDay = Math.max(...days);
       return '<div class="week-page">' +
         '<div class="week-lead">' +
           '<div><p class="eyebrow">' + esc(sem.name) + ' · 第 ' + week + ' 周 / 共 ' + totalWeeks + ' 周</p>' +
-          '<h1 class="page-h1">' + fmtMMDD(dates[days[0] - 1]) + ' <span>—</span> ' + fmtMMDD(dates[days[days.length - 1] - 1]) +
+          '<h1 class="page-h1">' + fmtMMDD(dates[minDay - 1]) + ' <span>—</span> ' + fmtMMDD(dates[maxDay - 1]) +
           '<em>' + (isCurrent ? '本周' : (week < realCur ? '回看' : '未来')) + '</em></h1></div>' +
           statsHTML +
         '</div>' +
@@ -2161,13 +2193,13 @@
       return '<button class="' + cls + '" data-c="' + color + '" ' +
         'style="--c:' + paint + ';--lane:' + b.lane + ';--lanes:' + b.lanes + ';--top:' + b.viewTop + ';--span:' + span +
         (customInk ? ';--block-ink:' + customInk : '') + (stroke ? ';--stroke:' + stroke : '') + '" ' +
-        'data-act="open-detail" data-id="' + course.id + '" data-session="' + b.session.id + '" ' +
+        'data-act="open-detail" data-id="' + esc(course.id) + '" data-session="' + esc(b.session.id) + '" ' +
         'title="' + esc(title) + '">' +
         (isConflict ? '<i class="warn-dot" title="冲突"></i>' : '') +
         (hasTodo ? '<i class="task-dot" title="有备忘与提醒"></i>' : '') +
         (b.moved ? '<i class="temp-tag">临时</i>' : '') +
         '<span class="block-name" data-no-i18n>' + esc(course.name) + '</span>' +
-        (timeText ? '<span class="block-sub">' + timeText + '</span>' : '') +
+        (timeText ? '<span class="block-sub">' + esc(timeText) + '</span>' : '') +
         (meta ? '<span class="block-meta" data-no-i18n>' + esc(meta) + '</span>' : '') +
         '</button>';
     },
@@ -2657,6 +2689,6 @@
   global.SakuraUI = UI;
   /* 供拆分后的 ui-*.js 模块共享的顶层辅助变量与工具函数 */
   global.SakuraUIKit = {
-    D, S, $, $$, esc, safeColor, contrastInk, pad2, rgbOf, toHsl, toHex, SETTINGS_PAGES, THEMES, PALETTE_PRESETS, CUSTOM_FONT_KEY, META_COLOR, THEME_BOOST, applyThemeBoost, DAY_SHORT, APP_VERSION, RELEASE_NOTES, ICON, sakuraMark, WEATHER_ICONS, weatherMeta, fmtSize, fmtGap, fmtCountdown, fmtMMDD, fmtTime, cnWeekday, isPhone, currentWeek, nowLineRatio, i18nText, download, openLink, EDU_PROTO_OPTIONS, eduProtoLabel, UI
+    D, S, $, $$, esc, safeColor, contrastInk, pad2, rgbOf, toHsl, toHex, copyText, SETTINGS_PAGES, THEMES, PALETTE_PRESETS, CUSTOM_FONT_KEY, META_COLOR, THEME_BOOST, applyThemeBoost, DAY_SHORT, APP_VERSION, RELEASE_NOTES, ICON, sakuraMark, WEATHER_ICONS, weatherMeta, fmtSize, fmtGap, fmtCountdown, fmtMMDD, fmtTime, cnWeekday, isPhone, currentWeek, nowLineRatio, i18nText, download, openLink, EDU_PROTO_OPTIONS, eduProtoLabel, UI
   };
 })(window);

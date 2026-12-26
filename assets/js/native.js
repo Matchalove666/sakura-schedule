@@ -69,28 +69,35 @@
     const endLead = Math.max(0, Number(S.settings.endLeadMinutes) || 0);
     const vibrate = !!S.settings.notifyVibrate;
     const persistent = !!S.settings.notifyPersistent;
-    /* 连堂课（同一天同一门课被录成多条节次）合并成一段：只在第一节提醒，整段结束才提醒下课 */
+    /* 连堂课（同一天同一门课被录成多条节次）合并成一段：按结束时间过滤，避免上课中途打开 App 把正在进行的 |end / |mute_off 闹钟误取消 */
+    const nowMs = Date.now();
     D.mergeAdjacentSessions(
       D.occurrencesBetween(ctx.sem, ctx.courses, from, to, ctx.overrides)
-        .filter(o => o.start && o.end && new Date(o.dateStr + 'T' + o.start).getTime() > Date.now())
+        .filter(o => {
+          if (!o.start || !o.end) return false;
+          const endMs = new Date(o.dateStr + 'T' + o.end).getTime();
+          return isFinite(endMs) && (endMs + endLead * 60000) > nowMs;
+        })
     )
       .forEach(o => {
         const at = new Date(o.dateStr + 'T' + o.start).getTime();
         const end = new Date(o.dateStr + 'T' + o.end).getTime();
         const where = tr(o.location || '地点未填') + (o.moved ? ' · ' + tr('临时调整') : '');
         if (remindOn) {
-          list.push({
-            id: o.session.id + '|' + o.dateStr,
-            at, end,
-            date: o.dateStr, session: o.session.id, course: o.course.id,
-            head: tr(lead > 0 ? '还有 ' + lead + ' 分钟上课' : '上课了'),
-            title: o.course.name,
-            body: o.start + ' · ' + where,
-            location: o.location || '',
-            lead, vibrate, persistent
-          });
+          if (at - lead * 60000 > nowMs) {
+            list.push({
+              id: o.session.id + '|' + o.dateStr,
+              at, end,
+              date: o.dateStr, session: o.session.id, course: o.course.id,
+              head: tr(lead > 0 ? '还有 ' + lead + ' 分钟上课' : '上课了'),
+              title: o.course.name,
+              body: o.start + ' · ' + where,
+              location: o.location || '',
+              lead, vibrate, persistent
+            });
+          }
           /* 临近 5 分钟常驻横幅：仅在开启「常驻通知」且主提前量不是 5 分钟时排程，避免 lead=5 时同一秒连弹两条重复通知 */
-          if (persistent && lead !== 5 && at <= Date.now() + 14 * 86400000) {
+          if (persistent && lead !== 5 && at - 5 * 60000 > nowMs && at <= nowMs + 14 * 86400000) {
             list.push({
               id: o.session.id + '|' + o.dateStr + '|island',
               at, end,
@@ -102,28 +109,30 @@
               lead: 5, vibrate, persistent: true
             });
           }
-          if (endOn) {
+          if (endOn && end + endLead * 60000 > nowMs) {
             list.push({
               id: o.session.id + '|' + o.dateStr + '|end',
-              at: new Date(o.dateStr + 'T' + o.end).getTime() + endLead * 60000,
+              at: end + endLead * 60000,
               end: 0,
               date: o.dateStr, session: o.session.id, course: o.course.id,
               head: tr('下课了'),
               title: o.course.name + ' · ' + tr('下课'),
               body: o.end + ' ' + tr('下课') + (o.location ? ' · ' + tr(o.location) : ''),
               location: o.location || '',
-              lead: 0, vibrate, persistent
+              lead: 0, vibrate, persistent: false
             });
           }
         }
         /* 上课自动静音 / 下课自动恢复（未来 14 天内，独立于课前弹窗提醒，需 Android 勿扰权限） */
-        if (muteOn && at <= Date.now() + 14 * 86400000) {
-          list.push({
-            id: o.session.id + '|' + o.dateStr + '|mute_on',
-            at, end: 0, date: o.dateStr, session: o.session.id, course: o.course.id,
-            head: '', title: o.course.name, body: '', location: '', lead: 0, vibrate: false, persistent: false
-          });
-          if (end > at) {
+        if (muteOn && at <= nowMs + 14 * 86400000) {
+          if (at > nowMs) {
+            list.push({
+              id: o.session.id + '|' + o.dateStr + '|mute_on',
+              at, end: 0, date: o.dateStr, session: o.session.id, course: o.course.id,
+              head: '', title: o.course.name, body: '', location: '', lead: 0, vibrate: false, persistent: false
+            });
+          }
+          if (end > at && end > nowMs) {
             list.push({
               id: o.session.id + '|' + o.dateStr + '|mute_off',
               at: end, end: 0, date: o.dateStr, session: o.session.id, course: o.course.id,
@@ -219,7 +228,7 @@
         });
       });
     }
-    return list.sort((a, b) => a.at - b.at).slice(0, 400);
+    return list.sort((a, b) => (a.at - (a.lead || 0) * 60000) - (b.at - (b.lead || 0) * 60000)).slice(0, 400);
   }
 
   function syncAlarms() {
@@ -461,6 +470,10 @@
           reject(e);
         }
       });
+    },
+    consumeShortcut() {
+      if (!bridge || typeof bridge.consumeShortcut !== 'function') return '';
+      try { return String(bridge.consumeShortcut() || ''); } catch (e) { return ''; }
     },
     toast(msg) { if (bridge) bridge.toast(String(msg || '')); }
   };

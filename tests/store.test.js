@@ -402,6 +402,50 @@ await t('deleteSchedule 同时清理该课表名下的备忘', () => {
   assert.equal(Store.memos[0].text, 'A 的备忘');
 });
 
+await t('全量体检回归：doneAt/paletteId 持久化、mergeRemote 并入备忘、copySchedule 深拷贝与 normalize 防注入', () => {
+  Store.resetAll();
+  const sid = Store.activeSchedule().id;
+  Store.updateStyle({ paletteId: 'morandi' });
+  const m = Store.addMemo({ text: '交实验报告' });
+  Store.toggleMemo(m.id, true);
+  assert.ok(Store.memos[0].doneAt > 0);
+  const c = Store.upsertCourse({
+    scheduleId: sid, name: '高数',
+    tasks: [{ text: '习题1', done: true, doneAt: 1700000000000 }],
+    sessions: [{ day: 1, start: 1, end: 2, weeks: [1] }]
+  });
+  assert.equal(Store.course(c.id).tasks[0].doneAt, 1700000000000);
+  Store.init();
+  assert.equal(Store.activeSchedule().style.paletteId, 'morandi');
+  assert.ok(Store.memos[0].doneAt > 0, '重载后备忘 doneAt 不应丢失');
+  assert.equal(Store.course(c.id).tasks[0].doneAt, 1700000000000, '重载后课程任务 doneAt 不应丢失');
+
+  /* copySchedule 深拷贝 tasks */
+  const copied = Store.copySchedule(sid, '副本');
+  const copiedCourse = Store.coursesOf(copied.id)[0];
+  copiedCourse.tasks[0].text = '已改副本';
+  assert.equal(Store.course(c.id).tasks[0].text, '习题1');
+
+  /* mergeRemote 并入远端备忘与课程任务 */
+  const stats = Store.mergeRemote({
+    schedules: [{ id: sid, name: 'x', startDate: '2026-03-02', totalWeeks: 18, sections: Store.activeSchedule().sections }],
+    courses: [{ id: c.id, scheduleId: sid, name: '高数', tasks: [{ id: 'tsk-rem', text: '远端作业', done: false }], sessions: [{ day: 1, start: 1, end: 2, weeks: [1] }] }],
+    overrides: [],
+    memos: [{ id: 'mem-rem-1', scheduleId: sid, text: '远端备忘', pinned: true, done: false }]
+  });
+  assert.equal(stats.memos, 1);
+  assert.ok(Store.db.memos.some(x => x.id === 'mem-rem-1'));
+  assert.ok(Store.course(c.id).tasks.some(x => x.id === 'tsk-rem'));
+
+  /* normalize 清洗恶意 id 与非法节次时间 */
+  const badBackup = JSON.parse(Store.exportJSON());
+  badBackup.db.schedules[0].id = '"><img src=x onerror=alert(1)>';
+  badBackup.db.schedules[0].sections[0].start = '"><script>';
+  Store.importJSON(JSON.stringify(badBackup), false);
+  assert.ok(!Store.activeSchedule().id.includes('<'), '恶意课表 id 应被清洗');
+  assert.equal(Store.activeSchedule().sections[0].start, '08:00', '非法节次时间应回落默认值');
+});
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
 })();

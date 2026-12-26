@@ -4,6 +4,27 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/) loosely while the project is WIP.
 
+## [1.63.2] - 2026-12-26
+
+### Fixed
+
+- **前端交互与崩溃修复（`ui.js` / `ui-actions.js` / `ui-settings.js` / `ui-gestures.js` / `ui-ai.js`）**：
+  - 导出 `copyText` 与 `currentWeek`，修复分享码生成/复制及多课表对比弹窗运行时报错；修复顶栏 `+` 菜单「手动添加课程」与撤销导入 `S.setActive` 报错。
+  - 修复 `openPopMenu` 未阻止冒泡导致菜单项二次触发，并增加底边越界自动上翻与滚动上限；移除冲突的重复抽屉下拉监听器 `swipeDetailSheet`。
+  - 修复 `viewCache` 在设置/任务栏/滑周后的脏 DOM 缓存；修复 `dissolveTodoRow` 与 `pin-memo` 在 `.tt-swipe-wrap` 下的 DOM 错位与露红；修复返回前台误弹不可关闭权限弹窗。
+  - 修复多课表对比空选回弹、同表冲突双计、停课未过滤及临时调课节次；修复预设色盘 `paletteId` 丢失、导入预览修改不刷新、表头星星手机端上沿裁切与 `school-az-bubble` 被遮挡。
+- **核心域、存储与同步（`domain.js` / `store.js` / `ai.js` / `sync.js` / `context.js`）**：
+  - 修复 `weekOf` 夏令时偏移、`parseYMD` 非法日期进位、`parseWeeks` 混合周次奇偶误染、`layoutLanes` 共享边界节次未分道、`toICS`/`nowState` 忽略 `stoppedFrom` 与分享码丢课程级教室。
+  - 修复 `cleanMemos`/`cleanTasks` 丢失 `doneAt`、`mergeRemote` 丢弃远端备忘、`copySchedule` 浅拷贝任务及 `normalize` 清洗恶意 ID/时间；修复 AI `override` 结束节次取起始时间与 `context.js` 分享码正则不匹配 `SAKURA1-`。
+- **导入与教务抓取（`memo-importer.js` / `importer.js` / `edu.js`）**：
+  - 修复 `memo-importer.js` 非 Unicode 字符类破坏 Emoji、ICS UTC `Z` 时区偏移与 `VALARM` 泄漏、Todoist JSON `due` 对象短路与 CSV 列映射错乱。
+  - 修复 `importer.js` 过滤 WakeUp `00:00` 占位节次与支持 8 位色、解包樱花自身备份 JSON、智能导入解析 CSV 与 ICS `Z`/`BYDAY`/`UNTIL` 修正。
+  - 修复 `edu.js` 将晚间第 11–17 节误拆为 1–7 节、多时段串格、双引擎教师分隔符重复与嵌套 `<table>` 截断。
+- **Android 原生层与构建（`native.js` / `secret.js` / `webdav.js` / `sw.js` / `build.js` / `android/`）**：
+  - 修复上课中途打开 App 取消 `|mute_off`（卡死勿扰）与 `|end` 闹钟，并将 `|end` 改为可滑掉通知；闹钟排序改按实际触发时间。
+  - 新增 `SakuraBridge.webdavRequest` 绕开 WebView CORS；修复 `onShowFileChooser` 支持所有课表与备忘文件类型；修复冷启动桌面快捷方式竞态与 `new_memo` 入口。
+  - 修复 Android 8+ 关闭通知震动无效（新增无震动渠道）、`CalendarSync` `SYNC_EVENTS=1` 与兼容非主日历、`AlarmScheduler` 后台串行同步、教务 WebView 生命周期清理与 `ApkProvider` 路径校验。
+
 ## [1.63.1] - 2026-12-26
 
 ### Changed

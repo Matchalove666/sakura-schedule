@@ -578,7 +578,7 @@
     completeSmartImport(fileName, result) {
       const courses = (result && result.courses) || [];
       if (!courses.length) { this.toast('没识别出课程，换个文件试试', true); return; }
-      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv|wakeup_schedule|ics)$/i, '').trim() || '导入课表';
+      const baseName = String(fileName || '').replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv|wakeup_schedule|ics|json)$/i, '').trim() || '导入课表';
       const recSections = (result && result.sections) || null;
       const term = (result && result.term) || null;
       this.state.transfer.imagePending = {

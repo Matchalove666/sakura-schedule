@@ -170,7 +170,38 @@ public class MainActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try {
-                    startActivityForResult(params.createIntent(), REQ_FILE);
+                    String[] accepts = params != null ? params.getAcceptTypes() : null;
+                    boolean imageOnly = false;
+                    if (accepts != null && accepts.length > 0) {
+                        boolean hasAny = false;
+                        boolean allImg = true;
+                        for (String a : accepts) {
+                            if (a == null) continue;
+                            String t = a.trim().toLowerCase(java.util.Locale.ROOT);
+                            if (t.isEmpty()) continue;
+                            hasAny = true;
+                            if (!t.startsWith("image/") && !t.equals(".png") && !t.equals(".jpg")
+                                    && !t.equals(".jpeg") && !t.equals(".webp") && !t.equals(".gif")) {
+                                allImg = false;
+                                break;
+                            }
+                        }
+                        imageOnly = hasAny && allImg;
+                    }
+                    Intent intent = new Intent(imageOnly ? Intent.ACTION_GET_CONTENT : Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(imageOnly ? "image/*" : "*/*");
+                    if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    }
+                    try {
+                        startActivityForResult(intent, REQ_FILE);
+                    } catch (Exception fallbackEx) {
+                        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                        fallback.setType(imageOnly ? "image/*" : "*/*");
+                        startActivityForResult(fallback, REQ_FILE);
+                    }
                     return true;
                 } catch (Exception e) {
                     fileCallback = null;
@@ -184,10 +215,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl("https://sakura.local/index.html");
-        } else {
-            web.restoreState(savedInstanceState);
         }
     }
 
@@ -207,15 +236,14 @@ public class MainActivity extends Activity {
     void showEduLoginTab(final String url, final boolean capture, final String adapterScript) {
         final boolean hasAdapter = adapterScript != null && adapterScript.trim().length() > 40;
         final boolean[] adapterRunning = { false };
-        final String[] sgBuf = new String[4]; /* 0:courses, 1:timeSlots, 2:config, 3:combo */
+        final java.util.concurrent.atomic.AtomicReferenceArray<String> sgBuf =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(4); /* 0:courses, 1:timeSlots, 2:config, 3:combo */
         runOnUiThread(() -> {
             if (root == null) return;
-            if (eduOverlay != null) {
-                root.removeView(eduOverlay);
-                eduOverlay = null;
-                eduWeb = null;
-            }
+            cleanupEduOverlay();
             eduCapture = capture;
+            pendingShiguang = null;
+            eduUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
             FrameLayout overlay = new FrameLayout(this);
             overlay.setBackgroundColor(Color.WHITE);
             LinearLayout box = new LinearLayout(this);
@@ -358,30 +386,26 @@ public class MainActivity extends Activity {
                         });
                     }
                     @android.webkit.JavascriptInterface
-                    public void saveImportedCourses(final String json) { sgBuf[0] = json; }
+                    public void saveImportedCourses(final String json) { sgBuf.set(0, json); }
                     @android.webkit.JavascriptInterface
-                    public void savePresetTimeSlots(final String json) { sgBuf[1] = json; }
+                    public void savePresetTimeSlots(final String json) { sgBuf.set(1, json); }
                     @android.webkit.JavascriptInterface
-                    public void saveCourseConfig(final String json) { sgBuf[2] = json; }
+                    public void saveCourseConfig(final String json) { sgBuf.set(2, json); }
                     @android.webkit.JavascriptInterface
-                    public void saveComboSchedule(final String json) { sgBuf[3] = json; }
+                    public void saveComboSchedule(final String json) { sgBuf.set(3, json); }
                     @android.webkit.JavascriptInterface
                     public void notifyTaskCompletion() {
                         runOnUiThread(() -> {
                             try {
                                 org.json.JSONObject sg = new org.json.JSONObject();
-                                if (sgBuf[0] != null) sg.put("courses", sgBuf[0]);
-                                if (sgBuf[1] != null) sg.put("timeSlots", sgBuf[1]);
-                                if (sgBuf[2] != null) sg.put("config", sgBuf[2]);
-                                if (sgBuf[3] != null) sg.put("combo", sgBuf[3]);
-                                org.json.JSONObject out = new org.json.JSONObject();
-                                out.put("capture", new org.json.JSONArray());
-                                out.put("html", "");
-                                out.put("shiguang", sg);
-                                finishEduLogin(true, out.toString());
-                            } catch (Throwable e) {
-                                closeEduLogin(true);
-                            }
+                                if (sgBuf.get(0) != null) sg.put("courses", sgBuf.get(0));
+                                if (sgBuf.get(1) != null) sg.put("timeSlots", sgBuf.get(1));
+                                if (sgBuf.get(2) != null) sg.put("config", sgBuf.get(2));
+                                if (sgBuf.get(3) != null) sg.put("combo", sgBuf.get(3));
+                                pendingShiguang = sg;
+                            } catch (Throwable ignored) { }
+                            /* 走统一的 closeEduLogin(true)，同时带回 capture/html/visualGrid 以支持双引擎合并补缺 */
+                            closeEduLogin(true);
                         });
                     }
                     @android.webkit.JavascriptInterface
@@ -486,6 +510,7 @@ public class MainActivity extends Activity {
             desktop.setOnClickListener(v -> {
                 desktopMode[0] = !desktopMode[0];
                 es.setUserAgentString(desktopMode[0] ? DESKTOP_UA : null);
+                eduUserAgent = es.getUserAgentString();
                 desktop.setText(desktopMode[0]
                         ? Lang.tr(this, "手机版", "Mobile")
                         : Lang.tr(this, "电脑版", "Desktop"));
@@ -559,7 +584,7 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             final Runnable[] capTicker = new Runnable[1];
             capTicker[0] = () -> {
-                if (eduOverlay == null || eduWeb == null) return;
+                if (eduOverlay == null || eduWeb != ew) return;
                 String u = String.valueOf(eduWeb.getUrl() == null ? "" : eduWeb.getUrl()).toLowerCase(java.util.Locale.ROOT);
                 if (u.contains("login") || u.contains("cas") || u.contains("authserver")) {
                     eduStepHint.setText(Lang.tr(MainActivity.this, "第 1 步：输入学号密码登录学校账号", "Step 1: Sign in to your campus account"));
@@ -745,15 +770,27 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onReceivedSslError(WebView view, final SslErrorHandler handler, android.net.http.SslError error) {
+                    if (isFinishing() || isDestroyed() || eduWeb != ew) {
+                        handler.cancel();
+                        return;
+                    }
+                    String errUrl = error != null ? error.getUrl() : curUrl[0];
                     String host = "";
                     try {
-                        String u = error != null ? error.getUrl() : curUrl[0];
-                        if (u != null) host = Uri.parse(u).getHost();
+                        if (errUrl != null) host = Uri.parse(errUrl).getHost();
                     } catch (Throwable ignored) { }
                     if (host != null && !host.isEmpty() && allowedSslHosts.contains(host)) {
                         handler.proceed();
                         return;
                     }
+                    boolean isMainHost = true;
+                    try {
+                        String curHost = curUrl[0] != null ? Uri.parse(curUrl[0]).getHost() : "";
+                        if (host != null && !host.isEmpty() && curHost != null && !curHost.isEmpty()) {
+                            isMainHost = host.equalsIgnoreCase(curHost);
+                        }
+                    } catch (Throwable ignored) { }
+                    final boolean mainFrameSsl = isMainHost;
                     final String fHost = host == null ? "" : host;
                     final boolean[] handled = { false };
                     new AlertDialog.Builder(MainActivity.this)
@@ -762,8 +799,10 @@ public class MainActivity extends Activity {
                             .setCancelable(false)
                             .setNegativeButton(Lang.tr(MainActivity.this, "取消", "Cancel"), (d, w) -> {
                                 if (!handled[0]) { handled[0] = true; handler.cancel(); }
-                                errText.setText(Lang.tr(MainActivity.this, "网站证书校验失败，已停止加载。", "The certificate check failed; loading was stopped."));
-                                showErr.run();
+                                if (mainFrameSsl) {
+                                    errText.setText(Lang.tr(MainActivity.this, "网站证书校验失败，已停止加载。", "The certificate check failed; loading was stopped."));
+                                    showErr.run();
+                                }
                             })
                             .setPositiveButton(Lang.tr(MainActivity.this, "继续访问", "Continue"), (d, w) -> {
                                 if (!fHost.isEmpty()) allowedSslHosts.add(fHost);
@@ -788,26 +827,33 @@ public class MainActivity extends Activity {
 
                 @Override
                 public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
-                    /* 用临时隐藏 WebView 接住 window.open 目标地址再交主 WebView 加载，防止把新窗口绑回自身卡白屏 */
+                    /* 用临时隐藏 WebView 接住 window.open 目标地址再交主 WebView 加载，延迟 destroy 防崩溃与泄漏 */
                     if (resultMsg != null && resultMsg.obj instanceof WebView.WebViewTransport) {
                         final WebView tmp = new WebView(MainActivity.this);
+                        final boolean[] destroyed = { false };
+                        final Runnable destroyTmp = () -> {
+                            if (destroyed[0]) return;
+                            destroyed[0] = true;
+                            try { tmp.stopLoading(); tmp.destroy(); } catch (Throwable ignored) { }
+                        };
+                        probeHandler.postDelayed(destroyTmp, 15000);
                         tmp.setWebViewClient(new WebViewClient() {
                             @Override
                             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                                 Uri u = req != null ? req.getUrl() : null;
                                 if (u != null && ("http".equals(u.getScheme()) || "https".equals(u.getScheme()))) {
-                                    ew.loadUrl(u.toString());
+                                    if (eduWeb == ew) ew.loadUrl(u.toString());
                                 }
-                                try { v.destroy(); } catch (Throwable ignored) { }
+                                v.post(destroyTmp);
                                 return true;
                             }
                             @Override
                             @SuppressWarnings("deprecation")
                             public boolean shouldOverrideUrlLoading(WebView v, String link) {
                                 if (link != null && (link.startsWith("http://") || link.startsWith("https://"))) {
-                                    ew.loadUrl(link);
+                                    if (eduWeb == ew) ew.loadUrl(link);
                                 }
-                                try { v.destroy(); } catch (Throwable ignored) { }
+                                v.post(destroyTmp);
                                 return true;
                             }
                         });
@@ -887,11 +933,37 @@ public class MainActivity extends Activity {
             overlayClosing = true;
             final boolean needCapture = eduCapture;
             final WebView ew = eduWeb;
+            final org.json.JSONObject sgObj = pendingShiguang;
+            pendingShiguang = null;
+            final boolean[] finished = { false };
+            final Runnable[] timeoutGuard = new Runnable[1];
+            final java.util.function.Consumer<String> doneOnce = payload -> {
+                if (finished[0]) return;
+                finished[0] = true;
+                if (eduProbeHandler != null && timeoutGuard[0] != null) {
+                    eduProbeHandler.removeCallbacks(timeoutGuard[0]);
+                }
+                String merged = payload;
+                if (sgObj != null) {
+                    try {
+                        org.json.JSONObject obj = (payload != null && payload.trim().startsWith("{"))
+                                ? new org.json.JSONObject(payload)
+                                : new org.json.JSONObject();
+                        if (!obj.has("capture")) obj.put("capture", new org.json.JSONArray());
+                        if (!obj.has("html")) obj.put("html", "");
+                        obj.put("shiguang", sgObj);
+                        merged = obj.toString();
+                    } catch (Throwable ignored) { }
+                }
+                finishEduLogin(ok, merged);
+            };
             try {
                 if (ew != null) CookieManager.getInstance().flush();
             } catch (Throwable ignored) { }
             if (needCapture && ew != null) {
                 try {
+                    timeoutGuard[0] = () -> doneOnce.accept("{\"capture\":[],\"html\":\"\"}");
+                    if (eduProbeHandler != null) eduProbeHandler.postDelayed(timeoutGuard[0], 3500);
                     /* 抓取 JSON 接口响应 + 渲染后的页面 HTML（服务大厅课表常在 iframe 里，需递归取所有同源 iframe 的 HTML；
                        拼接前剥离 script/style/svg 并把含课表特征的 frame 排前面，避免超过 600KB 时被截断） */
                     ew.evaluateJavascript(
@@ -932,15 +1004,15 @@ public class MainActivity extends Activity {
                         "grabVisual(document);try{for(var fi=0;fi<window.frames.length;fi++)grabVisual(window.frames[fi].document);}catch(e){}" +
                         "var c=(window.top&&window.top.__sakuraCapture)?window.top.__sakuraCapture:(window.__sakuraCapture||[]);" +
                         "return {capture:c,html:h,visualGrid:vg};})()",
-                        value -> finishEduLogin(ok, value));
+                        value -> doneOnce.accept(value));
                     return;
                 } catch (Throwable ignored) { }
             }
-            finishEduLogin(ok, "{\"capture\":[],\"html\":\"\"}");
+            doneOnce.accept("{\"capture\":[],\"html\":\"\"}");
         });
     }
 
-    private void finishEduLogin(final boolean ok, final String payloadJson) {
+    private void cleanupEduOverlay() {
         if (eduProbeHandler != null) {
             try { eduProbeHandler.removeCallbacksAndMessages(null); } catch (Throwable ignored) { }
             eduProbeHandler = null;
@@ -949,9 +1021,21 @@ public class MainActivity extends Activity {
             if (eduOverlay != null && root != null) root.removeView(eduOverlay);
         } catch (Throwable ignored) { }
         eduOverlay = null;
+        WebView ew = eduWeb;
         eduWeb = null;
+        if (ew != null) {
+            try { ew.stopLoading(); } catch (Throwable ignored) { }
+            try { ew.removeJavascriptInterface("SakuraSgHost"); } catch (Throwable ignored) { }
+            try { ew.loadUrl("about:blank"); } catch (Throwable ignored) { }
+            try { ew.destroy(); } catch (Throwable ignored) { }
+        }
         eduCapture = false;
         overlayClosing = false;
+        pendingShiguang = null;
+    }
+
+    private void finishEduLogin(final boolean ok, final String payloadJson) {
+        cleanupEduOverlay();
         String p = (payloadJson == null || "null".equals(payloadJson)) ? "{\"capture\":[],\"html\":\"\"}" : payloadJson;
         if (web != null) {
             web.evaluateJavascript("window.sakuraNative && window.sakuraNative.onEduLoginDone(" + ok + ", " + p + ");", null);
@@ -959,6 +1043,13 @@ public class MainActivity extends Activity {
     }
     private boolean overlayClosing = false;
     private android.os.Handler eduProbeHandler = null;
+    private org.json.JSONObject pendingShiguang = null;
+    private volatile String eduUserAgent =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+    String getEduUserAgent() {
+        return eduUserAgent;
+    }
 
     private void resolveSgCallback(final WebView ew, final String cbId, final String jsLiteral) {
         if (ew == null || cbId == null) return;
@@ -1011,10 +1102,10 @@ public class MainActivity extends Activity {
 
     private int setupBars() {
         android.content.SharedPreferences prefs = getSharedPreferences("sakura_prefs", MODE_PRIVATE);
-        String savedBg = prefs.getString("last_bar_bg", "#FFF4F1E9");
+        String savedBg = prefs.getString("last_bar_bg", "#FFFEF1F5");
         boolean lightIcons = prefs.getBoolean("last_light_icons", true);
         int bgColor;
-        try { bgColor = Color.parseColor(savedBg); } catch (Exception e) { bgColor = Color.parseColor("#FFF4F1E9"); }
+        try { bgColor = Color.parseColor(savedBg); } catch (Exception e) { bgColor = Color.parseColor("#FFFEF1F5"); }
         Window w = getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bgColor));
         w.setStatusBarColor(bgColor);
@@ -1056,16 +1147,14 @@ public class MainActivity extends Activity {
     }
 
     private void dispatchShortcut(Intent intent) {
-        if (intent == null || web == null) return;
-        String sc = intent.getStringExtra("sakura_shortcut");
-        if (sc == null || sc.trim().isEmpty()) return;
-        final String safe = sc.replaceAll("[^a-z_]", "");
-        if (safe.isEmpty()) return;
-        web.postDelayed(() -> {
-            try {
-                web.evaluateJavascript("window.sakuraShortcut&&window.sakuraShortcut('" + safe + "');", null);
-            } catch (Throwable ignored) { }
-        }, 450);
+        if (intent == null || bridge == null) return;
+        bridge.handleShortcutIntent(intent);
+    }
+
+    @Override
+    protected void onDestroy() {
+        cleanupEduOverlay();
+        super.onDestroy();
     }
 
     @Override

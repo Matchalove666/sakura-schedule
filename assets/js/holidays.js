@@ -30,12 +30,14 @@
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function ymd(d) {
+    if (!(d instanceof Date) || isNaN(d.getTime())) return '';
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
 
   /** 某天是否法定节假日；是则返回节日名，否则 null */
   function holidayOf(date) {
     const key = ymd(date);
+    if (!key) return null;
     for (let i = 0; i < HOLIDAYS.length; i++) {
       const h = HOLIDAYS[i];
       if (key >= h.from && key <= h.to) return h.name;

@@ -13,8 +13,8 @@
     focusReminder: false        // 上课期间应用使用专注提醒（预留）
   });
 
-  const SHARE_PREFIX_RE = /^(?:SAKURA|sakura):[A-Za-z0-9+/=_-]{8,}/;
-  const EDU_URL_RE = /^https?:\/\/[^\s]+(?:\.edu\.cn|jwglxt|jwxt|ehall|urp|timetable|xk\.|jw\.)[^\s]*$/i;
+  const SHARE_PREFIX_RE = /(?:^|\s)(?:SAKURA1-|sakura1-|SAKURA:|sakura:)[A-Za-z0-9+/=_-]{8,}/;
+  const EDU_URL_RE = /^https?:\/\/[^\s]+(?:\.edu\.cn|jwglxt|jwxt|ehall|urp|timetable|xk\.|jw\.|jsxsd|eams|kingo|chaoxing|authserver)[^\s]*$/i;
 
   const NOTICE_RULES = [
     { kind: 'cancel', re: /(停课|取消上课|暂停上课|本节取消|本次取消)/g },
@@ -26,6 +26,7 @@
   const DATE_HINT_RE = /(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*[日号]|今天|明天|后天|下周[一二三四五六日天]|本周[一二三四五六日天])/;
   const TIME_HINT_RE = /(\d{1,2}:\d{2})(?:\s*[-–~至到]\s*(\d{1,2}:\d{2}))?/;
   const ROOM_HINT_RE = /(?:改到|改至|地点改为|换到|教室改为)\s*[:：]?\s*([A-Za-z0-9\u4e00-\u9fa5-]{2,14})|(?:教室|地点)\s*[:：]?\s*([A-Za-z\u4e00-\u9fa5]*\d[A-Za-z0-9\u4e00-\u9fa5-]*)/;
+  const NOT_ROOM_RE = /^(?:今|明|后|昨|本|下|上)?(?:天|日|周[一二三四五六日天]|星期[一二三四五六日天]|上午|下午|晚上|中午|\d+月|\d+日)/;
 
   /**
    * 纯本地解析一条校园通知/文本，判断是否包含调课/停课/换教室/考试信息。
@@ -52,6 +53,8 @@
     const dateMatch = raw.match(DATE_HINT_RE);
     const timeMatch = raw.match(TIME_HINT_RE);
     const roomMatch = raw.match(ROOM_HINT_RE);
+    const roomRaw = roomMatch ? (roomMatch[1] || roomMatch[2] || '').trim() : '';
+    const roomHint = (roomRaw && !NOT_ROOM_RE.test(roomRaw)) ? roomRaw : '';
 
     return {
       type: 'notice',
@@ -60,7 +63,7 @@
       keywords,
       dateHint: dateMatch ? dateMatch[1].replace(/\s+/g, '') : '',
       timeHint: timeMatch ? (timeMatch[2] ? timeMatch[1] + '–' + timeMatch[2] : timeMatch[1]) : '',
-      roomHint: roomMatch ? (roomMatch[1] || roomMatch[2] || '').trim() : ''
+      roomHint
     };
   }
 

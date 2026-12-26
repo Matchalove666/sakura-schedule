@@ -188,8 +188,10 @@
   function parseYMD(s) {
     const m = String(s || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     if (!m) return null;
-    const d = new Date(+m[1], +m[2] - 1, +m[3]);
-    return isNaN(d.getTime()) ? null : d;
+    const y = +m[1], mo = +m[2], day = +m[3];
+    const d = new Date(y, mo - 1, day);
+    if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== day) return null;
+    return d;
   }
   function dateOnly(d) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -235,7 +237,8 @@
   function weekOf(sem, date) {
     const start = parseYMD(sem && sem.startDate) || mondayOf(date || new Date());
     const base = mondayOf(start);
-    const diff = Math.floor((mondayOf(date || new Date()) - base) / 86400000);
+    const cur = mondayOf(date || new Date());
+    const diff = Math.round((Date.UTC(cur.getFullYear(), cur.getMonth(), cur.getDate()) - Date.UTC(base.getFullYear(), base.getMonth(), base.getDate())) / 86400000);
     return Math.floor(diff / 7) + 1;
   }
 
@@ -264,19 +267,21 @@
 
     let s = String(input == null ? '' : input).trim();
     s = s.replace(/odd/gi, '单').replace(/even/gi, '双');
+    const rawSegs = s.split(/[,，、;；/]/).filter(Boolean);
+    const earlierHasZhou = rawSegs.length > 1 && rawSegs.slice(0, -1).some(seg => /周/.test(seg));
     s = s.replace(/第/g, '').replace(/周/g, '').replace(/[（）()【】\[\]]/g, '').replace(/\s+/g, '');
     if (!s) return [];
     if (s === '全' || s === '全部' || s === '全学期' || s === '全周') return Array.from({ length: max }, (_, i) => i + 1);
 
     const tokens = s.split(/[,，、;；/]/).filter(Boolean);
-    // 形如「1-16,单周」或「1-8,10-16(单)」：仅当整句只出现一次奇偶限定且位于末尾/独立片段时，当作整句奇偶限定
+    // 形如「1-16,单周」或「1-8,10-16(单)」：仅当整句只出现一次奇偶限定且位于末尾/独立片段，且前面片段未各自标「周」（避免把「1-8周,9-16周(单)」里的 1-8 周也染成单周）
     let globalParity = 0;
     const parityTokens = [];
     tokens.forEach((tok, idx) => {
       const p = tok.indexOf('单') >= 0 ? 1 : tok.indexOf('双') >= 0 ? 2 : 0;
       if (p) parityTokens.push({ idx, p, pure: !tok.replace(/[单双]/g, '') });
     });
-    if (parityTokens.length === 1 && (parityTokens[0].pure || (tokens.length > 1 && parityTokens[0].idx === tokens.length - 1))) {
+    if (parityTokens.length === 1 && (parityTokens[0].pure || (!earlierHasZhou && tokens.length > 1 && parityTokens[0].idx === tokens.length - 1))) {
       globalParity = parityTokens[0].p;
     }
 
@@ -472,7 +477,7 @@
     };
 
     sorted.forEach(it => {
-      if (it.start >= clusterEnd) {
+      if (it.start > clusterEnd) {
         flush();
         clusterEnd = it.end;
       } else {
@@ -498,6 +503,7 @@
       (course.sessions || []).forEach(session => {
         if (Number(session.day) !== day) return;
         if ((session.weeks || []).indexOf(week) < 0) return;
+        if (Number(session.stoppedFrom) > 0 && week >= Number(session.stoppedFrom)) return;
         const span = sessionSpan(sections, session);
         list.push({
           course, session, start: span.start, end: span.end,
@@ -517,6 +523,7 @@
       (course.sessions || []).forEach(session => {
         if (Number(session.day) !== day) return;
         if ((session.weeks || []).indexOf(week) < 0) return;
+        if (Number(session.stoppedFrom) > 0 && week >= Number(session.stoppedFrom)) return;
         const span = sessionSpan(sections, session);
         list.push({
           course, session, day, start: span.start, end: span.end, startMin: span.startMin, endMin: span.endMin,
@@ -600,8 +607,14 @@
     if (next) {
       return { kind: 'before', week, inSemester, current: null, next, list, minutesToNext: next.startMin - mins };
     }
-    if (list.length && mins >= (list[list.length - 1].endMin || 0)) {
-      return { kind: 'done', week, inSemester, list, minutesSince: mins - list[list.length - 1].endMin };
+    if (list.length) {
+      let maxEnd = -1;
+      for (const item of list) {
+        if (item.endMin != null && item.endMin > maxEnd) maxEnd = item.endMin;
+      }
+      if (maxEnd >= 0 && mins >= maxEnd) {
+        return { kind: 'done', week, inSemester, list, minutesSince: mins - maxEnd };
+      }
     }
     if (!list.length) {
       return { kind: now.getDay() === 0 || now.getDay() === 6 ? 'weekend' : 'empty', week, inSemester, list };
@@ -766,13 +779,15 @@
 
   function occurrencesBetween(sem, courses, fromDate, toDate, overrides) {
     const total = Math.max(1, Number(sem.totalWeeks) || 18);
-    const startWeek = Math.max(1, weekOf(sem, fromDate));
-    const endWeek = Math.min(total, Math.max(1, weekOf(sem, toDate)));
+    const fromDay = dateOnly(fromDate);
+    const toDay = dateOnly(toDate);
+    const startWeek = Math.max(1, weekOf(sem, fromDay));
+    const endWeek = Math.min(total, Math.max(1, weekOf(sem, toDay)));
     const out = [];
     for (let w = startWeek; w <= endWeek; w++) {
       const occ = weekOccurrences(sem, courses, w, overrides, { includeAll: false });
       occ.list.forEach(item => {
-        if (item.date < fromDate || item.date > toDate) return;
+        if (item.date < fromDay || item.date > toDay) return;
         out.push(item);
       });
     }
@@ -969,7 +984,7 @@
       stl: schedule.style || null,
       c: (schedule.courses || []).map(c => [
         c.name, c.teacher || '', c.color || '', c.note || '',
-        (c.sessions || []).map(s => [weeksToRanges(s.weeks || []).map(r => r[0] === r[1] ? String(r[0]) : r[0] + '-' + r[1]).join(','), s.day, s.start, s.end, s.location || '', s.teacher || ''])
+        (c.sessions || []).map(s => [weeksToRanges(s.weeks || []).map(r => r[0] === r[1] ? String(r[0]) : r[0] + '-' + r[1]).join(','), s.day, s.start, s.end, s.location || c.location || '', s.teacher || ''])
       ])
     };
     const bytes = new TextEncoder().encode(JSON.stringify(payload));
@@ -981,7 +996,11 @@
     if (!rawSrc) throw new Error('分享码是空的');
     let raw = rawSrc.replace(/\s+/g, '');
     const idx = raw.indexOf('SAKURA1-');
-    if (idx >= 0) raw = raw.slice(idx + 8);
+    if (idx >= 0) {
+      const tail = raw.slice(idx + 8);
+      const m = tail.match(/^[A-Za-z0-9_-]+/);
+      raw = m ? m[0] : tail;
+    }
     let data;
     try {
       const text = new TextDecoder().decode(b64urlDecode(raw));
@@ -993,10 +1012,12 @@
     if (!data || !Array.isArray(data.c)) throw new Error('分享码内容不完整');
     const total = Math.max(1, Number(data.w) || 18);
     const isHM = v => typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v);
-    const sections = Array.isArray(data.st)
-      ? data.st.map((x, i) => ({ no: i + 1, start: isHM(x && x[0]) ? x[0] : '', end: isHM(x && x[1]) ? x[1] : '' }))
+    const parsedSecs = Array.isArray(data.st)
+      ? data.st.map(x => ({ start: isHM(x && x[0]) ? x[0] : '', end: isHM(x && x[1]) ? x[1] : '' }))
           .filter(x => x.start && x.end)
-      : null;
+          .map((x, i) => ({ no: i + 1, start: x.start, end: x.end }))
+      : [];
+    const sections = parsedSecs.length ? parsedSecs : null;
     const style = (data.stl && typeof data.stl === 'object' && !Array.isArray(data.stl)) ? data.stl : null;
     const courses = data.c.map((c, i) => ({
       id: 'share-' + i + '-' + Math.random().toString(36).slice(2, 7),
@@ -1034,16 +1055,17 @@
     ];
     (courses || []).forEach(course => {
       (course.sessions || []).forEach((s, si) => {
-        const startSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.start) || { start: '08:00' };
-        const endSec = sectionTime(sem.sections || DEFAULT_SECTIONS, s.end) || { end: '08:45' };
+        const span = sessionSpan(sem.sections || DEFAULT_SECTIONS, s);
+        const stoppedFrom = Number(s.stoppedFrom) > 0 ? Number(s.stoppedFrom) : 0;
         (s.weeks || []).forEach(w => {
           const d = addDays(mondayOf(parseYMD(sem.startDate) || new Date()), (w - 1) * 7 + (Number(s.day) - 1));
           const dateStr = ymd(d);
           /* 单日调课 / 停课：停课不导出，调课用调整后的时间与地点 */
           const ov = findOverride(overrides, s.id, dateStr);
           if (ov && ov.kind === 'cancel') return;
-          let startHm = startSec.start;
-          let endHm = endSec.end;
+          if (stoppedFrom && w >= stoppedFrom && !(ov && ov.kind === 'move')) return;
+          let startHm = span.start || '08:00';
+          let endHm = span.end || '08:45';
           let loc = s.location || course.location || '';
           if (ov && ov.kind === 'move' &&
               hmToMin(ov.start) != null && hmToMin(ov.end) != null && hmToMin(ov.end) > hmToMin(ov.start)) {

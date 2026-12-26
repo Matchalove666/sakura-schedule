@@ -8,6 +8,28 @@
 
   const RELEASE_NOTES = [
     {
+      version: '1.63.2',
+      date: '2026-12-26',
+      zh: {
+        title: '全栈深度 Bug 体检与全面修复（交互、导入、同步、安卓原生）',
+        items: [
+          '修复分享码生成/复制报错、顶栏「+」菜单手动加课无效、撤销导入报错、弹出菜单二次触发、任务栏删除与置顶 DOM 错位以及页面切换缓存脏数据问题',
+          '修复备忘导入破坏普通 Emoji、Todoist JSON/CSV 解析错乱、ICS 时区偏移与 VALARM 备注泄漏，以及智能文件导入支持 CSV 与自身备份 JSON',
+          '修复教务抓取把晚间第 11–17 单节误拆为 1–7 节、多时段串格、教师分隔符重复与嵌套表格截断；修复边界节次重叠未分道与混合周次奇偶误染',
+          '安卓端新增原生 WebDAV 请求桥绕开 CORS、修复文件选择器无法选 .wakeup_schedule/.ics/.csv/.json/.md、修复上课中途打开 App 取消自动恢复勿扰、修复 Android 8+ 关闭通知震动无效、修复系统日历 SYNC_EVENTS 不可见及多项教务 WebView 生命周期问题'
+        ]
+      },
+      en: {
+        title: 'Full-stack bug audit & stability fixes across UI, importers, sync, and Android',
+        items: [
+          'Fixed share code copy crash, broken topbar "+" add-course button, undo-import crash, double-firing popovers, Taskboard delete/pin DOM glitches, and stale viewCache state.',
+          'Fixed memo importer emoji corruption, Todoist JSON/CSV parsing, ICS UTC timezone conversion and VALARM note leaks, plus smart CSV & Sakura JSON backup import.',
+          'Fixed campus edu parser splitting evening single sections (11-17), multi-session text bleeding, teacher separator duplicates, nested HTML tables, boundary-section lane overlap, and mixed-week parity.',
+          'Added native Android WebDAV bridge to bypass CORS, fixed Android file picker for all schedule/memo formats, kept ongoing-class DND restore & end alarms alive on app resume, fixed Android 8+ no-vibration channel, CalendarSync visibility, and Edu WebView lifecycle leaks.'
+        ]
+      }
+    },
+    {
       version: '1.63.1',
       date: '2026-12-26',
       zh: {

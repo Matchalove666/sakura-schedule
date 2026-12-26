@@ -39,7 +39,9 @@
 
   function setEndpoint(url) {
     const clean = String(url || '').trim().replace(/\/+$/, '');
-    if (clean && !/^https?:\/\//i.test(clean)) throw new Error('服务器地址要以 https:// 开头');
+    if (clean && !/^https:\/\//i.test(clean) && !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(clean)) {
+      throw new Error('服务器地址要以 https:// 开头');
+    }
     st.endpoint = clean;
     st.endpointEdited = true;
     persist();
@@ -73,16 +75,21 @@
     const headers = { 'content-type': 'application/json' };
     if (o.token) headers.authorization = 'Bearer ' + o.token;
     let res;
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 25000) : null;
     try {
       res = await fetch(needEndpoint() + path, {
         method: o.method || 'GET',
         headers: headers,
-        body: o.body == null ? undefined : JSON.stringify(o.body)
+        body: o.body == null ? undefined : JSON.stringify(o.body),
+        signal: ctl ? ctl.signal : undefined
       });
     } catch (e) {
-      const err = new Error('连不上服务器，检查网络和地址');
+      const err = new Error(e && e.name === 'AbortError' ? '连接超时，请检查网络和地址' : '连不上服务器，检查网络和地址');
       err.code = 'network';
       throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     let data = {};
     try { data = await res.json(); } catch (e) { data = {}; }
@@ -97,11 +104,15 @@
   }
 
   function remember(data, keys, salt) {
+    const switched = st.name && st.name !== data.name;
     st.name = data.name;
     st.token = data.token;
     st.expiresAt = Number(data.expiresAt || 0);
     if (salt) st.salt = salt;
     if (keys && keys.encKey) st.encKey = C.bytesToB64(keys.encKey);
+    if (data && data.rev != null) st.rev = Number(data.rev) || 0;
+    else if (switched) st.rev = 0;
+    if (switched) { st.lastSync = 0; st.lastUpload = 0; st.lastDownload = 0; }
     persist();
   }
 
@@ -274,6 +285,7 @@
       method: 'POST',
       body: { name: name, recovery: recovery, verifier: verifier, salt: salt, keyWrap: keyWrap, blob: blob }
     });
+    if (done && done.rev == null && data && data.rev != null) done.rev = Number(data.rev) || 0;
     remember(done, keys, salt);
     return { name: done.name, hasBackup: !!plain, plain: plain };
   }

@@ -50,8 +50,8 @@ final class NativeLogic {
         return out;
     }
 
-    /** 闹钟 PendingIntent 的 requestCode：由提醒 id 稳定换算（同一 id 取消/重建能对上） */
+    /** 闹钟 PendingIntent 的 requestCode：由提醒 id 稳定换算（掩码消除 Integer.MIN_VALUE 负值） */
     static int alarmRequestCode(String id) {
-        return id == null ? 0 : Math.abs(id.hashCode());
+        return id == null ? 0 : (id.hashCode() & 0x7fffffff);
     }
 }

@@ -8,9 +8,10 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 let html = read('index.html');
 
-// 单文件里不需要 manifest 与外部图标文件
+// 单文件里不需要 manifest 与外部图标/启动图文件
 html = html.replace(/\s*<link rel="manifest"[^>]*>/g, '');
 html = html.replace(/\s*<link rel="apple-touch-icon"[^>]*>/g, '');
+html = html.replace(/\s*<link rel="apple-touch-startup-image"[^>]*>/g, '');
 
 const iconSvg = read('icons/icon.svg');
 html = html.replace(

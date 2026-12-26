@@ -29,14 +29,18 @@ public final class CalendarSync {
 
     private CalendarSync() {}
 
+    private static final Object SYNC_LOCK = new Object();
+
     public static void sync(Context ctx, String json, Callback cb) {
         new Thread(() -> {
             String result;
-            try {
-                result = doSync(ctx, json);
-            } catch (Exception e) {
-                result = "{\"ok\":false,\"message\":" +
-                        JSONObject.quote("日历写入失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())) + "}";
+            synchronized (SYNC_LOCK) {
+                try {
+                    result = doSync(ctx, json);
+                } catch (Exception e) {
+                    result = "{\"ok\":false,\"message\":" +
+                            JSONObject.quote("日历写入失败：" + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())) + "}";
+                }
             }
             cb.done(result);
         }).start();
@@ -70,25 +74,29 @@ public final class CalendarSync {
         String tz = TimeZone.getDefault().getID();
         int count = 0;
         for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
-            ContentValues cv = new ContentValues();
-            cv.put(CalendarContract.Events.CALENDAR_ID, calId);
-            cv.put(CalendarContract.Events.TITLE, o.optString("title", "课程"));
-            cv.put(CalendarContract.Events.DTSTART, o.optLong("start"));
-            cv.put(CalendarContract.Events.DTEND, o.optLong("end"));
-            cv.put(CalendarContract.Events.EVENT_TIMEZONE, tz);
-            cv.put(CalendarContract.Events.EVENT_LOCATION, o.optString("location", ""));
-            cv.put(CalendarContract.Events.DESCRIPTION, o.optString("description", ""));
-            cv.put(CalendarContract.Events.HAS_ALARM, 1);
-            Uri uri = cr.insert(CalendarContract.Events.CONTENT_URI, cv);
-            if (uri == null) continue;
-            long eventId = ContentUris.parseId(uri);
-            ContentValues reminder = new ContentValues();
-            reminder.put(CalendarContract.Reminders.EVENT_ID, eventId);
-            reminder.put(CalendarContract.Reminders.MINUTES, 10);
-            reminder.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
-            cr.insert(CalendarContract.Reminders.CONTENT_URI, reminder);
-            count++;
+            try {
+                JSONObject o = arr.getJSONObject(i);
+                ContentValues cv = new ContentValues();
+                cv.put(CalendarContract.Events.CALENDAR_ID, calId);
+                cv.put(CalendarContract.Events.TITLE, o.optString("title", "课程"));
+                cv.put(CalendarContract.Events.DTSTART, o.optLong("start"));
+                cv.put(CalendarContract.Events.DTEND, o.optLong("end"));
+                cv.put(CalendarContract.Events.EVENT_TIMEZONE, tz);
+                cv.put(CalendarContract.Events.EVENT_LOCATION, o.optString("location", ""));
+                cv.put(CalendarContract.Events.DESCRIPTION, o.optString("description", ""));
+                cv.put(CalendarContract.Events.HAS_ALARM, 1);
+                Uri uri = cr.insert(CalendarContract.Events.CONTENT_URI, cv);
+                if (uri == null) continue;
+                try {
+                    long eventId = ContentUris.parseId(uri);
+                    ContentValues reminder = new ContentValues();
+                    reminder.put(CalendarContract.Reminders.EVENT_ID, eventId);
+                    reminder.put(CalendarContract.Reminders.MINUTES, 10);
+                    reminder.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
+                    cr.insert(CalendarContract.Reminders.CONTENT_URI, reminder);
+                } catch (Exception ignored) { }
+                count++;
+            } catch (Exception ignored) { }
         }
 
         JSONObject out = new JSONObject();
@@ -119,8 +127,9 @@ public final class CalendarSync {
             cv.put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF1D6573);
             cv.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
             cv.put(CalendarContract.Calendars.OWNER_ACCOUNT, "sakura.schedule");
+            cv.put(CalendarContract.Calendars.CALENDAR_TIME_ZONE, TimeZone.getDefault().getID());
             cv.put(CalendarContract.Calendars.VISIBLE, 1);
-            cv.put(CalendarContract.Calendars.SYNC_EVENTS, 0);
+            cv.put(CalendarContract.Calendars.SYNC_EVENTS, 1);
 
             Uri target = CalendarContract.Calendars.CONTENT_URI.buildUpon()
                     .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
@@ -139,6 +148,12 @@ public final class CalendarSync {
                 CalendarContract.Calendars.IS_PRIMARY + "=1 AND " +
                         CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL + ">=500",
                 null);
+        if (primary <= 0) {
+            primary = findCalendar(cr,
+                    CalendarContract.Calendars.VISIBLE + "=1 AND " +
+                            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL + ">=500",
+                    null);
+        }
         if (primary > 0) {
             sp.edit().putLong("calendar_id", primary).putBoolean("calendar_owned", false).apply();
         }

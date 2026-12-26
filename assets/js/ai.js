@@ -145,8 +145,18 @@
             timeoutMs: timeoutMs
           }))
           .then(res => {
-            const status = Number(res && res.status) || 200;
-            if (!res || !res.ok) { done(httpErr(status, res && res.body)); return; }
+            if (!res || !res.ok) {
+              const st = Number(res && res.status) || 0;
+              if (!st) {
+                const msg = (res && res.error) ? String(res.error) : '网络请求失败';
+                const cls = /timeout|abort/i.test(msg) ? 'TIMEOUT' : 'NETWORK';
+                done(errWith(cls, msg, { retryable: true }));
+              } else {
+                done(httpErr(st, res && res.body));
+              }
+              return;
+            }
+            const status = Number(res.status) || 200;
             let data;
             try { data = JSON.parse(res.body || ''); } catch (e) { data = { _raw: res.body || '' }; }
             done(null, { data: data, status: status });
@@ -268,7 +278,10 @@
   function findCourse(match, courses) {
     const q = normName(match && (match.name || match.query || ''));
     if (!q) throw new Error('没说明是哪门课');
-    const hits = courses.filter(c =>
+    const valid = courses.filter(c => normName(c.name));
+    const exact = valid.find(c => normName(c.name) === q);
+    if (exact) return exact;
+    const hits = valid.filter(c =>
       normName(c.name).indexOf(q) >= 0 || q.indexOf(normName(c.name)) >= 0);
     if (!hits.length) throw new Error('找不到课程「' + (match.name || q) + '」');
     return hits[0];
@@ -357,24 +370,34 @@
     }
     if (op === 'override') {
       const c = findCourse(a.match, courses);
-      const date = String(a.date || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('临时调课需要 YYYY-MM-DD 日期');
-      const dow = D.weekdayOf(D.parseYMD(date));
+      let date = String(a.date || '').trim();
+      if (!date && c.sessions && c.sessions.length) {
+        const now = new Date();
+        const curWeek = D.clampWeek(sem, D.weekOf(sem, now));
+        const d0 = D.dateOfWeek(sem, curWeek, c.sessions[0].day);
+        if (d0) date = D.ymd(d0);
+      }
+      const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? D.parseYMD(date) : null;
+      if (!parsedDate) throw new Error('临时调课需要有效的 YYYY-MM-DD 日期');
+      const dow = D.weekdayOf(parsedDate);
       const sess = c.sessions.filter(s => Number(s.day) === dow);
       if (!sess.length) throw new Error(c.name + ' 在 ' + date + ' 那天没有课');
       const s = sess[0];
       const cancel = !!a.cancel;
-      const toTime = v => {
+      const toTime = (v, isEnd) => {
         if (v == null) return '';
         const str = String(v).trim();
-        if (/^\d{1,2}:\d{2}$/.test(str)) return str;
+        if (/^\d{1,2}:\d{2}$/.test(str)) return str.padStart(5, '0');
         const n = Number(str);
-        if (n >= 1 && n <= sem.sections.length) return sem.sections[n - 1].start;
+        if (n >= 1 && n <= sem.sections.length) return sem.sections[n - 1][isEnd ? 'end' : 'start'];
         return '';
       };
       const span = D.sessionSpan(sem.sections, s);
-      const start = cancel ? '' : (toTime(a.start) || span.start);
-      const end = cancel ? '' : (toTime(a.end) || span.end);
+      const start = cancel ? '' : (toTime(a.start, false) || span.start);
+      const end = cancel ? '' : (toTime(a.end, true) || span.end);
+      if (!cancel && D.hmToMin(start) != null && D.hmToMin(end) != null && D.hmToMin(end) <= D.hmToMin(start)) {
+        throw new Error('调课结束时间要晚于开始时间');
+      }
       const detail = c.name + ' · ' + date + ' ' + WD[dow - 1] + (cancel ? '：取消' : '：改到 ' + start + '–' + end);
       return [{
         kind: 'edit', title: '临时调课', detail,

@@ -7,7 +7,7 @@
 
   const K = global.SakuraUIKit;
   const {
-    D, S, $, esc, pad2, THEMES, PALETTE_PRESETS, CUSTOM_FONT_KEY, APP_VERSION, ICON, currentWeek, i18nText, download, openLink
+    D, S, $, esc, pad2, copyText, THEMES, PALETTE_PRESETS, CUSTOM_FONT_KEY, APP_VERSION, ICON, currentWeek, i18nText, download, openLink
   } = K;
 
   Object.assign(K.UI, {
@@ -179,20 +179,22 @@
         case 'open-add-menu': this.state.modal = { type: 'add-menu' }; this.renderModal(); break;
         case 'term-date-confirm': {
           const get = key => { const s = $('[data-wheel="' + key + '"]'); return s ? Number(s.dataset.value) : NaN; };
-          const month = Math.min(12, Math.max(1, get('month') || 9));
-          const day = Math.min(31, Math.max(1, get('day') || 1));
           const year = get('year') || new Date().getFullYear();
+          const month = Math.min(12, Math.max(1, get('month') || 9));
+          const maxDay = new Date(year, month, 0).getDate();
+          const day = Math.min(maxDay, Math.max(1, get('day') || 1));
           const startDate = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
           const patch = { startDate: startDate };
           const endToggle = $('[data-term-end-toggle]');
           if (endToggle && endToggle.checked) {
-            const em = Math.min(12, Math.max(1, get('emonth') || 7));
-            const ed = Math.min(31, Math.max(1, get('eday') || 1));
             const ey = get('eyear') || year;
+            const em = Math.min(12, Math.max(1, get('emonth') || 7));
+            const maxEDay = new Date(ey, em, 0).getDate();
+            const ed = Math.min(maxEDay, Math.max(1, get('eday') || 1));
             const endDate = ey + '-' + String(em).padStart(2, '0') + '-' + String(ed).padStart(2, '0');
             const sd = D.parseYMD(startDate), edd = D.parseYMD(endDate);
             if (sd && edd) {
-              const w = Math.round(D.daysBetween(sd, edd) / 7);
+              const w = Math.round(D.daysBetween(sd, edd) / 7) + 1;
               if (w >= 1 && w <= 30) patch.totalWeeks = w;
             }
           }
@@ -287,7 +289,7 @@
         }
         case 'menu-add': {
           const items = [
-            { label: '手动添加课程', icon: ICON.plus, act: 'add-course' },
+            { label: '手动添加课程', icon: ICON.plus, act: 'open-add' },
             { label: '导入课表', icon: ICON.upload, act: 'nav', attrs: 'data-view="transfer"' }
           ];
           if (this.feat('ai') && global.SakuraAI && global.SakuraAI.configured()) {
@@ -494,8 +496,8 @@
           const id = el.dataset.id;
           const c = S.course(id);
           this.confirm('删除「' + (c ? c.name : '这门课') + '」？', '这门课的所有时间段都会一起删掉，撤不回来。', '删除', true, () => {
-            /* 采样该课程在周视图中的所有可见课程块，用课程块自身颜色播放粉尘消散 */
-            const blocks = Array.from(document.querySelectorAll('.week-page .block[data-id="' + id + '"]'));
+            /* 采样该课程在当前周可见面板中的课程块，用课程块自身颜色播放粉尘消散 */
+            const blocks = Array.from(document.querySelectorAll('.week-page .board-pane.is-current .block[data-id="' + id + '"]'));
             const targets = blocks.map(b => ({
               rect: b.getBoundingClientRect(),
               color: (c && c.color) || getComputedStyle(b).borderLeftColor || 'var(--accent)'
@@ -843,21 +845,23 @@
           const rowEl = document.querySelector(selector);
           const anchor = (el && el.getBoundingClientRect) ? el : rowEl;
           this.openDeletePopover(anchor, '删除「' + target.text.slice(0, 12) + '」？', () => {
-            if (isMemo) S.deleteMemo(id);
-            else if (c) S.upsertCourse({ ...c, tasks: (c.tasks || []).filter(t => t.id !== tid) });
+            const doDel = () => {
+              if (isMemo) S.deleteMemo(id);
+              else if (c) S.upsertCourse({ ...c, tasks: (c.tasks || []).filter(t => t.id !== tid) });
+              this.render(true);
+              this.syncTabBadge();
+              this.toast('已删除');
+            };
             const fromModal = !!(this.state.modal && this.state.modal.type === 'memo-detail');
             if (fromModal) this.closeModal();
             if (rowEl && !fromModal) {
               this.tapFeedback('click');
-              this.dissolveTodoRow(rowEl);
-              this.toast('已删除');
+              this.dissolveTodoRow(rowEl, doDel);
             } else if (rowEl && fromModal) {
               this.tapFeedback('click');
-              setTimeout(() => this.dissolveTodoRow(rowEl), 120);
-              this.toast('已删除');
+              setTimeout(() => this.dissolveTodoRow(rowEl, doDel), 120);
             } else {
-              this.render(true);
-              this.toast('已删除');
+              doDel();
             }
           });
           break;
@@ -868,6 +872,8 @@
           if (!cur) break;
           const nextDone = !cur.done;
           const row = el.closest ? el.closest('.tt-row') : null;
+          const wrap = row && row.closest ? row.closest('.tt-swipe-wrap') : null;
+          const animEl = wrap || row;
           const commit = () => {
             S.toggleMemo(id, nextDone);
             this.render(true);
@@ -880,19 +886,23 @@
             row.classList.add('is-glow-done');
           }
           if (nextDone && row) {
-            this.tapFeedback('success');
+            if (wrap) {
+              wrap.classList.remove('is-open');
+              row.style.transform = '';
+            }
             if (this.motionOn()) {
-              /* 阶段 1：缓慢柔和的笔尖涂抹划掉（440ms）+ 纸片轻压；阶段 2：同步收起 height 与 -5px gap（480ms），下方条目丝滑补位零跳动 */
+              /* 阶段 1：缓慢柔和的笔尖涂抹划掉（440ms）+ 纸片轻压；阶段 2：同步收起外层容器 height 与 -5px gap（480ms），避免露红与跳动 */
               row.classList.add('is-completing');
               setTimeout(() => {
-                row.style.boxSizing = 'border-box';
-                row.style.height = row.offsetHeight + 'px';
-                row.style.marginBottom = '0px';
-                row.style.transition = 'height .48s cubic-bezier(.22,1,.36,1), margin-bottom .48s cubic-bezier(.22,1,.36,1), opacity .32s ease, transform .36s cubic-bezier(.22,1,.36,1)';
+                animEl.style.boxSizing = 'border-box';
+                animEl.style.height = animEl.offsetHeight + 'px';
+                animEl.style.marginBottom = '0px';
+                animEl.style.overflow = 'hidden';
+                animEl.style.transition = 'height .48s cubic-bezier(.22,1,.36,1), margin-bottom .48s cubic-bezier(.22,1,.36,1), opacity .32s ease, transform .36s cubic-bezier(.22,1,.36,1)';
                 requestAnimationFrame(() => {
                   row.classList.add('is-collapsing');
-                  row.style.height = '0px';
-                  row.style.marginBottom = '-5px';
+                  animEl.style.height = '0px';
+                  animEl.style.marginBottom = '-5px';
                 });
                 setTimeout(() => requestAnimationFrame(commit), 500);
               }, 440);
@@ -911,16 +921,9 @@
           if (!cur) break;
           const nextPin = !cur.pinned;
           S.updateMemo(id, { pinned: nextPin });
-          /* 原地更新黄色星标并在置顶时立即移至列表最上方 */
-          if (el.classList) {
-            el.classList.toggle('is-pin', nextPin);
-            el.textContent = nextPin ? '★' : '☆';
-          }
-          const rowEl = el.closest ? el.closest('.tt-row') : null;
-          if (nextPin && rowEl && rowEl.parentElement) {
-            rowEl.parentElement.prepend(rowEl);
-          }
           this.tapFeedback('tick');
+          this.render(true);
+          if (this.state.modal && this.state.modal.type === 'memo-detail') this.renderModal();
           break;
         }
         case 'toggle-task-pin': {
@@ -934,16 +937,9 @@
             return { ...t, pinned: nextPin };
           });
           S.upsertCourse({ ...c, tasks });
-          /* 原地更新黄色星标并在置顶时立即移至列表最上方 */
-          if (el.classList) {
-            el.classList.toggle('is-pin', nextPin);
-            el.textContent = nextPin ? '★' : '☆';
-          }
-          const rowEl = el.closest ? el.closest('.tt-row') : null;
-          if (nextPin && rowEl && rowEl.parentElement) {
-            rowEl.parentElement.prepend(rowEl);
-          }
           this.tapFeedback('tick');
+          this.render(true);
+          if (this.state.modal && this.state.modal.type === 'memo-detail') this.renderModal();
           break;
         }
         case 'open-memo-from-week': {
@@ -1205,8 +1201,12 @@
             };
             S.coursesOf(sem.id).slice().forEach(c => S.deleteCourse(c.id));
           } else {
-            const rawFileTitle = String(p.fileName || '').replace(/\.[^.]+$/, '').trim();
-            const isUglyFileName = !rawFileTitle || /^(timetable|schedule|export|download|kb|kcb|course|table|untitled|index)/i.test(rawFileTitle) || /^[a-z0-9_\-\s()]+$/i.test(rawFileTitle);
+            const rawFileTitle = String(p.fileName || '')
+              .replace(/\.(pdf|docx?|xlsx?|xls|txt|text|md|csv|wakeup_schedule|ics|json)$/i, '')
+              .trim();
+            const isUglyFileName = !rawFileTitle
+              || /^(timetable|schedule|export|download|kb|kcb|course|table|untitled|index|document|file)\b/i.test(rawFileTitle)
+              || /^[a-z0-9_-]{1,30}(?:\s*\(\d+\))?$/i.test(rawFileTitle);
             const nowD = new Date();
             const prettyFileTitle = isUglyFileName
               ? ('新课表 ' + (nowD.getMonth() + 1) + '-' + nowD.getDate())
@@ -1226,13 +1226,16 @@
           }
           this.state.secCustom = null;
           const termMissing = !(p.term && p.term.start);
-          if (p.term && p.term.start) {
-            S.updateSchedule(sem.id, { startDate: p.term.start });
-            if (p.term.end) {
+          if (p.term) {
+            if (p.term.start) S.updateSchedule(sem.id, { startDate: p.term.start });
+            const explicitWeeks = Number(p.term.totalWeeks || p.term.weeks) || 0;
+            if (explicitWeeks >= 1 && explicitWeeks <= 30) {
+              S.updateSchedule(sem.id, { totalWeeks: explicitWeeks });
+            } else if (p.term.start && p.term.end) {
               const sd = D.parseYMD(p.term.start);
               const ed = D.parseYMD(p.term.end);
               if (sd && ed) {
-                const w = Math.round(D.daysBetween(sd, ed) / 7);
+                const w = Math.round(D.daysBetween(sd, ed) / 7) + 1;
                 if (w >= 1 && w <= 30) S.updateSchedule(sem.id, { totalWeeks: w });
               }
             }
@@ -1369,7 +1372,7 @@
           const u = this.state.lastImportUndo;
           if (!u) break;
           if (u.mode === 'create') {
-            if (u.prevScheduleId && S.schedule(u.prevScheduleId)) S.setActiveSchedule(u.prevScheduleId);
+            if (u.prevScheduleId && S.schedule(u.prevScheduleId)) S.setActive(u.prevScheduleId);
             if (u.createdScheduleId && S.schedules.length > 1) S.deleteSchedule(u.createdScheduleId);
           } else if (u.mode === 'replace' && S.schedule(u.scheduleId)) {
             S.coursesOf(u.scheduleId).slice().forEach(c => S.deleteCourse(c.id));
@@ -1832,7 +1835,8 @@
           const m = this.state.modal;
           if (!m || m.type !== 'compare') break;
           const d = Number(el.dataset.d) || 0;
-          const maxW = Math.max(1, (S.activeSchedule() || {}).totalWeeks || 20);
+          const selIds = Array.isArray(m.ids) && m.ids.length ? m.ids : (S.schedules || []).map(s => s.id);
+          const maxW = Math.max(1, ...selIds.map(id => Number((S.schedule(id) || {}).totalWeeks) || 18));
           m.week = Math.max(1, Math.min(maxW, (Number(m.week) || 1) + d));
           this.renderModal();
           break;
@@ -2021,7 +2025,7 @@
         case 'import-done-widget': {
           this.state.importDoneCard = null;
           this.state.view = 'settings';
-          this.state.settingsPage = 'widget';
+          this.state.settingsPage = 'look';
           this.render();
           break;
         }
@@ -2169,7 +2173,12 @@
             WD.downloadBackup({ url, username, password, filename }).then(r => {
               if (!r.ok) { setMsg(r.error || '拉取失败', true); return; }
               try {
+                const keepBg = (S.settings && S.settings.bgImage) || '';
+                const keepWd = { url, username, filename };
                 S.importJSON(r.text);
+                const keepPatch = { webdav: keepWd };
+                if (keepBg) keepPatch.bgImage = keepBg;
+                S.updateSettings(keepPatch);
                 this.state.week = currentWeek(S.activeSchedule());
                 this.render();
                 setMsg('已从云端恢复备份', false);

@@ -500,8 +500,11 @@ button.mini-card {
 .btn, .icon-btn, .tab, .ds-quick-btn, .ds-icon-btn, .chip, .week-cell, .seg button, .seg-tab {
   transition: transform .16s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, border-color .16s ease, box-shadow .18s ease, opacity .16s ease;
 }
-.set-item, .day-row, .mini-card, .exam-card, .palette-btn, .sheet-main, .tt-row {
+.set-item, .day-row, .mini-card, .exam-card, .palette-btn, .sheet-main {
   transition: transform .18s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, border-color .16s ease;
+}
+.tt-row {
+  transition: transform .18s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, border-color .16s ease, opacity .28s ease, height .48s cubic-bezier(.22, 1, .36, 1), margin-bottom .48s cubic-bezier(.22, 1, .36, 1);
 }
 .btn:active:not(:disabled), .btn.is-pressed:not(:disabled),
 .ds-quick-btn:active, .ds-quick-btn.is-pressed,

@@ -2,7 +2,7 @@
    策略：先给缓存，后台再更新（stale-while-revalidate）
    VERSION 在发布时由 npm run build:pwa 注入为 package.json 的版本号，
    保证每次升级都会生成新缓存名，避免旧资源残留。 */
-const VERSION = '1.63.1';
+const VERSION = '1.63.2';
 const CACHE = 'sakura-schedule-v' + VERSION;
 const ASSETS = [
   './',
@@ -76,10 +76,12 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
+  const skipCachePut = req.mode === 'navigate' && url.search.indexOf('import=') >= 0;
+
   event.respondWith(
     caches.match(req).then(hit => {
       const fresh = fetch(req).then(res => {
-        if (res && res.ok) {
+        if (res && res.ok && !skipCachePut) {
           const copy = res.clone();
           caches.open(CACHE).then(cache => cache.put(req, copy)).catch(() => {});
         }
@@ -90,7 +92,11 @@ self.addEventListener('fetch', event => {
         if (req.mode === 'navigate') return caches.match('./index.html');
         return new Response('', { status: 503, statusText: 'Offline' });
       });
-      return hit || fresh;
+      if (hit) {
+        event.waitUntil(fresh.catch(() => {}));
+        return hit;
+      }
+      return fresh;
     })
   );
 });

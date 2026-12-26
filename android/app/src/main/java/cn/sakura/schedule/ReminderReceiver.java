@@ -61,11 +61,19 @@ public class ReminderReceiver extends BroadcastReceiver {
                 if (nm != null && closeId != 0) nm.cancel(closeId);
             } catch (Throwable ignored) { }
             long trigger = System.currentTimeMillis() + 5 * 60000L;
+            String origId = safe(intent.getStringExtra("id"));
+            String origHead = safe(intent.getStringExtra("head"));
+            String snoozeHead = origId.startsWith("exam|")
+                    ? Lang.tr(ctx, "稍后提醒 · 考试提醒", "Snoozed · Exam reminder")
+                    : origId.startsWith("memo|")
+                    ? Lang.tr(ctx, "稍后提醒 · 任务提醒", "Snoozed · Task reminder")
+                    : (!origHead.isEmpty() ? Lang.tr(ctx, "稍后提醒 · ", "Snoozed · ") + origHead
+                    : Lang.tr(ctx, "稍后提醒 · 上课了", "Snoozed · Class time"));
             AlarmScheduler.scheduleSnooze(
                     ctx,
-                    safe(intent.getStringExtra("id")),
+                    origId,
                     trigger,
-                    Lang.tr(ctx, "稍后提醒 · 上课了", "Snoozed · Class time"),
+                    snoozeHead,
                     safe(intent.getStringExtra("course")),
                     safe(intent.getStringExtra("body")),
                     intent.getBooleanExtra("vibrate", true),
@@ -138,6 +146,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         snooze.setAction(ACTION_SNOOZE);
         snooze.putExtra("notifId", notifId);
         snooze.putExtra("id", safe(alarmId));
+        snooze.putExtra("head", safe(head));
         snooze.putExtra("course", safe(course));
         snooze.putExtra("body", safe(body));
         snooze.putExtra("vibrate", vibrate);
@@ -149,7 +158,7 @@ public class ReminderReceiver extends BroadcastReceiver {
 
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            b = new Notification.Builder(ctx, Notifications.CHANNEL);
+            b = new Notification.Builder(ctx, vibrate ? Notifications.CHANNEL : Notifications.CHANNEL_NO_VIB);
         } else {
             b = new Notification.Builder(ctx);
         }

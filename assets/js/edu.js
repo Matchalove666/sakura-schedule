@@ -264,9 +264,10 @@
           a = pairs[0];
           b = pairs[pairs.length - 1];
         } else if (digits.length === 2) {
+          const val = Number(digits);
           const n1 = Number(digits[0]), n2 = Number(digits[1]);
-          if (n1 >= 1 && n2 >= n1 && n2 <= 7) { a = n1; b = n2; }
-          else { a = Number(digits); b = a; }
+          if (val > 20 && n1 >= 2 && n2 > n1 && n2 <= 9) { a = n1; b = n2; }
+          else { a = val; b = a; }
         } else {
           a = Number(digits);
           b = a;
@@ -442,12 +443,25 @@
     return { name: name, teacher: teacher || '', room: room || '', weeks: t.weeks, start: start, end: end, ownSec: ownSec };
   }
 
-  /** 解析 HTML <table> 为展开 rowspan / colspan 的二维网格，防止合并单元格导致星期列整体错位 */
+  /** 解析 HTML <table> 为展开 rowspan / colspan 的二维网格，防止合并单元格与嵌套子表格导致星期列错位或截断 */
   function parseTableGrid(tableHtml) {
+    let body = String(tableHtml || '').trim();
+    const outerM = body.match(/^<table\b[^>]*>([\s\S]*)<\/table>$/i);
+    if (outerM) body = outerM[1];
+    /* 把单元格内的嵌套子表格压平，避免子表格里的 <tr>/<td> 打乱外层行/列边界 */
+    if (/<table\b/i.test(body)) {
+      const nested = extractBalancedTables(body);
+      nested.forEach(nt => {
+        const flat = nt
+          .replace(/<\/(?:tr|table)>/gi, '<br>')
+          .replace(/<\/?t(?:able|head|body|foot|r|d|h)\b[^>]*>/gi, ' ');
+        body = body.replace(nt, flat);
+      });
+    }
     const grid = [];
     const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
     let tr, rIdx = 0;
-    while ((tr = trRe.exec(String(tableHtml || '')))) {
+    while ((tr = trRe.exec(body))) {
       if (!grid[rIdx]) grid[rIdx] = [];
       const row = grid[rIdx];
       let cIdx = 0;
@@ -481,21 +495,39 @@
     return grid.filter(r => Array.isArray(r) && r.length);
   }
 
+  /** 按嵌套深度提取完整的 <table>...</table>，避免单元格内嵌套子表格导致外层课表截断 */
+  function extractBalancedTables(html) {
+    const out = [];
+    const re = /<\/?table\b[^>]*>/gi;
+    let depth = 0, startIdx = -1, m;
+    while ((m = re.exec(html))) {
+      const isClose = m[0][1] === '/';
+      if (!isClose) {
+        if (depth === 0) startIdx = m.index;
+        depth++;
+      } else if (depth > 0) {
+        depth--;
+        if (depth === 0 && startIdx >= 0) {
+          out.push(html.slice(startIdx, m.index + m[0].length));
+          startIdx = -1;
+        }
+      }
+    }
+    return out;
+  }
+
   function parseQiangzhiTimetable(html, opts) {
     opts = opts || {};
     const out = { courses: [], sections: null, term: null, warnings: [], meta: { protocol: 'qz' } };
     const raw = String(html == null ? '' : html).replace(/<!--[\s\S]*?-->/g, '');
     let tableHtml = '';
-    let m = raw.match(/<table\b[^>]*\bid\s*=\s*["']?kbtable["']?[^>]*>([\s\S]*?)<\/table>/i);
-    if (!m) {
-      const tables = raw.match(/<table\b[\s\S]*?<\/table>/gi) || [];
-      for (const t of tables) {
-        if (/kbcontent/i.test(t)) {
-          const tm = t.match(/^<table\b[^>]*>([\s\S]*?)<\/table>$/i);
-          if (tm) { tableHtml = tm[1]; break; }
-        }
-      }
-    } else tableHtml = m[1];
+    const allTables = extractBalancedTables(raw);
+    const kbById = allTables.find(t => /^<table\b[^>]*\bid\s*=\s*["']?kbtable["']?/i.test(t));
+    const kbPicked = kbById || allTables.find(t => /kbcontent/i.test(t));
+    if (kbPicked) {
+      const tm = kbPicked.match(/^<table\b[^>]*>([\s\S]*)<\/table>$/i);
+      if (tm) tableHtml = tm[1];
+    }
     if (!tableHtml) {
       out.error = looksLikeLogin(raw, opts.url) ? 'LOGIN' : 'NO_TABLE';
       if (out.error === 'LOGIN') out.warnings.push('登录状态已失效，请重新登录教务系统。');
@@ -1150,11 +1182,35 @@
       const c = chunk.trim();
       if (!c) return;
       dayRe.lastIndex = 0;
+      const dayMatches = [];
       let m;
-      while ((m = dayRe.exec(c))) {
-        const day = DAY_ZH[m[1]];
-        const pos = m.index;
-        const win = c.slice(Math.max(0, pos - 40), Math.min(c.length, pos + 80));
+      while ((m = dayRe.exec(c))) dayMatches.push({ day: DAY_ZH[m[1]], index: m.index, end: m.index + m[0].length });
+      for (let di = 0; di < dayMatches.length; di++) {
+        const cur = dayMatches[di];
+        const prevEnd = di > 0 ? dayMatches[di - 1].end : 0;
+        const nextIdx = di + 1 < dayMatches.length ? dayMatches[di + 1].index : c.length;
+        /* 多时段共处同一 chunk 时，按前一个时段的结尾边界与后一个时段的起始边界切分窗口，防止串节次/串周次/串教室 */
+        let leftBound = Math.max(prevEnd, cur.index - 40);
+        if (di > 0) {
+          const between = c.slice(prevEnd, cur.index);
+          const sepIdx = Math.max(between.lastIndexOf(','), between.lastIndexOf(' '), between.lastIndexOf('节'));
+          if (sepIdx >= 0) {
+            const afterPrevSec = between.indexOf(',', Math.max(0, between.indexOf('节')));
+            if (afterPrevSec >= 0) leftBound = prevEnd + afterPrevSec + 1;
+            else if (between.indexOf('节') >= 0) {
+              const wkBefore = between.match(/\d{1,2}(?:-\d{1,2})?周(?:[（(][单双][)）])?\s*$/);
+              if (wkBefore) leftBound = cur.index - wkBefore[0].length;
+            }
+          }
+        }
+        let rightBound = Math.min(nextIdx, cur.index + 80);
+        if (di + 1 < dayMatches.length) {
+          const betweenNext = c.slice(cur.end, nextIdx);
+          const nextWkPrefix = betweenNext.match(/[,，\s]+(\d{1,2}(?:-\d{1,2})?周(?:[（(][单双][)）])?)\s*$/);
+          if (nextWkPrefix) rightBound = nextIdx - nextWkPrefix[0].length;
+        }
+        const day = cur.day;
+        const win = c.slice(leftBound, rightBound);
       let start = 0, end = 0;
       let sec = win.match(/第\s*(\d+)\s*节\s*[-–—~至]\s*第\s*(\d+)\s*节/);
       if (sec) { start = Number(sec[1]); end = Number(sec[2]); }
@@ -1176,6 +1232,7 @@
         .replace(/第\s*\d+\s*节\s*[-–—~至]\s*第\s*\d+\s*节/g, ' ')
         .replace(/第?\s*\d+\s*[-–—~]\s*\d+\s*节/g, ' ')
         .replace(/第?\s*\d+\s*[,，]\s*\d+\s*节/g, ' ')
+        .replace(/第\s*\d+\s*节/g, ' ')
         .replace(/(?:星期|周|礼拜)[一二三四五六日天]/g, ' ');
       const weeks = extractWeeks(rest);
       const loc = rest
@@ -1706,8 +1763,8 @@
     const cal = parseServiceHallCalendar(raw);
     if (cal) { cal.term = opts.term || null; return cal; }
 
-    /* 1. 挑最像课表的表格：星期表头 + 节次关键词 */
-    const tables = raw.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
+    /* 1. 挑最像课表的表格：星期表头 + 节次关键词（支持单元格内嵌套子表格） */
+    const tables = extractBalancedTables(raw);
     let best = null, bestScore = -1;
     tables.forEach(t => {
       const txt = stripTags(t);
@@ -2025,17 +2082,19 @@
       .replace(/[\[【][^\]】]*[\]】]/g, '')
       .replace(/\s+/g, '')
       .toLowerCase();
+    const normTeacher = s => normKey(s).replace(/[,，、;；/|]+/g, ',').replace(/^,+|,+$/g, '');
+    const isSubset = (a, b) => a.length <= b.length && a.every(w => b.indexOf(w) >= 0);
     incoming.forEach(ic => {
       if (!ic || !ic.name || !Array.isArray(ic.sessions) || !ic.sessions.length) return;
       const icNameKey = normKey(ic.name);
-      const icTeacherKey = normKey(ic.teacher);
+      const icTeacherKey = normTeacher(ic.teacher);
       const key = icNameKey + '|' + icTeacherKey;
-      let existing = target.find(c => (normKey(c.name) + '|' + normKey(c.teacher)) === key);
+      let existing = target.find(c => (normKey(c.name) + '|' + normTeacher(c.teacher)) === key);
       if (!existing && !icTeacherKey) {
         existing = target.find(c => normKey(c.name) === icNameKey);
       }
       if (!existing) {
-        existing = target.find(c => normKey(c.name) === icNameKey && !normKey(c.teacher));
+        existing = target.find(c => normKey(c.name) === icNameKey && !normTeacher(c.teacher));
       }
       if (!existing) {
         target.push({
@@ -2050,13 +2109,15 @@
       if (!existing.teacher && ic.teacher) existing.teacher = ic.teacher;
       if (!existing.location && ic.location) existing.location = ic.location;
       ic.sessions.forEach(s => {
-        const wks = (s.weeks || []).slice().sort((a, b) => a - b);
-        const sid = [s.day, s.start, s.end, wks.join(',')].join('|');
+        const wks = [...new Set((s.weeks || []).map(Number).filter(w => w >= 1 && w <= 30))].sort((a, b) => a - b);
+        if (!wks.length) return;
         const hit = existing.sessions.find(es => {
+          if (es.day !== s.day || es.start !== s.start || es.end !== s.end) return false;
           const ewks = (es.weeks || []).slice().sort((a, b) => a - b);
-          return [es.day, es.start, es.end, ewks.join(',')].join('|') === sid;
+          return isSubset(wks, ewks) || isSubset(ewks, wks);
         });
         if (hit) {
+          if (wks.length > (hit.weeks || []).length && isSubset(hit.weeks || [], wks)) hit.weeks = wks;
           if (!hit.location && s.location) hit.location = s.location;
           if (!hit.teacher && s.teacher) hit.teacher = s.teacher;
           return;
@@ -2200,9 +2261,12 @@
       if (!it || typeof it !== 'object') return;
       const name = cleanText(it.name || it.courseName || '');
       if (!name) return;
-      const day = Math.min(7, Math.max(1, Number(it.day) || 1));
-      const start = Math.max(1, Number(it.startSection != null ? it.startSection : it.start) || 1);
-      const end = Math.max(start, Number(it.endSection != null ? it.endSection : it.end) || start);
+      const dayNum = Number(it.day);
+      const startNum = Number(it.startSection != null ? it.startSection : it.start);
+      if (!(dayNum >= 1 && dayNum <= 7) || !(startNum >= 1 && startNum <= 30)) return;
+      const day = Math.round(dayNum);
+      const start = Math.round(startNum);
+      const end = Math.min(30, Math.max(start, Math.round(Number(it.endSection != null ? it.endSection : it.end) || start)));
       const weeks = Array.isArray(it.weeks)
         ? [...new Set(it.weeks.map(Number).filter(w => w >= 1 && w <= 30))].sort((a, b) => a - b)
         : Array.from({ length: maxW }, (_, i) => i + 1);
@@ -2217,7 +2281,13 @@
         if (!c.teacher && teacher) c.teacher = teacher;
         if (!c.location && location) c.location = location;
       }
-      c.sessions.push({ day, start, end, weeks, location, teacher });
+      const wkKey = weeks.join(',');
+      const dup = c.sessions.find(s => s.day === day && s.start === start && s.end === end && s.weeks.join(',') === wkKey);
+      if (!dup) c.sessions.push({ day, start, end, weeks, location, teacher });
+      else {
+        if (!dup.location && location) dup.location = location;
+        if (!dup.teacher && teacher) dup.teacher = teacher;
+      }
     });
 
     const sections = (Array.isArray(rawSlots) ? rawSlots : [])

@@ -319,7 +319,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
-.block.is-stopped .b-name { text-decoration: line-through; }
+.block.is-stopped .block-name { text-decoration: line-through; }
 .ds-edit {
   flex: 1;
   height: 44px;

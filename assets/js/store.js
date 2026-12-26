@@ -109,7 +109,8 @@
       dayTo: showWeekend ? 7 : 5,
       autoHideWeekend: false,
       weekStart: 1,
-      blankArea: 0
+      blankArea: 0,
+      paletteId: ''
     };
   }
 
@@ -157,7 +158,8 @@
       dayTo: num(s.dayTo, d.dayTo, 1, 7),
       autoHideWeekend: bool(s.autoHideWeekend, d.autoHideWeekend),
       weekStart: num(s.weekStart, 1, 1, 7),
-      blankArea: num(s.blankArea, 0, 0, 240)
+      blankArea: num(s.blankArea, 0, 0, 240),
+      paletteId: typeof s.paletteId === 'string' ? s.paletteId.trim().slice(0, 40) : ''
     };
     if (out.weekFrom > out.weekTo) out.weekFrom = out.weekTo;
     if (out.sectionFrom > out.sectionTo) out.sectionFrom = out.sectionTo;
@@ -227,16 +229,29 @@
 
   function cleanTasks(raw) {
     if (!Array.isArray(raw)) return [];
-    return raw.filter(t => t && String(t.text || '').trim()).slice(0, 30).map(t => ({
-      id: String(t.id || uid('tsk')),
-      text: String(t.text || '').trim().slice(0, 80),
-      note: String(t.note || '').trim().slice(0, 500),
-      due: /^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '',
-      dueTime: /^\d{2}:\d{2}$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '',
-      priority: num(t.priority, 0, 0, 2),
-      pinned: !!t.pinned,
-      done: !!t.done
-    }));
+    return raw.filter(t => t && String(t.text || '').trim()).slice(0, 30).map(t => {
+      const done = !!t.done;
+      return {
+        id: safeId(t.id, 'tsk'),
+        text: String(t.text || '').trim().slice(0, 80),
+        note: String(t.note || '').trim().slice(0, 500),
+        due: /^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '',
+        dueTime: /^\d{2}:\d{2}$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '',
+        priority: num(t.priority, 0, 0, 2),
+        pinned: !!t.pinned,
+        done,
+        doneAt: done ? (Number(t.doneAt) || 0) : 0
+      };
+    });
+  }
+
+  function safeId(raw, prefix) {
+    const s = String(raw || '').trim();
+    return /^[A-Za-z0-9_.:-]{1,80}$/.test(s) ? s : uid(prefix);
+  }
+  function safeHM(raw, fallback) {
+    const s = String(raw || '').trim();
+    return /^\d{1,2}:\d{2}$/.test(s) ? s.padStart(5, '0') : fallback;
   }
 
   /* 备忘与提醒归属某张课表：旧数据没有 scheduleId 的归到当前课表（activeId） */
@@ -246,8 +261,9 @@
     const fallback = activeId || (valid && valid.size ? [...valid][0] : '');
     return raw.filter(m => m && String(m.text || '').trim()).slice(0, 120).map(m => {
       const sid = String(m.scheduleId || '');
+      const done = !!m.done;
       return {
-        id: String(m.id || uid('mem')),
+        id: safeId(m.id, 'mem'),
         scheduleId: valid ? (valid.has(sid) ? sid : fallback) : (sid || fallback),
         text: String(m.text || '').trim().slice(0, 120),
         note: String(m.note || '').trim().slice(0, 500),
@@ -255,7 +271,8 @@
         dueTime: /^\d{2}:\d{2}$/.test(String(m.dueTime || '')) ? String(m.dueTime) : '',
         priority: num(m.priority, 0, 0, 2),
         pinned: !!m.pinned,
-        done: !!m.done,
+        done,
+        doneAt: done ? (Number(m.doneAt) || 0) : 0,
         createdAt: Number(m.createdAt) || Date.now()
       };
     });
@@ -456,15 +473,19 @@
       showWeekend: settings.showWeekend,
       dimOtherWeeks: settings.dimOtherWeeks
     };
+    const schIdMap = new Map();
     const schedules = raw.schedules.map(s => {
+      const sid = safeId(s.id, 'sch');
+      if (s.id && sid !== s.id) schIdMap.set(String(s.id), sid);
       const totalWeeks = Math.max(1, Math.min(30, Number(s.totalWeeks) || 18));
       const rawSections = Array.isArray(s.sections) && s.sections.length
-        ? s.sections.map((x, i) => ({ no: i + 1, start: x.start || '08:00', end: x.end || '08:45' }))
+        ? s.sections.map((x, i) => ({ no: i + 1, start: safeHM(x && x.start, '08:00'), end: safeHM(x && x.end, '08:45') }))
         : defaultSections();
       const migrated = migrateSections(s, rawSections);
       const sections = migrated.sections;
       return {
         ...s,
+        id: sid,
         totalWeeks,
         sections,
         sectionsPreset: migrated.sectionsPreset,
@@ -472,45 +493,61 @@
         style: normalizeStyle(s.style, sections, totalWeeks, legacy)
       };
     });
+    const mapSchId = id => schIdMap.get(String(id || '')) || String(id || '');
     /* 每个课表自己的节数，课程时段越界时夹回有效范围，避免出现取不到时间的课程 */
     const secCounts = {};
     schedules.forEach(s => { secCounts[s.id] = (s.sections || []).length; });
+    const crsIdMap = new Map();
+    const sesIdMap = new Map();
     const courses = (Array.isArray(raw.courses) ? raw.courses : []).map(c => {
-      const maxSec = Math.max(1, secCounts[c.scheduleId] || 20);
+      const cid = safeId(c.id, 'crs');
+      if (c.id && cid !== c.id) crsIdMap.set(String(c.id), cid);
+      const cSid = mapSchId(c.scheduleId);
+      const maxSec = Math.max(1, secCounts[cSid] || 20);
       return {
         ...c,
+        id: cid,
+        scheduleId: cSid,
         color: c.color || D.PALETTE[0],
         exam: cleanExam(c.exam),
         tasks: cleanTasks(c.tasks),
         attendance: cleanAttendance(c.attendance),
-        sessions: (c.sessions || []).map(s => ({
-          id: s.id || uid('ses'),
-          day: Math.min(7, Math.max(1, Number(s.day) || 1)),
-          start: clamp(Number(s.start) || 1, 1, maxSec),
-          end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
-          weeks: D.parseWeeks(s.weeks || [], 30),
-          location: s.location || '',
-          teacher: s.teacher || '',
-          stoppedFrom: Number(s.stoppedFrom) > 0 ? Math.round(Number(s.stoppedFrom)) : 0
-        }))
+        sessions: (c.sessions || []).map(s => {
+          const sesId = safeId(s.id, 'ses');
+          if (s.id && sesId !== s.id) sesIdMap.set(String(s.id), sesId);
+          return {
+            id: sesId,
+            day: Math.min(7, Math.max(1, Number(s.day) || 1)),
+            start: clamp(Number(s.start) || 1, 1, maxSec),
+            end: clamp(Math.max(Number(s.start) || 1, Number(s.end) || 1), 1, maxSec),
+            weeks: D.parseWeeks(s.weeks || [], 30),
+            location: s.location || '',
+            teacher: s.teacher || '',
+            stoppedFrom: Number(s.stoppedFrom) > 0 ? Math.round(Number(s.stoppedFrom)) : 0
+          };
+        })
       };
     });
-    const active = schedules.some(s => s.id === raw.activeScheduleId) ? raw.activeScheduleId : schedules[0].id;
+    const rawActive = mapSchId(raw.activeScheduleId);
+    const active = schedules.some(s => s.id === rawActive) ? rawActive : schedules[0].id;
     const overrides = (Array.isArray(raw.overrides) ? raw.overrides : [])
-      .filter(o => o && o.sessionId && o.date)
+      .filter(o => o && o.sessionId && /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')))
       .map(o => ({
-        id: o.id || uid('ovr'),
-        scheduleId: o.scheduleId || active,
-        courseId: o.courseId || '',
-        sessionId: o.sessionId,
-        date: o.date,
+        id: safeId(o.id, 'ovr'),
+        scheduleId: mapSchId(o.scheduleId) || active,
+        courseId: crsIdMap.get(String(o.courseId || '')) || safeId(o.courseId || '', 'crs'),
+        sessionId: sesIdMap.get(String(o.sessionId || '')) || String(o.sessionId),
+        date: String(o.date),
         kind: o.kind === 'cancel' ? 'cancel' : 'move',
-        start: o.kind === 'cancel' ? (o.start || '') : (o.start || '08:00'),
-        end: o.kind === 'cancel' ? (o.end || '') : (o.end || '08:45'),
+        start: o.kind === 'cancel' ? (o.start ? safeHM(o.start, '') : '') : safeHM(o.start, '08:00'),
+        end: o.kind === 'cancel' ? (o.end ? safeHM(o.end, '') : '') : safeHM(o.end, '08:45'),
         location: o.location || '',
         note: o.note || ''
       }));
-    const memos = cleanMemos(raw.memos, schedules.map(s => s.id), active);
+    const rawMemos = Array.isArray(raw.memos)
+      ? raw.memos.map(m => (m && schIdMap.has(String(m.scheduleId || '')) ? { ...m, scheduleId: mapSchId(m.scheduleId) } : m))
+      : raw.memos;
+    const memos = cleanMemos(rawMemos, schedules.map(s => s.id), active);
     return { version: SCHEMA_VERSION, activeScheduleId: active, schedules, courses, overrides, memos, settings };
   }
 
@@ -615,6 +652,7 @@
     sizeBytes,
     usage() { return estimateLocal(); },
     flush() { flushIdb(); },
+    get rev() { return rev; },
     get db() { return db; },
     get settings() { return db.settings; },
     get schedules() { return db.schedules; },
@@ -749,7 +787,10 @@
           ...c,
           id: uid('crs'),
           scheduleId: copy.id,
-          sessions: c.sessions.map(s => ({ ...s, id: uid('ses') }))
+          exam: c.exam ? { ...c.exam } : null,
+          tasks: (c.tasks || []).map(t => ({ ...t, id: uid('tsk') })),
+          attendance: c.attendance ? { ...c.attendance, marks: (c.attendance.marks || []).slice() } : { leave: 0, absent: 0, marks: [] },
+          sessions: c.sessions.map(s => ({ ...s, id: uid('ses'), weeks: (s.weeks || []).slice() }))
         });
       });
       db.activeScheduleId = copy.id;
@@ -918,15 +959,45 @@
         active.totalWeeks = source.totalWeeks;
         active.sections = source.sections.map(x => ({ ...x }));
         active.updatedAt = Date.now();
+        const sesIdMap = new Map();
+        const crsIdMap = new Map();
         db.courses = db.courses.filter(c => c.scheduleId !== active.id);
         incoming.courses.filter(c => c.scheduleId === source.id).forEach(c => {
+          const newCid = uid('crs');
+          crsIdMap.set(c.id, newCid);
           db.courses.push({
             ...c,
-            id: uid('crs'),
+            id: newCid,
             scheduleId: active.id,
-            sessions: c.sessions.map(x => ({ ...x, id: uid('ses') }))
+            exam: c.exam ? { ...c.exam } : null,
+            tasks: (c.tasks || []).map(t => ({ ...t, id: uid('tsk') })),
+            attendance: c.attendance ? { ...c.attendance, marks: (c.attendance.marks || []).slice() } : { leave: 0, absent: 0, marks: [] },
+            sessions: c.sessions.map(x => {
+              const newSid = uid('ses');
+              sesIdMap.set(x.id, newSid);
+              return { ...x, id: newSid, weeks: (x.weeks || []).slice() };
+            })
           });
         });
+        db.overrides = db.overrides.filter(o => o.scheduleId !== active.id);
+        (incoming.overrides || []).filter(o => o.scheduleId === source.id && sesIdMap.has(o.sessionId)).forEach(o => {
+          db.overrides.push({
+            ...o,
+            id: uid('ovr'),
+            scheduleId: active.id,
+            courseId: crsIdMap.get(o.courseId) || '',
+            sessionId: sesIdMap.get(o.sessionId)
+          });
+        });
+        if (!Array.isArray(db.memos)) db.memos = [];
+        const memoIds = new Set(db.memos.map(m => m.id));
+        (incoming.memos || []).filter(m => !m.scheduleId || m.scheduleId === source.id).forEach(m => {
+          if (!memoIds.has(m.id)) {
+            db.memos.push({ ...m, scheduleId: active.id });
+            memoIds.add(m.id);
+          }
+        });
+        if (db.memos.length > 120) db.memos = db.memos.slice(0, 120);
       } else {
         db = incoming;
       }
@@ -943,16 +1014,29 @@
     mergeRemote(remote) {
       const incoming = normalize(remote && remote.db ? remote.db : remote);
       if (!incoming) throw new Error('云端备份结构不认识');
-      const stats = { schedules: 0, courses: 0, overrides: 0 };
+      const stats = { schedules: 0, courses: 0, overrides: 0, memos: 0 };
 
       const schIds = new Set(db.schedules.map(s => s.id));
       (incoming.schedules || []).forEach(s => {
         if (!schIds.has(s.id)) { db.schedules.push(s); schIds.add(s.id); stats.schedules++; }
       });
 
-      const crsIds = new Set(db.courses.map(c => c.id));
+      const crsById = new Map(db.courses.map(c => [c.id, c]));
       (incoming.courses || []).forEach(c => {
-        if (!crsIds.has(c.id)) { db.courses.push(c); crsIds.add(c.id); stats.courses++; }
+        const localC = crsById.get(c.id);
+        if (!localC) {
+          db.courses.push(c);
+          crsById.set(c.id, c);
+          stats.courses++;
+        } else if (Array.isArray(c.tasks) && c.tasks.length) {
+          /* 已存在的课程也补齐远端新增的课程任务 */
+          if (!Array.isArray(localC.tasks)) localC.tasks = [];
+          const tIds = new Set(localC.tasks.map(t => t.id));
+          c.tasks.forEach(t => {
+            if (!tIds.has(t.id)) { localC.tasks.push({ ...t }); tIds.add(t.id); }
+          });
+          if (localC.tasks.length > 30) localC.tasks = localC.tasks.slice(0, 30);
+        }
       });
 
       const ovrKeys = new Set(db.overrides.map(o => o.sessionId + '|' + o.date));
@@ -960,6 +1044,18 @@
         const k = o.sessionId + '|' + o.date;
         if (!ovrKeys.has(k)) { db.overrides.push(o); ovrKeys.add(k); stats.overrides++; }
       });
+
+      if (!Array.isArray(db.memos)) db.memos = [];
+      const memoIds = new Set(db.memos.map(m => m.id));
+      (incoming.memos || []).forEach(m => {
+        if (!memoIds.has(m.id)) {
+          const sid = schIds.has(m.scheduleId) ? m.scheduleId : db.activeScheduleId;
+          db.memos.push({ ...m, scheduleId: sid });
+          memoIds.add(m.id);
+          stats.memos++;
+        }
+      });
+      if (db.memos.length > 120) db.memos = db.memos.slice(0, 120);
 
       save();
       return stats;
@@ -1027,7 +1123,11 @@
       if (patch.dueTime != null) m.dueTime = /^\d{2}:\d{2}$/.test(String(patch.dueTime)) ? String(patch.dueTime) : '';
       if (patch.priority != null) m.priority = num(patch.priority, 0, 0, 2);
       if (patch.pinned != null) m.pinned = !!patch.pinned;
-      if (patch.done != null) m.done = !!patch.done;
+      if (patch.done != null) {
+        const nextDone = !!patch.done;
+        if (nextDone !== m.done) m.doneAt = nextDone ? Date.now() : 0;
+        m.done = nextDone;
+      }
       save();
       return m;
     },

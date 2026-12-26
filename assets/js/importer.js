@@ -44,7 +44,7 @@
       const dayM = rest.match(/星期(\d)/);
       const periodM = rest.match(/(\d+)-(\d+)节/);
       if (!dayM || !periodM) continue;
-      const weeksM = rest.match(/(\d+(?:-\d+)?周(?:,(?:\d+(?:-\d+)?周))*)/);
+      const weeksM = rest.match(/(\d+(?:-\d+)?周(?:[（(]?[单双]周?[)）]?)?(?:[,，、](?:\d+(?:-\d+)?周(?:[（(]?[单双]周?[)）]?)?))*)/);
       const weeks = weeksM ? D.parseWeeks(weeksM[1], maxWeeks) : [];
       if (!weeks.length) continue;
 
@@ -2331,7 +2331,9 @@
     const baseById = new Map();
     baseArr.forEach(b => {
       if (!b || !b.courseName) return;
-      const color = (typeof b.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.color.trim())) ? b.color.trim() : '';
+      const rawColor = typeof b.color === 'string' ? b.color.trim() : '';
+      const color = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor
+        : (/^#[0-9a-fA-F]{8}$/.test(rawColor) ? '#' + rawColor.slice(3) : '');
       baseById.set(String(b.id), {
         name: String(b.courseName).trim(),
         color,
@@ -2373,8 +2375,13 @@
     let sections = null;
     if (Array.isArray(timeNodes) && timeNodes.length) {
       const sorted = timeNodes
-        .filter(n => n && Number(n.node) >= 1 && normTime(n.startTime) && normTime(n.endTime))
+        .filter(n => {
+          if (!n || !(Number(n.node) >= 1)) return false;
+          const st = normTime(n.startTime), et = normTime(n.endTime);
+          return !!(st && et && st < et);
+        })
         .sort((a, b) => Number(a.node) - Number(b.node))
+        .slice(0, 20)
         .map((n, i) => ({ no: i + 1, start: normTime(n.startTime), end: normTime(n.endTime) }));
       if (sorted.length >= 2) sections = sorted;
     }
@@ -2393,20 +2400,30 @@
     const blocks = unfolded.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/gi) || [];
     if (!blocks.length) throw new Error('ICS 日历里没有找到课程事件（VEVENT）');
     const maxW = Math.max(1, Math.min(30, Number(totalWeeks) || 20));
-    const unesc = s => String(s || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+    const pad2 = n => String(n).padStart(2, '0');
+    const unesc = s => String(s || '').replace(/\\([nN,;\\])/g, (_, c) => (c === 'n' || c === 'N') ? ' ' : c).trim();
     const parseDT = s => {
-      const m = String(s || '').match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+      const m = String(s || '').match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/i);
       if (!m) return null;
+      if (m[4] && m[7]) {
+        const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)));
+        return {
+          date: new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()),
+          hm: pad2(dt.getHours()) + ':' + pad2(dt.getMinutes())
+        };
+      }
       return {
         date: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])),
         hm: m[4] ? (m[4] + ':' + m[5]) : null
       };
     };
+    const BYDAY_MAP = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 7 };
     const events = [];
     blocks.forEach(blk => {
+      const body = blk.replace(/BEGIN:VALARM[\s\S]*?END:VALARM/gi, '');
       const get = key => {
-        const re = new RegExp('^' + key + '(?:;[^:]*)?:(.*)$', 'im');
-        const m = blk.match(re);
+        const re = new RegExp('^' + key + '(?:;(?:[^:"]|"[^"]*")*)?:(.*)$', 'im');
+        const m = body.match(re);
         return m ? unesc(m[1]) : '';
       };
       const name = get('SUMMARY');
@@ -2416,16 +2433,26 @@
       const location = get('LOCATION');
       const desc = get('DESCRIPTION');
       const rrule = get('RRULE');
-      let count = 1, interval = 1, untilDate = null;
+      let count = 1, interval = 1, untilDate = null, freq = 'WEEKLY', byDays = null;
       if (rrule) {
+        const fm = rrule.match(/FREQ=([A-Z]+)/i);
         const cm = rrule.match(/COUNT=(\d+)/i);
         const im = rrule.match(/INTERVAL=(\d+)/i);
-        const um = rrule.match(/UNTIL=(\d{8})/i);
-        if (cm) count = Math.max(1, Math.min(30, Number(cm[1])));
+        const um = rrule.match(/UNTIL=(\d{8}(?:T\d{6}Z)?)/i);
+        const bm = rrule.match(/BYDAY=([A-Z,]+)/i);
+        if (fm) freq = fm[1].toUpperCase();
+        if (cm) count = Math.max(1, Math.min(60, Number(cm[1])));
         if (im) interval = Math.max(1, Math.min(4, Number(im[1])));
-        if (um) untilDate = new Date(Number(um[1].slice(0, 4)), Number(um[1].slice(4, 6)) - 1, Number(um[1].slice(6, 8)));
+        if (um) {
+          const ud = parseDT(um[1]);
+          if (ud) untilDate = ud.date;
+        }
+        if (bm) {
+          const ds = bm[1].toUpperCase().split(',').map(x => BYDAY_MAP[x.slice(-2)]).filter(Boolean);
+          if (ds.length) byDays = [...new Set(ds)].sort((a, b) => a - b);
+        }
       }
-      events.push({ name, dtStart, dtEnd, location, desc, count, interval, untilDate });
+      events.push({ name, dtStart, dtEnd, location, desc, count, interval, untilDate, freq, byDays });
     });
     if (!events.length) throw new Error('ICS 文件里没有有效的课程时间');
 
@@ -2436,7 +2463,8 @@
     const wd0 = (base.getDay() + 6) % 7;
     base.setDate(base.getDate() - wd0);
     base.setHours(0, 0, 0, 0);
-    const pad2 = n => String(n).padStart(2, '0');
+    const baseUtc = Date.UTC(base.getFullYear(), base.getMonth(), base.getDate());
+    const weekNumOf = d => Math.floor(Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - baseUtc) / 86400000) / 7) + 1;
     const termStart = base.getFullYear() + '-' + pad2(base.getMonth() + 1) + '-' + pad2(base.getDate());
 
     /* 用默认节次把 HH:MM 映射到最接近的起止节次 */
@@ -2462,29 +2490,8 @@
     };
 
     const byKey = new Map();
-    events.forEach(ev => {
-      const d0 = ev.dtStart.date;
-      const day = ((d0.getDay() + 6) % 7) + 1;
-      const start = mapHM(ev.dtStart.hm, false);
-      const end = Math.max(start, mapHM(ev.dtEnd && ev.dtEnd.hm ? ev.dtEnd.hm : ev.dtStart.hm, true));
-      const w0 = Math.floor((d0.getTime() - base.getTime()) / (7 * 86400000)) + 1;
-      const wks = [];
-      if (ev.untilDate) {
-        let cur = new Date(d0.getTime());
-        for (let k = 0; k < 30 && cur.getTime() <= ev.untilDate.getTime() + 86400000; k++) {
-          const w = Math.floor((cur.getTime() - base.getTime()) / (7 * 86400000)) + 1;
-          if (w >= 1 && w <= maxW) wks.push(w);
-          cur.setDate(cur.getDate() + 7 * ev.interval);
-        }
-      } else {
-        for (let k = 0; k < ev.count; k++) {
-          const w = w0 + k * ev.interval;
-          if (w >= 1 && w <= maxW) wks.push(w);
-        }
-      }
-      if (!wks.length) return;
-      const tMatch = ev.desc.match(/(?:教师|老师|Teacher)[：:]\s*([^\s,，;；]+)/i);
-      const teacher = tMatch ? tMatch[1] : '';
+    const pushOcc = (ev, day, start, end, w, teacher) => {
+      if (w < 1 || w > maxW) return;
       const key = ev.name;
       if (!byKey.has(key)) byKey.set(key, { name: ev.name, teacher, location: ev.location, note: '', sessions: [] });
       const c = byKey.get(key);
@@ -2492,9 +2499,57 @@
       if (!c.teacher && teacher) c.teacher = teacher;
       const existing = c.sessions.find(s => s.day === day && s.start === start && s.end === end && (s.location || '') === (ev.location || ''));
       if (existing) {
-        existing.weeks = [...new Set(existing.weeks.concat(wks))].sort((a, b) => a - b);
+        if (existing.weeks.indexOf(w) < 0) { existing.weeks.push(w); existing.weeks.sort((a, b) => a - b); }
       } else {
-        c.sessions.push({ day, start, end, weeks: [...new Set(wks)].sort((a, b) => a - b), location: ev.location, teacher });
+        c.sessions.push({ day, start, end, weeks: [w], location: ev.location, teacher });
+      }
+    };
+    events.forEach(ev => {
+      const d0 = ev.dtStart.date;
+      const d0Utc = Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate());
+      const untilUtc = ev.untilDate ? Date.UTC(ev.untilDate.getFullYear(), ev.untilDate.getMonth(), ev.untilDate.getDate()) : null;
+      const day0 = ((d0.getDay() + 6) % 7) + 1;
+      const start = mapHM(ev.dtStart.hm, false);
+      const end = Math.max(start, mapHM(ev.dtEnd && ev.dtEnd.hm ? ev.dtEnd.hm : ev.dtStart.hm, true));
+      const tMatch = ev.desc.match(/(?:教师|老师|Teacher)[：:]\s*([^\s,，;；]+)/i);
+      const teacher = tMatch ? tMatch[1] : '';
+      if (ev.freq === 'DAILY') {
+        let cur = new Date(d0.getTime());
+        const limit = ev.untilDate ? 210 : ev.count;
+        for (let k = 0; k < limit; k++) {
+          const curUtc = Date.UTC(cur.getFullYear(), cur.getMonth(), cur.getDate());
+          if (untilUtc != null && curUtc > untilUtc) break;
+          const d = ((cur.getDay() + 6) % 7) + 1;
+          pushOcc(ev, d, start, end, weekNumOf(cur), teacher);
+          cur.setDate(cur.getDate() + ev.interval);
+        }
+        return;
+      }
+      const targetDays = (ev.byDays && ev.byDays.length) ? ev.byDays : [day0];
+      const w0 = weekNumOf(d0);
+      if (untilUtc != null) {
+        for (let step = 0; step < 30; step++) {
+          const w = w0 + step * ev.interval;
+          if (w > maxW) break;
+          targetDays.forEach(day => {
+            const occDate = new Date(base.getTime());
+            occDate.setDate(occDate.getDate() + (w - 1) * 7 + (day - 1));
+            const occUtc = Date.UTC(occDate.getFullYear(), occDate.getMonth(), occDate.getDate());
+            if (occUtc >= d0Utc && occUtc <= untilUtc) pushOcc(ev, day, start, end, w, teacher);
+          });
+        }
+      } else {
+        let emitted = 0;
+        for (let step = 0; step < 30 && emitted < ev.count; step++) {
+          const w = w0 + step * ev.interval;
+          if (w > maxW) break;
+          for (const day of targetDays) {
+            if (step === 0 && day < day0) continue;
+            if (emitted >= ev.count) break;
+            pushOcc(ev, day, start, end, w, teacher);
+            emitted++;
+          }
+        }
       }
     });
     const courses = [...byKey.values()].filter(c => c.sessions.length);
@@ -2529,10 +2584,11 @@
     }
     if (!obj || typeof obj !== 'object') throw new Error('课表文件格式无法识别');
 
-    /* 2. 樱花课程表自身完整备份 JSON */
-    if (Array.isArray(obj.schedules) && Array.isArray(obj.courses) && obj.schedules.length) {
-      const targetSch = obj.schedules.find(s => s.id === obj.activeScheduleId) || obj.schedules[0];
-      const cs = obj.courses.filter(c => !targetSch || c.scheduleId === targetSch.id).map(c => ({
+    /* 2. 樱花课程表自身完整备份 JSON（兼容顶层或 { app, db: { schedules, courses } }） */
+    const sakuraRoot = (obj.db && typeof obj.db === 'object') ? obj.db : obj;
+    if (Array.isArray(sakuraRoot.schedules) && Array.isArray(sakuraRoot.courses) && sakuraRoot.schedules.length) {
+      const targetSch = sakuraRoot.schedules.find(s => s.id === sakuraRoot.activeScheduleId) || sakuraRoot.schedules[0];
+      const cs = sakuraRoot.courses.filter(c => !targetSch || c.scheduleId === targetSch.id).map(c => ({
         name: String(c.name || '').trim(),
         teacher: String(c.teacher || '').trim(),
         location: String(c.location || '').trim(),
@@ -2550,7 +2606,7 @@
         return {
           courses: cs,
           sections: Array.isArray(targetSch.sections) && targetSch.sections.length ? targetSch.sections : null,
-          term: targetSch.startDate ? { start: targetSch.startDate, end: null } : null,
+          term: targetSch.startDate ? { start: targetSch.startDate, end: null, totalWeeks: Number(targetSch.totalWeeks) || 0 } : null,
           warnings: [],
           sourceApp: '樱花课程表'
         };
@@ -2762,7 +2818,17 @@
       if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
         try { return parseThirdPartySchedule(trimmed, totalWeeks); } catch (e) { /* 回退到普通文本课表 */ }
       }
-      courses = parseTimetableText(text, totalWeeks);
+      if ((file.name || '').toLowerCase().endsWith('.csv')) {
+        const csvRes = D.csvToCourses(text, totalWeeks);
+        if (csvRes && csvRes.courses && csvRes.courses.length) courses = csvRes.courses;
+        if (!courses.length) courses = parseGrid(D.parseCSVText(text), totalWeeks);
+        if (!courses.length) courses = parseWeekGrid(D.parseCSVText(text));
+      }
+      if (!courses.length) courses = parseTimetableText(text, totalWeeks);
+      if (!courses.length) {
+        const csvRes = D.csvToCourses(text, totalWeeks);
+        if (csvRes && csvRes.courses && csvRes.courses.length) courses = csvRes.courses;
+      }
       sections = detectSectionTimes(text);
     }
     if (!courses.length) throw new Error('没能识别出课程，试试换个文件，或用 AI 助手粘贴文字');

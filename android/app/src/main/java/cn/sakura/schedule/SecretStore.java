@@ -83,7 +83,16 @@ public final class SecretStore {
                 return true;
             }
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+            try {
+                c.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+            } catch (Throwable keyErr) {
+                /* 密钥在系统升级或 OEM Keystore 异常后永久失效时重建别名再试一次 */
+                KeyStore ks = KeyStore.getInstance(ANDROID_KEYSTORE);
+                ks.load(null);
+                if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS);
+                c = Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+            }
             byte[] ct = c.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
             sp.edit()
                     .putString(ivKey(slot), Base64.encodeToString(c.getIV(), Base64.NO_WRAP))

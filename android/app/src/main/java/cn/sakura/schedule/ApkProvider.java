@@ -35,9 +35,25 @@ public final class ApkProvider extends ContentProvider {
                 .build();
     }
 
-    private File fileFor(Uri uri) {
+    private File fileFor(Uri uri) throws FileNotFoundException {
+        if (uri == null || apkDir == null) throw new FileNotFoundException("Invalid URI");
         String name = uri.getLastPathSegment();
-        return new File(apkDir, name);
+        if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\") || name.contains("..")) {
+            throw new FileNotFoundException("Invalid filename");
+        }
+        try {
+            File base = apkDir.getCanonicalFile();
+            File f = new File(base, name).getCanonicalFile();
+            String basePath = base.getPath();
+            if (!f.getPath().startsWith(basePath + File.separator)) {
+                throw new FileNotFoundException("Path outside apkDir");
+            }
+            return f;
+        } catch (FileNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new FileNotFoundException("Cannot resolve file");
+        }
     }
 
     @Override
@@ -48,9 +64,15 @@ public final class ApkProvider extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
-        File f = fileFor(uri);
         if (projection == null) projection = new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor c = new MatrixCursor(projection);
+        File f;
+        try {
+            f = fileFor(uri);
+        } catch (FileNotFoundException e) {
+            return c;
+        }
+        if (!f.exists()) return c;
         Object[] row = new Object[projection.length];
         for (int i = 0; i < projection.length; i++) {
             String p = projection[i];
